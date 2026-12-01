@@ -4516,6 +4516,10 @@ html:has(dialog.yn-dialog[open]) {
 .yn-me-lead-name {
   font-weight: 600;
 }
+/* 終了した人は最下部に薄く（§156。候補の薄い表示 §31.6 と同じ色） */
+.yn-me-group.is-ended .yn-me-lead-name {
+  color: var(--yn-text-muted);
+}
 .yn-me-hist-name {
   display: block;
   font-size: calc(12px * var(--yn-fs));

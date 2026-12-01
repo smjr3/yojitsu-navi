@@ -17,6 +17,8 @@ async function columnTexts(page: Page, key: string): Promise<string[]> {
 
 test("メンバー: 役職で絞ると件数が減り、「絞り込みを解除」で戻る。検索と重ねて効き、タブを切り替えても残る", { tag: "@smoke" }, async ({ page }) => {
   await gotoPage(page, "/masters");
+  // 終了した人も出して数える（既定は隠す。§156）
+  await page.getByLabel("終了した人も表示").check();
   const total = await groups(page).count();
   await expect(count(page)).toHaveText(new RegExp(`^${total} / ${total} `));
   await panel(page).locator('thead .yn-filter-btn[data-fcol="title"]').click();
@@ -67,8 +69,14 @@ test("並べ替え: 名前で昇順・降順、単価は数で並べる。空は
   const sortBtn = panel(page).locator('thead button.yn-sort[data-fk="sort:members:__lead"]');
   await sortBtn.click();
   await expect(sortBtn.locator("xpath=ancestor::th")).toHaveAttribute("aria-sort", "ascending");
+  // 在籍 → 一時不在 → 終了の段は保つ（§156）。段ごとに名前の順
   const names = await groups(page).evaluateAll((trs) => trs.map((tr) => (tr.querySelector("th .yn-me-lead-name") as HTMLElement).innerText.trim()));
-  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "ja", { numeric: true })));
+  const tiers = (await columnTexts(page, "status")).map((t) => (t === "終了" ? 2 : t === "一時不在" ? 1 : 0));
+  expect(tiers).toEqual([...tiers].sort((a, b) => a - b));
+  for (const tier of [0, 1, 2]) {
+    const inTier = names.filter((_, i) => tiers[i] === tier);
+    expect(inTier).toEqual([...inTier].sort((a, b) => a.localeCompare(b, "ja", { numeric: true })));
+  }
   await sortBtn.click();
   await expect(sortBtn.locator("xpath=ancestor::th")).toHaveAttribute("aria-sort", "descending");
   // 単価: 数の大きい順（最初に押すと降順）

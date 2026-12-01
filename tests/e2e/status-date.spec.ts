@@ -51,6 +51,8 @@ test("メンバー詳細: 不在のチップと所属の変遷に日付", async 
 
 test("マスタ編集: 適用開始日の 1 欄で日付まで入れ、台帳の在籍の列に添える。「＋ 変更」では写さない（§123）", async ({ page }) => {
   await gotoPage(page, "/masters");
+  // 終了した人は既定で隠れる（§156）
+  await page.getByLabel("終了した人も表示").check();
   await expect(group(page, LEAVER)).toContainText("6日から");
   const d = page.locator("dialog.yn-me-dialog[open]");
   // 今の行の修正: 適用開始日に月と日がまとめて入る（日付の欄は別に無い）

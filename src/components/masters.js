@@ -183,6 +183,20 @@ function pm(v) {
 }
 
 const KIND_LABELS = { employee: T.members.kindEmployee, partner: T.members.kindPartner };
+/**
+ * 終わった対象を表の最下部へ回す段（§156）。rank が大きいほど後ろ。max の行（終了した人）は既定で隠し、出したときは名前を薄く。
+ * column: この列で並べ替えたときは段を外す（その列の並びをそのまま見せる）
+ */
+const ENDED_RANK = {
+  members: {
+    column: "status",
+    max: 2,
+    rank: (rec) => {
+      const st = memberStatus(rec.status ?? "");
+      return st.status !== "left" ? 0 : st.leave === "temporary" ? 1 : 2;
+    },
+  },
+};
 const STATE_LABELS = { added: T.masters.added, changed: T.masters.changed };
 
 /**
@@ -494,7 +508,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   }
   // 表の絞り込み: 検索語・変更とエラーの行だけ・列ごとの絞り込み（cols。一覧表と同じ部品 §70）・並べ替え（sort）
   // unset: 未設定・仮の値の行だけ（§103。UNSET_FILTERS のキー。null = すべて）
-  const listFilter = Object.fromEntries(MASTER_FILE_IDS.map((id) => [id, { q: "", changedOnly: false, cols: {}, sort: null, unset: null }]));
+  const listFilter = Object.fromEntries(MASTER_FILE_IDS.map((id) => [id, { q: "", changedOnly: false, showLeft: false, cols: {}, sort: null, unset: null }]));
   if (initialQuery && VIEW_IDS.includes(active)) listFilter[active].q = initialQuery;
   if (initialUnset && VIEW_IDS.includes(active) && UNSET_FILTERS[active]?.[initialUnset]) listFilter[active].unset = initialUnset;
   /** 列の絞り込みの吹き出し（ファイルごと） */
@@ -1183,20 +1197,30 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const unsetTest = f.unset ? unsetDefs[f.unset] : null;
     // 今の行か、履歴のどれかの行が当たれば出す（過去・予定の仮の単価も見つけられるように）
     const unsetHit = (g, test) => test(g.shown.record, unsetCtx) || g.entries.some((e) => test(e.record, unsetCtx));
+    // 終了した人（§156）: 既定で隠し「終了した人も表示」で出す。直している途中・エラーのある人は隠さない（終了にした直後に消えないように）
+    const endRank = ENDED_RANK[fileId];
+    const endedOf = (g) => !!endRank && endRank.rank(g.shown.record, asOfMonth) === endRank.max;
+    const touched = (rows) => rows.some((r) => rowState(doc, r) !== "unchanged" || issues[r.id]?.length > 0);
     let groups = groupsOf(fileId).filter((g) => {
       const rows = g.entries.map((e) => rowById.get(e.rowId));
-      if (f.changedOnly && !rows.some((r) => rowState(doc, r) !== "unchanged" || issues[r.id]?.length > 0)) return false;
+      if (endRank && !f.showLeft && endedOf(g) && !touched(rows)) return false;
+      if (f.changedOnly && !touched(rows)) return false;
       if (q && !rows.some((r) => searchText(fileId, doc, r).includes(q))) return false;
       if (!activeCols.every(([c, v]) => matchesFilter(c, v, g, "yen"))) return false;
       if (unsetTest && !unsetHit(g, unsetTest)) return false;
       return true;
     });
+    // 終わった対象は最下部へ（§156）: メンバーは 在籍 → 一時不在 → 終了。
+    // 見出しで並べ替えてもこの段の中で並べる（その列そのもので並べたときだけ外す）
+    const rankOf = endRank && !(f.sort && f.sort.key === endRank.column) ? (g) => endRank.rank(g.shown.record, asOfMonth) : null;
+    if (rankOf && !f.sort) groups = groups.map((g, i) => ({ g, i, r: rankOf(g) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.g);
     if (f.sort) {
       const sc = fcolByKey.get(f.sort.key);
       const sign = f.sort.dir === "asc" ? 1 : -1;
       groups = groups
-        .map((g, i) => ({ g, i, v: sc.sortValue(g) }))
+        .map((g, i) => ({ g, i, v: sc.sortValue(g), r: rankOf ? rankOf(g) : 0 }))
         .sort((a, b) => {
+          if (a.r !== b.r) return a.r - b.r;
           // 空は向きに関係なく最後
           if (a.v === null || a.v === "") return b.v === null || b.v === "" ? a.i - b.i : 1;
           if (b.v === null || b.v === "") return -1;
@@ -1257,6 +1281,17 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       focusKey(`changed:${fileId}`);
     });
     changedOnly.dataset.fk = `changed:${fileId}`;
+    // 終了した人も表示（メンバー別と同じ言葉・部品。§138・§156）
+    let showLeft = null;
+    if (endRank) {
+      showLeft = html`<input type="checkbox" id=${`yn-me-left-${fileId}`} checked=${f.showLeft}>`;
+      showLeft.addEventListener("change", () => {
+        f.showLeft = showLeft.checked;
+        renderPanel();
+        focusKey(`left:${fileId}`);
+      });
+      showLeft.dataset.fk = `left:${fileId}`;
+    }
 
     const addLabel = T.ledger.addNew[fileId];
     const notes = [];
@@ -1330,7 +1365,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         const list = issues[r.id] ?? [];
         const invalid = list.some((i) => i.severity === "error");
         const issueId = `yn-me-issue-${fileId}-${r.id}`;
-        const tr = html`<tr data-key=${r.id} class=${`yn-me-group yn-me-row is-${st}${invalid ? " is-invalid" : ""}`} aria-describedby=${list.length ? issueId : null}>
+        const tr = html`<tr data-key=${r.id} class=${`yn-me-group yn-me-row is-${st}${invalid ? " is-invalid" : ""}${endedOf(g) ? " is-ended" : ""}`} aria-describedby=${list.length ? issueId : null}>
           ${cells}
           <td class="yn-me-state">${stateChips(st === "changed" ? 1 : 0, st === "added" ? 1 : 0, invalid ? 1 : 0)}</td>
           <td class="yn-me-actions-cell"><div class="yn-me-row-actions">
@@ -1345,7 +1380,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const since = g.shown.from;
       // 1 件でも複数でも「今の値がいつからか」を先に出し、履歴の数は後ろに添える（§115）
       const histText = g.entries.length === 1 ? fmt(T.ledger.since, { month: since || "?" }) : fmt(T.ledger.historyCount, { month: since || "?", n: integer(g.entries.length) });
-      const groupRow = html`<tr class=${`yn-me-group${open ? " is-open" : ""}${nErrors ? " is-invalid" : ""}`} data-group=${g.key}>
+      const groupRow = html`<tr class=${`yn-me-group${open ? " is-open" : ""}${nErrors ? " is-invalid" : ""}${endedOf(g) ? " is-ended" : ""}`} data-group=${g.key}>
         ${cells}
         <td class="yn-me-hist-cell">
           <button type="button" class="yn-btn yn-btn-sm yn-me-hist-toggle" data-fk=${`grp:${fileId}:${g.key}`} aria-expanded=${open ? "true" : "false"} aria-controls=${histId} aria-label=${fmt(T.ledger.toggleAria, { key: keyText, n: g.entries.length })} onclick=${toggle}>${histText} ${open ? "▴" : "▾"}</button>
@@ -1426,6 +1461,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         ${fixedRows && !def.addable ? null : html`<button type="button" class="yn-btn yn-btn-primary" data-fk=${`add:${fileId}`} disabled=${!editable} onclick=${() => openRowDialog({ fileId, mode: "add", focus: `add:${fileId}` })}>${addLabel}</button>`}
         ${search}
         <label class="yn-toggle-chip" for=${`yn-me-changed-${fileId}`}>${changedOnly}<span>${T.masters.onlyChanged}</span></label>
+        ${showLeft ? html`<label class="yn-toggle-chip" for=${`yn-me-left-${fileId}`} title=${T.masters.showLeftTitle}>${showLeft}<span>${T.members.chipShowLeft}</span></label>` : null}
         ${unsetChips}
         <span class="yn-table-count" aria-live="polite">${fmt(T.ledger.count, { n: integer(groups.length), total: integer(groupsOf(fileId).length), unit: T.ledger.unit[fileId] })}</span>${clearCols}${colsBtn}
       </div>
