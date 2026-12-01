@@ -131,6 +131,8 @@ test("ダーク・スマホ幅でも区切りが見え、狭くした列で行�
 
 test("在籍の列は理由（退職・休職など）を出さず「一時不在」か「終了」（§35・§155）", async ({ page }) => {
   await gotoPage(page, "/masters");
+  // 終了した人は既定で隠れる（§156）
+  await page.getByLabel("終了した人も表示").check();
   const idx = await handle(page, "status").evaluate((h) => (h.closest("th") as HTMLTableCellElement).cellIndex);
   const texts = await panel(page).locator("tbody tr.yn-me-group").evaluateAll((trs, i) => trs.map((tr) => (tr as HTMLTableRowElement).cells[i]!.innerText.trim()), idx);
   expect(texts).toContain("終了");

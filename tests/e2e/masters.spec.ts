@@ -127,6 +127,8 @@ test("初期表示: 「⋯」のメニューの先頭に「マスタ編集」（
   await expect(page.locator("details.yn-me-intro")).toHaveCount(0);
   for (const [label, id] of [["メンバー", "members"], ["単価", "rates"], ["組織", "teams"]] as const) {
     await selectTab(page, label);
+    // メンバーは終了した人を既定で隠す（§156）。出すと全員
+    if (id === "members") await page.getByLabel("終了した人も表示").check();
     await expect(page.locator("table.yn-me-table tbody tr.yn-me-group")).toHaveCount(groupCount(id));
     // 履歴の行は閉じている
     await expect(page.locator("table.yn-me-table tbody tr.yn-me-hist")).toHaveCount(0);
