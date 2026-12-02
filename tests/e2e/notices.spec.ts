@@ -44,8 +44,13 @@ test("ベル: 件数、本人の「終了した案件」とチームのメンバ
   await btn.click();
   await expect(pop).toBeVisible();
   const mine = pop.locator(".yn-notice-me");
-  await expect(mine.locator(".yn-notice-item", { hasText: "防災情報システム運用" }).locator(".yn-notice-kind")).toHaveText(T.notices.kindEnded);
-  await expect(mine.locator(".yn-notice-item", { hasText: "防災情報システム運用" }).locator(".yn-notice-when")).toHaveText("10月 1.5h");
+  const ended = mine.locator(".yn-notice-item", { hasText: "防災情報システム運用" });
+  // 何が問題かを言い切る・どの日のどの作業か
+  await expect(ended.locator(".yn-notice-msg")).toHaveText(/^「防災情報システム運用」は\d+年\d+月で終了しています$/);
+  await expect(ended.locator(".yn-notice-days > li")).toHaveCount(1);
+  await expect(ended.locator(".yn-notice-date")).toHaveText(/^10月\d+日$/);
+  await expect(ended.locator(".yn-notice-task")).toHaveText("監視・運用");
+  await expect(ended.locator(".yn-notice-hours")).toHaveText("1.5h");
   // 件数 = 本人＋チームの行
   const rows = await pop.locator(".yn-notice-item").count();
   await expect(btn).toHaveAttribute("aria-label", T.notices.button.replace("{n}", String(rows)));
@@ -89,3 +94,33 @@ for (const width of [390, 768]) {
     expect(sw).toBeLessThanOrEqual(cw + 1);
   });
 }
+
+test("メンバー別: 一覧の件数からメンバー詳細の節へ。ベルが無くても誰でも見られ、人ごとにコピーできる", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await gotoPage(page, "/members");
+  // ベルは出ていない（トークンなし）
+  await expect(page.locator(".yn-notice-btn")).toHaveCount(0);
+  await expect(page.locator("#yn-members-table th", { hasText: T.notices.colCount })).toBeVisible();
+  const cell = page.locator(`#yn-members-table a.yn-notice-cell[href*="id=${demoMember}"]`);
+  await expect(cell).toHaveText(/^\d+件$/);
+  await cell.click();
+  await expect(page).toHaveURL(new RegExp(`member\\?id=${demoMember}.*#yn-member-notices`));
+  const sec = page.locator("#yn-member-notices");
+  await expect(sec).toBeVisible();
+  const panel = page.locator(".yn-notice-panel");
+  const ended = panel.locator(".yn-notice-item", { hasText: "防災情報システム運用" });
+  await expect(ended.locator(".yn-notice-task")).toHaveText("監視・運用");
+  await sec.locator(".yn-notice-copy").click();
+  await expect(sec.locator(".yn-notice-copy")).toHaveText(T.notices.copied);
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toMatch(/^.+さん、次の作業実績の確認をお願いします。\n/);
+  expect(text).toMatch(/・「防災情報システム運用」は\d+年\d+月で終了しています（.+）\n　10月\d+日　監視・運用　1\.5h/);
+});
+
+test("ベルの中にはコピーのボタンを置かない", async ({ page }) => {
+  await useDemoGitLab(page);
+  await gotoPage(page, "/");
+  await page.locator(".yn-notice-btn").click();
+  await expect(page.locator(".yn-notice-pop")).toBeVisible();
+  await expect(page.locator(".yn-notice-pop .yn-notice-copy")).toHaveCount(0);
+});

@@ -21,6 +21,7 @@ import { pageHeader, sectionTitle, loadJson, note, withToday } from "./component
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip } from "./components/kpi.js";
 import { withOrigin } from "./components/team-detail.js";
+import { noticeBell } from "./components/notice-bell.js";
 // KPI 4 枚（計画原価・実績原価・差額・稼働率）。1024px でも 4 枚が 1 行（狭いと 2×2）に並ぶようにクラスを足す
 const memberKpiRow = (tiles) => {
   const row = kpiRow(tiles, { columns: 4 });
@@ -38,12 +39,20 @@ const model = await loadJson(
   {
     json: async () => {
       const [m, d] = await Promise.all([FileAttachment("./data/model.json").json().then(withToday), FileAttachment("./data/member-months.json").json()]);
-      return { ...m, memberMonths: d.memberMonths };
+      return { ...m, memberMonths: d.memberMonths, notices: d.notices ?? null };
     },
   },
   { skeleton: "page-skeleton" },
 );
 const store = model ? createStore(model) : null;
+// 確認が必要な実績の件数（§157。ヘッダーのベルと同じ数え方。誰が開いても全員分）
+const noticeCounts = new Map();
+if (model?.notices) {
+  for (const id of Object.keys(model.notices.items ?? {})) {
+    const n = noticeBell(document, model.notices, { id, month: model.meta.asOfMonth, months: model.notices.months, only: true }, T.notices);
+    if (n) noticeCounts.set(id, n.count);
+  }
+}
 // メンバーごとの MemberMonth（根拠パネル用）
 const monthsByMember = new Map();
 for (const mm of model?.memberMonths ?? []) {
@@ -336,6 +345,18 @@ if (vm) {
     { key: "plannedCost", label: T.breakdown.plannedCost, type: "money", breakdown: (r) => bd.memberPlanSpec({ model, member: r, months: monthsOf(r), ...within(r), unit, subtitle: periodJa(period), contractHref }) },
     { key: "actualCost", label: T.breakdown.actualCost, type: "money", breakdown: (r) => bd.memberActualSpec({ model, member: r, months: monthsOf(r), ...within(r), unit, subtitle: periodJa(period), contractHref }) },
     { key: "variance", label: T.breakdown.variance, sublabel: T.members.varianceSub, type: "money", exportLabel: T.members.varianceExport, render: (r, u) => moneySigned(r.variance, u), breakdown: (r) => bd.memberVarianceSpec({ plannedCost: r.plannedCost, actualCost: r.actualCost, unit, subtitle: sub(r) }) },
+    // 確認が必要な実績（§157）。押すとメンバー詳細のその節へ。1024px では表が収まらないので隠す（メンバー詳細には出る）
+    {
+      key: "noticeCount",
+      label: T.notices.colCount,
+      type: "int",
+      hideMid: true,
+      get: (r) => noticeCounts.get(r.memberId) ?? 0,
+      render: (r) => {
+        const n = noticeCounts.get(r.memberId) ?? 0;
+        return n > 0 ? html`<a class="yn-notice-cell" href=${store.href("./member", {}, { id: r.memberId }) + "#yn-member-notices"}>${fmt(T.notices.count, { n })}</a>` : "";
+      },
+    },
     { key: "status", label: T.columns.status, type: "status", get: chips, hideNarrow: true, sortable: false },
   ];
   // 合計行は表示中のメンバーを母集団にコアで集計し直す（検索・列の絞り込み・実績だけの人の表示に合わせる）

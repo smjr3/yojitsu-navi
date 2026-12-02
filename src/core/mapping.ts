@@ -278,7 +278,7 @@ export function mapWorklogs(
   const unmappedGroups = new Map<string, UnmappedWorklogGroup>();
   const unmappedMembers = new Map<UnmappedWorklogGroup, MemberHoursAcc>();
   /** 通知（§157）用: まとまり → 「社員番号|月」 → 時間・件数・最後の日 */
-  const unmappedPersonMonths = new Map<UnmappedWorklogGroup, Map<string, { memberId: string; month: YearMonth; hours: number; count: number; lastDate: ISODate; names?: { customerName: string; projectName: string } }>>();
+  const unmappedPersonMonths = new Map<UnmappedWorklogGroup, Map<string, { memberId: string; month: YearMonth; hours: number; count: number; lastDate: ISODate; names?: { customerName: string; projectName: string }; days: Map<string, { date: ISODate; task: string; hours: number }> }>>();
   const ambiguous = new Map<string, AmbiguousAcc>();
   // 同じ (ルール, 月, 作業名) の候補は同じなので覚えておく（10 万行規模で行ごとに探さない）
   const candidateCache = new Map<string, { contracts: Contract[]; reason?: UnmappedReason }>();
@@ -297,12 +297,21 @@ export function mapWorklogs(
     // 作業コードでまとめたまとまりは人ごとに書いた顧客名・案件名が違うことがある。その人が書いた名前で分ける（ほかのまとめ方は名前が同じ）
     const byCode = g.taskCode !== undefined;
     const k = byCode ? `${w.memberId}\u0000${month}\u0000${w.customerName}\u0000${w.projectName}` : `${w.memberId}\u0000${month}`;
-    const acc = byKey.get(k);
+    let acc = byKey.get(k);
     if (acc) {
       acc.hours += w.hours;
       acc.count += 1;
       if (w.date > acc.lastDate) acc.lastDate = w.date as ISODate;
-    } else byKey.set(k, { memberId: w.memberId, month, hours: w.hours, count: 1, lastDate: w.date as ISODate, ...(byCode ? { names: { customerName: w.customerName, projectName: w.projectName } } : {}) });
+    } else {
+      acc = { memberId: w.memberId, month, hours: w.hours, count: 1, lastDate: w.date as ISODate, ...(byCode ? { names: { customerName: w.customerName, projectName: w.projectName } } : {}), days: new Map() };
+      byKey.set(k, acc);
+    }
+    // 日・作業名ごと（通知でどの日のどの作業かを出す）
+    const task = (w.task ?? "").trim();
+    const dk = `${w.date}\u0000${task}`;
+    const d = acc.days.get(dk);
+    if (d) d.hours += w.hours;
+    else acc.days.set(dk, { date: w.date as ISODate, task, hours: w.hours });
   };
   const addUnmapped = (w: Worklog, reason: UnmappedReason, by: GroupBy, periodOf?: readonly Contract[]): void => {
     const key =
@@ -478,7 +487,7 @@ export function mapWorklogs(
 
   const unmappedByMember: UnmappedMemberMonth[] = [];
   unmapped.forEach((g, group) => {
-    for (const a of unmappedPersonMonths.get(g)?.values() ?? []) unmappedByMember.push({ group, memberId: a.memberId, month: a.month, hours: Math.round(a.hours * 100) / 100, count: a.count, lastDate: a.lastDate, ...(a.names ?? {}) });
+    for (const a of unmappedPersonMonths.get(g)?.values() ?? []) unmappedByMember.push({ group, memberId: a.memberId, month: a.month, hours: Math.round(a.hours * 100) / 100, count: a.count, lastDate: a.lastDate, ...(a.names ?? {}), days: [...a.days.values()].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.task < y.task ? -1 : x.task > y.task ? 1 : 0)).map((d) => ({ ...d, hours: Math.round(d.hours * 100) / 100 })) });
   });
 
   return { mappings, assigned, unmapped, warnings, excludedHours, ignoredCount, unmappedByMember };
