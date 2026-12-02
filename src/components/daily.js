@@ -17,6 +17,7 @@ import { memberInfoColumns } from "./analysis.js";
 import { statTile } from "./kpi.js";
 import { sectionTitle } from "./layout.js";
 import { dataTable } from "./table.js";
+import { keyOrder, largestFirst, peopleOrder, thenBy } from "./order.js";
 import { memberDaySpec, teamDaySpec } from "./breakdown.js";
 import { dateJa, money as moneyBase, monthJa, toCoreUnit } from "./format.js";
 
@@ -237,7 +238,7 @@ export function dailyTable(p, { unit, exportName }) {
     { key: "cumulative", label: T.daily.colCumulative, type: "money", render: (r, u) => money(r.cumulative, u) },
     { key: "pace", label: T.daily.colPace, type: "money", render: (r, u) => money(r.pace, u) },
   ];
-  return dataTable({ columns, rows, unit, caption: fmt(T.daily.title, spanOf(p)), exportName, sort: { key: "date", dir: "asc" } });
+  return dataTable({ columns, rows, unit, caption: fmt(T.daily.title, spanOf(p)), exportName, order: keyOrder((r) => r.date), sort: { key: "date", dir: "asc" } });
 }
 
 const h1 = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 1 });
@@ -351,7 +352,8 @@ export function dailyMemberTable(p, rows, { model, daily = null, contractIds = [
     caption: T.daily.membersTitle,
     exportName,
     className: "yn-dg-table",
-    // 既定は計画の多い順、同じなら時間の多い順（dailyMembers の並び）
+    // 既定は計画の多い順、同じなら時間の多い順、同じなら人の基本の順（§61・§168）
+    order: thenBy(largestFirst((r) => r.plan), largestFirst((r) => r.total), peopleOrder(model, month)),
     sort: null,
     rowHref: (r) => hrefOf(r.memberId),
     summary,

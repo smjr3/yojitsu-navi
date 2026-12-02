@@ -15,7 +15,7 @@ import {
   isLeftRecord,
   leaveKindOf,
   monthlySeries,
-  teamTreeForMonth,
+  teamTreeAt,
 } from "../core/index.js";
 import { memberRecordAt } from "../core/members.js";
 import { leaveLabel } from "./format.js";
@@ -49,10 +49,8 @@ export function treeMonthFor(model, period) {
 
 /** 期間の終了月の組織（SPEC §11: チーム一覧は期間終了月の組織で表示） */
 export function treeAt(model, month) {
-  const tree = teamTreeForMonth({ teams: model.teams }, month);
-  const rootTeamIds = Object.values(tree)
-    .filter((n) => n.parentTeamId === null)
-    .map((n) => n.teamId);
+  // 最上位の順は組織マスタの順（数字だけの ID でもオブジェクトの列挙の順にしない。§168）
+  const { tree, rootTeamIds } = teamTreeAt({ teams: model.teams }, month);
   return { tree, rootTeamIds };
 }
 

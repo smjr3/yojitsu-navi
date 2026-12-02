@@ -15,6 +15,7 @@ import { T, fmt } from "./i18n/index.js";
 import { UNASSIGNED_TEAM_ID, UNASSIGNED_TEAM_LABEL, contractsForTeam } from "./core/index.js";
 import { createStore, periodFiscalYear } from "./components/state.js";
 import { scopeFor, summarize, seriesWithForecast, priorYearComparison, contractRow, teamRow, teamName, flattenTree } from "./components/analysis.js";
+import { contractOrder } from "./components/order.js";
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip, forecastStatus } from "./components/kpi.js";
@@ -246,7 +247,7 @@ if (vm) {
       }),
       { key: "status", label: T.columns.status, type: "status", get: (r) => rowStatus(r), sortable: false, hideNarrow: true },
     ];
-    display(dataTable({ columns, rows, unit, caption: T.breakdown.deficitContracts, exportName: `deficit_contracts_${scope.period.from}_${scope.period.to}`, rowHref: (r) => store.href("./contract", {}, { id: r.contractId }) }));
+    display(dataTable({ columns, rows, unit, caption: T.breakdown.deficitContracts, order: contractOrder(), sort: { key: "forecastGrossProfit", dir: "asc" }, exportName: `deficit_contracts_${scope.period.from}_${scope.period.to}`, rowHref: (r) => store.href("./contract", {}, { id: r.contractId }) }));
   }
 }
 ```

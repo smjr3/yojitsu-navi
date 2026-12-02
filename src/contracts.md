@@ -17,6 +17,7 @@ import { customerGroups } from "./components/customers.js";
 import { createStore } from "./components/state.js";
 import { onTextInput } from "./components/text-input.js";
 import { scopeFor, contractRow } from "./components/analysis.js";
+import { contractOrder } from "./components/order.js";
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { dataTable, standardColumns, rowStatus, statusSortValue, contractNameCell, contractInfoColumns } from "./components/table.js";
@@ -304,7 +305,8 @@ if (vm) {
         unit,
         caption: T.app.pages.contracts,
         exportName: `contracts_${scope.period.from}_${scope.period.to}`,
-        sort: { key: "status", dir: "asc" },
+        order: contractOrder(),
+        sort: { key: "cost", dir: "desc" },
         rowHref: (r) => store.href("./contract", {}, { id: r.contractId }),
         summary,
         summaryBreakdown,

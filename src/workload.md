@@ -41,6 +41,7 @@ import {
 } from "./core/index.js";
 import { createStore } from "./components/state.js";
 import { scopeFor, teamName, memberIdsInTeam } from "./components/analysis.js";
+import { contractOrder, largestFirst, peopleOrder, sortedBy, textOrder, thenBy } from "./components/order.js";
 import { pageHeader, sectionTitle, loadJson, note, withToday } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow } from "./components/kpi.js";
@@ -491,11 +492,13 @@ if (vm) {
     } else row.href = g.key === UNASSIGNED_WORK_KEY ? null : store.href("./team", {}, { id: g.key });
     return row;
   };
+  // 基本の順（§168）: 人・案件・顧客
+  const orderOf = (kind) => (kind === "member" ? peopleOrder(model, vm.baseMonth, (x) => x.key) : kind === "contract" ? contractOrder((x) => contractById.get(x.key)) : textOrder((x) => x.name));
   // 行を開いたときの内訳（§150）: 案件 → メンバー、メンバー・顧客 → 案件
   const subRows = (r) => {
     const kind = r.rowKind === "contract" ? "member" : "contract";
     const by = groupWorkPlans(r.plans, kind === "member" ? (p) => p.memberId : (p) => p.contractId);
-    return aggregateWork(model, r.rows, opts(kind)).map((g) => makeRow(g, kind, by.get(g.key), true));
+    return sortedBy(aggregateWork(model, r.rows, opts(kind)).map((g) => makeRow(g, kind, by.get(g.key), true)), thenBy(largestFirst((x) => x.totals.totalHours), orderOf(kind)));
   };
   const allRows = groups.map((g) => makeRow(g, axis, plansBy.get(g.key)));
   // 終了した人は「終了した人も表示」を入れたときだけ（メンバー別 §138 と同じ。KPI・グラフは含む）
@@ -629,6 +632,7 @@ if (vm) {
       rows,
       unit: vm.unit,
       tree: axis === "team",
+      order: axis === "team" ? null : orderOf(axis),
       caption: fmt(T.work.tableTitle, { axis: label }),
       exportName: `workload_${axis}${tableView === "months" ? "_months" : ""}_${period.from}_${period.to}`,
       sort: axis === "team" ? null : { key: tableView === "months" ? "contract" : "total", dir: "desc" },

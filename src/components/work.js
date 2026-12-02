@@ -14,6 +14,7 @@ import { personMonths, workByTask } from "../core/index.js";
 import { EMPTY_VALUE, STATUS_LABELS, decimal, formatHours, formatPercent, maxFractionFormat, money, moneySigned, monthJa, monthShort } from "./format.js";
 import { BUDGET_LINE_WIDTH, chartColors, chartLegend, hatchFill } from "./charts.js";
 import { dataTable, PREVIEW_ROWS } from "./table.js";
+import { largestFirst, textOrder, thenBy } from "./order.js";
 import { sectionTitle, note } from "./layout.js";
 
 /** 人月の表示（小数 2 桁） */
@@ -120,6 +121,9 @@ const MAX_MONTH_COLUMNS = 12;
  * 詳細画面の「作業種別の内訳」。
  * rows = 期間で絞った WorkRow[]。months = 期間の全月。showAmount = 実績額の列（契約内のみ）を出す
  */
+// 作業種別の表の基本の順（§168）: 運用保守 → 運用保守以外、その中は時間の多い順 → 作業名
+const taskOrder = thenBy((a, b) => (a.category === "contract" ? 0 : 1) - (b.category === "contract" ? 0 : 1), largestFirst((r) => r.hours), textOrder((r) => r.task));
+
 export function workTaskSection({ rows, months, unit, config, title = T.work.sectionTitle, hint, exportName, showAmount = true, emptyText = T.work.empty }) {
   const lines = workByTask(rows);
   const shownMonths = months.slice(-MAX_MONTH_COLUMNS);
@@ -162,7 +166,7 @@ export function workTaskSection({ rows, months, unit, config, title = T.work.sec
     ${sectionTitle(title, outside.length ? `${hint ?? ""} ${T.work.outsideTip}`.trim() : hint)}
     ${all.length === 0
       ? note(emptyText)
-      : html`${dataTable({ columns, rows: all, unit, caption: title, exportName, sort: null, summary, maxHeight: 520, previewRows: PREVIEW_ROWS })}
+      : html`${dataTable({ columns, rows: all, unit, caption: title, exportName, order: taskOrder, sort: null, summary, maxHeight: 520, previewRows: PREVIEW_ROWS })}
           ${months.length > shownMonths.length ? note(fmt(T.work.monthsTrimmed, { n: shownMonths.length })) : null}`}
   </section>`;
   return section;
@@ -294,7 +298,7 @@ export function workSeriesTable({ series, config, exportName, label = null, colL
     ...(series.some((p) => typeof p.memberCount === "number") ? [{ key: "memberCount", label: T.work.colMembers, type: "int" }] : []),
   ];
   const rows = series.map((p, i) => ({ ...p, key: p.key ?? p.month, order: i, label: label ? label(p) : monthJa(p.month) }));
-  return dataTable({ columns, rows, unit: "yen", caption: T.work.seriesCaption, exportName, sort: { key: "label", dir: "asc" }, previewRows: series.length > 31 ? PREVIEW_ROWS : null });
+  return dataTable({ columns, rows, unit: "yen", caption: T.work.seriesCaption, exportName, order: (a, b) => a.order - b.order, sort: { key: "label", dir: "asc" }, previewRows: series.length > 31 ? PREVIEW_ROWS : null });
 }
 
 /**

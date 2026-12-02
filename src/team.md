@@ -15,6 +15,7 @@ import { T, fmt } from "./i18n/index.js";
 import { UNASSIGNED_TEAM_ID, UNASSIGNED_TEAM_LABEL, contractsForTeam, originTotals, ownTeamScope, setForecastPeriod, teamMemberCosts, teamOrgChanges, targetForMonth, teamPath } from "./core/index.js";
 import { createStore, periodFiscalYear } from "./components/state.js";
 import { summarize, seriesWithForecast, priorYearComparison, contractRow, teamRow, treeAt, treeMonthFor, memberNameAt, memberInfoColumns } from "./components/analysis.js";
+import { contractOrder, keyOrder, peopleOrder, teamOrder } from "./components/order.js";
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statusChip } from "./components/kpi.js";
@@ -216,7 +217,7 @@ if (vm?.exists && vm.node && vm.node.children.length > 0) {
     hasTargets(model, "team") ? targetColumn(model, "team", (r) => r.key, vm.method) : null,
     { key: "status", label: T.columns.status, type: "status", get: (r) => rowStatus(r), sortValue: (r) => statusSortValue(r), hideNarrow: true },
   ].filter(Boolean);
-  display(dataTable({ columns, rows, unit, caption: T.team.childrenTitle, exportName: `team_${vm.teamId}_children_${period.from}_${period.to}`, sort: { key: "status", dir: "asc" }, rowHref: (r) => store.href("./team", {}, { id: r.teamId }) }));
+  display(dataTable({ columns, rows, unit, caption: T.team.childrenTitle, exportName: `team_${vm.teamId}_children_${period.from}_${period.to}`, order: teamOrder(vm.tree), sort: { key: "cost", dir: "desc" }, rowHref: (r) => store.href("./team", {}, { id: r.teamId }) }));
 }
 ```
 
@@ -257,7 +258,7 @@ if (vm?.exists) {
       hasTargets(model, "project") ? targetColumn(model, "project", (r) => r.contractId, vm.method) : null,
       { key: "status", label: T.columns.status, type: "status", get: (r) => rowStatus(r), sortValue: (r) => statusSortValue(r), hideNarrow: true },
     ].filter(Boolean);
-    display(dataTable({ columns, rows, unit, caption: T.team.contractsCaption, exportName: `team_${vm.teamId}_contracts_${period.from}_${period.to}`, sort: { key: "status", dir: "asc" }, rowHref: (r) => detailHref(r.contractId) }));
+    display(dataTable({ columns, rows, unit, caption: T.team.contractsCaption, exportName: `team_${vm.teamId}_contracts_${period.from}_${period.to}`, order: contractOrder(), sort: { key: "cost", dir: "desc" }, rowHref: (r) => detailHref(r.contractId) }));
   }
 }
 ```
@@ -292,7 +293,7 @@ if (vm?.exists) {
       { key: "contractCount", label: T.columns.contractCount, type: "int", hideOnPhone: true, get: (r) => r.contractIds.length },
       { key: "monthCount", label: T.team.colWorkMonths, type: "int", hideOnPhone: true, hideNarrow: true },
     ];
-    display(dataTable({ columns, rows, unit, caption: T.team.membersTitle, exportName: `team_${vm.teamId}_members_${period.from}_${period.to}`, sort: { key: "amount", dir: "desc" }, rowHref: (r) => store.href("./member", {}, { id: r.memberId }) }));
+    display(dataTable({ columns, rows, unit, caption: T.team.membersTitle, exportName: `team_${vm.teamId}_members_${period.from}_${period.to}`, order: peopleOrder(model, treeMonthFor(model, period)), sort: { key: "amount", dir: "desc" }, rowHref: (r) => store.href("./member", {}, { id: r.memberId }) }));
   }
 }
 ```
@@ -338,7 +339,7 @@ if (vm?.exists && !vm.isUnassigned) {
       },
       { key: "text", label: T.team.colDetail, type: "text", sortable: false },
     ];
-    display(dataTable({ columns, rows, unit: vm.unit, caption: T.team.orgTitle, exportName: `team_${vm.teamId}_history_${vm.period.from}_${vm.period.to}`, sort: { key: "month", dir: "asc" } }));
+    display(dataTable({ columns, rows, unit: vm.unit, caption: T.team.orgTitle, exportName: `team_${vm.teamId}_history_${vm.period.from}_${vm.period.to}`, order: keyOrder((r) => r.month), sort: { key: "month", dir: "asc" } }));
   }
 }
 ```

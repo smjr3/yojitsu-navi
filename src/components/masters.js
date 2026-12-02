@@ -69,6 +69,7 @@ import {
   shiftPlanRange,
 } from "../core/plan.js";
 import { teamTreeAt } from "../core/masters.js";
+import { compareContracts, compareId, compareText, personComparator, sortedBy, teamComparator } from "../core/order.js";
 import { effectiveSaveMode, fetchCurrentUser, gitlabConfigured, saveToGitLab, webFileUrl } from "../core/gitlab.js";
 import { fetchLatestMasters } from "../core/latestMasters.js";
 import { DEMO_BASE_SHA } from "../core/gitlab-mock.js";
@@ -957,6 +958,49 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   const ledgerClosed = Object.fromEntries(MASTER_FILE_IDS.map((id) => [id, new Set()]));
 
   /** 文書の行 → 台帳のまとまり（§36） */
+  /**
+   * マスタ編集の表の基本の順（§168）。CSV の行の順は使わない。追加した対象は保存まで一番下（足した行を見失わないように）。
+   * 人 = 組織の木の順 → リーダー・社員・パートナー → 社員番号、案件 = 顧客名 → 案件名 → 開始月、組織 = 木の順
+   */
+  function ledgerOrder(fileId, doc, rowById) {
+    // 並びは保存済みの内容で決める（直している途中の行が動いて見失わないように）。追加した対象は足した順のまま一番下
+    const saved = Object.fromEntries(Object.entries(docs).map(([id, d]) => [id, { ...d, rows: d.rows.filter((r) => d.originals[r.id]).map((r) => ({ ...r, cells: d.originals[r.id].cells })) }]));
+    const src = planSourcesFromDocs(saved, contractsText(), []);
+    const recMemo = new Map();
+    const rec = (g) => {
+      if (!recMemo.has(g)) {
+        const o = doc.originals[g.shown.rowId];
+        recMemo.set(g, o ? rowRecord(doc, o) : g.shown.record);
+      }
+      return recMemo.get(g);
+    };
+    const addedMemo = new Map();
+    const added = (g) => {
+      if (!addedMemo.has(g)) addedMemo.set(g, g.entries.every((e) => rowState(doc, rowById.get(e.rowId)) === "added") ? 1 : 0);
+      return addedMemo.get(g);
+    };
+    const memberIds = new Set(src.members.map((m) => m.memberId));
+    const person = personComparator(src, asOfMonth);
+    const contractOf = (r) => ({ customerName: r.customer_name, projectName: r.project_name, startMonth: r.start_month, contractId: r.contract_id });
+    const kinds = Object.keys(T.targets.kinds);
+    const kindRank = (k) => (kinds.includes(k) ? kinds.indexOf(k) : kinds.length);
+    let cmp;
+    if (fileId === "members") cmp = (a, b) => person(a.key, b.key);
+    else if (fileId === "teams") {
+      const { tree, rootTeamIds } = teamTreeAt({ teams: src.teams }, asOfMonth);
+      const team = teamComparator(tree, rootTeamIds);
+      cmp = (a, b) => team(a.key, b.key);
+    } else if (fileId === "contracts") cmp = (a, b) => compareContracts(contractOf(rec(a)), contractOf(rec(b)));
+    // 単価: 役職の単価（名前の順）→ 個人の単価（人の基本の順）
+    else if (fileId === "rates") cmp = (a, b) => Number(memberIds.has(a.key)) - Number(memberIds.has(b.key)) || (memberIds.has(a.key) ? person(a.key, b.key) : compareText(a.key, b.key));
+    else if (fileId === "customerTeams") cmp = (a, b) => compareText(rec(a).customer_name, rec(b).customer_name);
+    else if (fileId === "holidays") cmp = (a, b) => compareId(rec(a).date, rec(b).date);
+    else if (fileId === "targets") cmp = (a, b) => kindRank(rec(a).target_type) - kindRank(rec(b).target_type) || compareText(goalTargetName(rec(a).target_type ?? "", rec(a).target_id ?? ""), goalTargetName(rec(b).target_type ?? "", rec(b).target_id ?? ""));
+    else if (fileId === "assignments" || fileId === "outside") cmp = (a, b) => person(rec(a).member_id, rec(b).member_id) || compareId(rec(a).contract_id ?? rec(a).type, rec(b).contract_id ?? rec(b).type) || compareId(rec(a).start_month, rec(b).start_month);
+    else cmp = () => 0;
+    return (a, b) => added(a) - added(b) || (added(a) ? 0 : cmp(a, b));
+  }
+
   function groupsOf(fileId) {
     const doc = docs[fileId];
     // 目標（§63）は 1 行が 1 件（キーの無い列でまとめると行ごとに別になる）
@@ -1195,7 +1239,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const endRank = ENDED_RANK[fileId];
     const endedOf = (g) => !!endRank && endRank.rank(g.shown.record, asOfMonth) === endRank.max;
     const touched = (rows) => rows.some((r) => rowState(doc, r) !== "unchanged" || issues[r.id]?.length > 0);
-    let groups = groupsOf(fileId).filter((g) => {
+    let groups = sortedBy(groupsOf(fileId), ledgerOrder(fileId, doc, rowById)).filter((g) => {
       const rows = g.entries.map((e) => rowById.get(e.rowId));
       if (endRank && !f.showLeft && endedOf(g) && !touched(rows)) return false;
       if (f.changedOnly && !touched(rows)) return false;
