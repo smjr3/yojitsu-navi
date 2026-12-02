@@ -646,6 +646,19 @@ export interface UnmappedWorklogGroup {
   months?: Array<{ month: YearMonth; hours: number }>;
 }
 
+/** 未紐付けの作業実績を人・月に分けたもの（§157 確認が必要な実績の通知）。group は Model.unmapped の添字 */
+export interface UnmappedMemberMonth {
+  group: number;
+  memberId: string;
+  month: YearMonth;
+  hours: number;
+  count: number;
+  lastDate: ISODate;
+  /** 作業コードでまとめたまとまり（taskCode あり）だけ: その人が作業実績に書いた顧客名・案件名（まとまりの名前は最初の行のもの） */
+  customerName?: string;
+  projectName?: string;
+}
+
 /** 作業名のキーワードに合致せず運用保守以外にした作業（§62.3）。(顧客名, 案件名, 作業名) を正規化してまとめる（表記は最初の行） */
 export interface KeywordUnmatchedGroup {
   customerName: string;
@@ -748,6 +761,11 @@ export interface Model {
   holidays: Holiday[];
   warnings: Warning[];
   unmapped: UnmappedWorklogGroup[];
+  /**
+   * 未紐付けを人・月に分けたもの（§157）。data/my-month.json の通知を作るのに使う。
+   * 画面用の model.json には入れない
+   */
+  unmappedByMember?: UnmappedMemberMonth[];
   /** 作業名のキーワードに合致せず運用保守以外にした作業（§62.3） */
   keywordUnmatched: KeywordUnmatchedGroup[];
   /** 未登録の作業コード（§92。点検の設定が無ければ空） */

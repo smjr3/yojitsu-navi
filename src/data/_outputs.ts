@@ -6,7 +6,7 @@
  * Model の計算は 1 回だけ）、結果を Framework のキャッシュに置く。ローダを個別に動かしても、まとめて作っても同じ中身になる
  * （docs/DATA_LOADERS.md「6. 増分ビルド」、SPEC §102）。
  */
-import { buildMyHoursPayload, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
+import { buildMyHoursPayload, buildNotices, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
 import type { ParsedDataset } from "../core/csv.js";
 import { buildMastersPayload } from "./_masters.js";
 import { loadDataset } from "../../scripts/lib/load.js";
@@ -40,6 +40,8 @@ function modelOutput(ctx: OutputContext) {
     memberMonths: [],
     // 運用保守以外の日ごとの時間（§130）は data/member-days.json を作るのにだけ使う
     outsideDays: undefined,
+    // 未紐付けの人・月ごと（§157）は data/my-month.json の通知を作るのにだけ使う
+    unmappedByMember: undefined,
     // 工数の明細（§30）は data/work-hours.json で別に配る（工数・詳細画面の作業種別の内訳だけが読む）
     workRows: [],
     /** 作業ログ明細の取得先（契約IDごと）。画面側は相対パスで fetch する */
@@ -67,17 +69,26 @@ function myMonthOutput(ctx: OutputContext) {
   const parsed = ctx.parsed();
   const model = ctx.model();
   const contracts = new Map(model.contracts.map((r) => [r.contract.contractId, r.contract]));
-  return {
-    ...buildMyHoursPayload({
-      asOf: model.meta.asOf,
-      asOfFixed: model.meta.asOfFixed === true,
-      asOfMonth: model.meta.asOfMonth,
-      members: parsed.dataset.members,
-      memberMonths: model.memberMonths,
-      contractOf: (id) => contracts.get(id),
-    }),
-    _build: buildStamp(),
-  };
+  const payload = buildMyHoursPayload({
+    asOf: model.meta.asOf,
+    asOfFixed: model.meta.asOfFixed === true,
+    asOfMonth: model.meta.asOfMonth,
+    members: parsed.dataset.members,
+    memberMonths: model.memberMonths,
+    contractOf: (id) => contracts.get(id),
+  });
+  // 確認が必要な実績の通知（§157）。データ確認と同じ判定結果（model.unmapped）を人・月に分けるだけ
+  const months = Object.keys(payload.users).sort();
+  const notices = buildNotices({
+    asOfMonth: model.meta.asOfMonth,
+    months,
+    viewers: Object.fromEntries(months.map((m) => [m, Object.values(payload.users[m] ?? {})])),
+    unmapped: model.unmapped,
+    unmappedByMember: model.unmappedByMember ?? [],
+    members: parsed.dataset.members,
+    teams: parsed.dataset.teams,
+  });
+  return { ...payload, notices, _build: buildStamp() };
 }
 
 /** 今月の進捗（SPEC §61） */
