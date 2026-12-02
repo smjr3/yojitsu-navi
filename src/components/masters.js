@@ -73,7 +73,7 @@ import { effectiveSaveMode, fetchCurrentUser, gitlabConfigured, saveToGitLab, we
 import { fetchLatestMasters } from "../core/latestMasters.js";
 import { DEMO_BASE_SHA } from "../core/gitlab-mock.js";
 import { docFromCsvText } from "../core/csvEdit.js";
-import { dateJa, dateTimeJst, formatPercent, integer, leaveLabel, maxFractionFormat, money, moneySigned, monthJa, periodJa, pointsSigned } from "./format.js";
+import { dateJa, dateTimeJst, monthDayJa, formatPercent, integer, leaveLabel, maxFractionFormat, money, moneySigned, monthJa, periodJa, pointsSigned } from "./format.js";
 import { buildHref, savedState } from "./state.js";
 import { targetChip, targetPct, targetSpec } from "./targets.js";
 import { numberButton } from "./breakdown.js";
@@ -719,8 +719,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     // 在籍・不在の開始日（§119）は在籍の列に添える
     if (fileId === "members" && column === "status") {
       const d = String(record?.status_date ?? "").trim();
-      // 月は「変更の履歴」の列に出ているので日だけ
-      return /^\d{4}-\d{2}-\d{2}$/.test(d) ? fmt(T.masters.statusDayHint, { day: Number(d.slice(8, 10)) }) : null;
+      // 日だけでは何月か分からないので月日で。年は隣の「変更の履歴」の列にある（§162）
+      return /^\d{4}-\d{2}-\d{2}$/.test(d) ? fmt(T.masters.statusDayHint, { date: monthDayJa(d) }) : null;
     }
     if (value === "") return null;
     // 祝日（§80）は曜日を添える（土日を入れても営業日は変わらない）
@@ -1355,7 +1355,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           // 案件の担当チームが空で顧客の既定があれば、そのチームを薄く出す（§103）
           const inherited = fileId === "contracts" && c.name === "team_id" && raw.trim() === "" ? inheritedTeam(g.shown.record) : "";
           if (inherited) return html`<td class="is-val"><span class="yn-me-val is-same">${displayValue(fileId, "team_id", inherited)}</span><span class="yn-me-hint">${T.masters.customerDefaultHint}</span></td>`;
-          return h("td", { class: c.input === "number" || c.input === "percent" ? "num" : c.input === "text" || c.input === "customer" ? "is-text" : "is-val" }, valueEl(c.name, raw), hint ? h("span", { class: "yn-me-hint" }, hint) : null, nextEl(c.name));
+          return h("td", { class: c.input === "number" || c.input === "percent" ? "num" : c.input === "text" || c.input === "customer" ? "is-text" : "is-val" }, valueEl(c.name, raw), hint ? h("span", { class: fileId === "members" && c.name === "status" ? "yn-me-hint is-nowrap" : "yn-me-hint" }, hint) : null, nextEl(c.name));
         }),
       ];
       if (isList) {
@@ -1415,7 +1415,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           ...columns.map((c) => {
             // 在籍・不在の開始日（§119）は在籍の列に添える
             const dayHint = fileId === "members" && c.name === "status" ? cellHint(fileId, c.name, e.record[c.name] ?? "", e.record) : null;
-            return html`<td class=${`${c.input === "number" || c.input === "percent" ? "num" : c.input === "text" || c.input === "customer" ? "is-text" : "is-val"}${edited(c.name) ? " is-edited" : ""}`}>${valueOrDiff(c.name)}${dayHint ? html`<span class="yn-me-hint">${dayHint}</span>` : null}</td>`;
+            return html`<td class=${`${c.input === "number" || c.input === "percent" ? "num" : c.input === "text" || c.input === "customer" ? "is-text" : "is-val"}${edited(c.name) ? " is-edited" : ""}`}>${valueOrDiff(c.name)}${dayHint ? html`<span class="yn-me-hint is-nowrap">${dayHint}</span>` : null}</td>`;
           }),
         ];
         const tr = html`<tr data-key=${r.id} class=${`yn-me-row yn-me-hist is-${st}${invalid ? " is-invalid" : ""}`} aria-describedby=${list.length ? issueId : null}>
@@ -1867,12 +1867,12 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
 
     /** 行 x が月 m の途中から・途中まで（開始日・終了日。§123）か */
     const partialIn = (x, m) => !!periodPresenceAt(x, m, holidayCache().set);
-    /** 月 m の途中から・途中までの印（「16日から」「15日まで」「10日〜20日」）。無ければ "" */
+    /** 月 m の途中から・途中までの印（「11月16日から」「11月15日まで」「11月10日〜11月20日」。§162）。無ければ "" */
     const partialText = (x, m) => {
       if (!partialIn(x, m)) return "";
       const s = m === x.startMonth ? startDateOf(x) : null;
       const e = m === x.endMonth ? endDateOf(x) : null;
-      const day = (d) => String(Number(d.slice(8, 10)));
+      const day = monthDayJa;
       return s && e ? fmt(T.plan.tipDaysBetween, { from: day(s), to: day(e) }) : s ? fmt(T.plan.tipDaysFrom, { day: day(s) }) : fmt(T.plan.tipDaysUntil, { day: day(e) });
     };
 

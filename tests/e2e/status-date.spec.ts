@@ -53,7 +53,8 @@ test("マスタ編集: 適用開始日の 1 欄で日付まで入れ、台帳の
   await gotoPage(page, "/masters");
   // 終了した人は既定で隠れる（§156）
   await page.getByLabel("終了した人も表示").check();
-  await expect(group(page, LEAVER)).toContainText("6日から");
+  // 日だけでは何月か分からないので月まで（§162）
+  await expect(group(page, LEAVER)).toContainText("6月6日から");
   const d = page.locator("dialog.yn-me-dialog[open]");
   // 今の行の修正: 適用開始日に月と日がまとめて入る（日付の欄は別に無い）
   await group(page, LEAVER).locator("button", { hasText: /^修正$/ }).click();
@@ -75,7 +76,7 @@ test("マスタ編集: 適用開始日の 1 欄で日付まで入れ、台帳の
   await expect(d).toHaveCount(0);
   // 先の変更の予告も日付から
   await expect(group(page, "M010")).toContainText("2026年11月16日〜 終了");
-  await expect(page.locator('tr.yn-me-hist[data-parent="M010"]').last()).toContainText("16日から");
+  await expect(page.locator('tr.yn-me-hist[data-parent="M010"]').last()).toContainText("11月16日から");
 });
 
 test("390px・ダークで横にはみ出さない", async ({ page }) => {
