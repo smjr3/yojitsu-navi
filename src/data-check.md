@@ -18,6 +18,7 @@ import { statTile, kpiRow, statusChip } from "./components/kpi.js";
 import { dataTable, PREVIEW_ROWS } from "./components/table.js";
 import { formatHours, integer, dateTimeJst, monthJa, WARNING_LABELS, UNMAPPED_REASON_LABELS } from "./components/format.js";
 import { groupedWorklogTable, peopleColumn } from "./components/worklog-people.js";
+import { contractOrder, keyOrder, peopleOrder, textOrder, thenBy } from "./components/order.js";
 import { mastersHref, officialProjectLookup, registerContractHref, unlinkedByCandidate, contractListText } from "./components/register-links.js";
 ```
 
@@ -279,6 +280,7 @@ if (model && (model.unregisteredTaskCodes ?? []).length > 0) {
         { key: "lastDate", label: T.dataCheck.colLastDate, type: "text" },
       ],
       caption: T.dataCheck.taskCodeTitle,
+      order: thenBy(textOrder((r) => r.taskCode), textOrder((r) => r.task)),
       previewRows: PREVIEW_ROWS,
       exportName: "unregistered_task_codes",
       sort: { key: "hours", dir: "desc" },
@@ -300,6 +302,7 @@ if (model && (model.taskCodeChanges ?? []).length > 0) {
       ],
       rows: model.taskCodeChanges.map((c, i) => ({ key: i, ...c, matchLabel: matchLabel(c) })),
       caption: T.dataCheck.taskCodeChangesTitle,
+      order: thenBy(keyOrder((r) => r.changedOn, { desc: true }), textOrder((r) => r.taskCode)),
       previewRows: PREVIEW_ROWS,
       exportName: "task_code_changes",
       maxHeight: 520,
@@ -335,6 +338,7 @@ if (model && projectCheck?.enabled && projectCheck.unlinked.length > 0) {
       ],
       rows: projectCheck.unlinked.map((c, i) => ({ key: i, ...c, period: `${c.startMonth}〜${c.endMonth}`, candidateText: c.candidates.map(officialLabel).join("、") })),
       caption: T.dataCheck.unlinkedContractsTitle,
+      order: contractOrder((r) => r),
       previewRows: PREVIEW_ROWS,
       exportName: "contracts_without_project_id",
       maxHeight: 520,
@@ -366,6 +370,7 @@ if (model && projectCheck?.enabled && projectCheck.unregistered.length > 0) {
       ],
       rows: projectCheck.unregistered.map((p, i) => ({ key: i, ...p, sameNameText: contractListText(sameName.get(p.projectId)) })),
       caption: T.dataCheck.unregisteredProjectsTitle,
+      order: thenBy(contractOrder((r) => r), keyOrder((r) => r.projectId)),
       previewRows: PREVIEW_ROWS,
       exportName: "projects_without_contract",
       maxHeight: 520,
@@ -408,6 +413,7 @@ if (model && issuesData) {
         ],
         rows,
         caption: T.dataCheck.unsetTitle,
+        order: textOrder((r) => r.target),
         previewRows: PREVIEW_ROWS,
         exportName: "unset_items",
         sort: { key: "kindLabel", dir: "asc" },
@@ -465,6 +471,7 @@ if (model) {
         ],
         rows,
         caption: T.dataCheck.rateMissingTitle,
+        order: peopleOrder(model, model.meta.asOfMonth),
         previewRows: PREVIEW_ROWS,
         exportName: "rate_missing",
         maxHeight: 520,
@@ -506,6 +513,7 @@ if (model) {
         ],
         rows,
         caption: T.dataCheck.unknownCaption,
+        order: keyOrder((r) => r.memberId),
         previewRows: PREVIEW_ROWS,
         exportName: "unknown_members",
         sort: { key: "hours", dir: "desc" },
@@ -542,6 +550,8 @@ if (model) {
         ],
         rows,
         caption: T.dataCheck.warningsCaption,
+        // 出た順（取り込み・計算の順）
+        order: (a, b) => a.key - b.key,
         previewRows: PREVIEW_ROWS,
         exportName: "warnings",
         maxHeight: 520,
@@ -570,6 +580,7 @@ if (model) {
           ],
           rows,
           caption: T.dataCheck.issuesCaption,
+          order: thenBy(keyOrder((r) => r.file), (a, b) => (a.row ?? 0) - (b.row ?? 0)),
           previewRows: PREVIEW_ROWS,
           exportName: "validation_issues",
           sort: { key: "severityChip", dir: "asc" },

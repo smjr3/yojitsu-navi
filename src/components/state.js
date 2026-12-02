@@ -1,9 +1,11 @@
 /**
  * 画面状態（期間・チーム・単位・着地方式）⇄ URL クエリ ⇄ localStorage
  *
- * 優先順位: URL クエリ（共有された表示を再現） > localStorage（前回の表示） > 既定値。
- * ただしブラウザの「戻る・進む」・再読み込みで開いたときは、期間・単位など（チーム以外）は localStorage（最後に選んだ表示）を優先する。
- * 前の画面の URL には離れたときの期間・単位が残っているので、URL を優先すると別の画面で選び直した値が戻ってしまう（SPEC §133）。
+ * 優先順位: URL クエリ（共有された表示を再現） > localStorage（前回の表示） > 既定値。ただし次の例外がある。
+ * - 単位・着地方式・運用保守以外（見せ方の設定）は、覚えた値があれば URL より優先する（ブックマーク・共有リンクで開いても変えない。SPEC §169）
+ * - ブラウザの「戻る・進む」・再読み込み、またはこの画面が前に書いた URL（history.state の印。タブの復元など）で開いたときは、
+ *   期間も覚えた値を優先する。前の画面の URL には離れたときの値が残っているので、URL を優先すると別の画面で選び直した値が戻ってしまう（§133・§169）
+ * - 画面の間のリンク（store.href）には期間・単位などを付けない（行き先は覚えた値で開く。覚えられないブラウザだけ付ける）。チームは付ける。
  * 変更すると URL（history.replaceState）と localStorage の両方に書き戻す。
  *
  * クエリ:  ?from=2026-04&to=2027-03&team=T111&unit=m&method=assignment
@@ -18,8 +20,10 @@ import { T, fmt } from "../i18n/index.js";
 import { UNASSIGNED_TEAM_ID, addMonths, isValidYearMonth, fiscalYearMonths, fiscalYearOf } from "../core/index.js";
 
 export const STATE_KEYS = ["from", "to", "team", "unit", "method", "outside"];
-// v2: 既定の単位を百万円に変えたとき、以前の既定（円）が保存値として残らないように切り替えた
-export const STORAGE_KEY = "yojitsu-navi:state:v2";
+// v3: 既定の単位を円に戻したとき（§169）、以前の既定（百万円）が保存値として残らないように切り替えた。
+// v2 の期間・チーム・着地方式・運用保守以外は引き継ぎ、単位だけ捨てる（v2 は開いただけでも既定の単位を覚えていたので、自分で選んだかを区別できない）
+export const STORAGE_KEY = "yojitsu-navi:state:v3";
+const OLD_STORAGE_KEY = "yojitsu-navi:state:v2";
 const METHODS = ["assignment", "recent3", "recent12", "all"];
 const UNIT_IDS = UNITS.map((u) => u.id);
 
@@ -109,9 +113,24 @@ function readQuery() {
 function readStorage() {
   try {
     const text = localStorage.getItem(STORAGE_KEY);
-    if (!text) return null;
+    if (!text) return readOldStorage();
     const obj = JSON.parse(text);
     return obj && typeof obj === "object" ? obj : null;
+  } catch {
+    return null;
+  }
+}
+
+/** v2 から引き継いだ印（このときは URL の単位も前の版が書いた古い値として使わない） */
+const UNIT_RESET = "__unitReset";
+/** v2 の保存値（単位を除く）。v3 が無いときだけ読む */
+function readOldStorage() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(OLD_STORAGE_KEY) ?? "null");
+    if (!obj || typeof obj !== "object") return null;
+    const { unit: _unit, ...rest } = obj;
+    // 前の版は開いた画面の URL にも単位を書いていたので、その URL（unit=m など）で単位が戻らないよう印を付ける（Codex 指摘）
+    return { ...rest, [UNIT_RESET]: true };
   } catch {
     return null;
   }
@@ -125,11 +144,16 @@ function readStorageText() {
   }
 }
 
+/** 最後に書けたか（書けないブラウザではリンクで期間・単位を引き継ぐ） */
+let storageWorks = true;
 function writeStorage(state) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.removeItem(OLD_STORAGE_KEY);
+    storageWorks = true;
   } catch {
     /* プライベートモード等では無視 */
+    storageWorks = false;
   }
 }
 
@@ -142,7 +166,19 @@ function writeQuery(state) {
     if (isDefaultHidden(k, state[k])) url.searchParams.delete(k);
     else url.searchParams.set(k, state[k]);
   }
-  history.replaceState(history.state, "", url);
+  // この画面が自分で書いた URL だと印を付ける（再読み込み・戻る・タブの復元でも残る。§169）
+  const st = history.state && typeof history.state === "object" ? history.state : {};
+  history.replaceState({ ...st, [OWN_URL_MARK]: true }, "", url);
+}
+
+/** 期間・単位などを URL に書いた画面の印（history.state）。ブックマーク・貼り付けたリンクで開いた画面には無い */
+const OWN_URL_MARK = "ynStateUrl";
+function isOwnUrl() {
+  try {
+    return history.state?.[OWN_URL_MARK] === true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -154,9 +190,11 @@ function writeQuery(state) {
  */
 /** 最後に選んだ値を、戻る・再読み込み・別のタブでも使う項目（チームはリンクが行き先ごとに変えるので含めない。§133） */
 const LATEST_KEYS = ["from", "to", "unit", "method", "outside"];
-function latestOf(saved) {
+/** 見せ方の設定（単位・着地方式・運用保守以外）。ブックマーク・共有リンクで開いても、このブラウザで最後に選んだ値を使う（§169） */
+const PREF_KEYS = ["unit", "method", "outside"];
+function latestOf(saved, keys = LATEST_KEYS) {
   const out = {};
-  if (saved) for (const k of LATEST_KEYS) if (saved[k] !== undefined) out[k] = saved[k];
+  if (saved) for (const k of keys) if (saved[k] !== undefined) out[k] = saved[k];
   return out;
 }
 
@@ -171,11 +209,14 @@ function isHistoryNavigation() {
 }
 
 export function createStore(model, options = {}) {
-  const fromQuery = readQuery();
   const fromStorage = readStorage();
+  const fromQuery = readQuery();
+  if (fromQuery && fromStorage?.[UNIT_RESET]) delete fromQuery.unit;
   // 戻る・進む・再読み込みでは、期間・単位など（LATEST_KEYS）は保存してある値を URL より優先する。
   // チームは URL のまま（「このチームの案件一覧へ」などのリンクが行き先だけで切り替えるので、戻ったら元のチームに戻す）
-  const latest = isHistoryNavigation() ? latestOf(fromStorage) : {};
+  // 前にこの画面が書いた URL（タブの復元・アプリの開き直しなど、種類が「戻る・再読み込み」にならない開き方を含む）も同じ（§169）
+  // ブックマーク・共有リンクで開いたときは、期間は URL のまま（共有した期間を再現）、単位などの見せ方は覚えた値（§169）
+  const latest = latestOf(fromStorage, isHistoryNavigation() || isOwnUrl() ? LATEST_KEYS : PREF_KEYS);
   let state = sanitize(model, { ...(fromStorage ?? {}), ...(fromQuery ?? {}), ...latest, ...(options.initial ?? {}) });
   const listeners = new Set();
   // 初回も URL を正規化しておく（共有しやすい）
@@ -210,7 +251,8 @@ export function createStore(model, options = {}) {
       return () => listeners.delete(fn);
     },
     href(path, patch = {}, extra = {}) {
-      return buildHref(path, { ...state, ...patch }, extra);
+      // 覚えられないブラウザ（保存できない設定など）では、これまでどおりリンクで引き継ぐ
+      return buildHref(path, { ...state, ...patch }, extra, storageWorks ? Object.keys(patch) : STATE_KEYS);
     },
   };
   // 戻る・進むで、ブラウザが残しておいた画面をそのまま出したとき（bfcache）も、離れていた間に選び直した値に合わせる
@@ -236,11 +278,18 @@ export function savedState(model) {
   return sanitize(model, readStorage() ?? {});
 }
 
-/** 状態を引き継いだ相対リンク。path は "./contracts" のようにページ名 */
-export function buildHref(path, state, extra = {}) {
+/**
+ * 状態を引き継いだ相対リンク。path は "./contracts" のようにページ名。
+ * 期間・単位など（LATEST_KEYS）は付けない（行き先は覚えた値で開く）。リンクに残った古い値で、後から選び直した値を戻さないため（§169）。
+ * carry に挙げた項目（行き先だけ変えたい値）は付ける。チームは行き先ごとに変えるので常に付ける。
+ */
+export function buildHref(path, state, extra = {}, carry = []) {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(extra)) if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
-  for (const k of STATE_KEYS) if (state && state[k] !== undefined && !isDefaultHidden(k, state[k])) q.set(k, state[k]);
+  for (const k of STATE_KEYS) {
+    if (LATEST_KEYS.includes(k) && !carry.includes(k)) continue;
+    if (state && state[k] !== undefined && !isDefaultHidden(k, state[k])) q.set(k, state[k]);
+  }
   const s = q.toString();
   return s ? `${path}?${s}` : path;
 }

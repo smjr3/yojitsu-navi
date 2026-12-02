@@ -99,7 +99,8 @@ describe("リソース計画 planView（§23.1）", () => {
 
   it("組織変更後の月は当時の組織で判定する（監視班が第2課へ移っても、移る前の月の所属で第1課に出る）", () => {
     const s2 = planView(sources(), "S2", FY);
-    expect(s2.rows.map((r) => r.memberId)).toEqual(["M4", "M5", "M6", "M3"]);
+    // 並びは最後の月の組織の木の順（§168）: 第2課（M6）→ 第2課の下の監視班（班長 M4 → M5）→ 応援（M3）
+    expect(s2.rows.map((r) => r.memberId)).toEqual(["M6", "M4", "M5", "M3"]);
     expect(s2.rows.find((r) => r.memberId === "M3")!.support).toBe(true); // C2 は第2課の契約
     const s2Before = planView(sources(), "S2", FY.slice(0, 6));
     expect(s2Before.rows.map((r) => r.memberId)).toEqual(["M6", "M3"]);
@@ -107,7 +108,8 @@ describe("リソース計画 planView（§23.1）", () => {
 
   it("すべて（null）は全員。応援の印は付けない。未登録のメンバーも計画があれば出す", () => {
     const v = planView(sources(ASSIGN + "\nMX,C1,2026-04,2026-04,0.1"), null, FY);
-    expect(v.rows.map((r) => r.memberId)).toEqual(["M1", "M2", "M3", "M4", "M5", "M6", "MX"]);
+    // 最後の月の木: HQ → 第1課 → 保守チーム → 第2課 → 監視班。マスタに無い人は最後（§168）
+    expect(v.rows.map((r) => r.memberId)).toEqual(["M1", "M2", "M3", "M6", "M4", "M5", "MX"]);
     expect(v.rows.every((r) => !r.support)).toBe(true);
     expect(v.rows.find((r) => r.memberId === "MX")!.name).toBe("");
   });

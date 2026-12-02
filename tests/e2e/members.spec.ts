@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { aggregateMembers, contractsForTeam, memberMonthlySeries, ownTeamScope, type Period } from "../../src/core/index.js";
 import { teamGuests } from "../../src/core/members.js";
 import { test, expect, useDarkTheme, gotoPage, tableByCaption, dataRows, headerIndex, col, cell, cellText, kpiValue, dialog, dialogRow, query } from "./helpers/app.js";
-import { fiscalPeriod, getModel, treeAt, yen, formatPercent } from "./helpers/core.js";
+import { fiscalPeriod, getModel, treeAt, yen, formatPercent, cellYen } from "./helpers/core.js";
 
 const require = createRequire(import.meta.url);
 const XLSX = require("xlsx") as typeof import("xlsx");
@@ -53,13 +53,13 @@ test.describe("メンバー一覧 /members", () => {
       expect(await cellText(row, col(h, "計画時間"))).toBe(hoursText(m.plannedHours));
       expect(await cellText(row, col(h, "実績時間"))).toBe(hoursText(m.actualHours));
       expect(await cellText(row, col(h, "稼働率"))).toBe(formatPercent(m.utilization));
-      expect(await cellText(row, col(h, "計画額"))).toBe(yen(m.plannedCost));
-      expect(await cellText(row, col(h, "実績"))).toBe(yen(m.actualCost));
-      expect(await cellText(row, col(h, "差額"))).toBe(signed(m.variance));
+      expect(await cellText(row, col(h, "計画額"))).toBe(cellYen(m.plannedCost));
+      expect(await cellText(row, col(h, "実績"))).toBe(cellYen(m.actualCost));
+      expect(await cellText(row, col(h, "差額"))).toBe(signed(m.variance).replace(/円$/, ""));
     }
     const foot = table.locator("tfoot tr");
-    expect(await cellText(foot, col(h, "計画額"))).toBe(yen(agg.total.plannedCost));
-    expect(await cellText(foot, col(h, "実績"))).toBe(yen(agg.total.actualCost));
+    expect(await cellText(foot, col(h, "計画額"))).toBe(cellYen(agg.total.plannedCost));
+    expect(await cellText(foot, col(h, "実績"))).toBe(cellYen(agg.total.actualCost));
     expect(await cellText(foot, col(h, "稼働率"))).toBe(formatPercent(agg.total.utilization));
     // 実績の合計は同じ期間の案件実績の合計と一致（コアの不変条件を画面でも）
     const cost = model.contracts.reduce((a, r) => a + r.months.filter((cm) => CMP.from <= cm.month && cm.month <= CMP.to).reduce((b, cm) => b + cm.cost, 0), 0);
@@ -94,7 +94,7 @@ test.describe("メンバー一覧 /members", () => {
     await page.locator("#yn-m-text").fill("ｍ011");
     await expect(dataRows(table)).toHaveCount(1);
     const h = await headerIndex(table);
-    expect(await cellText(table.locator("tfoot tr"), col(h, "実績"))).toBe(yen(target.actualCost));
+    expect(await cellText(table.locator("tfoot tr"), col(h, "実績"))).toBe(cellYen(target.actualCost));
     await page.locator("#yn-m-text").fill("該当なしzzz");
     await expect(table.locator("tbody")).toContainText("検索に一致するメンバーがいません");
   });
@@ -119,13 +119,13 @@ test.describe("メンバー一覧 /members", () => {
     // KPI は不在の人を含む。合計行は表示中の人だけ
     await expect(kpiValue(page, 1)).toHaveText(yen(agg.total.actualCost));
     const shown = aggregateMembers(model, { period: CMP, memberIds: active.map((m) => m.memberId) });
-    expect(await cellText(table.locator("tfoot tr"), col(h, "実績"))).toBe(yen(shown.total.actualCost));
+    expect(await cellText(table.locator("tfoot tr"), col(h, "実績"))).toBe(cellYen(shown.total.actualCost));
 
     await box.check();
     await expect(dataRows(table)).toHaveCount(agg.members.length);
     await expect(page.locator(".yn-section-hint").filter({ hasText: "終了した人" })).toHaveCount(0);
     await expect(table.locator(`tbody tr[data-key="${left[0]!.memberId}"]`).locator(".yn-chip", { hasText: "終了" })).toBeVisible();
-    expect(await cellText(table.locator("tfoot tr"), col(h, "実績"))).toBe(yen(agg.total.actualCost));
+    expect(await cellText(table.locator("tfoot tr"), col(h, "実績"))).toBe(cellYen(agg.total.actualCost));
     expect(new URL(page.url()).searchParams.get("f")).toBe("left");
     // 詳細へ移動して「戻る」でもチェックしたまま
     await table.locator(`tbody tr[data-key="${left[0]!.memberId}"]`).locator(".yn-cell-main").click();
@@ -233,10 +233,10 @@ test.describe("メンバー詳細 /member", () => {
     for (const p of series) {
       const row = monthly.locator(`tbody tr[data-key="${p.month}"]`);
       expect(await cellText(row, col(mh, "計画時間"))).toBe(hoursText(p.plannedHours));
-      expect(await cellText(row, col(mh, "計画額"))).toBe(yen(p.plannedCost));
-      expect(await cellText(row, col(mh, "実績"))).toBe(p.month > ASOF ? "—" : yen(p.actualCost));
+      expect(await cellText(row, col(mh, "計画額"))).toBe(cellYen(p.plannedCost));
+      expect(await cellText(row, col(mh, "実績"))).toBe(p.month > ASOF ? "—" : cellYen(p.actualCost));
     }
-    expect(await cellText(monthly.locator("tfoot tr"), col(mh, "実績"))).toBe(yen(t.actualCost));
+    expect(await cellText(monthly.locator("tfoot tr"), col(mh, "実績"))).toBe(cellYen(t.actualCost));
 
     // 案件別（経過月）。アサインの無い案件は「アサインなし」
     const contracts = tableByCaption(page, "案件別の計画と実績");
@@ -244,15 +244,15 @@ test.describe("メンバー詳細 /member", () => {
     await expect(dataRows(contracts)).toHaveCount(t.byContract.length);
     for (const c of t.byContract) {
       const row = contracts.locator(`tbody tr[data-key="${c.contractId}"]`);
-      expect(await cellText(row, col(ch, "計画額"))).toBe(yen(c.plannedCost));
-      expect(await cellText(row, col(ch, "実績"))).toBe(yen(c.actualCost));
+      expect(await cellText(row, col(ch, "計画額"))).toBe(cellYen(c.plannedCost));
+      expect(await cellText(row, col(ch, "実績"))).toBe(cellYen(c.actualCost));
       if (c.assignedMonths === 0) await expect(row).toContainText("アサインなし");
     }
 
     // 単価の変遷（昇格 2026-07: 一般 6,000 → 主任 8,500）
     const rates = tableByCaption(page, "単価の変遷");
     await expect(dataRows(rates)).toHaveCount(2);
-    await expect(dataRows(rates).nth(1)).toContainText("8,500円");
+    await expect(dataRows(rates).nth(1)).toContainText("8,500");
     await expect(dataRows(rates).nth(1)).toContainText("主任");
   });
 

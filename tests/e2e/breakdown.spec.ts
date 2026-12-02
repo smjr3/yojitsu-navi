@@ -2,7 +2,7 @@
  * 計算根拠パネル（<dialog>）: 実績の内訳、作業ログの遅延読み込み、予算の月割り、消化率、着地見込み、キーボード操作
  */
 import { test, expect, gotoPage, kpiValue, dialog, dialogRow, tableByCaption, headerIndex, col, cell, cellText, parseNumber } from "./helpers/app.js";
-import { DEFAULT_UNIT, contractResult, contractsInPeriod, fiscalPeriod, formatPercent, getModel, totalsFor, yen } from "./helpers/core.js";
+import { DEFAULT_UNIT, contractResult, contractsInPeriod, fiscalPeriod, formatPercent, getModel, totalsFor, yen, cellYen } from "./helpers/core.js";
 
 /** 内訳の算術は円の精度で照合するので、表示単位を円にして開く（既定は百万円） */
 const inYen = (path: string) => `${path}${path.includes("?") ? "&" : "?"}unit=yen`;
@@ -110,7 +110,7 @@ test("予算の月割り: 契約総額を営業日で按分、端数は最終月
     const base = Math.floor((38_000_000 * cm.businessDays) / totalDays);
     const row = table.locator(`tbody tr[data-key="${month}"]`);
     // 表のセルは画面の既定単位、内訳（dialog）は常に円
-    await expect(cell(row, col(h, "予算"))).toHaveText(yen(cm.budget, DEFAULT_UNIT));
+    await expect(cell(row, col(h, "予算"))).toHaveText(cellYen(cm.budget, DEFAULT_UNIT));
     await cell(row, col(h, "予算")).locator("button").click();
     const d = dialog(page);
     await expect(d).toBeVisible();

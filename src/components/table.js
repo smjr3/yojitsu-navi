@@ -15,6 +15,8 @@
  *               cellClass?(row) -> string（セルに足す class。日ごとの濃さなど）, headClass?: string（見出しと合計行のセルに足す class）, headTitle?: string（見出しの title）,
  *               menu?: false（「列」に出さず、常に末尾に出す列。日ごとの列など §124） }],
  *   rows, rowKey(row), unit, sort: {key, dir}, rowHref?(row), caption, exportName, emptyText,
+ *   order(a, b)（基本の順。必須。木構造は不要。行をこの順に並べてから使い、見出しの並べ替えで同じ値の行もこの順になる。
+ *               比べ方は src/core/order.ts の人・案件・組織の順を使う。§168）,
  *   （列の memberTip?(row) → 社員番号: そのセルに氏名の吹き出し §148）
  *   tree?: boolean（rows に key/parentKey/depth/hasChildren を持たせる。並べ替えは無効。絞り込みは一致行＋その親を残す）,
  *   summary?: row | (shownRows) => row（tfoot の合計行。関数なら列の絞り込み後の行で作り直す。
@@ -34,10 +36,11 @@ import { bindColResizer } from "./col-resize.js";
 import { arrangeColumns, columnsButton, loadColumnPrefs, orderColumns } from "./column-prefs.js";
 import { h } from "./dom.js";
 import { html } from "htl";
-import { EMPTY_VALUE, decimal, formatHours, formatPercent, integer, money, periodCompact } from "./format.js";
+import { EMPTY_VALUE, decimal, formatHours, formatPercent, integer, money, periodCompact, withBareMoney } from "./format.js";
 import { numberButton } from "./breakdown.js";
 import { statusChip } from "./kpi.js";
 import { onTextInput } from "./text-input.js";
+import { sortedBy } from "../core/order.js";
 import { T, fmt } from "../i18n/index.js";
 
 /** 表の中でスクロールする長い表は先頭のこの行数だけ出す（§127） */
@@ -49,9 +52,14 @@ const NUMERIC_TYPES = new Set(["money", "moneyYen", "percent", "hours", "int"]);
  * 明細の金額列は type "moneyYen"（SPEC §12: 選択単位に関係なく常に円。見出しに「（円）」を付ける）。
  * 集計行・KPI は従来どおり type "money"（選択単位に従う）。
  */
-function headLabel(col) {
-  return col.type === "moneyYen" ? fmt(T.table.exportYen, { label: col.label }) : col.label;
+function headLabel(col, unit) {
+  if (col.type === "moneyYen") return fmt(T.table.headUnit, { label: col.label, unit: T.format.units.yen });
+  // 金額の列は見出しに単位を 1 回だけ書き、セルは数字だけ（§169）
+  if (col.type === "money") return fmt(T.table.headUnit, { label: col.label, unit: T.format.units[unit] ?? T.format.units.yen });
+  return col.label;
 }
+
+const isMoneyCol = (col) => col.type === "money" || col.type === "moneyYen";
 
 function isNumeric(col) {
   return col.align === "num" || NUMERIC_TYPES.has(col.type);
@@ -403,7 +411,8 @@ export function exportButton(getPayload, label = T.table.exportButton) {
 
 export function dataTable({
   columns,
-  rows,
+  rows: givenRows,
+  order = null,
   rowKey = (r, i) => r.key ?? r.id ?? i,
   unit = "yen",
   sort = null,
@@ -422,6 +431,8 @@ export function dataTable({
   previewRows = null,
   subRows = null,
 }) {
+  // 基本の順（§168）。並べ替えは安定なので、同じ値の行はこの順のまま
+  const rows = order && !tree ? sortedBy(givenRows, order) : givenRows;
   const baseCols = columns.filter((c) => !c.hidden && !c.exportOnly);
   // 列の表示・並び順（§106）。先頭（名前）の列は固定。画面と表ごとにこのブラウザに覚える
   const colPrefsId = caption && baseCols.length >= 3 ? `${location.pathname}:${caption}` : null;
@@ -615,7 +626,7 @@ export function dataTable({
         const active = sortState && sortState.key === col.key;
         const th = html`<th scope="col" class=${`${numeric ? "num" : ""}${col.hideOnPhone ? " hide-phone" : ""}${col.hideNarrow ? " hide-narrow" : ""}${col.hideMid ? " hide-mid" : ""}${col.headClass ? ` ${col.headClass}` : ""}`} style=${col.width ? `width:${col.width}` : null} title=${col.headTitle ?? null} data-key=${col.key} aria-sort=${active ? (sortState.dir === "asc" ? "ascending" : "descending") : sortable ? "none" : null}></th>`;
         if (sortable) {
-          const btn = html`<button type="button" class="yn-sort" title=${fmt(T.table.sortBy, { label: col.label })}>${headLabel(col)}<span class="yn-sort-icon" aria-hidden="true">${active ? (sortState.dir === "asc" ? "▲" : "▼") : "⇅"}</span>${col.sublabel ? html`<span class="yn-th-sub">${col.sublabel}</span>` : null}</button>`;
+          const btn = html`<button type="button" class="yn-sort" title=${fmt(T.table.sortBy, { label: col.label })}>${headLabel(col, unit)}<span class="yn-sort-icon" aria-hidden="true">${active ? (sortState.dir === "asc" ? "▲" : "▼") : "⇅"}</span>${col.sublabel ? html`<span class="yn-th-sub">${col.sublabel}</span>` : null}</button>`;
           btn.addEventListener("click", () => {
             const first = numeric ? "desc" : "asc";
             sortState = active ? { key: col.key, dir: sortState.dir === "asc" ? "desc" : "asc" } : { key: col.key, dir: first };
@@ -630,7 +641,7 @@ export function dataTable({
             focusIn(thead, `th[data-key="${cssEscape(col.key)}"] button`);
           });
           th.append(btn);
-        } else th.append(headLabel(col), col.sublabel ? html`<span class="yn-th-sub">${col.sublabel}</span>` : "");
+        } else th.append(headLabel(col, unit), col.sublabel ? html`<span class="yn-th-sub">${col.sublabel}</span>` : "");
         if (filterable && filterKind(col)) {
           const fb = html`<button type="button" class="yn-filter-btn" aria-haspopup="dialog" aria-expanded="false"></button>`;
           fb.innerHTML = FILTER_ICON;
@@ -659,16 +670,17 @@ export function dataTable({
 
   function cellNode(col, row, isSummary = false) {
     const cellUnit = col.type === "moneyYen" ? "yen" : unit;
-    const text = col.render ? col.render(row, cellUnit) : defaultRender(col, row, unit);
+    const make = () => (col.render ? col.render(row, cellUnit) : defaultRender(col, row, unit));
+    const text = isMoneyCol(col) ? withBareMoney(make) : make();
     if (text === EMPTY_VALUE || text === "") return text;
     if (isSummary) {
       // 合計行は行用の breakdown(row) を使わない（契約IDなどを持たないため）。summaryBreakdown(col) があればそれを開く
       const spec = summaryBreakdown ? summaryBreakdown(col, row) : null;
-      return spec ? numberButton(text, spec, { ariaLabel: fmt(T.table.totalBreakdownAria, { label: col.label, value: plainText(text) }) }) : text;
+      return spec ? numberButton(text, spec, { ariaLabel: fmt(T.table.totalBreakdownAria, { label: headLabel(col, unit), value: plainText(text) }) }) : text;
     }
     if (col.breakdown) {
       const spec = () => col.breakdown(row);
-      return numberButton(text, spec, { ariaLabel: fmt(T.table.cellBreakdownAria, { label: col.label, value: plainText(text) }) });
+      return numberButton(text, spec, { ariaLabel: fmt(T.table.cellBreakdownAria, { label: headLabel(col, unit), value: plainText(text) }) });
     }
     return text;
   }

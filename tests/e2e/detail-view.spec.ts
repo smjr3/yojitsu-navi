@@ -15,7 +15,7 @@ import { createRequire } from "node:module";
 import { aggregateMembers, contractsForTeam, groupByCustomer, ownTeamScope } from "../../src/core/index.js";
 import { teamGuests } from "../../src/core/members.js";
 import { test, expect, gotoPage, tableByCaption, dataRows, headerIndex, col, cell, cellText, kpiValue, dialog, dialogRow, rowKeys, parseNumber, query, pickTeam, teamValue } from "./helpers/app.js";
-import { aggregate, contractResult, fiscalPeriod, getModel, treeAt, yen } from "./helpers/core.js";
+import { aggregate, contractResult, fiscalPeriod, getModel, treeAt, yen, cellYen } from "./helpers/core.js";
 
 const require = createRequire(import.meta.url);
 const XLSX = require("xlsx") as typeof import("xlsx");
@@ -26,8 +26,8 @@ const ASOF = model.meta.asOfMonth;
 const groups = groupByCustomer(model.contracts.map((r) => r.contract));
 const tree = treeAt(FY.to, model);
 
-/** 円表示（"1,234円" / "-1,234円" / "+1,234円" / "±0円"）。百万円・千円は含まない */
-const YEN_TEXT = /^[+±-]?[\d,]+円$/;
+/** 表のセルの円（見出しに「（円）」、セルは数字だけ。§169）: "1,234" / "-1,234" / "+1,234" / "±0"。小数（百万円）は含まない */
+const YEN_TEXT = /^[+±-]?[\d,]+$/;
 
 const inFy = (ids: readonly string[]) => aggregate(model, { period: FY, contractIds: ids as string[] });
 
@@ -53,7 +53,7 @@ test.describe("M5 明細の表は常に円（既定の百万円で開く）", ()
     const r = contractResult("C008", model);
     const byMember = new Map<string, number>();
     for (const m of r.months) if (m.month >= FY.from && m.month <= FY.to) for (const l of m.costLines) byMember.set(l.memberId, (byMember.get(l.memberId) ?? 0) + l.amount);
-    for (const [id, amount] of byMember) expect(await cellText(members.locator(`tbody tr[data-key="${id}"]`), col(mh, "実績"))).toBe(yen(amount));
+    for (const [id, amount] of byMember) expect(await cellText(members.locator(`tbody tr[data-key="${id}"]`), col(mh, "実績"))).toBe(cellYen(amount));
 
     await page.getByRole("button", { name: "作業ログを読み込む" }).click();
     const wl = tableByCaption(page, "作業ログ");
@@ -63,7 +63,7 @@ test.describe("M5 明細の表は常に円（既定の百万円で開く）", ()
     await expectAllYen(wl, "金額");
     await expectAllYen(wl, "単価");
     const total = r.months.filter((m) => m.month >= FY.from && m.month <= FY.to).reduce((s, m) => s + m.cost, 0);
-    expect(await cellText(wl.locator("tfoot tr"), col(wh, "金額"))).toBe(yen(total));
+    expect(await cellText(wl.locator("tfoot tr"), col(wh, "金額"))).toBe(cellYen(total));
   });
 
   test("チーム詳細: メンバー別の実績が円。根拠パネル（M3）も円", async ({ page }) => {
@@ -78,14 +78,15 @@ test.describe("M5 明細の表は常に円（既定の百万円で開く）", ()
     const d = dialog(page);
     await expect(d).toBeVisible();
     // 根拠は常に円: 「実績合計」も実績行の金額も、フッターの合計も 百万円/千円 を含まない
-    expect(await dialogRow(page, "実績合計")).toBe(amountText);
+    // 表のセルは数字だけ（見出しに（円）。§169）、根拠は「円」付き
+    expect(await dialogRow(page, "実績合計")).toBe(`${amountText}円`);
     await expect(d).not.toContainText("百万円");
     await expect(d).not.toContainText("千円");
     const lines = d.locator("table tbody tr");
     const n = await lines.count();
     expect(n).toBeGreaterThan(0);
     for (let i = 0; i < n; i++) expect(await cellText(lines.nth(i), 4)).toMatch(/^-?[\d,]+円$/);
-    expect(await cellText(d.locator("table tfoot tr"), 4)).toBe(amountText);
+    expect(await cellText(d.locator("table tfoot tr"), 4)).toBe(`${amountText}円`);
     await page.keyboard.press("Escape");
   });
 
@@ -121,7 +122,8 @@ test.describe("M5 明細の表は常に円（既定の百万円で開く）", ()
     const h = await headerIndex(table);
     expect([...h.keys()].some((k) => k.startsWith("計画額"))).toBe(true);
     expect([...h.keys()].some((k) => k.includes("（円）"))).toBe(false);
-    expect(await cellText(dataRows(table).first(), col(h, "計画額"))).toContain("百万円");
+    expect([...h.keys()]).toContain("計画額（百万円）");
+    expect(await cellText(dataRows(table).first(), col(h, "計画額"))).toMatch(/^-?[\d,]+\.\d$/);
     // 差額タイルの文 = 表示（百万円に丸めた値）の符号
     const cmp = { from: FY.from, to: FY.to < ASOF ? FY.to : ASOF };
     const v = aggregateMembers(model, { period: cmp }).total.variance;
@@ -276,7 +278,8 @@ test.describe("L2 / L3 顧客詳細", () => {
     const listed = await cellText(first, col(h, "実績"));
     await first.locator("a").first().click();
     await expect(page.locator(".yn-note", { hasText: "案件だけで集計しています" })).toBeVisible();
-    await expect(kpiValue(page, 1)).toHaveText(listed);
+    // 一覧のセルは数字だけ（見出しに単位。§169）、KPI は単位付き
+    await expect(kpiValue(page, 1)).toHaveText(`${listed}円`);
   });
 });
 

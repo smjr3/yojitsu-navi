@@ -610,7 +610,12 @@ h3 {
 }
 /* BIZ UDPゴシックの数字は幅が広いので、表の数値だけ少し詰める（1024px で横スクロールを出さない。§46） */
 .yn-table td.num {
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+}
+/* 数値は右寄せなので、左の余白は前の列の右の余白で足りる。円の 10 桁でも 1280px の一覧を横にはみ出させない（§169） */
+.yn-table td.num,
+.yn-table th.num {
+  padding-left: 2px;
 }
 :where(button, a, select, input, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--yn-focus);
@@ -1633,6 +1638,10 @@ h3 {
     min-width: min(14vw, 175px);
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+  /* 組織の木（チーム一覧など）は字下げの分だけ名前が狭くなるので、最低幅を少し小さくして金額の列を収める（円の 10 桁。§169） */
+  .yn-table .yn-primary-cell:has(.yn-tree-cell a) {
+    min-width: min(12vw, 150px);
   }
   .yn-task-name {
     min-width: min(16em, 30vw);

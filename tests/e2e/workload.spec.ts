@@ -187,7 +187,7 @@ test.describe("工数 /workload", () => {
     await expect(dataRows(table)).toHaveCount(lines.length);
     const foot = table.locator("tfoot tr");
     const all = aggregate(model, { period: FY });
-    expect(await cellText(foot, col(h, "実績"))).toBe(`${new Intl.NumberFormat("ja-JP").format(all.cost)}円`);
+    expect(await cellText(foot, col(h, "実績"))).toBe(new Intl.NumberFormat("ja-JP").format(all.cost));
     const outsideRow = table.locator(`tbody tr[data-key^="outside:"]`).first();
     expect(await cellText(outsideRow, col(h, "実績"))).toBe("対象外");
     // 時間・人月はセルに単位を付けず、見出しだけ（§165）。月の列は最初の月の見出しの下に「（時間）」
@@ -219,7 +219,7 @@ test.describe("詳細画面の作業種別の内訳", () => {
     const t = aggregate(model, { period: FY, contractIds: [id] });
     const foot = table.locator("tfoot tr");
     expect(await cellText(foot, col(h, "時間"))).toBe(hNum(t.hours));
-    expect(await cellText(foot, col(h, "実績"))).toBe(`${new Intl.NumberFormat("ja-JP").format(t.cost)}円`);
+    expect(await cellText(foot, col(h, "実績"))).toBe(new Intl.NumberFormat("ja-JP").format(t.cost));
     const outside = filterWorkRows(rows, { period: FY, contractIds: [id] }).filter((r) => r.category === "outside");
     expect(outside.length).toBeGreaterThan(0);
     // 契約外を実績に含めない旨は本文に出さず、見出しの「?」（§37）

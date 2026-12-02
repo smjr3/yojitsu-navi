@@ -3,7 +3,7 @@
  * 期待値は計算コア（setForecastPeriod / contractEndForecasts）で作る。
  */
 import { test, expect, gotoPage, kpiValue, tableByCaption, headerIndex, col, cellText } from "./helpers/app.js";
-import { DEFAULT_UNIT, contractRowExpected, contractsInPeriod, fiscalPeriod, forecastFor, getModel, yen, type ForecastMethod } from "./helpers/core.js";
+import { DEFAULT_UNIT, contractRowExpected, contractsInPeriod, fiscalPeriod, forecastFor, getModel, yen, type ForecastMethod, cellYen } from "./helpers/core.js";
 import { contractEndForecasts, setForecastPeriod } from "../../src/core/index.js";
 
 const model = getModel();
@@ -54,7 +54,7 @@ test("全体・案件一覧: 期間を変えると着地見込みもその期間
   for (const r of contractsInPeriod(period, undefined, model).slice(0, 8)) {
     const e = contractRowExpected(r, period, DEFAULT_METHOD, model);
     const row = table.locator(`tbody tr[data-key="${r.contract.contractId}"]`);
-    expect((await cellText(row, col(h, "着地差"))).replace(/[▲\s]/g, ""), r.contract.contractId).toBe(e.forecastGrossProfit === null ? "—" : yen(e.forecastGrossProfit, "yen"));
+    expect((await cellText(row, col(h, "着地差"))).replace(/[▲\s]/g, ""), r.contract.contractId).toBe(e.forecastGrossProfit === null ? "—" : cellYen(e.forecastGrossProfit, "yen"));
   }
 });
 
