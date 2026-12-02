@@ -16,7 +16,7 @@
  *               menu?: false（「列」に出さず、常に末尾に出す列。日ごとの列など §124） }],
  *   rows, rowKey(row), unit, sort: {key, dir}, rowHref?(row), caption, exportName, emptyText,
  *   order(a, b)（基本の順。必須。木構造は不要。行をこの順に並べてから使い、見出しの並べ替えで同じ値の行もこの順になる。
- *               比べ方は src/core/order.ts の人・案件・組織の順を使う。§166）,
+ *               比べ方は src/core/order.ts の人・案件・組織の順を使う。§168）,
  *   （列の memberTip?(row) → 社員番号: そのセルに氏名の吹き出し §148）
  *   tree?: boolean（rows に key/parentKey/depth/hasChildren を持たせる。並べ替えは無効。絞り込みは一致行＋その親を残す）,
  *   summary?: row | (shownRows) => row（tfoot の合計行。関数なら列の絞り込み後の行で作り直す。
@@ -426,7 +426,7 @@ export function dataTable({
   previewRows = null,
   subRows = null,
 }) {
-  // 基本の順（§166）。並べ替えは安定なので、同じ値の行はこの順のまま
+  // 基本の順（§168）。並べ替えは安定なので、同じ値の行はこの順のまま
   const rows = order && !tree ? sortedBy(givenRows, order) : givenRows;
   const baseCols = columns.filter((c) => !c.hidden && !c.exportOnly);
   // 列の表示・並び順（§106）。先頭（名前）の列は固定。画面と表ごとにこのブラウザに覚える

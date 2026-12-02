@@ -352,7 +352,7 @@ export function dailyMemberTable(p, rows, { model, daily = null, contractIds = [
     caption: T.daily.membersTitle,
     exportName,
     className: "yn-dg-table",
-    // 既定は計画の多い順、同じなら時間の多い順、同じなら人の基本の順（§61・§166）
+    // 既定は計画の多い順、同じなら時間の多い順、同じなら人の基本の順（§61・§168）
     order: thenBy(largestFirst((r) => r.plan), largestFirst((r) => r.total), peopleOrder(model, month)),
     sort: null,
     rowHref: (r) => hrefOf(r.memberId),

@@ -1,5 +1,5 @@
 /**
- * 表の基本の順（SPEC §166）。
+ * 表の基本の順（SPEC §168）。
  * - 一覧表（dataTable）はどれも基本の順（order）を渡す（木構造の表は木の順なので不要）。渡し忘れると同じ値の行がデータの行順になる
  * - 人・案件・組織の比べ方
  */
@@ -40,7 +40,7 @@ function dataTableCalls(text: string): Array<{ line: number; args: string }> {
   return out;
 }
 
-describe("一覧表は基本の順を渡す（§166）", () => {
+describe("一覧表は基本の順を渡す（§168）", () => {
   it("src の dataTable 呼び出しはすべて order か tree: true を持つ", () => {
     const missing: string[] = [];
     let count = 0;

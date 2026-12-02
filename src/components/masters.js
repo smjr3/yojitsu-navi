@@ -959,7 +959,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
 
   /** 文書の行 → 台帳のまとまり（§36） */
   /**
-   * マスタ編集の表の基本の順（§166）。CSV の行の順は使わない。追加した対象は保存まで一番下（足した行を見失わないように）。
+   * マスタ編集の表の基本の順（§168）。CSV の行の順は使わない。追加した対象は保存まで一番下（足した行を見失わないように）。
    * 人 = 組織の木の順 → リーダー・社員・パートナー → 社員番号、案件 = 顧客名 → 案件名 → 開始月、組織 = 木の順
    */
   function ledgerOrder(fileId, doc, rowById) {

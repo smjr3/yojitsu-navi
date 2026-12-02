@@ -95,7 +95,7 @@ const GROUP_ORDER = thenBy(contractOrder((r) => r), textOrder((r) => r.taskCode)
 
 /**
  * 「案件ごと／人ごと」を切り替えられる表
- * order = まとまりの基本の順（§166。既定は 顧客名 → 案件名 → 作業コード → 作業名）。人ごとは人の基本の順
+ * order = まとまりの基本の順（§168。既定は 顧客名 → 案件名 → 作業コード → 作業名）。人ごとは人の基本の順
  * @param {{model, groups, columns, caption, exportName, sort, order?, groupName(g), groupLabel?, previewRows?}} opts
  */
 export function groupedWorklogTable({ model, groups, columns, caption, exportName, sort, order = GROUP_ORDER, groupName, groupLabel = T.dataCheck.groupProject, previewRows = null }) {

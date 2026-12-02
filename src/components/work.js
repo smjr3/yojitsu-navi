@@ -121,7 +121,7 @@ const MAX_MONTH_COLUMNS = 12;
  * 詳細画面の「作業種別の内訳」。
  * rows = 期間で絞った WorkRow[]。months = 期間の全月。showAmount = 実績額の列（契約内のみ）を出す
  */
-// 作業種別の表の基本の順（§166）: 運用保守 → 運用保守以外、その中は時間の多い順 → 作業名
+// 作業種別の表の基本の順（§168）: 運用保守 → 運用保守以外、その中は時間の多い順 → 作業名
 const taskOrder = thenBy((a, b) => (a.category === "contract" ? 0 : 1) - (b.category === "contract" ? 0 : 1), largestFirst((r) => r.hours), textOrder((r) => r.task));
 
 export function workTaskSection({ rows, months, unit, config, title = T.work.sectionTitle, hint, exportName, showAmount = true, emptyText = T.work.empty }) {

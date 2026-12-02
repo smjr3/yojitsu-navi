@@ -152,7 +152,7 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
     else byMember.set(a.memberId, [a]);
   }
 
-  // 並び（§166）: 所属の人 → 応援の人、その中は人の基本の順（組織の木の順 → リーダー・社員・パートナー → 社員番号）
+  // 並び（§168）: 所属の人 → 応援の人、その中は人の基本の順（組織の木の順 → リーダー・社員・パートナー → 社員番号）
   const personCmp = personComparator({ teams: src.teams as TeamRecord[], members: src.members as MemberRecord[] }, to);
   ids.sort((a, b) => Number(support.has(a)) - Number(support.has(b)) || personCmp(a, b));
 

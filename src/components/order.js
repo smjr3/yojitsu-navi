@@ -1,5 +1,5 @@
 /**
- * 表の基本の順（SPEC §166）を画面の行に当てはめる比べ方。dataTable の order に渡す。
+ * 表の基本の順（SPEC §168）を画面の行に当てはめる比べ方。dataTable の order に渡す。
  * 比べ方そのものは src/core/order.ts（人・案件・組織）。
  */
 import { compareContracts, compareId, compareText, personComparator, teamComparator } from "../core/order.js";

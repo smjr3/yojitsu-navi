@@ -492,7 +492,7 @@ if (vm) {
     } else row.href = g.key === UNASSIGNED_WORK_KEY ? null : store.href("./team", {}, { id: g.key });
     return row;
   };
-  // 基本の順（§166）: 人・案件・顧客
+  // 基本の順（§168）: 人・案件・顧客
   const orderOf = (kind) => (kind === "member" ? peopleOrder(model, vm.baseMonth, (x) => x.key) : kind === "contract" ? contractOrder((x) => contractById.get(x.key)) : textOrder((x) => x.name));
   // 行を開いたときの内訳（§150）: 案件 → メンバー、メンバー・顧客 → 案件
   const subRows = (r) => {
