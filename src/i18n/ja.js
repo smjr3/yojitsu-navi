@@ -1427,6 +1427,7 @@ export default {
     msgEnded: "「{project}」は{month}で終了しています",
     msgNotStarted: "「{project}」は{month}からです",
     msgOutOfPeriod: "「{project}」は{month}は契約期間外です",
+    msgRuleOutOfPeriod: "「{project}」は{month}は対応表の期間外です",
     ym: "{y}年{m}月",
     date: "{m}月{d}日",
     noProject: "（案件名なし）",

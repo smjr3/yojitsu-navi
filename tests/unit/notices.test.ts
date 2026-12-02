@@ -89,6 +89,14 @@ describe("buildNotices", () => {
     expect(n.items.M1!.find((i) => i.kind === "outOfPeriod")!.startMonth).toBe("2027-01");
   });
 
+  it("対応表の期間外は、契約の期間外と言わない（種類を分ける）", () => {
+    const g: UnmappedWorklogGroup[] = [{ customerName: "顧客A", projectName: "続く案件", hours: 0, count: 0, firstDate: "2026-10-01", lastDate: "2026-10-01", members: [], reason: "RULE_OUT_OF_PERIOD" }];
+    const n = buildNotices({ asOfMonth: "2026-10", months: ["2026-10"], viewers: { "2026-10": ["M1"] }, unmapped: g, unmappedByMember: [{ group: 0, memberId: "M1", month: "2026-10", hours: 1, count: 1, lastDate: "2026-10-01", days: [{ date: "2026-10-01", task: "保守", hours: 1 }] }], members, teams });
+    expect(n.items.M1!.map((i) => i.kind)).toEqual(["ruleOutOfPeriod"]);
+    const b = noticeBell(document, n, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check" }, T.notices as unknown as Record<string, string>)!;
+    expect(b.pop.querySelector(".yn-notice-msg")!.textContent).toBe("「続く案件」は2026年10月は対応表の期間外です");
+  });
+
   it("本人＋同じチーム。率いるチームは配下も。終了した人・他のチームは出さない。誰も見ない人の分は持たない", () => {
     const n = build(["M1", "M9"]);
     expect(n.teams["2026-10"]).toEqual({ M1: ["M2"], M9: ["M1", "M3", "M2"].sort((a, b) => n.names[a]!.localeCompare(n.names[b]!, "ja")) });

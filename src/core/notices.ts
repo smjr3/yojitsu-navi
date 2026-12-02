@@ -17,10 +17,11 @@ export const NOTICE_MONTHS = 3;
  * 通知の種類
  *  - notFound: 案件が見つからない（紐付けルールなし・未登録の案件）
  *  - ended: 終わった案件に付けた（契約期間・対応表の期間を過ぎた月）
- *  - outOfPeriod: 期間外（始まる前の月など）
+ *  - outOfPeriod: 契約の期間外（始まる前の月など）
+ *  - ruleOutOfPeriod: 対応表（mapping.csv）の行の期間外（契約は続いていてもよい。契約の期間外とは言わない）
  * 契約ID が無い・不備で除外中の案件は、管理する人がマスタを直すものなので通知しない（データ確認だけ）
  */
-export type NoticeKind = "notFound" | "ended" | "outOfPeriod";
+export type NoticeKind = "notFound" | "ended" | "outOfPeriod" | "ruleOutOfPeriod";
 
 export interface NoticeItem {
   kind: NoticeKind;
@@ -59,7 +60,7 @@ function kindOf(g: UnmappedWorklogGroup, month: YearMonth): NoticeKind | null {
       return ends.length > 0 && ends.every((e) => e < month) ? "ended" : "outOfPeriod";
     }
     case "RULE_OUT_OF_PERIOD":
-      return "outOfPeriod";
+      return "ruleOutOfPeriod";
     default:
       return null;
   }

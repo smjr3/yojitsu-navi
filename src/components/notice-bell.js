@@ -39,7 +39,7 @@ export function noticeBell(doc, notices, me, L) {
       var it = src[i];
       if (!inWindow(it)) continue;
       // 同じ言い方になるもの（同じ種類・案件・終わった月・始まる月）は 1 つにまとめ、日ごとの行を足す
-      var key = [it.kind, it.customerName, it.projectName, it.endMonth || "", it.startMonth || "", it.kind === "outOfPeriod" && !it.startMonth ? it.month : ""].join("\u0000");
+      var key = [it.kind, it.customerName, it.projectName, it.endMonth || "", it.startMonth || "", (it.kind === "outOfPeriod" && !it.startMonth) || it.kind === "ruleOutOfPeriod" ? it.month : ""].join("\u0000");
       var row = byKey[key];
       if (!row) {
         row = { kind: it.kind, customerName: it.customerName, projectName: it.projectName, month: it.month, endMonth: it.endMonth, startMonth: it.startMonth, days: [] };
@@ -67,6 +67,7 @@ export function noticeBell(doc, notices, me, L) {
     var p = it.projectName || L.noProject;
     if (it.kind === "ended" && it.endMonth) return L.msgEnded.replace("{project}", p).replace("{month}", ym(it.endMonth));
     if (it.kind === "outOfPeriod" && it.startMonth) return L.msgNotStarted.replace("{project}", p).replace("{month}", ym(it.startMonth));
+    if (it.kind === "ruleOutOfPeriod") return L.msgRuleOutOfPeriod.replace("{project}", p).replace("{month}", ym(it.month));
     if (it.kind === "outOfPeriod") return L.msgOutOfPeriod.replace("{project}", p).replace("{month}", ym(it.month));
     return L.msgNotFound.replace("{project}", p);
   }
