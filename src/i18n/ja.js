@@ -2494,6 +2494,7 @@ export default {
     tokenExpires: "期限 {date}",
     tokenExpiresSoon: "期限 {date}（あと{n}日）",
     tokenExpiresToday: "期限 {date}（今日まで）",
+    tokenExpired: "期限 {date}（切れています。作り直してください）",
     tokenExpiresDate: "{y}年{m}月{d}日",
     tokenWhereSession: "このタブを閉じると消えます",
     tokenWhereLocal: "このブラウザに記憶しています",

@@ -2691,6 +2691,11 @@ li.is-jumped,
   color: var(--yn-warn-text);
   font-weight: 600;
 }
+/* 期限を過ぎた（§167） */
+.yn-settings-token-expiry.is-expired {
+  color: var(--yn-danger-text);
+  font-weight: 600;
+}
 .yn-me-token-set {
   display: flex;
   flex-wrap: wrap;

@@ -29,6 +29,20 @@ async function useDemoGitLab(page: Page, token: string | null = "demo"): Promise
   }, token);
 }
 
+/** 設定画面をデモの接続先で開く（masters.json の masterEdit を差し替え） */
+async function useDemoSettings(page: Page): Promise<void> {
+  await page.route(/\/_file\/data\/masters\.[^/]*json/, async (route) => {
+    try {
+      const res = await route.fetch();
+      const json = await res.json();
+      const masterEdit = { mode: "demo", gitlab: { apiBaseUrl: "https://gitlab.demo.invalid/api/v4", projectId: "demo/yojitsu-navi", targetBranch: "main", commitMode: "mr" } };
+      await route.fulfill({ response: res, body: JSON.stringify({ ...json, masterEdit }), headers: { ...res.headers(), "content-type": "application/json" } });
+    } catch (e) {
+      if (!/disposed|Target closed|has been closed/i.test(String((e as Error)?.message ?? e))) throw e;
+    }
+  });
+}
+
 test("ダミーデータ: デモの利用者に、終了した案件への実績がある", () => {
   const ended = model.unmapped.find((g) => g.reason === "OUT_OF_PERIOD" && g.members.some((m) => m.memberId === demoMember) && (g.contracts ?? []).every((c) => c.endMonth < model.meta.asOfMonth));
   expect(ended).toBeTruthy();
@@ -130,17 +144,7 @@ test("ベルの中にはコピーのボタンを置かない", async ({ page }) 
 
 test("トークンの期限（§167）: ベルの先頭に「あと n 日」、押すと設定画面。設定画面のトークン欄にも期限", async ({ page }) => {
   await useDemoGitLab(page);
-  // 設定画面をデモの接続先で開く（masters.json の masterEdit を差し替え）
-  await page.route(/\/_file\/data\/masters\.[^/]*json/, async (route) => {
-    try {
-      const res = await route.fetch();
-      const json = await res.json();
-      const masterEdit = { mode: "demo", gitlab: { apiBaseUrl: "https://gitlab.demo.invalid/api/v4", projectId: "demo/yojitsu-navi", targetBranch: "main", commitMode: "mr" } };
-      await route.fulfill({ response: res, body: JSON.stringify({ ...json, masterEdit }), headers: { ...res.headers(), "content-type": "application/json" } });
-    } catch (e) {
-      if (!/disposed|Target closed|has been closed/i.test(String((e as Error)?.message ?? e))) throw e;
-    }
-  });
+  await useDemoSettings(page);
   await gotoPage(page, "/");
   await page.locator(".yn-notice-btn").click();
   const tok = page.locator(".yn-notice-pop > .yn-notice-token");
@@ -166,4 +170,21 @@ test("トークンの期限が 2 週間より先ならベルに出さない", as
   await page.locator(".yn-notice-btn").click();
   await expect(page.locator(".yn-notice-pop")).toBeVisible();
   await expect(page.locator(".yn-notice-token")).toHaveCount(0);
+});
+
+test("設定画面: 前に読んだ期限が過ぎていたら「切れています」を赤で（今日までと分ける）", async ({ page }) => {
+  await useDemoSettings(page);
+  await page.addInitScript(() => {
+    // 右上のスクリプトは動かさず、前に読んだ期限（3 日前）だけが残っている状態
+    (window as unknown as { __YN_MY_HOURS_CONFIG__: unknown }).__YN_MY_HOURS_CONFIG__ = { enabled: false };
+    const past = new Date(Date.now() + 9 * 3600000 - 3 * 86400000).toISOString().slice(0, 10);
+    try {
+      sessionStorage.setItem("yojitsu-navi:gitlab-token", "demo");
+      localStorage.setItem("yojitsu-navi:gitlab-me:v1", JSON.stringify({ u: "demo-user", t: "4:demo", at: Date.now(), e: past }));
+    } catch {}
+  });
+  await gotoPage(page, "/settings");
+  const exp = page.locator('[data-role="token-expiry"]');
+  await expect(exp).toHaveText(/^期限 \d+年\d+月\d+日（切れています。作り直してください）$/);
+  await expect(exp).toHaveClass(/is-expired/);
 });
