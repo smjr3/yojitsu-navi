@@ -6,9 +6,9 @@
  *
  * @param {Document} doc
  * @param {{ months?: number, items?: Record<string, Array<{ kind: string, customerName: string, projectName: string, month: string, hours: number, count: number }>>, names?: Record<string, string>, teams?: Record<string, Record<string, string[]>> }} notices
- * @param {{ id: string, name: string, month: string, months: number, dataCheckHref: string }} me
+ * @param {{ id: string, name?: string, month: string, months: number, dataCheckHref?: string, only?: boolean }} me  only = メンバー別の画面用（その人の行だけを返す）
  * @param {Record<string, string>} L 文言（T.notices）
- * @returns {{ button: HTMLButtonElement, pop: HTMLElement, count: number } | null} 通知が無ければ null（ベルを出さない）
+ * @returns {{ button: HTMLButtonElement, pop: HTMLElement, count: number } | { list: HTMLElement, count: number } | null} 通知が無ければ null（ベルを出さない）
  */
 export function noticeBell(doc, notices, me, L) {
   function el(tag, cls, text) {
@@ -38,17 +38,126 @@ export function noticeBell(doc, notices, me, L) {
     for (var i = 0; i < src.length; i++) {
       var it = src[i];
       if (!inWindow(it)) continue;
-      var key = it.kind + "\u0000" + it.customerName + "\u0000" + it.projectName;
+      // 同じ言い方になるもの（同じ種類・案件・終わった月・始まる月）は 1 つにまとめ、日ごとの行を足す
+      var key = [it.kind, it.customerName, it.projectName, it.endMonth || "", it.startMonth || "", (it.kind === "outOfPeriod" && !it.startMonth) || it.kind === "ruleOutOfPeriod" ? it.month : ""].join("\u0000");
       var row = byKey[key];
       if (!row) {
-        row = { kind: it.kind, customerName: it.customerName, projectName: it.projectName, months: [], hours: 0 };
+        row = { kind: it.kind, customerName: it.customerName, projectName: it.projectName, month: it.month, endMonth: it.endMonth, startMonth: it.startMonth, days: [] };
         byKey[key] = row;
         out.push(row);
       }
-      row.months.push(it.month);
-      row.hours += it.hours;
+      var ds = it.days || [];
+      for (var q = 0; q < ds.length; q++) row.days.push(ds[q]);
+    }
+    for (var r = 0; r < out.length; r++) {
+      // 新しい日が上
+      out[r].days.sort(function (a, b) {
+        return a.date < b.date ? 1 : a.date > b.date ? -1 : a.task < b.task ? -1 : a.task > b.task ? 1 : 0;
+      });
     }
     return out;
+  }
+  var BELL_DAYS = 3;
+  var nf = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
+  function ym(v) {
+    return L.ym.replace("{y}", String(Number(v.slice(0, 4)))).replace("{m}", String(Number(v.slice(5, 7))));
+  }
+  // 何が問題かを言い切る（案件がありません・◯月で終了しています・◯月からです・◯月は期間外です）
+  function messageOf(it) {
+    var p = it.projectName || L.noProject;
+    if (it.kind === "ended" && it.endMonth) return L.msgEnded.replace("{project}", p).replace("{month}", ym(it.endMonth));
+    if (it.kind === "outOfPeriod" && it.startMonth) return L.msgNotStarted.replace("{project}", p).replace("{month}", ym(it.startMonth));
+    if (it.kind === "ruleOutOfPeriod") return L.msgRuleOutOfPeriod.replace("{project}", p).replace("{month}", ym(it.month));
+    if (it.kind === "outOfPeriod") return L.msgOutOfPeriod.replace("{project}", p).replace("{month}", ym(it.month));
+    return L.msgNotFound.replace("{project}", p);
+  }
+  function rowsOf(list) {
+    var ul = el("ul", "yn-notice-list");
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      var li = el("li", "yn-notice-item is-" + it.kind);
+      li.appendChild(el("div", "yn-notice-msg", messageOf(it)));
+      if (it.customerName) li.appendChild(el("div", "yn-notice-customer", it.customerName));
+      // どの日のどの作業か（日付・作業名・時間）
+      var days = el("ul", "yn-notice-days");
+      // ベルの中は混まないように新しい日から BELL_DAYS 日まで（残りは件数だけ。全部はメンバー詳細で見る）
+      var shown = me.only ? it.days.length : Math.min(it.days.length, BELL_DAYS);
+      for (var d = 0; d < shown; d++) {
+        var x = it.days[d];
+        var dl = el("li");
+        dl.appendChild(el("span", "yn-notice-date", dateOf(x.date)));
+        dl.appendChild(el("span", "yn-notice-task", x.task || L.noTask));
+        dl.appendChild(el("span", "yn-notice-hours", nf.format(x.hours) + "h"));
+        days.appendChild(dl);
+      }
+      if (shown < it.days.length) {
+        var more = el("li", "yn-notice-more", L.moreDays.replace("{n}", String(it.days.length - shown)));
+        days.appendChild(more);
+      }
+      li.appendChild(days);
+      ul.appendChild(li);
+    }
+    return ul;
+  }
+
+  function dateOf(v) {
+    return L.date.replace("{m}", String(Number(v.slice(5, 7)))).replace("{d}", String(Number(v.slice(8, 10))));
+  }
+  // チャットにそのまま貼れる文（誰の・どの案件が何の問題か・どの日のどの作業か）。パートナーさんはこのアプリを見られないため
+  function copyText(name, list) {
+    var lines = [L.copyHead.replace("{name}", name)];
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      lines.push(L.copyItem.replace("{msg}", messageOf(it)).replace("{customer}", it.customerName || ""));
+      for (var d = 0; d < it.days.length; d++) {
+        var x = it.days[d];
+        lines.push(L.copyDay.replace("{date}", dateOf(x.date)).replace("{task}", x.task || L.noTask).replace("{hours}", nf.format(x.hours) + "h"));
+      }
+    }
+    return lines.join("\n");
+  }
+  // メンバー詳細の節に置く（ベルの中には置かない）
+  function copyButton(name, list) {
+    var b = el("button", "yn-btn yn-btn-sm yn-notice-copy", L.copy);
+    b.type = "button";
+    b.setAttribute("aria-label", L.copyLabel.replace("{name}", name));
+    var text = copyText(name, list);
+    b.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      function done(ok) {
+        b.textContent = ok ? L.copied : L.copyFailed;
+        b.classList.toggle("is-done", ok);
+        setTimeout(function () {
+          b.textContent = L.copy;
+          b.classList.remove("is-done");
+        }, 1500);
+      }
+      function fallback() {
+        var ta = el("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        doc.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try {
+          ok = doc.execCommand("copy");
+        } catch (e) {}
+        doc.body.removeChild(ta);
+        done(ok);
+      }
+      var nav = doc.defaultView && doc.defaultView.navigator;
+      if (nav && nav.clipboard && nav.clipboard.writeText) nav.clipboard.writeText(text).then(function () { done(true); }, fallback);
+      else fallback();
+    });
+    return b;
+  }
+
+  // メンバー別の画面（me.only）: その人の行だけ（閲覧する人・チームで絞らない）
+  if (me.only) {
+    var own = listOf(me.id);
+    return own.length > 0 ? { list: rowsOf(own), count: own.length, copy: copyButton(me.name || me.id, own) } : null;
   }
   // その月に在籍していない人（終了・一時不在）は teams に載らない。本人の分も出さない
   if (!Object.prototype.hasOwnProperty.call(teamsAt, me.id)) return null;
@@ -62,31 +171,6 @@ export function noticeBell(doc, notices, me, L) {
   var count = mine.length;
   for (var c = 0; c < team.length; c++) count += team[c].list.length;
   if (count === 0) return null;
-
-  var nf = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
-  function kindLabel(kind) {
-    return kind === "ended" ? L.kindEnded : kind === "outOfPeriod" ? L.kindOutOfPeriod : L.kindNotFound;
-  }
-  function rowsOf(list) {
-    var ul = el("ul", "yn-notice-list");
-    for (var i = 0; i < list.length; i++) {
-      var it = list[i];
-      var li = el("li", "yn-notice-item is-" + it.kind);
-      var main = el("span", "yn-notice-main");
-      main.appendChild(el("span", "yn-notice-kind", kindLabel(it.kind)));
-      var name = el("span", "yn-notice-project", it.projectName || L.noProject);
-      name.title = it.customerName ? (it.projectName || L.noProject) + "（" + it.customerName + "）" : it.projectName || L.noProject;
-      main.appendChild(name);
-      if (it.customerName) main.appendChild(el("span", "yn-notice-customer", it.customerName));
-      li.appendChild(main);
-      var ms = it.months.slice().sort();
-      var mt = [];
-      for (var m = 0; m < ms.length; m++) mt.push(String(Number(ms[m].slice(5, 7))));
-      li.appendChild(el("span", "yn-notice-when", L.when.replace("{months}", mt.join("・")).replace("{hours}", nf.format(Math.round(it.hours * 100) / 100))));
-      ul.appendChild(li);
-    }
-    return ul;
-  }
 
   var btn = el("button", "yn-icon-btn yn-notice-btn");
   btn.type = "button";

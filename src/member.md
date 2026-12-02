@@ -13,6 +13,7 @@ title: メンバー詳細
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import { myHoursCard } from "./components/my-hours.js";
+import { noticeBell } from "./components/notice-bell.js";
 import { aggregateMembers, myHoursRows, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberMonthlySeries, statusDateOf, memberRecordsOf, memberBaseMonth } from "./core/index.js";
 import { createStore } from "./components/state.js";
 import { teamName, treeAt } from "./components/analysis.js";
@@ -39,13 +40,14 @@ const loaded = await loadJson(
   {
     json: async () => {
       const [m, d] = await Promise.all([FileAttachment("./data/model.json").json().then(withToday), FileAttachment("./data/member-months.json").json()]);
-      return { model: { ...m, memberMonths: d.memberMonths }, rateHistory: d.rateHistory ?? {} };
+      return { model: { ...m, memberMonths: d.memberMonths }, rateHistory: d.rateHistory ?? {}, notices: d.notices ?? null };
     },
   },
   { skeleton: "page-skeleton" },
 );
 const model = loaded?.model ?? null;
 const rateHistory = loaded?.rateHistory ?? {};
+const notices = loaded?.notices ?? null;
 const memberId = new URLSearchParams(location.search).get("id") ?? "";
 const records = model ? memberRecordsOf(model, memberId) : [];
 // グラフの日・週（§130）。日ごとの時間は日・週を選んだときに初めて読む
@@ -168,6 +170,17 @@ if (vm) {
   const rows = myHoursRows(allMonths.find((mm) => mm.month === month), (id) => contracts.get(id)).filter((r) => state.outside === "1" || r.contractId !== null);
   display(sectionTitle(fmt(T.myHours.sectionTitle, { month: monthJa(month) }), T.myHours.sectionHint));
   display(myHoursCard(document, { rows }, T.myHours));
+}
+```
+
+```js
+// 確認が必要な実績（§157）。ヘッダーのベルと同じ中身を、誰が開いても出す（直近 3 か月。無ければ節ごと出さない）
+if (vm && notices) {
+  const n = noticeBell(document, notices, { id: memberId, name: vm.name, month: model.meta.asOfMonth, months: notices.months, only: true }, T.notices);
+  if (n) {
+    display(html`<div id="yn-member-notices">${sectionTitle(fmt(T.notices.sectionTitle, { n: n.count }), fmt(T.notices.sectionHint, { months: notices.months }), n.copy)}</div>`);
+    display(html`<div class="yn-notice-panel">${n.list}</div>`);
+  }
 }
 ```
 

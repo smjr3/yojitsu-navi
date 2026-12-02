@@ -17,10 +17,11 @@ export const NOTICE_MONTHS = 3;
  * 通知の種類
  *  - notFound: 案件が見つからない（紐付けルールなし・未登録の案件）
  *  - ended: 終わった案件に付けた（契約期間・対応表の期間を過ぎた月）
- *  - outOfPeriod: 期間外（始まる前の月など）
+ *  - outOfPeriod: 契約の期間外（始まる前の月など）
+ *  - ruleOutOfPeriod: 対応表（mapping.csv）の行の期間外（契約は続いていてもよい。契約の期間外とは言わない）
  * 契約ID が無い・不備で除外中の案件は、管理する人がマスタを直すものなので通知しない（データ確認だけ）
  */
-export type NoticeKind = "notFound" | "ended" | "outOfPeriod";
+export type NoticeKind = "notFound" | "ended" | "outOfPeriod" | "ruleOutOfPeriod";
 
 export interface NoticeItem {
   kind: NoticeKind;
@@ -30,6 +31,12 @@ export interface NoticeItem {
   month: YearMonth;
   hours: number;
   count: number;
+  /** 終了した案件（ended）: 契約が終わった月（名前が合った案件の契約のいちばん遅い終わり） */
+  endMonth?: YearMonth;
+  /** 始まる前の月（outOfPeriod で契約がすべてその月より後に始まる）: 契約が始まる月 */
+  startMonth?: YearMonth;
+  /** 日・作業名ごとの時間（日付の昇順） */
+  days: Array<{ date: string; task: string; hours: number }>;
 }
 
 export interface NoticesPayload {
@@ -53,7 +60,7 @@ function kindOf(g: UnmappedWorklogGroup, month: YearMonth): NoticeKind | null {
       return ends.length > 0 && ends.every((e) => e < month) ? "ended" : "outOfPeriod";
     }
     case "RULE_OUT_OF_PERIOD":
-      return "outOfPeriod";
+      return "ruleOutOfPeriod";
     default:
       return null;
   }
@@ -71,6 +78,43 @@ function recordsAt(members: readonly MemberRecord[], month: YearMonth): Map<stri
 }
 
 /**
+ * 人ごとの確認が必要な実績（閲覧する人で絞らない）。from〜to の月だけ。新しい月 → 時間の多い順
+ * ベル（buildNotices）とメンバー別の画面（data/member-months.json）が使う
+ */
+export function noticeItemsByMember(input: {
+  from: YearMonth;
+  to: YearMonth;
+  unmapped: readonly UnmappedWorklogGroup[];
+  unmappedByMember: readonly UnmappedMemberMonth[];
+}): Record<string, NoticeItem[]> {
+  const items: Record<string, NoticeItem[]> = {};
+  for (const r of input.unmappedByMember) {
+    if (r.month < input.from || r.month > input.to) continue;
+    const g = input.unmapped[r.group];
+    if (!g) continue;
+    const kind = kindOf(g, r.month);
+    if (!kind) continue;
+    const cs = g.reason === "OUT_OF_PERIOD" ? (g.contracts ?? []) : [];
+    const endMonth = kind === "ended" ? cs.map((c) => c.endMonth).reduce((a, b) => (b > a ? b : a)) : undefined;
+    const starts = cs.map((c) => c.startMonth);
+    const startMonth = kind === "outOfPeriod" && starts.length > 0 && starts.every((s) => s > r.month) ? starts.reduce((a, b) => (b < a ? b : a)) : undefined;
+    (items[r.memberId] ??= []).push({
+      kind,
+      customerName: r.customerName ?? g.customerName,
+      projectName: r.projectName ?? g.projectName,
+      month: r.month,
+      hours: r.hours,
+      count: r.count,
+      ...(endMonth ? { endMonth } : {}),
+      ...(startMonth ? { startMonth } : {}),
+      days: r.days ?? [],
+    });
+  }
+  for (const list of Object.values(items)) list.sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0) || b.hours - a.hours || a.projectName.localeCompare(b.projectName, "ja"));
+  return items;
+}
+
+/**
  * 通知の中身。viewers = 閲覧する人（GitLab のユーザー名で本人が分かる人）の社員番号を月ごとに
  * months = 閲覧する月の候補（ビルドの基準月と翌月）
  */
@@ -85,16 +129,7 @@ export function buildNotices(input: {
 }): NoticesPayload {
   const last = input.months.reduce((a, b) => (b > a ? b : a), input.asOfMonth);
   const first = addMonths(input.asOfMonth, -(NOTICE_MONTHS - 1));
-  const items: NoticesPayload["items"] = {};
-  for (const r of input.unmappedByMember) {
-    if (r.month < first || r.month > last) continue;
-    const g = input.unmapped[r.group];
-    if (!g) continue;
-    const kind = kindOf(g, r.month);
-    if (!kind) continue;
-    (items[r.memberId] ??= []).push({ kind, customerName: r.customerName ?? g.customerName, projectName: r.projectName ?? g.projectName, month: r.month, hours: r.hours, count: r.count });
-  }
-  for (const list of Object.values(items)) list.sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0) || b.hours - a.hours || a.projectName.localeCompare(b.projectName, "ja"));
+  const items = noticeItemsByMember({ from: first, to: last, unmapped: input.unmapped, unmappedByMember: input.unmappedByMember });
 
   const current = recordsAt(input.members, input.asOfMonth);
   const names: NoticesPayload["names"] = {};
