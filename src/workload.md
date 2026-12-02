@@ -33,7 +33,6 @@ import {
   memberTeamsAt,
   monthRange,
   ownTeamScope,
-  personMonths,
   teamAncestry,
   workGuests,
   workMonthlySeries,
@@ -51,7 +50,7 @@ import { EMPTY_VALUE, formatHours, formatPercent, leaveLabel, monthJa, monthShor
 import { chartFigure } from "./components/chart-zoom.js";
 import { bucketLabel, bucketTick, bucketTipValue, chartMessage, lazyJson, loadUnit, saveUnit, unitSwitch } from "./components/chart-units.js";
 import { openBreakdown } from "./components/breakdown.js";
-import { pm, workGroupChart, workHoursChart, workHoursLegend, workSeriesTable, workTaskSection, workTaskSpec } from "./components/work.js";
+import { WORK_UNITS, loadWorkUnit, pm, saveWorkUnit, workColLabel, workGroupChart, workHoursChart, workHoursLegend, workNum, workSeriesTable, workSigned, workTaskSection, workTaskSpec, workText, workUnitName, workValue } from "./components/work.js";
 ```
 
 ```js
@@ -139,6 +138,31 @@ const leftControl = (() => {
   input.addEventListener("input", (ev) => ev.stopPropagation());
   return label;
 })();
+// 時間｜人月（§163）。ページ全体（KPI・グラフ・表）に効く。既定は時間、選んだ方はこのブラウザに覚える
+const measureControl = (() => {
+  const form = html`<div class="yn-switch-field yn-work-measure"><span class="yn-filter-label" id="yn-measure-label">${T.work.measureLabel}</span></div>`;
+  const group = html`<div class="yn-seg" role="group" aria-labelledby="yn-measure-label"></div>`;
+  form.value = loadWorkUnit();
+  const btns = WORK_UNITS.map((u) => {
+    const b = html`<button type="button" class="yn-seg-btn" aria-pressed=${u === form.value ? "true" : "false"}>${workUnitName(u)}</button>`;
+    b.dataset.measure = u;
+    b.addEventListener("click", () => {
+      if (form.value === u) return;
+      form.value = u;
+      saveWorkUnit(u);
+      for (const x of btns) x.setAttribute("aria-pressed", x.dataset.measure === u ? "true" : "false");
+      form.dispatchEvent(new CustomEvent("input", { bubbles: true }));
+    });
+    return b;
+  });
+  group.append(...btns);
+  form.append(group);
+  return form;
+})();
+```
+
+```js
+const measure = Generators.input(measureControl);
 ```
 
 ```js
@@ -204,21 +228,23 @@ if (vm?.scope.teamMissing) display(note(fmt(T.members.teamMissing, { team: vm.sc
 ```
 
 ```js
-// 人月の差（+0.50人月／−0.20人月）
-const pmSigned = (hours, cfg) => {
-  const v = personMonths(hours, cfg.standardHoursPerMonth);
-  const text = pm(Math.abs(hours), cfg);
-  return Math.abs(v) < 0.005 ? pm(0, cfg) : v > 0 ? `+${text}` : `−${text}`;
-};
+if (vm) display(measureControl);
+```
+
+```js
+// 選んだ単位ともう一方（計算根拠: 「12h（0.08人月）」。§163）
+const otherText = (hours, cfg, u) => (u === "pm" ? formatHours(hours) : pm(hours, cfg));
+const both = (hours, cfg, u) => `${workText(hours, cfg, u)}（${otherText(hours, cfg, u)}）`;
+const bothSigned = (hours, cfg, u) => `${workSigned(hours, cfg, u)}（${workSigned(hours, cfg, u === "pm" ? "hours" : "pm")}）`;
 // 計画との差の根拠（確定した月ごとの計画・運用保守の実績・差。§150）
-const planSpec = (name, cmp, cfg, judged) => () => ({
+const planSpec = (name, cmp, cfg, judged, u) => () => ({
   title: `${name} ・ ${T.work.colPlanDiff}`,
   subtitle: judged ? periodJa(judged) : T.work.noJudged,
   formula: T.work.planDiffFormula,
   rows: [
-    { label: T.work.colPlan, value: `${pm(cmp.plannedHours, cfg)}（${formatHours(cmp.plannedHours)}）` },
-    { label: T.work.contract, value: `${pm(cmp.actualHours, cfg)}（${formatHours(cmp.actualHours)}）` },
-    { label: T.work.colPlanDiff, value: `${pmSigned(cmp.diffHours, cfg)}（${cmp.diffHours >= 0 ? "+" : "−"}${formatHours(Math.abs(cmp.diffHours))}）`, emphasis: true },
+    { label: T.work.colPlan, value: both(cmp.plannedHours, cfg, u) },
+    { label: T.work.contract, value: both(cmp.actualHours, cfg, u) },
+    { label: T.work.colPlanDiff, value: bothSigned(cmp.diffHours, cfg, u), emphasis: true },
   ],
   sections: [
     {
@@ -227,7 +253,7 @@ const planSpec = (name, cmp, cfg, judged) => () => ({
         rows: [...cmp.byMonth.values()]
           .filter((m) => m.judged)
           .sort((a, b) => (a.month < b.month ? -1 : 1))
-          .map((m) => [monthJa(m.month), pm(m.plannedHours, cfg), pm(m.actualHours, cfg), pmSigned(m.actualHours - m.plannedHours, cfg)]),
+          .map((m) => [monthJa(m.month), workText(m.plannedHours, cfg, u), workText(m.actualHours, cfg, u), workSigned(m.actualHours - m.plannedHours, cfg, u)]),
       },
     },
   ],
@@ -244,29 +270,29 @@ if (vm) {
   display(
     kpiRow(
       [
-        statTile({ label: T.work.kpiContract, value: pm(t.contractHours, cfg), sub: formatHours(t.contractHours), breakdown: spec(T.work.kpiContract) }),
+        statTile({ label: T.work.kpiContract, value: workText(t.contractHours, cfg, measure), sub: otherText(t.contractHours, cfg, measure), breakdown: spec(T.work.kpiContract) }),
         statTile({
           label: T.work.kpiPlanDiff,
-          value: vm.judged ? pmSigned(pt.diffHours, cfg) : EMPTY_VALUE,
-          sub: vm.judged ? fmt(T.work.kpiPlanDiffSub, { plan: pm(pt.plannedHours, cfg) }) : T.work.noJudged,
+          value: vm.judged ? workSigned(pt.diffHours, cfg, measure) : EMPTY_VALUE,
+          sub: vm.judged ? fmt(T.work.kpiPlanDiffSub, { plan: workText(pt.plannedHours, cfg, measure) }) : T.work.noJudged,
           status: gapStatus,
-          breakdown: vm.judged ? planSpec(vm.scope.teamLabel, pt, cfg, vm.judged) : null,
+          breakdown: vm.judged ? planSpec(vm.scope.teamLabel, pt, cfg, vm.judged, measure) : null,
         }),
-        statTile({ label: T.work.kpiOutside, value: pm(t.outsideHours, cfg), sub: fmt(T.work.kpiOutsideSub, { share: formatPercent(t.outsideShare) }), breakdown: spec(T.work.kpiOutside) }),
+        statTile({ label: T.work.kpiOutside, value: workText(t.outsideHours, cfg, measure), sub: fmt(T.work.kpiOutsideSub, { share: formatPercent(t.outsideShare) }), breakdown: spec(T.work.kpiOutside) }),
         statTile({ label: T.work.kpiPeople, value: fmt(T.work.peopleValue, { n: t.memberCount }), sub: vm.guests.size ? fmt(T.work.kpiPeopleGuests, { months: t.elapsedMonths, n: vm.guests.size }) : fmt(T.work.kpiPeopleSub, { months: t.elapsedMonths }) }),
         statTile({
           label: T.work.kpiPerPerson,
-          value: t.hoursPerMemberMonth === null ? "—" : pm(t.hoursPerMemberMonth, cfg),
-          sub: t.hoursPerMemberMonth === null ? T.work.kpiPerPersonNone : fmt(T.work.kpiPerPersonSub, { hours: formatHours(t.hoursPerMemberMonth) }),
+          value: t.hoursPerMemberMonth === null ? "—" : workText(t.hoursPerMemberMonth, cfg, measure),
+          sub: t.hoursPerMemberMonth === null ? T.work.kpiPerPersonNone : fmt(T.work.kpiPerPersonSub, { value: otherText(t.hoursPerMemberMonth, cfg, measure) }),
           breakdown: () => ({
             title: T.work.kpiPerPerson,
             subtitle,
             formula: T.work.perPersonFormula,
             rows: [
-              { label: T.work.total, value: `${formatHours(t.totalHours)}（${pm(t.totalHours, cfg)}）` },
+              { label: T.work.total, value: both(t.totalHours, cfg, measure) },
               { label: T.work.colMembers, value: fmt(T.work.peopleValue, { n: t.memberCount }) },
               { label: T.work.elapsedMonths, value: fmt(T.work.monthsValue, { n: t.elapsedMonths }) },
-              { label: T.work.kpiPerPerson, value: t.hoursPerMemberMonth === null ? "—" : `${pm(t.hoursPerMemberMonth, cfg)}（${formatHours(t.hoursPerMemberMonth)}）`, emphasis: true },
+              { label: T.work.kpiPerPerson, value: t.hoursPerMemberMonth === null ? "—" : both(t.hoursPerMemberMonth, cfg, measure), emphasis: true },
             ],
           }),
         }),
@@ -312,9 +338,9 @@ if (vm) {
       title: fmt(T.work.bucketTitle, { label }),
       subtitle: vm.scope.teamLabel,
       rows: [
-        ...(d.plannedHours > 0 ? [{ label: T.work.legendPlan, value: `${pm(d.plannedHours, cfg)}（${formatHours(d.plannedHours)}）` }] : []),
-        { label: T.work.contract, value: `${pm(d.contractHours, cfg)}（${formatHours(d.contractHours)}）` },
-        { label: T.work.outside, value: `${pm(d.outsideHours, cfg)}（${formatHours(d.outsideHours)}）` },
+        ...(d.plannedHours > 0 ? [{ label: T.work.legendPlan, value: both(d.plannedHours, cfg, measure) }] : []),
+        { label: T.work.contract, value: both(d.contractHours, cfg, measure) },
+        { label: T.work.outside, value: both(d.outsideHours, cfg, measure) },
       ],
       sections: list.length
         ? [
@@ -322,7 +348,7 @@ if (vm) {
               title: fmt(T.work.bucketMembers, { n: list.length }),
               table: {
                 columns: [{ label: T.work.axisMember }, { label: T.work.contract, align: "num" }, { label: T.work.outside, align: "num" }],
-                rows: list.map(([id, v]) => [vm.nameOf.get(id) ?? id, formatHours(v[0]), formatHours(v[1])]),
+                rows: list.map(([id, v]) => [vm.nameOf.get(id) ?? id, workText(v[0], cfg, measure), workText(v[1], cfg, measure)]),
               },
             },
           ]
@@ -351,10 +377,11 @@ if (vm) {
           isNow,
           isFuture,
           unitName: T.charts.unitLabels[u],
+          unit: measure,
           onPick: (d, opener) => openBreakdown(() => pickSpec(d, label(d)), opener),
           ...(isMonth ? {} : { tick: (d, i) => bucketTick(d, i, startMonth), tipLabel: (d) => bucketTipValue(d, startMonth), tipName: T.charts.tipPeriod }),
         }),
-      after: html`<details class="yn-details"><summary><span class="yn-disc" aria-hidden="true"></span>${T.pages.showTable}</summary>${workSeriesTable({ series: data, config: cfg, exportName: `workload_${u}_${vm.period.from}_${vm.period.to}`, label, colLabel: isMonth ? T.charts.colMonth : T.charts.tipPeriod })}</details>`,
+      after: html`<details class="yn-details"><summary><span class="yn-disc" aria-hidden="true"></span>${T.pages.showTable}</summary>${workSeriesTable({ series: data, config: cfg, exportName: `workload_${u}_${vm.period.from}_${vm.period.to}`, label, colLabel: isMonth ? T.charts.colMonth : T.charts.tipPeriod, unit: measure })}</details>`,
     });
   };
   let token = 0;
@@ -495,17 +522,18 @@ if (vm) {
     subtitle: periodJa(period),
     legend: workHoursLegend(dark),
     draw: (width, height) =>
-      workGroupChart({ groups: chartGroups, config: cfg, dark, width, height, maxRows: height === undefined ? 20 : chartGroups.length, ariaLabel: fmt(T.work.distAriaAxis, { axis: label }) }),
+      workGroupChart({ groups: chartGroups, config: cfg, dark, width, height, maxRows: height === undefined ? 20 : chartGroups.length, ariaLabel: fmt(T.work.distAriaAxis, { axis: label, measure: workUnitName(measure) }), unit: measure }),
     rotateHint: false,
     after: chartGroups.length > 20 ? html`<p class="yn-note">${fmt(T.work.distTrimmed, { n: 20, total: chartGroups.length })}</p>` : null,
   }));
+  // 時間・人月の列（見出しに単位、セルは数字だけ。§163）
   const pmCol = (key, labelText, get, extra = {}) => ({
     key,
-    label: labelText,
+    label: workColLabel(labelText, measure),
     type: "custom",
     align: "num",
-    get: (r) => personMonths(get(r), cfg.standardHoursPerMonth),
-    render: (r) => pm(get(r), cfg),
+    get: (r) => workValue(get(r), cfg, measure),
+    render: (r) => workNum(get(r), cfg, measure),
     breakdown: (r) => workTaskSpec({ title: `${r.name} ・ ${labelText}`, subtitle: periodJa(period), rows: r.rows, config: cfg }),
     ...extra,
   });
@@ -527,19 +555,19 @@ if (vm) {
   const planCols = judged
     ? [
         // 計画は「列」で出す（既定は差だけ。運用保守の列は速報の月を含むので、並べると引き算に見えて紛らわしい）
-        { key: "plan", label: T.work.colPlan, sublabel: T.work.colJudgedSub, optional: true, exportAlways: true, type: "custom", align: "num", get: (r) => personMonths(r.plannedHours, cfg.standardHoursPerMonth), render: (r) => (r.plannedHours > 0 ? pm(r.plannedHours, cfg) : EMPTY_VALUE), breakdown: (r) => planSpec(r.name, r.cmp, cfg, judged)() },
+        { key: "plan", label: workColLabel(T.work.colPlan, measure), sublabel: T.work.colJudgedSub, optional: true, exportAlways: true, type: "custom", align: "num", get: (r) => workValue(r.plannedHours, cfg, measure), render: (r) => (r.plannedHours > 0 ? workNum(r.plannedHours, cfg, measure) : EMPTY_VALUE), breakdown: (r) => planSpec(r.name, r.cmp, cfg, judged, measure)() },
         {
           key: "planDiff",
-          label: T.work.colPlanDiff,
+          label: workColLabel(T.work.colPlanDiff, measure),
           sublabel: T.work.colJudgedSub,
           type: "custom",
           align: "num",
-          get: (r) => personMonths(r.diffHours, cfg.standardHoursPerMonth),
-          render: (r) => (r.gapKind === "unplanned" ? html`<span class="yn-chip yn-chip-empty">${T.work.gapNone}</span>` : r.plannedHours === 0 && r.cmp.actualHours === 0 ? EMPTY_VALUE : pmSigned(r.diffHours, cfg)),
+          get: (r) => workValue(r.diffHours, cfg, measure),
+          render: (r) => (r.gapKind === "unplanned" ? html`<span class="yn-chip yn-chip-empty">${T.work.gapNone}</span>` : r.plannedHours === 0 && r.cmp.actualHours === 0 ? EMPTY_VALUE : workSigned(r.diffHours, cfg, measure, false)),
           filterValue: (r) => [r.gapKind === "over" ? T.work.gapOver : r.gapKind === "unplanned" ? T.work.gapNone : r.gapKind === "under" ? T.work.gapUnder : r.gapKind === "noActual" ? T.work.gapNoActual : T.work.gapOk],
           filter: "values",
           cellClass: (r) => gapClass(r.gapKind),
-          breakdown: (r) => planSpec(r.name, r.cmp, cfg, judged)(),
+          breakdown: (r) => planSpec(r.name, r.cmp, cfg, judged, measure)(),
         },
       ]
     : [];
@@ -553,10 +581,10 @@ if (vm) {
         align: "num",
         menu: false,
         filter: false,
-        get: (r) => personMonths(r.cmp.byMonth.get(m)?.actualHours ?? 0, cfg.standardHoursPerMonth),
+        get: (r) => workValue(r.cmp.byMonth.get(m)?.actualHours ?? 0, cfg, measure),
         render: (r) => {
           const v = r.cmp.byMonth.get(m)?.actualHours ?? 0;
-          return v > 0 ? personMonths(v, cfg.standardHoursPerMonth).toFixed(2) : EMPTY_VALUE;
+          return v > 0 ? workNum(v, cfg, measure) : EMPTY_VALUE;
         },
         cellClass: (r) => {
           const x = r.cmp.byMonth.get(m);
@@ -580,12 +608,12 @@ if (vm) {
           { key: "share", label: T.work.colOutsideShare, type: "percent", get: (r) => r.totals.outsideShare, hideOnPhone: true },
           {
             key: "perPerson",
-            label: T.work.colPerPerson,
+            label: workColLabel(T.work.colPerPerson, measure),
             sublabel: T.work.colPerPersonSub,
             type: "custom",
             align: "num",
-            get: (r) => (r.totals.hoursPerMemberMonth === null ? null : personMonths(r.totals.hoursPerMemberMonth, cfg.standardHoursPerMonth)),
-            render: (r) => (r.totals.hoursPerMemberMonth === null ? "—" : pm(r.totals.hoursPerMemberMonth, cfg)),
+            get: (r) => (r.totals.hoursPerMemberMonth === null ? null : workValue(r.totals.hoursPerMemberMonth, cfg, measure)),
+            render: (r) => (r.totals.hoursPerMemberMonth === null ? "—" : workNum(r.totals.hoursPerMemberMonth, cfg, measure)),
             // メンバー別では 1 人の月平均＝稼働の重さなので狭い画面でも出す
             hideNarrow: axis !== "member",
           },
@@ -613,7 +641,7 @@ if (vm) {
         ["contract", "outside", "total"].includes(col.key)
           ? () => workTaskSpec({ title: col.label, subtitle: periodJa(period), rows: sm.rows, config: cfg })
           : ["plan", "planDiff"].includes(col.key)
-            ? planSpec(vm.scope.teamLabel, sm.cmp, cfg, judged)
+            ? planSpec(vm.scope.teamLabel, sm.cmp, cfg, judged, measure)
             : null,
     }),
   );

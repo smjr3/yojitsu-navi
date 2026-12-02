@@ -6,19 +6,20 @@
  *   - 月次推移の単位（日・週・月・四半期・年度）と計画の線、棒を押すと作業した人
  *   - 色: 実績の側（運用保守＝橙）。紫（目標）は使わない
  */
-import { aggregateWork, compareWorkPlan, confirmedPeriodOf, filterWorkRows, groupWorkPlans, isUnknownMember, memberLeaveKindAt, memberLeftAt, personMonths, workPlanRows } from "../../src/core/index.js";
+import { aggregateWork, compareWorkPlan, confirmedPeriodOf, filterWorkRows, groupWorkPlans, isUnknownMember, memberLeaveKindAt, memberLeftAt, workPlanRows } from "../../src/core/index.js";
 import { test, expect, useDarkTheme, gotoPage, tableByCaption, dataRows, headerIndex, col, cellText, dialog, query, showAllRows } from "./helpers/app.js";
 import { fiscalPeriod, getModel } from "./helpers/core.js";
 
 const model = getModel();
 const FY = fiscalPeriod(model);
-const STD = model.config.standardHoursPerMonth;
 const BASE = FY.to < model.meta.asOfMonth ? FY.to : model.meta.asOfMonth;
 const inFy = filterWorkRows(model.workRows, { period: FY });
 const plansFy = workPlanRows(model.memberMonths).filter((p) => p.month >= FY.from && p.month <= FY.to);
 const judged = confirmedPeriodOf(model.meta, FY);
-const pmText = (h: number) => `${new Intl.NumberFormat("ja-JP", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Math.round(personMonths(h, STD) * 100) / 100)}人月`;
-const pmSigned = (h: number) => (Math.abs(personMonths(h, STD)) < 0.005 ? pmText(0) : `${h > 0 ? "+" : "−"}${pmText(Math.abs(h))}`);
+// 既定は時間（§163）。表のセルは数字だけ（10h 以上は整数）、KPI は「h」付き
+const hNum = (h: number) => new Intl.NumberFormat("ja-JP", { maximumFractionDigits: Math.abs(h) >= 10 ? 0 : 1 }).format(h);
+const hText = (h: number) => `${hNum(h)}h`;
+const hSigned = (h: number, unit = true) => (Math.abs(h) < 0.05 ? (unit ? hText(0) : hNum(0)) : `${h > 0 ? "+" : "−"}${unit ? hText(Math.abs(h)) : hNum(Math.abs(h))}`);
 const contractLabel = (id: string) => {
   const c = model.contracts.find((x) => x.contract.contractId === id)?.contract;
   return c ? `${c.customerName} / ${c.projectName}` : "関連する案件なし";
@@ -46,7 +47,7 @@ test.describe("稼働実績 §150", () => {
     const over = shown.find((g) => cmpOf(g).kind === "over")!;
     const none = shown.find((g) => cmpOf(g).kind === "unplanned")!;
     const overCell = table.locator(`tbody tr[data-key="${over.key}"] > *`).nth(col(h, "計画との差"));
-    expect(await cellText(table.locator(`tbody tr[data-key="${over.key}"]`), col(h, "計画との差"))).toBe(pmSigned(cmpOf(over).diffHours));
+    expect(await cellText(table.locator(`tbody tr[data-key="${over.key}"]`), col(h, "計画との差"))).toBe(hSigned(cmpOf(over).diffHours, false));
     await expect(overCell).toHaveClass(/yn-gap-over/);
     const noneCell = table.locator(`tbody tr[data-key="${none.key}"] > *`).nth(col(h, "計画との差"));
     await expect(noneCell).toHaveClass(/yn-gap-none/);
@@ -96,21 +97,21 @@ test.describe("稼働実績 §150", () => {
     const h = await headerIndex(table);
     const top = groups[0]!;
     const tr = table.locator(`tbody tr[data-key="${top.key}"]`);
-    expect(await cellText(tr, col(h, "運用保守"))).toBe(pmText(top.totals.contractHours));
+    expect(await cellText(tr, col(h, "運用保守"))).toBe(hNum(top.totals.contractHours));
     await expect(tr).toContainText(contractLabel(top.key));
     await tr.locator(".yn-tree-toggle").click();
     await expect(tr.locator(".yn-tree-toggle")).toHaveAttribute("aria-expanded", "true");
     const subs = aggregateWork(model, top.rows, { period: FY, axis: "member", unassignedLabel: "-" });
     await expect(table.locator("tbody tr.is-sub")).toHaveCount(subs.length);
     const first = table.locator("tbody tr.is-sub").first();
-    expect(await cellText(first, col(h, "運用保守"))).toBe(pmText(subs[0]!.totals.contractHours));
+    expect(await cellText(first, col(h, "運用保守"))).toBe(hNum(subs[0]!.totals.contractHours));
     await expect(first.locator("a.yn-row-link")).toHaveAttribute("href", new RegExp(`member(\\.html)?\\?.*id=${subs[0]!.key}`));
     // 閉じると消える。合計行（tfoot）は開いても変わらない
     await tr.locator(".yn-tree-toggle").click();
     await expect(table.locator("tbody tr.is-sub")).toHaveCount(0);
   });
 
-  test("月ごと: 月の列に運用保守の人月、確定した月は計画と比べて色、速報の月は色なし", async ({ page }) => {
+  test("月ごと: 月の列に運用保守の時間、確定した月は計画と比べて色、速報の月は色なし", async ({ page }) => {
     await gotoPage(page, `/workload?from=${FY.from}&to=${FY.to}&axis=member&view=months`);
     await expect(page.locator('.yn-work-view button[data-view="months"]')).toHaveAttribute("aria-pressed", "true");
     const table = tableByCaption(page, "メンバーごとの稼働実績");
@@ -121,7 +122,7 @@ test.describe("稼働実績 §150", () => {
     const idx = await table.locator("thead th").evaluateAll((ths, k) => ths.findIndex((t) => (t as HTMLElement).dataset.key === k), key);
     expect(idx).toBeGreaterThan(0);
     const cell = table.locator(`tbody tr[data-key="${g.key}"] > *`).nth(idx);
-    await expect(cell).toHaveText((m.actualHours / STD).toFixed(2));
+    await expect(cell).toHaveText(hNum(m.actualHours));
     await expect(cell).toHaveClass(/yn-gap-over/);
     // 「合計」に戻すと月の列は消える
     await page.locator('.yn-work-view button[data-view="total"]').click();

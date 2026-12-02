@@ -2461,6 +2461,10 @@ th[aria-sort="descending"] .yn-sort-icon {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 在籍の列の「6月6日から」（§162）は日付の途中で折り返さない */
+.yn-me-hint.is-nowrap {
+  white-space: nowrap;
+}
 .yn-me-th {
   display: block;
 }
@@ -6303,6 +6307,16 @@ summary:has(> .yn-disc)::-webkit-details-marker {
 }
 @media print {
   .yn-section-switch {
+    display: none !important;
+  }
+}
+
+/* 稼働実績の 時間｜人月（ページ全体に効くので KPI の上。SPEC §163） */
+.yn-work-measure {
+  margin: 4px 0 12px;
+}
+@media print {
+  .yn-work-measure {
     display: none !important;
   }
 }
