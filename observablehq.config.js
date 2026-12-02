@@ -298,11 +298,11 @@ export default {
   header,
   search: false,
   footer: escapeHtml(ja.app.footer),
-  // 社内GitLab Pages はサブパス配信のことが多いので相対パスにする
+  // GitLab Pages はサブパス配信のことが多いので相対パスにする
   // (GitLab Pages で https://group.pages.example/yojitsu-navi/ の形で配信される想定)
   cleanUrls: true,
   preserveExtension: false,
-  // 依存ライブラリはビルド時に同梱され、CDNは不要（社内公開向け）
+  // 依存ライブラリはビルド時に同梱され、CDNは不要（外部に出られない配信先向け）
   globalStylesheets: [],
   typographyDefault: false,
   // 画面のスタイル（既定テーマを読み込んだ上で上書き）

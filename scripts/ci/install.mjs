@@ -5,7 +5,7 @@
  *   CI/CD 変数 YOJITSU_FRESH_INSTALL=1 で必ず入れ直す
  * - 依存込みのパッケージで作ったプロジェクト（vendor/npm-cache がある）は、同梱のキャッシュだけで入れる
  *   （npm ci --offline --cache vendor/npm-cache。外に出ない。SPEC §44）
- * - それ以外は npm ci。社内ミラーは CI/CD 変数 NPM_CONFIG_REGISTRY で切り替わる（npm が自動で読む）
+ * - それ以外は npm ci。npm のミラーは CI/CD 変数 NPM_CONFIG_REGISTRY で切り替わる（npm が自動で読む）
  */
 import { npm } from "../lib/npm.mjs";
 import { clearInstallStamp, installKey, installUpToDate, writeInstallStamp } from "../lib/install-stamp.mjs";

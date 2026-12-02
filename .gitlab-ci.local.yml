@@ -1,8 +1,8 @@
-# 社内向けの CI の設定（SPEC §91.1）。.gitlab-ci.yml が include する。
+# プロジェクト独自の CI の設定（SPEC §91.1）。.gitlab-ci.yml が include する。
 #
-# このファイルは社内のものです。yojitsu-navi update は上書きも削除もしません（無いときだけ、このひな形を足します）。
-# .gitlab-ci.yml を直すと update が「社内で変えたファイル」として止まるので、社内だけの設定はここと CI/CD 変数に書きます。
-# 置き場の一覧は docs/DEPLOY_GITLAB.md「社内の設定の置き場」。
+# このファイルはプロジェクトのものです。yojitsu-navi update は上書きも削除もしません（無いときだけ、このひな形を足します）。
+# .gitlab-ci.yml を直すと update が「プロジェクトで変えたファイル」として止まるので、独自の設定はここと CI/CD 変数に書きます。
+# 置き場の一覧は docs/DEPLOY_GITLAB.md「独自の設定の置き場」。
 #
 # 書けるもの（GitLab は include したファイルと .gitlab-ci.yml を合わせる。同じ項目は .gitlab-ci.yml が勝つ）:
 #   - ランナーのタグ（全ジョブ）:
@@ -14,11 +14,11 @@
 #   - 新しい変数（.gitlab-ci.yml にある変数 NODE_IMAGE などを変えるときは CI/CD 変数にする。CI/CD 変数が勝つ）:
 #       variables:
 #         NODE_EXTRA_CA_CERTS: "$CI_PROJECT_DIR/certs/ca.pem"
-#   - 社内だけのジョブ
+#   - 独自のジョブ
 #
 # 中身が空だと GitLab が include を失敗にするので、下の何もしない項目（. で始まる名前は使われない）を消さないでください。
 # 中身の無い項目（「.yojitsu-navi-local: {}」など）も GitLab が「config can't be blank」で失敗にするので、変数を 1 つ持たせています。
-# 書いたら npm run ci:check で確かめられます。.gitlab-ci.yml に書いていた社内の設定は yojitsu-navi migrate-ci で移せます。
+# 書いたら npm run ci:check で確かめられます。.gitlab-ci.yml に書いていた独自の設定は yojitsu-navi migrate-ci で移せます。
 .yojitsu-navi-local:
   variables:
     YOJITSU_NAVI_LOCAL: "1"

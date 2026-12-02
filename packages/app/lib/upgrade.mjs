@@ -12,7 +12,7 @@ import { CliError, check, configCompat, missingConfigReport, update } from "./pr
 // 依存を入れ直さなくてよいかの印は CI（scripts/ci/install.mjs）と同じもの（scripts/lib/install-stamp.mjs を npm run app:build が写す）
 export { INSTALL_STAMP, installKey, installUpToDate } from "./install-stamp.mjs";
 
-/** 社内で手を加えたコード（テストを動かす理由）。社内の版のまま残したパッケージのファイルと、社内で足した画面・スクリプト・テスト・設定のファイル */
+/** プロジェクトで手を加えたコード（テストを動かす理由）。プロジェクトの版のまま残したパッケージのファイルと、プロジェクトで足した画面・スクリプト・テスト・設定のファイル */
 export function localCodeChanges(kept, extras) {
   const code = (f) => /^(src|scripts|tests)\//.test(f) || /^[^/]+\.config\.(m?[jt]s|json)$/.test(f) || f === "package.json" || f === "tsconfig.json";
   return [...new Set([...kept, ...extras.filter(code)])].sort();
@@ -75,7 +75,7 @@ function run(cmd, args, o) {
 
 /**
  * upgrade --dry-run（SPEC §104）: 何も変えずに、upgrade が止まらずに進めるか・依存とテストを動かすかを出す。
- * 止まる理由（社内で変えたパッケージのファイル・config.json のエラー）があれば終了コード 2
+ * 止まる理由（プロジェクトで変えたパッケージのファイル・config.json のエラー）があれば終了コード 2
  */
 function preview(o, testChoice) {
   const { dir, out } = o;
@@ -94,16 +94,16 @@ function preview(o, testChoice) {
   const now = installKey(dir);
   const nextKey = { ...now, lock: existsSync(lockNext) ? fileHash(lockNext) : now.lock, manifest: existsSync(pkgNext) ? manifestHash(pkgNext) : now.manifest };
   const code = localCodeChanges([...r.kept, ...r.keptRemoved], r.extras);
-  const tests = testChoice === true ? "動かす（指定あり）" : testChoice === false ? "動かさない（指定あり）" : code.length ? `動かす（社内で手を加えたコード ${code.length} ファイル）` : "動かさない（社内で手を加えたコードが無い）";
+  const tests = testChoice === true ? "動かす（指定あり）" : testChoice === false ? "動かさない（指定あり）" : code.length ? `動かす（プロジェクトで手を加えたコード ${code.length} ファイル）` : "動かさない（プロジェクトで手を加えたコードが無い）";
   const m = missingConfigReport(o.pkgDir, dir);
   out.log(`版上げの確認（何も変えていません）: 変更 ${r.changed.length}・追加 ${r.added.length}・削除 ${r.removed.length} ファイル`);
-  out.log(`  残すもの（触らない）: config.json・data/・${[".gitlab-ci.local.yml", ".npmrc"].filter((f) => existsSync(join(dir, f))).join("・") || "（社内の CI・npm の設定ファイルは無し）"}${r.extras.length ? `・社内で足したファイル ${r.extras.length}` : ""}${r.kept.length ? `・社内の版のまま残すファイル ${r.kept.length}` : ""}`);
-  if (r.mergedIgnore) out.log(`  .gitignore: 社内で足した ${r.mergedIgnore} 行を残して新しい版にします`);
+  out.log(`  残すもの（触らない）: config.json・data/・${[".gitlab-ci.local.yml", ".npmrc"].filter((f) => existsSync(join(dir, f))).join("・") || "（プロジェクト独自の CI・npm の設定ファイルは無し）"}${r.extras.length ? `・プロジェクトで足したファイル ${r.extras.length}` : ""}${r.kept.length ? `・プロジェクトの版のまま残すファイル ${r.kept.length}` : ""}`);
+  if (r.mergedIgnore) out.log(`  .gitignore: プロジェクトで足した ${r.mergedIgnore} 行を残して新しい版にします`);
   out.log(`  依存（npm ci）: ${!o.install && installUpToDate(dir, nextKey) ? "入れ直さない（package-lock.json が同じ）" : "入れる"}`);
   out.log(`  テスト: ${tests}`);
   if (m.missing.length) out.log(`  config.json に無い新しい設定: ${m.missing.length} 項目（無くても既定値で動きます。yojitsu-navi migrate-config）`);
   const stops = [...r.blockers];
-  if (unresolved.length) stops.push(`社内で変えたパッケージのファイル ${unresolved.length}:\n${unresolved.map((c) => `    ${c.path}`).join("\n")}\n    → yojitsu-navi update --dry-run で差分を確かめ、--overwrite か --keep-local を付ける（.gitlab-ci.yml なら yojitsu-navi migrate-ci）`);
+  if (unresolved.length) stops.push(`プロジェクトで変えたパッケージのファイル ${unresolved.length}:\n${unresolved.map((c) => `    ${c.path}`).join("\n")}\n    → yojitsu-navi update --dry-run で差分を確かめ、--overwrite か --keep-local を付ける（.gitlab-ci.yml なら yojitsu-navi migrate-ci）`);
   if (r.configCheck.errors) stops.push(`config.json のエラー ${r.configCheck.errors}:\n${r.configCheck.lines.map((l) => `  ${l}`).join("\n")}`);
   out.log("");
   if (stops.length) {
@@ -122,7 +122,7 @@ const seconds = (ms) => `${Math.max(1, Math.round(ms / 1000))} 秒`;
  *   update?: object, test?: boolean, env?: NodeJS.ProcessEnv, now?: () => number }} o
  *   update: update に渡すオプション（overwrite・keepLocal・force・commit）
  *   test: true で必ず動かす・false で動かさない。省略は環境変数 YOJITSU_RUN_TESTS（1 で動かす・0 で動かさない）、
- *     それも無ければ社内で手を加えたコードがあるときだけ動かす（SPEC §104）
+ *     それも無ければプロジェクトで手を加えたコードがあるときだけ動かす（SPEC §104）
  * @returns {Promise<{ ok: boolean, code: number, steps: { name: string, status: "ok" | "failed" | "skipped" | "notRun", note: string }[] }>}
  */
 export async function upgrade(o) {
@@ -131,7 +131,7 @@ export async function upgrade(o) {
   const now = o.now ?? Date.now;
   const testEnv = env.YOJITSU_RUN_TESTS === "1" ? true : env.YOJITSU_RUN_TESTS === "0" ? false : undefined;
   const testChoice = o.test ?? testEnv;
-  /** 社内で手を加えたコード（update のあとで決まる） */
+  /** プロジェクトで手を加えたコード（update のあとで決まる） */
   let localCode = [];
   if (o.dryRun) return preview(o, testChoice);
   const npm = (args) => npmCommand(args, env);
@@ -180,7 +180,7 @@ export async function upgrade(o) {
         // package-lock.json・Node の版・OS が前に入れたときと同じなら入れ直さない（--install で必ず入れる。SPEC §104）
         const key = installKey(dir);
         if (!o.install && installUpToDate(dir, key)) return { ok: true, skipped: "依存が変わっていない（package-lock.json が前と同じ）" };
-        // CI と同じ入れ方（依存込みのプロジェクトは vendor/npm-cache から。社内ミラーは NPM_CONFIG_REGISTRY・.npmrc）
+        // CI と同じ入れ方（依存込みのプロジェクトは vendor/npm-cache から。npm のミラーは NPM_CONFIG_REGISTRY・.npmrc）
         const script = join(dir, "scripts", "ci", "install.mjs");
         const [cmd, args, shell] = existsSync(script) ? [process.execPath, [script], false] : npm(["ci", "--no-audit", "--no-fund"]);
         // --install（または印が合わない）ときは install.mjs にも入れ直させる（印が残っていても飛ばさない。SPEC §128）
@@ -202,13 +202,13 @@ export async function upgrade(o) {
     {
       name: "test",
       title: "テスト（npm run typecheck・npm test）",
-      // 社内で手を加えたコードが無ければ、開発元が確かめたものと同じなので動かさない（CI の test ジョブと同じ考え。SPEC §79.2・§104）
+      // プロジェクトで手を加えたコードが無ければ、開発元が確かめたものと同じなので動かさない（CI の test ジョブと同じ考え。SPEC §79.2・§104）
       skip: () => {
         if (testChoice === true) return "";
         if (testChoice === false) return o.test === false ? "--no-test" : "YOJITSU_RUN_TESTS=0";
-        return localCode.length ? "" : "社内で手を加えたコードが無い（動かすときは --test）";
+        return localCode.length ? "" : "プロジェクトで手を加えたコードが無い（動かすときは --test）";
       },
-      reason: () => (testChoice === undefined && localCode.length ? `社内で手を加えたコード ${localCode.length} ファイル` : ""),
+      reason: () => (testChoice === undefined && localCode.length ? `プロジェクトで手を加えたコード ${localCode.length} ファイル` : ""),
       run: async () => {
         const t = await npmRun("typecheck");
         return t.ok ? npmRun("test") : t;

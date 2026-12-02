@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 予実ナビを社内 GitLab に持ち込むコマンド（SPEC §44）。外部の依存なし・ネットワーク接続なしで動く（gitlab-setup だけ社内 GitLab に接続する）
+// 予実ナビを GitLab のプロジェクトとして導入するコマンド（SPEC §44）。外部の依存なし・ネットワーク接続なしで動く（gitlab-setup だけ GitLab に接続する）
 import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
@@ -15,27 +15,27 @@ const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.u
 const HELP = `予実ナビ ${VERSION}
 
 使い方:
-  yojitsu-navi init [フォルダ] [--gitlab <社内GitLabのURL> --project <グループ/プロジェクト>] [--sample] [--no-git]
+  yojitsu-navi init [フォルダ] [--gitlab <GitLabのURL> --project <グループ/プロジェクト>] [--sample] [--no-git]
       新しいプロジェクトのフォルダを作る（既定 yojitsu-navi）。接続先を config.json と git remote に入れる
       data/ は空（見出しの行だけ）で作る
         --sample      試す用のサンプルのデータ（架空の会社。作業実績 約 13MB）を data/ に入れる（本番には使わない）
   yojitsu-navi upgrade [フォルダ] [--dry-run] [--overwrite | --keep-local] [--no-commit] [--force] [--test | --no-test] [--install] [--log <ファイル>]
       版を上げる作業を 1 回で行う: update → 設定の互換確認（config.json）→ 依存を入れる（npm ci）→ check → データ検証 → テスト → ビルド
-      本番固有のもの（config.json・data/・.gitlab-ci.local.yml・.npmrc・社内で足したファイル・.gitignore に足した行）は変えない
-      依存は package-lock.json が前と同じなら入れ直さない。テストは社内で手を加えたコードがあるときだけ動かす
+      本番固有のもの（config.json・data/・.gitlab-ci.local.yml・.npmrc・プロジェクトで足したファイル・.gitignore に足した行）は変えない
+      依存は package-lock.json が前と同じなら入れ直さない。テストはプロジェクトで手を加えたコードがあるときだけ動かす
       失敗したところで止まり、最後に結果の要約を出す。全部の出力は ${LOG_DIR}/upgrade-<日時>.log（UTF-8）に残す
-        --dry-run     何も変えずに、止まらずに進めるか（社内で変えたパッケージのファイル・config.json のエラー）と、依存・テストを動かすかを出す
+        --dry-run     何も変えずに、止まらずに進めるか（プロジェクトで変えたパッケージのファイル・config.json のエラー）と、依存・テストを動かすかを出す
         --test        テストを必ず動かす（--no-test は動かさない。環境変数 YOJITSU_RUN_TESTS=1 / 0 でもよい）
         --install     依存を必ず入れ直す
         ほかのオプションは update と同じ
   yojitsu-navi update [フォルダ] [--dry-run] [--overwrite | --keep-local] [--no-commit] [--force] [--summary] [--log <ファイル>]
       今あるプロジェクトをこの版にする（data/ と config.json は変えない）。ブランチ update-<版> を作って自動でコミットする
-      上書き・削除するファイルを社内で変えていたら、何も変えずに止まる。前のファイルは .yojitsu-navi-backup/<日時>/ に写す
+      上書き・削除するファイルをプロジェクトで変えていたら、何も変えずに止まる。前のファイルは .yojitsu-navi-backup/<日時>/ に写す
       config.json が新しい版でそのまま動くか（必須の項目・型・値）も確かめる
-      data/ にサンプルのまま残っているファイル・パッケージに無いファイル（社内で足したもの）があれば一覧を出す（消さない）
-        --dry-run     何も変えずに、変わるファイルと社内で変えたファイルの差分を出す
-        --overwrite   社内で変えたファイルも新しい版にする
-        --keep-local  社内で変えたファイルは社内の版のまま残す（次の update でも残す）
+      data/ にサンプルのまま残っているファイル・パッケージに無いファイル（プロジェクトで足したもの）があれば一覧を出す（消さない）
+        --dry-run     何も変えずに、変わるファイルとプロジェクトで変えたファイルの差分を出す
+        --overwrite   プロジェクトで変えたファイルも新しい版にする
+        --keep-local  プロジェクトで変えたファイルはプロジェクトの版のまま残す（次の update でも残す）
         --no-commit   ブランチを作らず、コミットもしない（git add まで）
         --force       コミットしていない変更・古い版・依存込みの確認を飛ばす
         --summary     画面には件数と要るものだけを出す（ファイルの一覧・差分・変更履歴は --log のファイルに）
@@ -47,7 +47,7 @@ const HELP = `予実ナビ ${VERSION}
       CI（.gitlab-ci.yml）が使うファイルがフォルダにあり、git にコミットされているか、GitLab が受け付けない書き方（中身の無いジョブなど）が無いか確かめる
       （init・update の最後にも確かめる。プロジェクトの中では npm run ci:check でも同じことができる）
   yojitsu-navi migrate-ci [フォルダ] [--dry-run] [--force] [--log <ファイル>]
-      社内で .gitlab-ci.yml に書いたランナーのタグ・変数・社内だけのジョブを .gitlab-ci.local.yml に移す（.gitlab-ci.yml は変えない）。
+      プロジェクトで .gitlab-ci.yml に書いたランナーのタグ・変数・独自のジョブを .gitlab-ci.local.yml に移す（.gitlab-ci.yml は変えない）。
       移し終えると、次の update は .gitlab-ci.yml で止まらずに新しい版にする
         --dry-run     何も変えずに、移すものと自動で移せないものを出す
         --force       自動で移せないものが残っていても、次の update で .gitlab-ci.yml を新しい版にする（前のものはバックアップに残る）
@@ -145,7 +145,7 @@ async function main(argv) {
     let gitlab = normalizeGitlab(opt(rest, "gitlab"), opt(rest, "project"));
     // パッケージに接続先が入っていなければ聞く（空のまま進めてもよい。あとで config.json に書ける）
     if (!gitlab && !readGitlabTarget(`${PKG_DIR}/template`) && process.stdin.isTTY) {
-      const url = await ask("社内 GitLab の URL（例 https://gitlab.example.local。わからなければ空のまま Enter）: ");
+      const url = await ask("GitLab の URL（例 https://gitlab.example.local。わからなければ空のまま Enter）: ");
       if (url) gitlab = normalizeGitlab(url, (await ask("グループ/プロジェクト [yojitsu-navi/yojitsu-navi]: ")) || "yojitsu-navi/yojitsu-navi");
     }
     const known = ["--gitlab", "--project", "--sample", "--no-sample", "--no-git"];

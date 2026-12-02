@@ -37,7 +37,7 @@ export const isImage = (path, abs) => IMAGE_EXT.test(path) || looksLikeImage(abs
  * npm パッケージの中では template/ の下に入る
  */
 export const IMAGE_ALLOWLIST = {
-  "src/icons/favicon.svg": "ファビコン（SPEC §89。data URI の埋め込みが社内の配信先で出なかったため依頼者が許可）",
+  "src/icons/favicon.svg": "ファビコン（SPEC §89。data URI の埋め込みが本番の配信先で出なかったため依頼者が許可）",
   "src/icons/favicon-32.png": "ファビコンの PNG（SVG のファビコンを使わないブラウザ向け。SPEC §89）",
   "src/icons/apple-touch-icon.png": "iPhone のホーム画面アイコン（PNG のみ対応。SPEC §89）",
 };

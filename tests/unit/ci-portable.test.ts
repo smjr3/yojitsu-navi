@@ -29,7 +29,7 @@ describe("Windows・Linux の両方で動く", () => {
     expect(lines.some((l) => /\bbash\b|\.sh\b/.test(l) && !/^\s*#/.test(l))).toBe(false);
   });
 
-  it("社内の test ジョブは既定で動かさない（YOJITSU_RUN_TESTS=1 のときだけ。SPEC §79.2）", () => {
+  it("導入先の test ジョブは既定で動かさない（YOJITSU_RUN_TESTS=1 のときだけ。SPEC §79.2）", () => {
     const ci = readFileSync(join(ROOT, ".gitlab-ci.yml"), "utf-8");
     const job = ci.split(/\n(?=\S)/).find((b) => b.startsWith("test:"));
     expect(job).toBeDefined();

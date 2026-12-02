@@ -5,7 +5,7 @@
 //   - npm ci が読む package.json・package-lock.json
 //   - include: の local で読み込むファイル（.gitlab-ci.local.yml）と、その中のコマンドが使うファイル
 //   - CI 定義と include 先の、GitLab が受け付けない書き方（中身の無いジョブ・空のファイル。scripts/lib/ci-local.mjs、SPEC §91.3）
-// init・update・npm run app:build・yojitsu-navi check・npm run ci:check がこれで確かめ、足りなければ止める（CI が「ファイルが無い」で落ちるのを持ち込む前に見つける）
+// init・update・npm run app:build・yojitsu-navi check・npm run ci:check がこれで確かめ、足りなければ止める（CI が「ファイルが無い」で落ちるのを導入する前に見つける）
 // プロジェクトにも入る（scripts/ci/check.mjs が使う）。yojitsu-navi コマンドには npm run app:build が packages/app/lib に写す
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -43,7 +43,7 @@ export function ciCommands(yml) {
   return cmds;
 }
 
-/** include: の local のファイル（- local: a.yml・local: "/a.yml"）。社内の設定 .gitlab-ci.local.yml など（SPEC §91.1） */
+/** include: の local のファイル（- local: a.yml・local: "/a.yml"）。独自の設定 .gitlab-ci.local.yml など（SPEC §91.1） */
 export function ciLocalIncludes(yml) {
   const out = [];
   for (const m of yml.matchAll(/^[ \t]*(?:-[ \t]+)?local:[ \t]*["']?([^"'\s#]+)["']?/gm)) out.push(m[1].replace(/^\/+/, ""));

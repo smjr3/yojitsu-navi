@@ -5,14 +5,14 @@
 //   npm run app:build                         … packages/app/template・dist（計算コアを含む）を作り直す
 //   npm run app:pack                          … 上に加えて packages/app/yojitsu-navi-<版>.tgz を作る
 //   npm run app:pack -- --with-deps           … 依存（npm のキャッシュ）も入れた yojitsu-navi-<版>-with-deps.tgz を作る
-//                                               （社内に npm のミラーが無いとき。Linux x64 の CI と Windows x64 の PC で使える）
+//                                               （npm のミラーが無いとき。Linux x64 の CI と Windows x64 の PC で使える）
 //
 // template/ は git が管理しているファイルのうち、利用環境に配るもの（開発元だけで使うファイル・テストを除く。SPEC §93、
 // packages/app/lib/template-files.mjs）。data/ はサンプルを除いた空のもの（見出しの行だけ）で、サンプルは sample/data/ に分ける
 // （init --sample のときだけ入れる）。dist/ は依存なしで動く
 // gitlab-setup（scripts/gitlab-setup.ts を JS にしたもの）。パッケージ自体は依存を持たないので、
-// 社内で npx・npm install するときに外へ接続しない。
-// 社内 GitLab の接続先・個人や会社の情報はパッケージに入れない（展開先で init --gitlab … で入れる）。
+// 導入先で npx・npm install するときに外へ接続しない。
+// GitLab の接続先・個人や会社の情報はパッケージに入れない（展開先で init --gitlab … で入れる）。
 // 開発元のリポジトリ専用。init で作ったプロジェクト（利用環境）や、.npmrc・証明書などがあるときは止める（scripts/lib/package-guard.mjs、SPEC §84.1）。
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -55,7 +55,7 @@ if (rootPkg.version !== appPkg.version) {
   process.exit(1);
 }
 
-// 0. 利用環境で動かしていないか・社内の設定ファイルが紛れていないか（何か作る前に止める）
+// 0. 利用環境で動かしていないか・独自の設定ファイルが紛れていないか（何か作る前に止める）
 const guardProblems = packageGuardProblems(ROOT, templateFiles(ROOT));
 if (guardProblems.length) {
   console.error(`パッケージを作りません。\n${guardProblems.map((p) => `- ${p}`).join("\n")}`);

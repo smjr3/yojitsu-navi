@@ -1,5 +1,5 @@
 /**
- * http アダプタ: 社内の工数管理 API から JSON または CSV で作業実績を取得する（汎用）
+ * http アダプタ: 工数管理 API から JSON または CSV で作業実績を取得する（汎用）
  *
  * config.worklogSource.http:
  *   url          取得 URL。{from} {to}（YYYY-MM）、{fromDate} {toDate}（YYYY-MM-DD。月初・月末）に置換される

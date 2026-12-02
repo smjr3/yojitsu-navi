@@ -48,7 +48,7 @@ describe("configDiff・migrateConfigText", () => {
     const cfg = structuredClone(base);
     delete cfg.projectFromTask;
     delete cfg.masterEdit.gitlab.tokenUrl;
-    cfg._memo = "社内のメモ";
+    cfg._memo = "プロジェクトのメモ";
     const d = configDiff(local(cfg), TEMPLATE);
     expect(d.missing.map((m: { path: string }) => m.path)).toEqual(["projectFromTask", "masterEdit.gitlab.tokenUrl"]);
     expect(d.renames).toEqual([]);

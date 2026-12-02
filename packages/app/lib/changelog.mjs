@@ -105,7 +105,7 @@ export function settingLines(lines, config) {
  * @param {string} text CHANGELOG.md の中身
  * @param {string} from 今のプロジェクトの版
  * @param {string} to 新しい版
- * @param {object | null} config 社内の config.json（読めなければ null）
+ * @param {object | null} config プロジェクトの config.json（読めなければ null）
  */
 export function updateNotes(text, from, to, config) {
   const out = [];

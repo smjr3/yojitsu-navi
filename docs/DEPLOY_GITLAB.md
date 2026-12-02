@@ -1,13 +1,13 @@
-# 社内 GitLab への展開手順
+# GitLab への展開手順
 
-予実ナビを社内 GitLab に置き、GitLab Pages でプロジェクトのメンバーだけに公開する手順です。
+予実ナビを GitLab に置き、GitLab Pages でプロジェクトのメンバーだけに公開する手順です。
 GitLab 側の構成・権限はこの文書の「推奨構成」に合わせてください（迷ったときの正はここです。SPEC §39）。
 パイプラインの中身は [`.gitlab-ci.yml`](../.gitlab-ci.yml) の冒頭コメントにあります。
 
 ## 推奨構成
 
 ```text
-<社内 GitLab>
+<GitLab>
 └─ グループ yojitsu-navi（Private）          … メンバーはここに追加する（プロジェクトに引き継がれる）
    └─ プロジェクト yojitsu-navi（Private）    … コード・データ（CSV）・CI・Pages を 1 つにまとめる
       ├─ main                               … 保護ブランチ（直接プッシュ = No one、マージ = Maintainers）。Pages に公開
@@ -28,8 +28,8 @@ GitLab 側の構成・権限はこの文書の「推奨構成」に合わせて�
 | `data/mapping.csv`・`task-types.csv`（・`contracts.csv` の行の追加と顧客名・案件名） | 名称の対応・作業種別・案件の行 | 編集者・リーダー | GitLab の画面（Web IDE）でブランチを作って編集 → MR |
 | `data/worklogs/` | 作業実績 | 取り込みの自動処理 | 定期取り込み（本番 API の確認後。下の「将来」） |
 | `config.json` | 計算の設定・取り込み元・マスタ編集の接続先 | 管理者 | MR |
-| `.gitlab-ci.yml`・`src/`・`scripts/` など | 画面・CI | 管理者 | 新しい版のパッケージで `yojitsu-navi update`（下の「新しい版にする」）。社内で直さない |
-| `.gitlab-ci.local.yml`・`.npmrc` | 社内向けの CI・npm の設定（ランナーのタグ・社内レジストリ・証明書） | 管理者 | MR（下の「社内の設定の置き場」。`update` は上書きしない） |
+| `.gitlab-ci.yml`・`src/`・`scripts/` など | 画面・CI | 管理者 | 新しい版のパッケージで `yojitsu-navi update`（下の「新しい版にする」）。プロジェクトで直さない |
+| `.gitlab-ci.local.yml`・`.npmrc` | プロジェクト独自の CI・npm の設定（ランナーのタグ・npm のミラー・証明書） | 管理者 | MR（下の「独自の設定の置き場」。`update` は上書きしない） |
 | `.yojitsu-navi.json` | 入れた版とファイルの記録 | （コマンドが書く） | 手で編集しない |
 | `.yojitsu-navi-backup/` | `update` が上書き・削除する前のファイル | （コマンドが書く） | git に入れない。要らなければ消す |
 
@@ -50,7 +50,7 @@ Premium 以上なら、保護ブランチの「Allowed to merge」に特定の�
 
 | 用途 | 種類 | ロール・scope | 置き場 |
 |---|---|---|---|
-| 画面からの保存・マージ（各自） | Personal Access Token | scope **`api`**（`read_api` では保存できない）。有効期限は社内の上限 | 各自のブラウザ（設定画面）。サーバー・リポジトリには置かない |
+| 画面からの保存・マージ（各自） | Personal Access Token | scope **`api`**（`read_api` では保存できない）。有効期限は組織の上限 | 各自のブラウザ（設定画面）。サーバー・リポジトリには置かない |
 | 定期取り込みの MR（将来） | Project Access Token | role **Maintainer**（自動マージに必要）、scope **`write_repository`** | CI/CD 変数 `GIT_PUSH_TOKEN`（**Protected・Masked**） |
 | 初期設定スクリプト（一度だけ） | Personal Access Token | Owner か Maintainer の人の scope `api` | 実行時の環境変数 `GITLAB_TOKEN`。終わったら失効させる |
 
@@ -65,7 +65,7 @@ Premium 以上なら、保護ブランチの「Allowed to merge」に特定の�
 | `main` | Maintainer | MR のマージだけ（直接 push は誰も不可・force push 不可） |
 | 定期取り込みのデータ | 自動（プロジェクトアクセストークン） | スケジュールのパイプラインが `data/<種類>-<日時>` を push して MR を作り、パイプラインが緑なら自動でマージ |
 
-- 版上げは自動にしません（スケジュール・自動の MR では行わない）。新しい版のパッケージを社内 npm ミラーから取る・`upgrade` を実行するのは決めた管理者だけにし、MR のマージは Maintainer が行います。自動の MR は取り込みのデータ（`data/`）だけです。
+- 版上げは自動にしません（スケジュール・自動の MR では行わない）。新しい版のパッケージを npm のミラーから取る・`upgrade` を実行するのは決めた管理者だけにし、MR のマージは Maintainer が行います。自動の MR は取り込みのデータ（`data/`）だけです。
 - 自動の MR のトークンは Project Access Token（role **Maintainer**・scope **`write_repository`**）を CI/CD 変数 `GIT_PUSH_TOKEN`（Protected・Masked）に入れます。人の PAT は使いません（異動・退職で止まらないように）。
 - `gitlab-setup` は、`GIT_PUSH_TOKEN` を登録した・スケジュールがあるとき、条件に合うプロジェクトアクセストークン（有効・Maintainer 以上・`write_repository`）があるかと、期限が 30 日より先かも確かめます。期限が近ければ、作り直して `GIT_PUSH_TOKEN` を入れ替えます。
 
@@ -83,19 +83,19 @@ Premium 以上なら、保護ブランチの「Allowed to merge」に特定の�
 
 ## 展開の手順
 
-### 0. 持ち込むもの
+### 0. 導入に使うもの
 
-予実ナビは npm パッケージ（`.tgz` のファイル 1 つ）で持ち込みます。中身は画面・計算・データローダ・CI 定義・運用のテスト・文書の一式と、試す用のサンプルデータ、展開用のコマンド `yojitsu-navi` です（SPEC §44・§93）。
+予実ナビは npm パッケージ（`.tgz` のファイル 1 つ）で導入します。中身は画面・計算・データローダ・CI 定義・運用のテスト・文書の一式と、試す用のサンプルデータ、展開用のコマンド `yojitsu-navi` です（SPEC §44・§93）。
 開発元だけで使うもの（パッケージの組み立て・公開のスクリプト、計算・画面・ダミーデータ・性能・E2E などのテスト）は入っていません。
-パッケージには社内 GitLab の URL や個人・会社の情報は入っていません。接続先は手順 1 で入れます。
+パッケージには GitLab の URL や個人・会社の情報は入っていません。接続先は手順 1 で入れます。
 
 | ファイル | 大きさ | 使う場面 |
 |---|---|---|
-| `yojitsu-navi-<版>.tgz` | 約 8 MB | 社内に npm のミラー（Nexus・Artifactory など）がある。CI/CD 変数 `NPM_CONFIG_REGISTRY` を設定する（手順 4） |
-| `yojitsu-navi-<版>-with-deps.tgz` | 約 64 MB | 社内に npm のミラーが無い。依存（npm のキャッシュ）を `vendor/npm-cache/` に入れ、CI は外に出ずに `npm ci --offline` する。Linux x64・Windows x64 の Runner と PC で使える |
+| `yojitsu-navi-<版>.tgz` | 約 8 MB | npm のミラー（Nexus・Artifactory など）がある。CI/CD 変数 `NPM_CONFIG_REGISTRY` を設定する（手順 4） |
+| `yojitsu-navi-<版>-with-deps.tgz` | 約 64 MB | npm のミラーが無い。依存（npm のキャッシュ）を `vendor/npm-cache/` に入れ、CI は外に出ずに `npm ci --offline` する。Linux x64・Windows x64 の Runner と PC で使える |
 
 どちらも、開発元のリポジトリで `npm run app:pack`（依存込みは `npm run app:pack -- --with-deps`）を実行すると `packages/app/` にできます。
-社内で使う PC には Node.js 20 以上と git が要ります。パッケージ自体は依存を持たないので、入れるときに外部へ接続しません。
+使う PC には Node.js 20 以上と git が要ります。パッケージ自体は依存を持たないので、入れるときに外部へ接続しません。
 
 ### 1. グループ・プロジェクトを作って push する
 
@@ -104,7 +104,7 @@ Premium 以上なら、保護ブランチの「Allowed to merge」に特定の�
 
 ```sh
 npm install -g ./yojitsu-navi-<版>.tgz
-yojitsu-navi init yojitsu-navi --gitlab https://<社内GitLab> --project yojitsu-navi/yojitsu-navi
+yojitsu-navi init yojitsu-navi --gitlab https://<GitLab> --project yojitsu-navi/yojitsu-navi
 cd yojitsu-navi
 git push -u origin main
 ```
@@ -125,17 +125,17 @@ yojitsu-navi gitlab-setup
 yojitsu-navi gitlab-setup --apply
 ```
 
-- 接続先は `config.json`、それも空なら `git remote` の `origin` から読みます。違うプロジェクトを見るときは `--api https://<社内GitLab>/api/v4 --project <グループ/プロジェクト>`。
+- 接続先は `config.json`、それも空なら `git remote` の `origin` から読みます。違うプロジェクトを見るときは `--api https://<GitLab>/api/v4 --project <グループ/プロジェクト>`。
 - 1 回目（`--apply` なし）は何も変えず、推奨構成との違いを ✓／✗ で出します。
 - `--apply` で、プロジェクトの設定と保護ブランチを推奨値に直し、もう一度確かめて結果を出します。何度実行しても同じ結果です。
 - `→` の付いた ✗（メンバー・CI/CD 変数）は手で直します。直し方が `→` の後ろに出ます。
-- 社内の証明書でエラーになるときは `NODE_EXTRA_CA_CERTS=<社内CAのPEM>` か `NODE_USE_SYSTEM_CA=1` を付けて実行します（[社内の証明書](#社内の証明書)）。
+- 独自の証明書でエラーになるときは `NODE_EXTRA_CA_CERTS=<独自のCAのPEM>` か `NODE_USE_SYSTEM_CA=1` を付けて実行します（[独自の証明書](#独自の証明書)）。
 - `npm ci` 済みのフォルダなら `npm run gitlab:setup -- …` でも同じです。Node.js を使えない場合は、上の「プロジェクトの設定」の表どおりに GitLab の画面（Settings > General、Settings > Repository > Protected branches、Settings > Merge requests）で設定してください。
 
 ### 3. メンバーを追加する
 
 グループ `yojitsu-navi` の Manage > **Members** で、上の「権限」の表のロールで追加します。
-社内の部署グループがあれば、グループごと招待（Invite a group）すると異動や入社のたびに触らずに済みます。
+部署のグループがあれば、グループごと招待（Invite a group）すると異動や入社のたびに触らずに済みます。
 
 ### 4. Runner と CI/CD 変数
 
@@ -143,8 +143,8 @@ yojitsu-navi gitlab-setup --apply
 Runner は **Windows・Linux のどちらでも**動きます（SPEC §79。`.gitlab-ci.yml` の各ジョブは `node scripts/ci/*.mjs` と `npm run` だけで、シェルの違いに左右されません）。
 - **shell executor**（Windows の Runner に多い）: Runner のマシンに Node.js 22（20 以上）と Git を入れておきます。`image:` は使われません。
 - **Docker（または Kubernetes）executor**: `image:` の `node:22` を使います。Windows コンテナの Runner では、Windows 用の Node のイメージを `NODE_IMAGE` で指定します。
-- テスト（`test` ジョブ）は既定で動きません（アプリ本体の確認はパッケージの公開前に済ませている。SPEC §79.2）。入っているテストは運用に要るもの（取り込み・データ検証・CI のスクリプト）だけで、本番の `config.json`・`data/` を使いません（SPEC §93）。社内の Runner で動かしたいときは CI/CD 変数 `YOJITSU_RUN_TESTS=1`。遅くてタイムアウトするときの設定は [OPERATIONS.md](OPERATIONS.md#テストを-windows-で動かすrunnerpc)。
-- Runner にタグが付いていてタグなしのジョブを受けない設定なら、`.gitlab-ci.local.yml` に `default: tags: [...]` を書きます（下の「社内の設定の置き場」）。`.gitlab-ci.yml` に足すと、次の `update` で止まります。
+- テスト（`test` ジョブ）は既定で動きません（アプリ本体の確認はパッケージの公開前に済ませている。SPEC §79.2）。入っているテストは運用に要るもの（取り込み・データ検証・CI のスクリプト）だけで、本番の `config.json`・`data/` を使いません（SPEC §93）。プロジェクトの Runner で動かしたいときは CI/CD 変数 `YOJITSU_RUN_TESTS=1`。遅くてタイムアウトするときの設定は [OPERATIONS.md](OPERATIONS.md#テストを-windows-で動かすrunnerpc)。
+- Runner にタグが付いていてタグなしのジョブを受けない設定なら、`.gitlab-ci.local.yml` に `default: tags: [...]` を書きます（下の「独自の設定の置き場」）。`.gitlab-ci.yml` に足すと、次の `update` で止まります。
 
 **パイプラインの流れ**: 変わったファイルを見て、要るジョブだけが動きます（SPEC §102.3）。
 - MR: プログラム（パッケージの更新）なら `build`、データ（`data/`・`config.json`。画面の保存・定期取り込みの MR）だけなら `validate`、それ以外（文書・CI の設定）だけなら `ci-check`。どの MR にもジョブが 1 つあるので、「Pipelines must succeed」のままマージできます。
@@ -153,36 +153,36 @@ Runner は **Windows・Linux のどちらでも**動きます（SPEC §79。`.gi
 - `build`・`pages` は増分ビルドです。ローダのキャッシュを `cache:` で使い回し、データだけが変わったときは変わった出力だけを作り直します（SPEC §102）。
 - データだけの MR でもビルドまで確かめたいときは CI/CD 変数 `YOJITSU_MR_BUILD=1`、キャッシュを使わずに作り直したいときは Run pipeline で `YOJITSU_FULL_BUILD=1`。
 
-**CI/CD 変数**（Settings > CI/CD > Variables）は、社内から外に出られないときだけ設定します（依存込みのパッケージで作ったプロジェクトは `NPM_CONFIG_REGISTRY` が要りません）。
+**CI/CD 変数**（Settings > CI/CD > Variables）は、外部に接続できないときだけ設定します（依存込みのパッケージで作ったプロジェクトは `NPM_CONFIG_REGISTRY` が要りません）。
 
 | 変数 | いつ必要か | 例 |
 |---|---|---|
 | `NPM_CONFIG_REGISTRY` | `npm ci` が registry.npmjs.org に接続できない | `https://nexus.example.local/repository/npm/` |
 | `NODE_IMAGE` | Runner が Docker Hub から `node:22` を取れない | `registry.example.local/mirror/node:22` |
-| `NODE_EXTRA_CA_CERTS` | 社内の証明書で `npm ci` が `SELF_SIGNED_CERT_IN_CHAIN` などになる | 種類 **File** にして社内 CA の PEM を貼る（下の「社内の証明書」） |
-| `NODE_USE_SYSTEM_CA` | 同上。Windows の shell executor で、社内 CA が Windows の証明書ストアに入っている | `1`（下の「社内の証明書」） |
+| `NODE_EXTRA_CA_CERTS` | 独自の証明書で `npm ci` が `SELF_SIGNED_CERT_IN_CHAIN` などになる | 種類 **File** にして独自の CA の PEM を貼る（下の「独自の証明書」） |
+| `NODE_USE_SYSTEM_CA` | 同上。Windows の shell executor で、独自の CA が Windows の証明書ストアに入っている | `1`（下の「独自の証明書」） |
 
 作業実績 API 用の変数（`WORKLOG_API_TOKEN`・`GIT_PUSH_TOKEN` など）は、本番 API の確認が済むまで不要です（下の「将来」）。
 
-#### 社内の証明書
+#### 独自の証明書
 
-社内のプロキシ・ミラーが社内 CA の証明書を使っていると、`npm ci`・取り込み・`gitlab-setup` が `SELF_SIGNED_CERT_IN_CHAIN`・`UNABLE_TO_GET_ISSUER_CERT_LOCALLY` で失敗します。Node（npm も Node で動く）に社内 CA を信頼させる方法は 2 つで、両方を一緒に使っても構いません（Node 同梱の CA に足されます）。
+プロキシ・ミラーが独自の CA の証明書を使っていると、`npm ci`・取り込み・`gitlab-setup` が `SELF_SIGNED_CERT_IN_CHAIN`・`UNABLE_TO_GET_ISSUER_CERT_LOCALLY` で失敗します。Node（npm も Node で動く）に独自の CA を信頼させる方法は 2 つで、両方を一緒に使っても構いません（Node 同梱の CA に足されます）。
 
 | 方法 | 向いている環境 | 設定 |
 |---|---|---|
-| `NODE_EXTRA_CA_CERTS` | どこでも（Docker の Runner・Linux・Windows） | 社内 CA の PEM ファイルのパス。CI/CD 変数なら種類 **File** にして PEM の中身を貼る |
-| `NODE_USE_SYSTEM_CA=1` | Windows の shell executor の Runner と社内の PC（社内 CA が Windows の証明書ストアに配られている） | `1`。PEM を用意しなくてよく、社内 CA が入れ替わっても OS の配布に任せられる |
+| `NODE_EXTRA_CA_CERTS` | どこでも（Docker の Runner・Linux・Windows） | 独自の CA の PEM ファイルのパス。CI/CD 変数なら種類 **File** にして PEM の中身を貼る |
+| `NODE_USE_SYSTEM_CA=1` | Windows の shell executor の Runner と導入先の PC（独自の CA が Windows の証明書ストアに配られている） | `1`。PEM を用意しなくてよく、独自の CA が入れ替わっても OS の配布に任せられる |
 
 - `NODE_USE_SYSTEM_CA` は Node 22.19 以降（24 系は 24.6 以降）で使えます。古い Node では何も起きないので、`node --version` を確かめてください。
-- Windows では Windows の証明書ストア、Linux では OpenSSL の既定の場所（`/etc/ssl/certs/` など）を読みます。Docker の Runner はコンテナの中の証明書を見るので、社内 CA が入ったイメージでなければ `NODE_EXTRA_CA_CERTS` を使います。
+- Windows では Windows の証明書ストア、Linux では OpenSSL の既定の場所（`/etc/ssl/certs/` など）を読みます。Docker の Runner はコンテナの中の証明書を見るので、独自の CA が入ったイメージでなければ `NODE_EXTRA_CA_CERTS` を使います。
 - PC の Git Bash では `NODE_USE_SYSTEM_CA=1 npm ci` のように前に付けるか、ユーザーの環境変数に登録します。PowerShell では `$env:NODE_USE_SYSTEM_CA = "1"` を実行してから `npm ci`。
 - 効いたかは `npm ping`（レジストリに届くか）で確かめます。
 
 ### 5. 公開と接続を確認する
 
 1. 手順 1 の push で CI/CD > Pipelines にパイプラインが出る。`pages`（ビルドと公開）が緑になるのを待つ（手順 2 より前に終わっていてもよい）。
-2. Deploy > **Pages** に公開 URL が出る（例: `https://yojitsu-navi.pages.<社内ドメイン>/yojitsu-navi/`。「Use unique domain」が有効なら `https://yojitsu-navi-xxxx.pages.<社内ドメイン>/`。どちらでも動きます）。
-3. 下の「社内で確認すること」を順に確かめる。
+2. Deploy > **Pages** に公開 URL が出る（例: `https://yojitsu-navi.pages.<ドメイン>/yojitsu-navi/`。「Use unique domain」が有効なら `https://yojitsu-navi-xxxx.pages.<ドメイン>/`。どちらでも動きます）。
+3. 下の「導入時に確認すること」を順に確かめる。
 
 ## 新しい版にする
 
@@ -204,10 +204,10 @@ git push -u origin update-<新しい版>
 | 3 | 依存を入れる | `node scripts/ci/install.mjs`（CI と同じ `npm ci`。依存込みなら `vendor/npm-cache/` から）。`package-lock.json`・Node の版・OS が前に入れたときと同じなら入れ直さない（`--install` で必ず入れる） |
 | 4 | CI が使うファイルの確認 | `yojitsu-navi check` |
 | 5 | データ検証 | `npm run validate` |
-| 6 | テスト | `npm run typecheck`・`npm test`。社内で手を加えたコード（`--keep-local` で残したファイル、社内で足した `src/`・`scripts/`・`tests/` のファイルなど）があるときだけ動かす。`--test`・`YOJITSU_RUN_TESTS=1` で必ず、`--no-test`・`YOJITSU_RUN_TESTS=0` で動かさない |
+| 6 | テスト | `npm run typecheck`・`npm test`。プロジェクトで手を加えたコード（`--keep-local` で残したファイル、プロジェクトで足した `src/`・`scripts/`・`tests/` のファイルなど）があるときだけ動かす。`--test`・`YOJITSU_RUN_TESTS=1` で必ず、`--no-test`・`YOJITSU_RUN_TESTS=0` で動かさない |
 | 7 | ビルド | `npm run build` |
 
-- 先に `yojitsu-navi upgrade --dry-run` で、何も変えずに「止まらずに進めるか」を確かめられます。止まる理由（社内で変えたパッケージのファイル・`config.json` のエラー）があれば、一覧と直し方を出して終了コード 2 で終わります。依存を入れ直すか・テストを動かすか・`config.json` に無い新しい設定の数も出ます。
+- 先に `yojitsu-navi upgrade --dry-run` で、何も変えずに「止まらずに進めるか」を確かめられます。止まる理由（プロジェクトで変えたパッケージのファイル・`config.json` のエラー）があれば、一覧と直し方を出して終了コード 2 で終わります。依存を入れ直すか・テストを動かすか・`config.json` に無い新しい設定の数も出ます。
 - 画面には要約だけを出し、全部の出力（ファイルの一覧・変更履歴・npm の出力）は `.yojitsu-navi-log/upgrade-<日時>.log`（UTF-8。git には入りません）に残します。置き場を変えるときは `--log <ファイル>`。失敗したときは、その手順の最後の出力も画面に出します。
 - `--overwrite`・`--keep-local`・`--no-commit`・`--force` は `update` と同じです。直してからもう一度 `upgrade` を実行すれば、済んだところは何も変わらずに進みます。
 - 1 つずつ行うときは、上の表の順に実行します。
@@ -227,12 +227,12 @@ git push -u origin update-<新しい版>
 | 本番固有 | `config.json` | 作業実績 API の設定（`worklogSource`: 接続先・列名・作業コードの列・ページング `stopWhen`・取得する人 `members`）、人事の取り込み（`memberSource`）、案件管理システムの正式な案件の一覧（`projectSource`）、作業コードの点検（`taskCodeCheck`）、計算の設定 |
 | 本番固有 | `data/masters/members.csv` | メンバーマスタ（作業実績を取得する人もここから作る） |
 | 本番固有 | `data/contracts.csv`・`data/mapping.csv` など `data/` 以下 | 手入力の契約情報（期間・金額・担当チーム）・対応表・計画。取り込んだ作業実績 |
-| 本番固有 | `.gitlab-ci.local.yml` | Runner のタグ・社内だけのジョブ・変数 |
-| 本番固有 | `.gitignore` の目印「`# 社内で足したもの…`」の下の行 | 社内で git から外すもの（証明書の鍵・社内のツールの出力など）。`update` は新しい版の後ろに残す |
-| 本番固有 | `.npmrc`、CI/CD 変数 `NPM_CONFIG_REGISTRY`・`NPM_AUTH_TOKEN` | 社内の npm レジストリと認証 |
-| 本番固有 | CI/CD 変数 `NODE_EXTRA_CA_CERTS`・`NODE_USE_SYSTEM_CA`（か社内で足した `certs/`） | 社内の証明書 |
+| 本番固有 | `.gitlab-ci.local.yml` | Runner のタグ・独自のジョブ・変数 |
+| 本番固有 | `.gitignore` の目印「`# プロジェクトで足したもの…`」の下の行 | プロジェクトで git から外すもの（証明書の鍵・独自のツールの出力など）。`update` は新しい版の後ろに残す |
+| 本番固有 | `.npmrc`、CI/CD 変数 `NPM_CONFIG_REGISTRY`・`NPM_AUTH_TOKEN` | npm のミラーと認証 |
+| 本番固有 | CI/CD 変数 `NODE_EXTRA_CA_CERTS`・`NODE_USE_SYSTEM_CA`（かプロジェクトで足した `certs/`） | 独自の証明書 |
 | 本番固有 | CI/CD 変数 `WORKLOG_API_TOKEN`・`MEMBER_API_TOKEN`・`PROJECT_API_TOKEN`・`GIT_PUSH_TOKEN`・`MEMBER_FETCH_ENABLED`・`PROJECT_FETCH_ENABLED` | 各 API・取り込みの MR のトークン、定期取り込みの有効化 |
-| パッケージ | 上以外（`.gitlab-ci.yml`・`package.json`・`src/`・`scripts/`・`docs/` など） | `update` が新しい版にする（社内で変えていたら止まる。下の「上書きするファイルと残すファイル」） |
+| パッケージ | 上以外（`.gitlab-ci.yml`・`package.json`・`src/`・`scripts/`・`docs/` など） | `update` が新しい版にする（プロジェクトで変えていたら止まる。下の「上書きするファイルと残すファイル」） |
 
 「設定の互換確認」は、新しい版で `config.json` に必須の項目が増えた・型や決まった値が変わったものだけをエラーにします（直すまで `upgrade` も CI の build も止まる）。この版で使わない項目・名前が変わった項目は注意として出すだけで止めません。新しい任意の項目は書かなくても既定値で動きます（推奨値は「新しい設定と推奨値」に出ます）。書き足すときは `yojitsu-navi migrate-config`（下の「新しい設定を書き足す」）。プロジェクトの中では `npm run config:check` で同じ確かめができ、`npm run validate` も含みます。
 
@@ -247,13 +247,13 @@ yojitsu-navi migrate-config --apply --add projectFromTask     # 選んだ項目�
 - 無い項目は既定値で動くので、選ばなければ足しません。ひな形の値は既定値と同じとは限らないので、足したら値を本番に合わせて直します（推奨値は CHANGELOG.md「新しい設定と推奨値」）。
 - 名前が変わった項目は、`--apply` で値を新しい名前へ移します（動きは変わりません）。新しい名前もあれば移さずに知らせます。
 
-### 社内で手を加えたプロジェクトの版を上げる順番
+### 手を加えたプロジェクトの版を上げる順番
 
-`.gitlab-ci.yml` にランナーのタグなどを書いていた、`.gitlab-ci.local.yml`・`config.json` を社内で直している、といったプロジェクトは次の順に進めます。社内の設定ファイルを作る・直すのは手順 3 からにします（`git pull` の前に作ったものは `git status` で確かめます。`.gitlab-ci.local.yml` だけは残っていても止まらず、更新のコミットに入ります）。
+`.gitlab-ci.yml` にランナーのタグなどを書いていた、`.gitlab-ci.local.yml`・`config.json` をプロジェクトで直している、といったプロジェクトは次の順に進めます。独自の設定ファイルを作る・直すのは手順 3 からにします（`git pull` の前に作ったものは `git status` で確かめます。`.gitlab-ci.local.yml` だけは残っていても止まらず、更新のコミットに入ります）。
 
 1. `npm install -g yojitsu-navi@<新しい版>`（依存込みなら `npm install -g ./yojitsu-navi-<新しい版>-with-deps.tgz`）
 2. `git switch main && git pull`。`git status` で変更が無いことを確かめる
-3. `.gitlab-ci.yml` を社内で直していたら、`yojitsu-navi migrate-ci --dry-run` → `yojitsu-navi migrate-ci` でランナーのタグ・変数・社内だけのジョブを `.gitlab-ci.local.yml` に移し、表示のとおりコミットする（下の「社内の設定の置き場」）。「自動で移せないもの」は表示のとおり CI/CD 変数などに移してから、もう一度 `migrate-ci`
+3. `.gitlab-ci.yml` をプロジェクトで直していたら、`yojitsu-navi migrate-ci --dry-run` → `yojitsu-navi migrate-ci` でランナーのタグ・変数・独自のジョブを `.gitlab-ci.local.yml` に移し、表示のとおりコミットする（下の「独自の設定の置き場」）。「自動で移せないもの」は表示のとおり CI/CD 変数などに移してから、もう一度 `migrate-ci`
 4. `yojitsu-navi upgrade`（または上の表の順に 1 つずつ）。手順 3 で移した `.gitlab-ci.yml` は止まらずに新しい版になる（前のものは `.yojitsu-navi-backup/<日時>/`）。先に `yojitsu-navi update --dry-run --summary` で確かめてもよい
 5. 表示された「更新後に行うこと」「新しい設定と推奨値」を、ブランチ `update-<版>` の中で `config.json`（`yojitsu-navi migrate-config --apply --add <項目>` で書き足せる）・CI/CD 変数に入れてコミットする
 6. `git push -u origin update-<版>` → MR → パイプラインが緑になったらマージ
@@ -263,65 +263,65 @@ yojitsu-navi migrate-config --apply --add projectFromTask     # 選んだ項目�
 `update` はほかに次のものを一覧で知らせます（どれも消しません）。
 
 - サンプルのまま残っているデータ（下の「サンプルのデータを消す」）
-- パッケージに無いファイル（社内で足したもの。社内で足したテスト用のデータが使われないまま残っていないかなど。要らなければ消して MR に入れる）
+- パッケージに無いファイル（プロジェクトで足したもの。プロジェクトで足したテスト用のデータが使われないまま残っていないかなど。要らなければ消して MR に入れる）
 
 ### 出力が長いとき・文字化けするとき
 
 ```sh
-yojitsu-navi update --dry-run --summary --log update.log   # 画面には件数と社内で変えたファイルだけ。一覧・差分・変更履歴は update.log に
+yojitsu-navi update --dry-run --summary --log update.log   # 画面には件数とプロジェクトで変えたファイルだけ。一覧・差分・変更履歴は update.log に
 ```
 
-- `--summary`: 画面には件数と、社内で変えたファイルの一覧など判断に要るものだけを出します。
+- `--summary`: 画面には件数と、プロジェクトで変えたファイルの一覧など判断に要るものだけを出します。
 - `--log <ファイル>`: 出力を UTF-8（BOM 付き）のファイルにも書きます。`update`・`check`・`reset-data` で使えます（`upgrade` は指定しなくても書きます）。止まったときのメッセージも入ります。
 - Windows の PowerShell で日本語が化けるとき: ログのファイルをメモ帳・VS Code で開くか、先に `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` を実行してから動かします（コマンドの出力を変数・パイプで受けたときに化けやすい）。Git Bash ではそのままで化けません。
 
-### 社内の設定の置き場
+### 独自の設定の置き場
 
-社内だけの設定を `.gitlab-ci.yml`・`package.json` に書くと、毎回の `update` で「社内で変えたファイル」として止まり、`--overwrite` すると消えます。次の置き場に書けば `update` は触りません（SPEC §91.1）。
+独自の設定を `.gitlab-ci.yml`・`package.json` に書くと、毎回の `update` で「プロジェクトで変えたファイル」として止まり、`--overwrite` すると消えます。次の置き場に書けば `update` は触りません（SPEC §91.1）。
 
 | 設定 | 置き場 |
 |---|---|
 | Runner のタグ（全ジョブ） | `.gitlab-ci.local.yml` に `default:` → `tags: [windows]` |
-| ジョブごとのタグ・社内だけのジョブ・新しい変数 | `.gitlab-ci.local.yml`（例 `build:` → `tags: [large]`） |
-| npm の社内レジストリ（Nexus・JFrog Artifactory など） | CI/CD 変数 `NPM_CONFIG_REGISTRY`、または `.npmrc` に `registry=https://…` |
+| ジョブごとのタグ・独自のジョブ・新しい変数 | `.gitlab-ci.local.yml`（例 `build:` → `tags: [large]`） |
+| npm のミラー（Nexus・JFrog Artifactory など） | CI/CD 変数 `NPM_CONFIG_REGISTRY`、または `.npmrc` に `registry=https://…` |
 | レジストリの認証 | `.npmrc` に `//<レジストリのホスト>/<パス>/:_authToken=${NPM_AUTH_TOKEN}`、値は CI/CD 変数 `NPM_AUTH_TOKEN`（Masked）。トークンそのものは書かない |
-| 社内の証明書 | CI/CD 変数 `NODE_EXTRA_CA_CERTS`（種類 File）か `NODE_USE_SYSTEM_CA=1`（Windows の証明書ストア。[社内の証明書](#社内の証明書)）。リポジトリに置くなら `certs/` などに置き、`.gitlab-ci.local.yml` の `variables:` で `NODE_EXTRA_CA_CERTS: "$CI_PROJECT_DIR/certs/ca.pem"` |
+| 独自の証明書 | CI/CD 変数 `NODE_EXTRA_CA_CERTS`（種類 File）か `NODE_USE_SYSTEM_CA=1`（Windows の証明書ストア。[独自の証明書](#独自の証明書)）。リポジトリに置くなら `certs/` などに置き、`.gitlab-ci.local.yml` の `variables:` で `NODE_EXTRA_CA_CERTS: "$CI_PROJECT_DIR/certs/ca.pem"` |
 | Node のイメージ | CI/CD 変数 `NODE_IMAGE` |
 | テストを動かす・並列数 | CI/CD 変数 `YOJITSU_RUN_TESTS`・`VITEST_MAX_FORKS` |
 
 - GitLab は include したファイルと `.gitlab-ci.yml` を合わせます。同じ項目は `.gitlab-ci.yml` が勝つので、`.gitlab-ci.yml` にある項目（`variables:` の `NODE_IMAGE`、ジョブの `script:`・`rules:` など）は `.gitlab-ci.local.yml` では変えられません。変数は CI/CD 変数にすれば勝ちます。どうしても `.gitlab-ci.yml` の中身を変えるときは `--keep-local`（下）。
 - `.gitlab-ci.local.yml` は中身が空だと GitLab が失敗にするので、ひな形の何もしない項目（`.yojitsu-navi-local:` と、その下の変数 `YOJITSU_NAVI_LOCAL`）は消さないでください。中身の無い項目（`.yojitsu-navi-local: {}`・`build:` だけの行など）も GitLab が「`jobs:<名前> config can't be blank`」で失敗にします。0.2.0・0.2.1 のひな形はこの形だったので、`update` がその行だけ直します（SPEC §91.3）。書いたら `npm run ci:check` で確かめられます。
-- 社内で足したほかのファイル（`certs/` など）も、パッケージに無ければ `update` は触りません。
-- 前の版で `.gitlab-ci.yml` に社内の設定を書いていたら: `yojitsu-navi migrate-ci` が、もとの版（前の `init`・`update` が入れたもの。git の履歴から探す）と比べて、ランナーのタグ（`default:`・ジョブの `tags:`）・新しい変数（全体・ジョブの `variables:`）・社内だけのジョブを `.gitlab-ci.local.yml` に移します。`.gitlab-ci.yml` は変えません。`.gitlab-ci.yml` にもともとある変数の値の変更・ジョブの `script:` などの変更・消したジョブは `.gitlab-ci.local.yml` では変えられないので「自動で移せないもの」に出ます（変数は CI/CD 変数にすれば勝ちます）。移し終えると `.gitlab-ci.local.yml` の最後に印（`# yojitsu-navi migrate-ci: …`）が付き、次の `update` はそのときの `.gitlab-ci.yml` を止まらずに新しい版にします（そのあと `.gitlab-ci.yml` をまた変えたら止まります）。自動で移せないものが要らない変更なら `migrate-ci --force`（SPEC §91.4）。
+- プロジェクトで足したほかのファイル（`certs/` など）も、パッケージに無ければ `update` は触りません。
+- 前の版で `.gitlab-ci.yml` に独自の設定を書いていたら: `yojitsu-navi migrate-ci` が、もとの版（前の `init`・`update` が入れたもの。git の履歴から探す）と比べて、ランナーのタグ（`default:`・ジョブの `tags:`）・新しい変数（全体・ジョブの `variables:`）・独自のジョブを `.gitlab-ci.local.yml` に移します。`.gitlab-ci.yml` は変えません。`.gitlab-ci.yml` にもともとある変数の値の変更・ジョブの `script:` などの変更・消したジョブは `.gitlab-ci.local.yml` では変えられないので「自動で移せないもの」に出ます（変数は CI/CD 変数にすれば勝ちます）。移し終えると `.gitlab-ci.local.yml` の最後に印（`# yojitsu-navi migrate-ci: …`）が付き、次の `update` はそのときの `.gitlab-ci.yml` を止まらずに新しい版にします（そのあと `.gitlab-ci.yml` をまた変えたら止まります）。自動で移せないものが要らない変更なら `migrate-ci --force`（SPEC §91.4）。
 
 ### 上書きするファイルと残すファイル
 
 | 区分 | ファイル | `update` での扱い |
 |---|---|---|
-| 残す（社内のもの） | `config.json`・`data/` 以下すべて（`mapping.csv`・`task-types.csv`・`masters/`・`worklogs/` など） | 足しも消しもしない。新しい版で増えた設定の項目・データのファイルは一覧で知らせる（無くても既定値で動く）。サンプルのまま残っているデータも一覧で知らせる（下の「サンプルのデータを消す」） |
-| 残す（社内の CI・npm の設定） | `.gitlab-ci.local.yml`・`.npmrc` | 上書きも削除もしない。`.gitlab-ci.local.yml` が無いときだけひな形を足す（`.gitlab-ci.yml` が include するので、無いと CI が動かない）。`.npmrc` はパッケージに入っていない |
-| 残す（社内で足したもの） | パッケージに無く、前の版の記録（`.yojitsu-navi.json`）にも無いファイル | 触らない |
-| 新しい版にして社内の行を残す | `.gitignore` | 新しい版にし、社内で足した行を目印「`# 社内で足したもの（yojitsu-navi update はこの下の行を残します）`」の下に残す（止まらない）。社内の行は目印の下に足す |
-| 上書き | 上以外でパッケージに入っているもの（`.gitlab-ci.yml`・`.gitlab/`・`.gitattributes`・`package.json`・`package-lock.json`・`observablehq.config.js`・`src/`・`scripts/`・`tests/`・`docs/`・`README.md` など） | 新しい版にする。**社内で変えていたら止まる**（下） |
-| 削除 | 前の版の記録にあって新しい版に無いもの（0.2.0 までに入っていた開発元だけのテスト・スクリプトなど。SPEC §93） | 消す。社内で変えていたら止まる |
+| 残す（プロジェクトのもの） | `config.json`・`data/` 以下すべて（`mapping.csv`・`task-types.csv`・`masters/`・`worklogs/` など） | 足しも消しもしない。新しい版で増えた設定の項目・データのファイルは一覧で知らせる（無くても既定値で動く）。サンプルのまま残っているデータも一覧で知らせる（下の「サンプルのデータを消す」） |
+| 残す（プロジェクト独自の CI・npm の設定） | `.gitlab-ci.local.yml`・`.npmrc` | 上書きも削除もしない。`.gitlab-ci.local.yml` が無いときだけひな形を足す（`.gitlab-ci.yml` が include するので、無いと CI が動かない）。`.npmrc` はパッケージに入っていない |
+| 残す（プロジェクトで足したもの） | パッケージに無く、前の版の記録（`.yojitsu-navi.json`）にも無いファイル | 触らない |
+| 新しい版にしてプロジェクトの行を残す | `.gitignore` | 新しい版にし、プロジェクトで足した行を目印「`# プロジェクトで足したもの（yojitsu-navi update はこの下の行を残します）`」の下に残す（止まらない）。プロジェクトの行は目印の下に足す |
+| 上書き | 上以外でパッケージに入っているもの（`.gitlab-ci.yml`・`.gitlab/`・`.gitattributes`・`package.json`・`package-lock.json`・`observablehq.config.js`・`src/`・`scripts/`・`tests/`・`docs/`・`README.md` など） | 新しい版にする。**プロジェクトで変えていたら止まる**（下） |
+| 削除 | 前の版の記録にあって新しい版に無いもの（0.2.0 までに入っていた開発元だけのテスト・スクリプトなど。SPEC §93） | 消す。プロジェクトで変えていたら止まる |
 | 入れ替え | `vendor/npm-cache/` | 依存込みのパッケージのとき丸ごと入れ替える |
 | コマンドのもの | `.yojitsu-navi.json`・`.yojitsu-navi-backup/` | コマンドが書く |
 
-### 社内で変えたファイルがあるとき
+### プロジェクトで変えたファイルがあるとき
 
-上書き・削除するファイルを社内で変えていると（前の版の記録と中身が違う・記録に無いのに同じ名前のファイルがある）、**何も変えずに止まり**、そのファイルの一覧が出ます。改行が CRLF になっただけのものは変えたことにしません。無くなっていたファイル（git の除外設定でコミットされなかったものなど）は止まらずに入れ直します。
+上書き・削除するファイルをプロジェクトで変えていると（前の版の記録と中身が違う・記録に無いのに同じ名前のファイルがある）、**何も変えずに止まり**、そのファイルの一覧が出ます。改行が CRLF になっただけのものは変えたことにしません。無くなっていたファイル（git の除外設定でコミットされなかったものなど）は止まらずに入れ直します。
 
 ```sh
-yojitsu-navi update --dry-run      # 何も変えずに、変わるファイルの一覧と、社内で変えたファイルの差分（- が社内の今、+ が新しい版）を出す
-yojitsu-navi update --overwrite    # 社内の変更も新しい版にする（前のものはバックアップに残る）
-yojitsu-navi update --keep-local   # 社内で変えたファイルは社内の版のまま残す（次の update でも残す。--overwrite で新しい版に戻せる）
+yojitsu-navi update --dry-run      # 何も変えずに、変わるファイルの一覧と、プロジェクトで変えたファイルの差分（- がプロジェクトの今、+ が新しい版）を出す
+yojitsu-navi update --overwrite    # プロジェクトの変更も新しい版にする（前のものはバックアップに残る）
+yojitsu-navi update --keep-local   # プロジェクトで変えたファイルはプロジェクトの版のまま残す（次の update でも残す。--overwrite で新しい版に戻せる）
 ```
 
-- `--keep-local` で残したファイルには新しい版の直しが入りません。`.gitlab-ci.yml` や `package.json` を残すと CI が動かなくなることがあるので、`--dry-run` の差分で確かめ、社内の変更を新しい版に入れ直す（`--overwrite` のあと MR で手直し）ほうが安全です。
+- `--keep-local` で残したファイルには新しい版の直しが入りません。`.gitlab-ci.yml` や `package.json` を残すと CI が動かなくなることがあるので、`--dry-run` の差分で確かめ、プロジェクトの変更を新しい版に入れ直す（`--overwrite` のあと MR で手直し）ほうが安全です。
 - 上書き・削除する前のファイルは、毎回 `.yojitsu-navi-backup/<日時>/`（`年月日-時分秒`）に写します。前の版の記録（`.yojitsu-navi.json`）も入ります。git には入りません（`.gitignore`）。要らなくなったら消してください。
 - 依存込みで作ったプロジェクトは、依存込みのパッケージ（`-with-deps.tgz`）で更新します（`vendor/npm-cache/` も入れ替わります）。
-- コミットしていない変更があるとき・今より古い版のときは止まります（`--force` で続ける。社内で変えたファイルの確認は `--force` でも飛ばしません）。ただし `.gitlab-ci.local.yml` は、変更履歴の手順どおり `update` の前に作った・直したものとして止めず、`update` のコミットに入れます。`.npmrc` は社内レジストリのトークンが入ることがあるので、コミットしていなければ止まります（コミットするか、`.npmrc` を使わず CI/CD 変数にする）。
-- 0.2.0 以前から更新すると、開発元だけのテスト（`tests/e2e/`・`tests/property/`・`tests/fuzz/`・`tests/integration/app-package.test.ts` など）とスクリプトが消えます。テストを CI から外すために社内で変えたファイル（`vitest.config.ts` など）があると止まるので、`--dry-run` で確かめてから `--overwrite` にしてください（除外の設定は要らなくなります）。
+- コミットしていない変更があるとき・今より古い版のときは止まります（`--force` で続ける。プロジェクトで変えたファイルの確認は `--force` でも飛ばしません）。ただし `.gitlab-ci.local.yml` は、変更履歴の手順どおり `update` の前に作った・直したものとして止めず、`update` のコミットに入れます。`.npmrc` は npm のミラーのトークンが入ることがあるので、コミットしていなければ止まります（コミットするか、`.npmrc` を使わず CI/CD 変数にする）。
+- 0.2.0 以前から更新すると、開発元だけのテスト（`tests/e2e/`・`tests/property/`・`tests/fuzz/`・`tests/integration/app-package.test.ts` など）とスクリプトが消えます。テストを CI から外すためにプロジェクトで変えたファイル（`vitest.config.ts` など）があると止まるので、`--dry-run` で確かめてから `--overwrite` にしてください（除外の設定は要らなくなります）。
 - 前の版で欠けていた CI のファイルも入れ直します。最後に `init` と同じく CI のファイルを確かめます。今のプロジェクトだけを確かめるときは `yojitsu-navi check`。
 
 ### サンプルのデータを消す
@@ -336,9 +336,9 @@ yojitsu-navi reset-data --dry-run   # 何も変えずに、直すファイルと
 yojitsu-navi reset-data             # 上のとおりに直す（作業実績の月のファイル・_meta.json は消し、ほかの CSV は見出しの行だけにする）
 ```
 
-`reset-data` が変えるのは、パッケージのサンプルと中身が同じファイルだけです（本番のデータに置き換えたもの・社内で直したもの・`config.json` は触りません）。変える前のファイルは `.yojitsu-navi-backup/<日時>/` に写します。コミットはしないので、本番のデータを入れて `npm run validate` で確かめてから MR にします。
+`reset-data` が変えるのは、パッケージのサンプルと中身が同じファイルだけです（本番のデータに置き換えたもの・プロジェクトで直したもの・`config.json` は触りません）。変える前のファイルは `.yojitsu-navi-backup/<日時>/` に写します。コミットはしないので、本番のデータを入れて `npm run validate` で確かめてから MR にします。
 
-## 社内で確認すること（チェックリスト）
+## 導入時に確認すること（チェックリスト）
 
 開発環境では確認できない項目です。上から順に、手順と期待結果を確かめてください。
 
@@ -349,7 +349,7 @@ yojitsu-navi reset-data             # 上のとおりに直す（作業実績の
 - [ ] **トークン**
   - 手順: 設定画面の「トークンを作成 ↗」で GitLab の Personal Access Token を作る画面を開く。
   - 期待: 作成画面が開き（404 にならない）、名前 `yojitsu-navi` と scope `api` が入っている。作成が許可されている。有効期限の上限を控えておく（期限が切れたら作り直して設定画面で登録し直す）。
-  - だめなら: 404 なら `config.json` の `masterEdit.gitlab.tokenUrl` に社内の GitLab の作成画面のパス（古い版は `/-/profile/personal_access_tokens`）か URL を入れる。会社で PAT が禁止なら、管理者にグループアクセストークン等の代わりを相談する。決まるまでは `masterEdit.mode` を `"download"`（CSV をダウンロードして GitLab の画面でアップロード）にする。
+  - だめなら: 404 なら `config.json` の `masterEdit.gitlab.tokenUrl` に GitLab の作成画面のパス（古い版は `/-/profile/personal_access_tokens`）か URL を入れる。会社で PAT が禁止なら、管理者にグループアクセストークン等の代わりを相談する。決まるまでは `masterEdit.mode` を `"download"`（CSV をダウンロードして GitLab の画面でアップロード）にする。
 - [ ] **CORS（画面から GitLab API を呼べるか）**
   - 手順: Developer の人が Pages の画面右上の歯車（設定画面）でトークンを登録する（登録すると自動で「接続を確認」が走る）。
   - 期待: 「接続できました」と、ユーザー名・権限（Developer）・「マージはリーダー（Maintainer）が行います」が出る。
@@ -372,19 +372,19 @@ yojitsu-navi reset-data             # 上のとおりに直す（作業実績の
 
 ## 計算コアをほかのプロジェクトで使う
 
-計算コア（`src/core/`）は npm パッケージ `yojitsu-navi` に入っていて、ほかの社内プロジェクトから同じ計算・型で `import { buildModel, formatYen } from "yojitsu-navi"` のように使えます（SPEC §84。パッケージは 1 つだけ）。npmjs.com から入れるか、社内から接続できなければ手順 0 の `.tgz` を `npm install ./yojitsu-navi-<版>.tgz` で入れます。社内の Package Registry への公開ジョブはありません。
+計算コア（`src/core/`）は npm パッケージ `yojitsu-navi` に入っていて、ほかのプロジェクトから同じ計算・型で `import { buildModel, formatYen } from "yojitsu-navi"` のように使えます（SPEC §84。パッケージは 1 つだけ）。npmjs.com から入れるか、npmjs.com に接続できなければ手順 0 の `.tgz` を `npm install ./yojitsu-navi-<版>.tgz` で入れます。組織の Package Registry への公開ジョブはありません。
 
 ## 困ったとき
 
 | 症状 | 原因と対処 |
 |---|---|
-| `npm ci` が `ETIMEDOUT` / `ENOTFOUND registry.npmjs.org` | 外部に出られない。`NPM_CONFIG_REGISTRY` に社内ミラーを設定するか、依存込みのパッケージで作り直す |
-| `npm ci --offline` が `ENOTCACHED` | `package-lock.json` と `vendor/npm-cache/` の版が合っていない（社内で依存を足した・依存込みでないパッケージで update した）。依存込みのパッケージで `yojitsu-navi update` し直す |
+| `npm ci` が `ETIMEDOUT` / `ENOTFOUND registry.npmjs.org` | 外部に出られない。`NPM_CONFIG_REGISTRY` に npm のミラーを設定するか、依存込みのパッケージで作り直す |
+| `npm ci --offline` が `ENOTCACHED` | `package-lock.json` と `vendor/npm-cache/` の版が合っていない（プロジェクトで依存を足した・依存込みでないパッケージで update した）。依存込みのパッケージで `yojitsu-navi update` し直す |
 | `yojitsu-navi update` が「依存込みです」で止まる | 依存込みで作ったプロジェクトを依存なしのパッケージで更新しようとした。`-with-deps.tgz` を使う |
-| `yojitsu-navi update` が「社内で変えたファイルがあるので止めました」 | 一覧のファイルを社内で変えていた（何も変わっていない）。`--dry-run` で差分を見て、`--overwrite`（新しい版にする）か `--keep-local`（社内の版を残す）を付けて実行し直す |
+| `yojitsu-navi update` が「プロジェクトで変えたファイルがあるので止めました」 | 一覧のファイルをプロジェクトで変えていた（何も変わっていない）。`--dry-run` で差分を見て、`--overwrite`（新しい版にする）か `--keep-local`（プロジェクトの版を残す）を付けて実行し直す |
 | パイプラインが作られず「`jobs:.yojitsu-navi-local config can't be blank`」などと出る | `.gitlab-ci.local.yml`（か `.gitlab-ci.yml`）に中身の無い項目がある。0.2.0・0.2.1 のひな形 `.yojitsu-navi-local: {}` が原因。`yojitsu-navi update`（か `migrate-ci`）が直す。手で直すなら `{}` を消して次の行に `  variables:`、その次に `    YOJITSU_NAVI_LOCAL: "1"` を書く。`npm run ci:check` で確かめられる |
 | プロジェクトの中で `npx yojitsu-navi …` が「could not determine executable to run」 | 0.2.1 までのプロジェクトは名前がコマンドと同じ。`npm install -g` で入れた `yojitsu-navi` を使う（0.2.2 から直る） |
-| `yojitsu-navi update` が「コミットしていない変更があります」 | 一覧のファイルをコミットするか取り消す（`.gitlab-ci.local.yml` は止まらない。`.npmrc` は止まる）。`--force` でも続けられるが、MR の差分に社内の変更が混ざる |
+| `yojitsu-navi update` が「コミットしていない変更があります」 | 一覧のファイルをコミットするか取り消す（`.gitlab-ci.local.yml` は止まらない。`.npmrc` は止まる）。`--force` でも続けられるが、MR の差分にプロジェクトの変更が混ざる |
 | `yojitsu-navi upgrade` が「… で止まりました」 | 要約の「失敗」の手順を直してから、もう一度 `upgrade`。手順の全部の出力は要約の下に出る `.yojitsu-navi-log/upgrade-<日時>.log` にある |
 | PowerShell で日本語が化ける | `--log <ファイル>` で書いた UTF-8 のファイルを開くか、`[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` を実行してから動かす（「出力が長いとき・文字化けするとき」） |
 | CI が `Cannot find module …scripts/ci/….mjs` などで失敗する・`init`／`update` が「CI（.gitlab-ci.yml）が使うファイル…」で止まる | ファイルがコミットされていない（PC の git の除外設定に当たった）か、古い版で作った。新しい版で `yojitsu-navi update` すると入れ直してコミットする。`yojitsu-navi check`（`npm run ci:check`）で足りないファイルが一覧で出る |
@@ -392,7 +392,7 @@ yojitsu-navi reset-data             # 上のとおりに直す（作業実績の
 | `npm ci` が `npm warn deprecated …`（`inflight`・`glob@8`・`whatwg-encoding`）と出る | Framework が使う部品の古い版の知らせ。動きには影響しない。Framework の新しい版で消える（[SPEC.md](SPEC.md) §84.2） |
 | `npm ci` が `install scripts blocked because they are not covered by allowScripts`（`esbuild`） | npm 12 から、依存のインストールスクリプトは `package.json` の `allowScripts` で許可したものだけ動く。この版から `esbuild` を許可済み（`update` で入る）。前の版のままでも、`esbuild` はスクリプトなしで動くのでビルドは通る（[SPEC.md](SPEC.md) §84.3） |
 | `yojitsu-navi init` が「空ではありません」 | 同じ名前のフォルダがある。別の名前にするか、今あるプロジェクトなら `update` |
-| ジョブが `pull access denied` / イメージ取得で失敗 | Docker Hub に出られない。`NODE_IMAGE` に社内レジストリのイメージを設定 |
+| ジョブが `pull access denied` / イメージ取得で失敗 | Docker Hub に出られない。`NODE_IMAGE` に使えるレジストリのイメージを設定 |
 | ジョブが `pending` のまま | 使える Runner が無い。Settings > CI/CD > Runners を確認し、管理者に依頼 |
 | `build` が `npm run validate` で失敗 | データ（CSV）の誤り。ジョブのログに行番号と理由が出るので、該当 CSV を直して MR |
 | build が `registry.npmjs.org` への接続で失敗 | Framework の更新で問い合わせ先が増えた。エラーに出た `npm:<名前>` を `scripts/seed-npm-cache.mjs` の一覧に足す |

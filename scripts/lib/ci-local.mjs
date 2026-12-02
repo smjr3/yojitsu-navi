@@ -1,7 +1,7 @@
-// 社内の CI 設定（.gitlab-ci.local.yml）の点検と、.gitlab-ci.yml からの移し替え（SPEC §91.3・§91.4）。Node の標準モジュールだけを使う
+// プロジェクト独自の CI 設定（.gitlab-ci.local.yml）の点検と、.gitlab-ci.yml からの移し替え（SPEC §91.3・§91.4）。Node の標準モジュールだけを使う
 //   - lintCiYaml: GitLab が「config can't be blank」などで受け付けない書き方（中身の無いジョブ・空のファイル）を見つける
 //   - repairLocalPlaceholder: 0.2.0〜0.2.1 のひな形の「.yojitsu-navi-local: {}」（GitLab が失敗にする）を、中身のある形に直す
-//   - migrateCi: 社内で直した .gitlab-ci.yml から、ランナーのタグ・変数・社内だけのジョブを .gitlab-ci.local.yml へ移す
+//   - migrateCi: プロジェクトで直した .gitlab-ci.yml から、ランナーのタグ・変数・独自のジョブを .gitlab-ci.local.yml へ移す
 // YAML の解釈は字下げだけを見る簡単なもの（.gitlab-ci.yml の書き方の範囲）。読めない書き方は「手で移すもの」に回す
 // プロジェクトの npm run ci:check（scripts/ci/check.mjs）と、yojitsu-navi コマンド（packages/app/lib に写して使う）の両方が使う
 import { createHash } from "node:crypto";
@@ -194,12 +194,12 @@ function place(ls, path, entry) {
 }
 
 /**
- * 社内で直した .gitlab-ci.yml（current）を、もとの版（base。init・update が入れたもの。分からなければ新しい版）と比べ、
- * ランナーのタグ・変数・社内だけのジョブを .gitlab-ci.local.yml（local）へ移す。
+ * プロジェクトで直した .gitlab-ci.yml（current）を、もとの版（base。init・update が入れたもの。分からなければ新しい版）と比べ、
+ * ランナーのタグ・変数・独自のジョブを .gitlab-ci.local.yml（local）へ移す。
  * - 移すもの: 全ジョブ・default のタグ（tags:）、全体・ジョブの変数のうち base に無いもの、base に無いジョブ・項目
  * - 手で移すもの（manual）: base にある変数の値を変えたもの（.gitlab-ci.yml が勝つので CI/CD 変数にする）、
  *   ジョブの script・rules などの変更、消したジョブ、.gitlab-ci.local.yml に同じ名前で違う中身があるもの
- * force なら手で移すものが残っていても印を書く（update はその社内の変更を捨てて新しい版にする。前のものはバックアップに残る）
+ * force なら手で移すものが残っていても印を書く（update はそのプロジェクトの変更を捨てて新しい版にする。前のものはバックアップに残る）
  * 返す: { local（移したあとの中身）, moved, same（もうあったもの）, manual, changed（local が変わったか） }
  */
 export function migrateCi({ current, base, local, force = false }) {

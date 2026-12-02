@@ -1,7 +1,7 @@
 /**
  * パッケージの組み立て（scripts/build-app.mjs）は開発元のリポジトリ専用（SPEC §84.1）
  *   - init で作ったプロジェクト（.yojitsu-navi.json がある）では止める
- *   - 社内の接続先・証明書・鍵・利用環境の記録が紛れていたら止める
+ *   - 導入先の接続先・証明書・鍵・利用環境の記録が紛れていたら止める
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";

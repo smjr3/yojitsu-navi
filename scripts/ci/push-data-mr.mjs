@@ -50,7 +50,7 @@ export function pushDataMr({ kind, message, paths, env = process.env, cwd = proc
 
   const branch = dataBranch(kind, now);
   git(["-c", `user.name=${env.GIT_AUTHOR_NAME || "yojitsu-navi-bot"}`, "-c", `user.email=${env.GIT_AUTHOR_EMAIL || "yojitsu-navi-bot@example.local"}`, "commit", "-q", "-m", message]);
-  // merge_when_pipeline_succeeds は 17.11 で auto_merge に改名されたが、旧名も受け付ける（古い社内 GitLab でも動く）
+  // merge_when_pipeline_succeeds は 17.11 で auto_merge に改名されたが、旧名も受け付ける（古い GitLab でも動く）
   const r = spawnSync(
     "git",
     ["push", "-q", remote, `HEAD:refs/heads/${branch}`, "-o", "merge_request.create", "-o", `merge_request.target=${target}`, "-o", "merge_request.merge_when_pipeline_succeeds", "-o", "merge_request.remove_source_branch", "-o", `merge_request.title=${message}`],
