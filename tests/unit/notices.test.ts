@@ -32,6 +32,16 @@ describe("mapWorklogs の unmappedByMember", () => {
       ["M2", "2026-09", 1, 1],
     ]);
   });
+
+  it("作業コードでまとめたまとまりは、人ごとに書いた案件名を持つ（最初の行の名前を他の人に付けない）", () => {
+    const code = (date: string, memberId: string, projectName: string) => ({ ...wl(date, memberId, projectName), taskCode: "W-01" }) as unknown as Worklog;
+    const r = mapWorklogs([code("2026-09-01", "M1", "案件甲"), code("2026-09-02", "M2", "案件乙")], [{ worklogCustomerName: "", worklogProjectName: "", taskCode: "W-01", contractId: "C1" } as never], [contract("C1", "旧案件", "2025-04", "2026-03")]);
+    expect(r.unmapped).toHaveLength(1);
+    expect(r.unmappedByMember.map((x) => [x.memberId, x.projectName])).toEqual([
+      ["M1", "案件甲"],
+      ["M2", "案件乙"],
+    ]);
+  });
 });
 
 describe("buildNotices", () => {
@@ -80,6 +90,13 @@ describe("buildNotices", () => {
     expect(n.teams["2026-10"]).toEqual({ M1: ["M2"], M9: ["M1", "M3", "M2"].sort((a, b) => n.names[a]!.localeCompare(n.names[b]!, "ja")) });
     expect(Object.keys(n.items).sort()).toEqual(["M1", "M2", "M3"]);
     expect(n.names.M2).toBe("二郎");
+  });
+
+  it("終了した人は、本人がユーザー名を持っていても自分の分を出さない（teams に載らない）", () => {
+    const n = build(["M4", "M1"]);
+    expect(n.teams["2026-10"]).not.toHaveProperty("M4");
+    expect(n.teams["2026-10"]!.M1).toEqual(["M2"]);
+    expect(n.items).not.toHaveProperty("M4");
   });
 });
 

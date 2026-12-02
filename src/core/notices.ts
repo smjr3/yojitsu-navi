@@ -39,7 +39,7 @@ export interface NoticesPayload {
   items: Record<string, NoticeItem[]>;
   /** 社員番号 → 氏名（items のある人だけ） */
   names: Record<string, string>;
-  /** 月 → 閲覧する人の社員番号 → 見られるチームのメンバー（本人を除く・items のある人だけ・氏名順） */
+  /** 月 → 閲覧する人の社員番号 → 見られるチームのメンバー（本人を除く・items のある人だけ・氏名順）。その月に在籍している閲覧する人だけ（載っていない人にはベルを出さない） */
   teams: Record<YearMonth, Record<string, string[]>>;
 }
 
@@ -92,7 +92,7 @@ export function buildNotices(input: {
     if (!g) continue;
     const kind = kindOf(g, r.month);
     if (!kind) continue;
-    (items[r.memberId] ??= []).push({ kind, customerName: g.customerName, projectName: g.projectName, month: r.month, hours: r.hours, count: r.count });
+    (items[r.memberId] ??= []).push({ kind, customerName: r.customerName ?? g.customerName, projectName: r.projectName ?? g.projectName, month: r.month, hours: r.hours, count: r.count });
   }
   for (const list of Object.values(items)) list.sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0) || b.hours - a.hours || a.projectName.localeCompare(b.projectName, "ja"));
 
@@ -117,20 +117,25 @@ export function buildNotices(input: {
       inTeam.get(rec.teamId)!.push(id);
     }
     for (const viewer of viewers) {
+      // 終了・一時不在の人には本人の分も出さない（teams に載らない人は画面がベルを出さない）
+      const self = recs.get(viewer);
+      if (!self || self.status === "left") continue;
       const teamIds = new Set<string>();
       const own = recs.get(viewer)?.teamId;
       if (own) teamIds.add(own);
       for (const node of Object.values(tree)) if (node.leaderMemberId === viewer) for (const t of node.descendantIds) teamIds.add(t);
       const seen = new Set<string>();
       for (const t of teamIds) for (const id of inTeam.get(t) ?? []) if (id !== viewer) seen.add(id);
-      if (seen.size > 0) teams[month][viewer] = [...seen].sort(byName);
+      teams[month][viewer] = [...seen].sort(byName);
     }
   }
   // 誰も見ない人の分は出さない（data/my-month.json を小さく保つ）
   const shown = new Set<string>();
   for (const month of input.months) {
-    for (const v of input.viewers[month] ?? []) shown.add(v);
-    for (const ids of Object.values(teams[month] ?? {})) for (const id of ids) shown.add(id);
+    for (const [v, ids] of Object.entries(teams[month] ?? {})) {
+      shown.add(v);
+      for (const id of ids) shown.add(id);
+    }
   }
   const outItems: NoticesPayload["items"] = {};
   const outNames: NoticesPayload["names"] = {};

@@ -278,7 +278,7 @@ export function mapWorklogs(
   const unmappedGroups = new Map<string, UnmappedWorklogGroup>();
   const unmappedMembers = new Map<UnmappedWorklogGroup, MemberHoursAcc>();
   /** 通知（§157）用: まとまり → 「社員番号|月」 → 時間・件数・最後の日 */
-  const unmappedPersonMonths = new Map<UnmappedWorklogGroup, Map<string, { memberId: string; month: YearMonth; hours: number; count: number; lastDate: ISODate }>>();
+  const unmappedPersonMonths = new Map<UnmappedWorklogGroup, Map<string, { memberId: string; month: YearMonth; hours: number; count: number; lastDate: ISODate; names?: { customerName: string; projectName: string } }>>();
   const ambiguous = new Map<string, AmbiguousAcc>();
   // 同じ (ルール, 月, 作業名) の候補は同じなので覚えておく（10 万行規模で行ごとに探さない）
   const candidateCache = new Map<string, { contracts: Contract[]; reason?: UnmappedReason }>();
@@ -294,13 +294,15 @@ export function mapWorklogs(
     let byKey = unmappedPersonMonths.get(g);
     if (!byKey) unmappedPersonMonths.set(g, (byKey = new Map()));
     const month = monthOfDate(w.date);
-    const k = `${w.memberId}\u0000${month}`;
+    // 作業コードでまとめたまとまりは人ごとに書いた顧客名・案件名が違うことがある。その人が書いた名前で分ける（ほかのまとめ方は名前が同じ）
+    const byCode = g.taskCode !== undefined;
+    const k = byCode ? `${w.memberId}\u0000${month}\u0000${w.customerName}\u0000${w.projectName}` : `${w.memberId}\u0000${month}`;
     const acc = byKey.get(k);
     if (acc) {
       acc.hours += w.hours;
       acc.count += 1;
       if (w.date > acc.lastDate) acc.lastDate = w.date as ISODate;
-    } else byKey.set(k, { memberId: w.memberId, month, hours: w.hours, count: 1, lastDate: w.date as ISODate });
+    } else byKey.set(k, { memberId: w.memberId, month, hours: w.hours, count: 1, lastDate: w.date as ISODate, ...(byCode ? { names: { customerName: w.customerName, projectName: w.projectName } } : {}) });
   };
   const addUnmapped = (w: Worklog, reason: UnmappedReason, by: GroupBy, periodOf?: readonly Contract[]): void => {
     const key =
@@ -339,8 +341,8 @@ export function mapWorklogs(
       const acc: MemberHoursAcc = new Map();
       addMemberHours(acc, w);
       unmappedMembers.set(group, acc);
-      addPersonMonth(group, w);
       if (by && "code" in by) group.taskCode = (w.taskCode ?? "").trim();
+      addPersonMonth(group, w);
       if (by && "taskProject" in by) group.fromTask = true;
       // 契約期間外（§103）: 名前が合った案件の契約期間と、月ごとの時間を持たせる（期間を延ばすのか、作業実績の誤りかを人が決める）
       if (periodOf) {
@@ -476,7 +478,7 @@ export function mapWorklogs(
 
   const unmappedByMember: UnmappedMemberMonth[] = [];
   unmapped.forEach((g, group) => {
-    for (const a of unmappedPersonMonths.get(g)?.values() ?? []) unmappedByMember.push({ group, memberId: a.memberId, month: a.month, hours: Math.round(a.hours * 100) / 100, count: a.count, lastDate: a.lastDate });
+    for (const a of unmappedPersonMonths.get(g)?.values() ?? []) unmappedByMember.push({ group, memberId: a.memberId, month: a.month, hours: Math.round(a.hours * 100) / 100, count: a.count, lastDate: a.lastDate, ...(a.names ?? {}) });
   });
 
   return { mappings, assigned, unmapped, warnings, excludedHours, ignoredCount, unmappedByMember };

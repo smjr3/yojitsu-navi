@@ -50,6 +50,8 @@ export function noticeBell(doc, notices, me, L) {
     }
     return out;
   }
+  // その月に在籍していない人（終了・一時不在）は teams に載らない。本人の分も出さない
+  if (!Object.prototype.hasOwnProperty.call(teamsAt, me.id)) return null;
   var mine = listOf(me.id);
   var team = [];
   var others = teamsAt[me.id] || [];

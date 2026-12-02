@@ -654,6 +654,9 @@ export interface UnmappedMemberMonth {
   hours: number;
   count: number;
   lastDate: ISODate;
+  /** 作業コードでまとめたまとまり（taskCode あり）だけ: その人が作業実績に書いた顧客名・案件名（まとまりの名前は最初の行のもの） */
+  customerName?: string;
+  projectName?: string;
 }
 
 /** 作業名のキーワードに合致せず運用保守以外にした作業（§62.3）。(顧客名, 案件名, 作業名) を正規化してまとめる（表記は最初の行） */
