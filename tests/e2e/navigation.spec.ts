@@ -14,7 +14,7 @@ const DEFAULT_METHOD = model.config.forecastMethodDefault;
 const FY = fiscalPeriod(model);
 
 test("チーム一覧 → 末端チーム詳細 → 案件一覧（team=）→ 案件詳細、パンくず、同じチームの案件一覧", { tag: "@smoke" }, async ({ page }) => {
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   const teams = tableByCaption(page, "チーム一覧");
   const leaf = "T111";
   const tree = treeAt(FY.to, model);
@@ -71,7 +71,7 @@ test("チーム一覧 → 末端チーム詳細 → 案件一覧（team=）→ �
 });
 
 test("チーム一覧の木: 折りたたみで配下が隠れ、開くと戻る。中間の課からも案件一覧へ", async ({ page }) => {
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   const table = tableByCaption(page, "チーム一覧");
   const tree = treeAt(FY.to, model);
   const d1 = tree["D1"]!;
@@ -469,7 +469,7 @@ test("Excel 出力: .xlsx がダウンロードされ、見出しと数値が表
 });
 
 test("見出し横の「?」: カーソルで説明が開き、Esc で閉じる。タップ（クリック）でも開く", async ({ page }) => {
-  await page.goto("./teams");
+  await page.goto("./teams?view=table");
   const tip = page.locator(".yn-section-head .yn-tip").first();
   const pop = tip.locator(".yn-tip-pop");
   await expect(pop).toBeHidden();

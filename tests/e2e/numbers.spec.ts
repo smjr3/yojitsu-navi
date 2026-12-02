@@ -267,7 +267,7 @@ test.describe("全体サマリー", () => {
     const stored = await page.evaluate(() => localStorage.getItem("yojitsu-navi:state:v3"));
     expect(JSON.parse(stored ?? "{}")).toMatchObject({ unit: "k", method: "all", from: period.from, to: period.to });
     // クエリ無しで別ページへ → 保存された状態が使われ、URL に正規化される
-    await gotoPage(page, "/teams");
+    await gotoPage(page, "/teams?view=table");
     const q = query(page);
     expect(q.get("unit")).toBe("k");
     expect(q.get("method")).toBe("all");
@@ -307,7 +307,7 @@ test.describe("全体サマリー", () => {
 test.describe("チーム一覧", () => {
   for (const unit of uniq<Unit>(["yen", DEFAULT_UNIT])) {
   test(`木のすべてのチーム行（＋未設定）が core の contractsForTeam + aggregate と一致（${UNIT_LABEL[unit]}）`, async ({ page }) => {
-    await gotoPage(page, `/teams?unit=${unit}`);
+    await gotoPage(page, `/teams?view=table&unit=${unit}`);
     const table = tableByCaption(page, "チーム一覧");
     await expect(table).toBeVisible();
     const h = await headerIndex(table);

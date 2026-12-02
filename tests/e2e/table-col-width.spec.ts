@@ -31,7 +31,7 @@ async function drag(page: Page, h: Locator, dx: number) {
 
 test("チーム一覧: 名前の列をドラッグで広げると全文が見え、再読み込みでも保たれ、ダブルクリックで戻る", { tag: "@smoke" }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   const table = tableByCaption(page, "チーム一覧");
   const h = handle(table, "name");
   await expect(h).toHaveAttribute("role", "separator");
@@ -90,7 +90,7 @@ test("案件一覧: 矢印キーで狭くすると「…」で切れ、合計行
 test("390px・ダーク: 境目があってもページ幅は崩れず、一覧の表は今までどおり枠の中で横スクロール", async ({ page }) => {
   await useDarkTheme(page);
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const path of ["/teams", "/contracts", "/members"]) {
+  for (const path of ["/teams?view=table", "/contracts", "/members"]) {
     await gotoPage(page, path);
     await expect(page.locator("table.yn-table").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);

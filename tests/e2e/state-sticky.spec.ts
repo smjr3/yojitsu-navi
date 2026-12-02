@@ -7,7 +7,7 @@ const KEY = "yojitsu-navi:state:v3";
 const pressed = (page: import("@playwright/test").Page, attr: string) => page.locator(`[${attr}][aria-pressed="true"]`).first();
 
 test("初めて開くと金額は円。一覧の表は見出しに単位、セルは数字だけ", { tag: "@smoke" }, async ({ page }) => {
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   await expect(pressed(page, "data-unit")).toHaveAttribute("data-unit", "yen");
   const table = tableByCaption(page, "チーム一覧");
   await expect(table.locator("thead th").filter({ hasText: /^予算（円）/ })).toHaveCount(1);
