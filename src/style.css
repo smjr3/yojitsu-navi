@@ -2451,7 +2451,7 @@ th[aria-sort="descending"] .yn-sort-icon {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 在籍の列の「6月6日から」（§161）は日付の途中で折り返さない */
+/* 在籍の列の「6月6日から」（§162）は日付の途中で折り返さない */
 .yn-me-hint.is-nowrap {
   white-space: nowrap;
 }

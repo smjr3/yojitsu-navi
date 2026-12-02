@@ -719,7 +719,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     // 在籍・不在の開始日（§119）は在籍の列に添える
     if (fileId === "members" && column === "status") {
       const d = String(record?.status_date ?? "").trim();
-      // 日だけでは何月か分からないので月日で。年は隣の「変更の履歴」の列にある（§161）
+      // 日だけでは何月か分からないので月日で。年は隣の「変更の履歴」の列にある（§162）
       return /^\d{4}-\d{2}-\d{2}$/.test(d) ? fmt(T.masters.statusDayHint, { date: monthDayJa(d) }) : null;
     }
     if (value === "") return null;
@@ -1862,7 +1862,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
 
     /** 行 x が月 m の途中から・途中まで（開始日・終了日。§123）か */
     const partialIn = (x, m) => !!periodPresenceAt(x, m, holidayCache().set);
-    /** 月 m の途中から・途中までの印（「11月16日から」「11月15日まで」「11月10日〜11月20日」。§161）。無ければ "" */
+    /** 月 m の途中から・途中までの印（「11月16日から」「11月15日まで」「11月10日〜11月20日」。§162）。無ければ "" */
     const partialText = (x, m) => {
       if (!partialIn(x, m)) return "";
       const s = m === x.startMonth ? startDateOf(x) : null;
