@@ -33,9 +33,9 @@ export function contractOrder(of = (r) => r.contract ?? r) {
   return (a, b) => compareContracts(of(a), of(b));
 }
 
-/** 組織の木の順 */
-export function teamOrder(tree, idOf = (r) => r.teamId) {
-  const cmp = teamComparator(tree);
+/** 組織の木の順。rootTeamIds = 最上位の組織の順（treeAt の rootTeamIds） */
+export function teamOrder(tree, idOf = (r) => r.teamId, rootTeamIds = undefined) {
+  const cmp = teamComparator(tree, rootTeamIds);
   return (a, b) => cmp(idOf(a), idOf(b));
 }
 

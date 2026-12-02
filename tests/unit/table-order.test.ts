@@ -90,6 +90,12 @@ describe("案件・組織・文字の順", () => {
     const tree = teamTreeAt({ teams: [team("A", null), team("B", null), team("A1", "A")] }, "2026-01" as never).tree;
     expect(["B", "A1", "A", "Z"].sort(teamComparator(tree))).toEqual(["A", "A1", "B", "Z"]);
   });
+  it("最上位の組織が数字だけの ID でも組織マスタの順（オブジェクトの列挙の数の順にしない）", () => {
+    const { tree, rootTeamIds } = teamTreeAt({ teams: [team("20", null), team("3", null), team("5", "20")] }, "2026-01" as never);
+    expect(["3", "5", "20"].sort(teamComparator(tree, rootTeamIds))).toEqual(["20", "5", "3"]);
+    const ds = { teams: [team("20", null), team("3", null)], members: [member({ memberId: "A", teamId: "3" }), member({ memberId: "B", teamId: "20" })] };
+    expect(["A", "B"].sort(personComparator(ds, "2026-01" as never))).toEqual(["B", "A"]);
+  });
   it("文字は数字を数の大きさで比べ、空は後ろ", () => {
     expect(["案件10", "", "案件2"].sort(compareText)).toEqual(["案件2", "案件10", ""]);
   });

@@ -272,7 +272,7 @@ if (vm) {
         unit,
         caption: T.customer.byTeamTitle,
         exportName: `customer_teams_${scope.period.from}_${scope.period.to}`,
-        order: teamOrder(treeAt(model, treeMonthFor(model, scope.period)).tree),
+        order: (({ tree, rootTeamIds }) => teamOrder(tree, (r) => r.teamId, rootTeamIds))(treeAt(model, treeMonthFor(model, scope.period))),
         sort: { key: "cost", dir: "desc" },
         rowHref: (r) => store.href("./contracts", { team: r.teamId }, { customer: group.key, direct: 1 }),
       }),

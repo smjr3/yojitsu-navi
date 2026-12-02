@@ -974,7 +974,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     let cmp;
     if (fileId === "members") cmp = (a, b) => person(a.key, b.key);
     else if (fileId === "teams") {
-      const team = teamComparator(teamTreeAt({ teams: src.teams }, asOfMonth).tree);
+      const { tree, rootTeamIds } = teamTreeAt({ teams: src.teams }, asOfMonth);
+      const team = teamComparator(tree, rootTeamIds);
       cmp = (a, b) => team(a.key, b.key);
     } else if (fileId === "contracts") cmp = (a, b) => compareContracts(contractOf(rec(a)), contractOf(rec(b)));
     // 単価: 役職の単価（名前の順）→ 個人の単価（人の基本の順）

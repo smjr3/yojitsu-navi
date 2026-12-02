@@ -29,8 +29,11 @@ export function compareId(a: string | null | undefined, b: string | null | undef
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-/** 木を上から順にたどった組織の番号（木に無い組織は後ろ） */
-export function teamRankOf(tree: Record<string, TeamNode>): (teamId: string | null | undefined) => number {
+/**
+ * 木を上から順にたどった組織の番号（木に無い組織は後ろ）。
+ * rootTeamIds = 最上位の組織の順（teamTreeAt の rootTeamIds。組織マスタの順）。数字だけの ID はオブジェクトの列挙で数の順になるので、渡せるときは渡す
+ */
+export function teamRankOf(tree: Record<string, TeamNode>, rootTeamIds?: readonly string[]): (teamId: string | null | undefined) => number {
   const rank = new Map<string, number>();
   const visit = (id: string) => {
     const node = Object.hasOwn(tree, id) ? tree[id] : undefined;
@@ -38,6 +41,7 @@ export function teamRankOf(tree: Record<string, TeamNode>): (teamId: string | nu
     rank.set(id, rank.size);
     for (const c of node.children) visit(c);
   };
+  for (const id of rootTeamIds ?? []) visit(id);
   for (const n of Object.values(tree)) if (n.parentTeamId === null) visit(n.teamId);
   for (const id of Object.keys(tree)) visit(id);
   const none = Number.MAX_SAFE_INTEGER;
@@ -45,8 +49,8 @@ export function teamRankOf(tree: Record<string, TeamNode>): (teamId: string | nu
 }
 
 /** 組織の木の順で比べる */
-export function teamComparator(tree: Record<string, TeamNode>): (a: string | null | undefined, b: string | null | undefined) => number {
-  const rank = teamRankOf(tree);
+export function teamComparator(tree: Record<string, TeamNode>, rootTeamIds?: readonly string[]): (a: string | null | undefined, b: string | null | undefined) => number {
+  const rank = teamRankOf(tree, rootTeamIds);
   return (a, b) => rank(a) - rank(b) || compareId(a, b);
 }
 
@@ -61,8 +65,8 @@ export interface PersonKey {
  * 返す関数は社員番号どうしを比べる。同じ表で何度も呼ぶので、人ごとの順位は覚えておく
  */
 export function personComparator(dataset: Pick<Dataset, "teams" | "members">, month: YearMonth): (a: string | null | undefined, b: string | null | undefined) => number {
-  const tree = teamTreeAt(dataset, month).tree;
-  const teamRank = teamRankOf(tree);
+  const { tree, rootTeamIds } = teamTreeAt(dataset, month);
+  const teamRank = teamRankOf(tree, rootTeamIds);
   const cache = new Map<string, PersonKey>();
   const keyOf = (id: string): PersonKey => {
     let k = cache.get(id);
