@@ -62,7 +62,8 @@ test("一覧で並べ替え・検索してから詳細を開いて戻ると、�
   await gotoPage(page, "/contracts");
   const table = tableByCaption(page, "案件一覧");
   const h = await headerIndex(table);
-  const th = table.locator("thead th").nth(col(h, "実績"));
+  // 既定は実績の大きい順（§168）なので、別の列（予算）で並べ替える
+  const th = table.locator("thead th").nth(col(h, "予算"));
   await th.locator("button.yn-sort").click();
   await expect(th).toHaveAttribute("aria-sort", "descending");
   const search = page.locator('input[type="search"]').first();

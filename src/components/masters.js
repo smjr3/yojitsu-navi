@@ -963,9 +963,22 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
    * 人 = 組織の木の順 → リーダー・社員・パートナー → 社員番号、案件 = 顧客名 → 案件名 → 開始月、組織 = 木の順
    */
   function ledgerOrder(fileId, doc, rowById) {
-    const src = planSources();
-    const rec = (g) => g.shown.record;
-    const added = (g) => (g.entries.every((e) => rowState(doc, rowById.get(e.rowId)) === "added") ? 1 : 0);
+    // 並びは保存済みの内容で決める（直している途中の行が動いて見失わないように）。追加した対象は足した順のまま一番下
+    const saved = Object.fromEntries(Object.entries(docs).map(([id, d]) => [id, { ...d, rows: d.rows.filter((r) => d.originals[r.id]).map((r) => ({ ...r, cells: d.originals[r.id].cells })) }]));
+    const src = planSourcesFromDocs(saved, contractsText(), []);
+    const recMemo = new Map();
+    const rec = (g) => {
+      if (!recMemo.has(g)) {
+        const o = doc.originals[g.shown.rowId];
+        recMemo.set(g, o ? rowRecord(doc, o) : g.shown.record);
+      }
+      return recMemo.get(g);
+    };
+    const addedMemo = new Map();
+    const added = (g) => {
+      if (!addedMemo.has(g)) addedMemo.set(g, g.entries.every((e) => rowState(doc, rowById.get(e.rowId)) === "added") ? 1 : 0);
+      return addedMemo.get(g);
+    };
     const memberIds = new Set(src.members.map((m) => m.memberId));
     const person = personComparator(src, asOfMonth);
     const contractOf = (r) => ({ customerName: r.customer_name, projectName: r.project_name, startMonth: r.start_month, contractId: r.contract_id });
@@ -985,7 +998,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     else if (fileId === "targets") cmp = (a, b) => kindRank(rec(a).target_type) - kindRank(rec(b).target_type) || compareText(goalTargetName(rec(a).target_type ?? "", rec(a).target_id ?? ""), goalTargetName(rec(b).target_type ?? "", rec(b).target_id ?? ""));
     else if (fileId === "assignments" || fileId === "outside") cmp = (a, b) => person(rec(a).member_id, rec(b).member_id) || compareId(rec(a).contract_id ?? rec(a).type, rec(b).contract_id ?? rec(b).type) || compareId(rec(a).start_month, rec(b).start_month);
     else cmp = () => 0;
-    return (a, b) => added(a) - added(b) || cmp(a, b);
+    return (a, b) => added(a) - added(b) || (added(a) ? 0 : cmp(a, b));
   }
 
   function groupsOf(fileId) {
