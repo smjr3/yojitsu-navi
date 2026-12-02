@@ -403,11 +403,11 @@ test("Excel 出力: .xlsx がダウンロードされ、見出しと数値が表
   const ws = wb.Sheets[sheetName]!;
   const aoa = XLSX.utils.sheet_to_json<Array<string | number | null>>(ws, { header: 1, defval: null });
   // 1 行目は単位の注記、見出しは「契約ID」を含む最初の行
-  const headerRow = aoa.findIndex((r) => r.some((c) => c === "契約ID"));
-  expect(headerRow, "見出し行（契約ID を含む行）がある").toBeGreaterThanOrEqual(0);
+  const headerRow = aoa.findIndex((r) => r.some((c) => c === "案件ID"));
+  expect(headerRow, "見出し行（案件ID を含む行）がある").toBeGreaterThanOrEqual(0);
   if (headerRow > 0) expect(String(aoa[0]![0] ?? ""), "先頭行は単位の注記").toContain("単位");
   const header = aoa[headerRow]!.map((x) => String(x ?? ""));
-  for (const label of ["契約ID", "顧客", "案件", "チーム", "契約期間", "予算（円）", "実績（円）", "残予算（円）", "残予算率（%）", "消化率（%）", "着地差（円）", "状態"]) {
+  for (const label of ["案件ID", "顧客", "案件", "チーム", "契約期間", "予算（円）", "実績（円）", "残予算（円）", "残予算率（%）", "消化率（%）", "着地差（円）", "状態"]) {
     expect(header, `見出し ${label}`).toContain(label);
   }
   const rowsAll = aoa.slice(headerRow + 1).filter((r) => r.some((c) => c !== null && c !== ""));
@@ -422,7 +422,7 @@ test("Excel 出力: .xlsx がダウンロードされ、見出しと数値が表
   for (let i = 0; i < seen.length; i++) {
     const r = body[i]!;
     const s = seen[i]!;
-    expect(r[ci("契約ID")], `行 ${i} の契約ID（並び順も同じ）`).toBe(s.id);
+    expect(r[ci("案件ID")], `行 ${i} の案件ID（並び順も同じ）`).toBe(s.id);
     expect(typeof r[ci("予算（円）")], "金額は数値セル").toBe("number");
     expect(r[ci("予算（円）")]).toBe(s.budget);
     expect(r[ci("実績（円）")]).toBe(s.cost);
@@ -436,7 +436,7 @@ test("Excel 出力: .xlsx がダウンロードされ、見出しと数値が表
     expect(r[ci("顧客")]).toBe(cust);
   }
   // 表示単位が 百万円（既定）・千円 でも Excel の金額は円の整数（見出しも「（円）」のまま）
-  const bodyYen = body.map((r) => ({ id: String(r[ci("契約ID")]), budget: r[ci("予算（円）")], cost: r[ci("実績（円）")] }));
+  const bodyYen = body.map((r) => ({ id: String(r[ci("案件ID")]), budget: r[ci("予算（円）")], cost: r[ci("実績（円）")] }));
   for (const unit of ["m", "k"] as const) {
     await page.locator(`.yn-seg-btn[data-unit=${unit}]`).click();
     await expect(page.locator(`.yn-seg-btn[data-unit=${unit}]`)).toHaveAttribute("aria-pressed", "true");
@@ -447,14 +447,14 @@ test("Excel 出力: .xlsx がダウンロードされ、見出しと数値が表
     const d2 = await dl2;
     const wb2 = XLSX.readFile((await d2.path())!);
     const aoa2 = XLSX.utils.sheet_to_json<Array<string | number | null>>(wb2.Sheets[wb2.SheetNames[0]!]!, { header: 1, defval: null });
-    const headerRow2 = aoa2.findIndex((r) => r.some((c) => c === "契約ID"));
+    const headerRow2 = aoa2.findIndex((r) => r.some((c) => c === "案件ID"));
     const header2 = aoa2[headerRow2]!.map((x) => String(x ?? ""));
     expect(header2, `表示単位 ${unit} でも見出しは円`).toContain("予算（円）");
     expect(header2.some((x) => /（(百万円|千円)）/.test(x)), `表示単位 ${unit} の見出しが混ざらない`).toBe(false);
     const rows2 = aoa2.slice(headerRow2 + 1).filter((r) => r.some((c) => c !== null && c !== "") && !/^合計/.test(String(r[0])));
     expect(rows2.length).toBe(bodyYen.length);
     for (let i = 0; i < rows2.length; i++) {
-      const id = String(rows2[i]![header2.indexOf("契約ID")]);
+      const id = String(rows2[i]![header2.indexOf("案件ID")]);
       const e = contractRowExpected(contractResult(id, model), FY, DEFAULT_METHOD, model);
       expect(rows2[i]![header2.indexOf("予算（円）")], `${unit}: ${id} 予算（円）`).toBe(e.totals.budget);
       expect(rows2[i]![header2.indexOf("実績（円）")], `${unit}: ${id} 実績（円）`).toBe(e.totals.cost);

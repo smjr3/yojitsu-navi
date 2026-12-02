@@ -11,6 +11,7 @@ import type { Page, Route } from "@playwright/test";
 import { test, expect, gotoPage, useDarkTheme } from "./helpers/app.js";
 import { ROOT_DIR } from "./constants.js";
 import { buildMastersPayload } from "../../src/data/_masters.js";
+import { MASTER_FILES, MASTER_FILE_IDS } from "../../src/core/masterEdit.js";
 
 const PAYLOAD = buildMastersPayload(ROOT_DIR);
 const GITLAB = "https://gitlab.test/api/v4";
@@ -226,8 +227,13 @@ test.describe("本物の GitLab API の形（モック）", () => {
       if (url.includes("/raw?ref=")) {
         const ref = new URL(url).searchParams.get("ref");
         if (url.includes("rates.csv")) return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "text/plain" }, body: PAYLOAD.files.rates.text + (ref === "h1" ? "部長,14000,2026-11\n" : "") });
+        // 承認の直前の確かめ（§160）は申請で変わらないマスタも本体の今の中身を読む
+        const other = MASTER_FILE_IDS.find((id) => url.includes(`/repository/files/${encodeURIComponent(PAYLOAD.files[id].repoPath ?? MASTER_FILES[id].path)}/raw`));
+        if (ref === "main" && other && PAYLOAD.files[other].exists !== false) return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "text/plain" }, body: PAYLOAD.files[other].text });
         return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "text/plain" }, body: "same\n" });
       }
+      // 承認の直前の確かめ（§160）: 本体の今の中身（rates.csv）
+      if (url.includes("/repository/files/data%2Fmasters%2Frates.csv?ref=main")) return json(200, { encoding: "base64", content: Buffer.from(PAYLOAD.files.rates.text, "utf8").toString("base64"), last_commit_id: "latest" });
       return json(404, { message: "404" });
     });
     return calls;

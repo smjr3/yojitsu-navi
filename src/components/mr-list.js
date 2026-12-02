@@ -8,8 +8,8 @@
  */
 import { html } from "htl";
 import { T, fmt } from "../i18n/index.js";
-import { closeMergeRequest, fetchCurrentUser, getMergeRequest, gitlabConfigured, listMasterMergeRequests, mergeMergeRequest, mergeRequestChangedPaths, mergeRequestFileChanges } from "../core/gitlab.js";
-import { pendingKeysOf } from "../core/mrPending.js";
+import { closeMergeRequest, fetchCurrentUser, fetchFileRaw, getMergeRequest, gitlabConfigured, listMasterMergeRequests, mergeMergeRequest, mergeRequestChangedPaths, mergeRequestFileChanges } from "../core/gitlab.js";
+import { pendingAddedOf, pendingKeysOf } from "../core/mrPending.js";
 import { MASTER_FILES, MASTER_FILE_IDS, diffMasterDoc, parseMasterDoc, timeColumnOf } from "../core/masterEdit.js";
 import { docFromCsvText } from "../core/csvEdit.js";
 import { mergeRemade, prepareRemake, rebaseRemake, remakeMergeRequest } from "../core/mrRebase.js";
@@ -148,7 +148,12 @@ export function sortMergeRequests(items, me) {
   return items.map((it, i) => ({ it, i, r: rank(it.detail) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.it);
 }
 
-export function mergeRequestsPanel({ cfg, fetchImpl, now = () => new Date(), describe = null, paths = {}, onPending = null, onMerged = null }) {
+/**
+ * checkMerge(files, others) → 承認すると新しく起きる問題の文の配列（§160）。files = [{ fileId, latest: 本体の今の中身 | null, merged: 申請を当てた中身 }]、
+ * others = 申請で変わらないマスタの本体の今の中身（fileId → 中身 | null。ファイル間の参照も今の内容で見る）。
+ * 渡すと、承認の直前に最新の内容と合わせて確かめ、問題があれば承認しない
+ */
+export function mergeRequestsPanel({ cfg, fetchImpl, now = () => new Date(), describe = null, paths = {}, onPending = null, onMerged = null, checkMerge = null }) {
   const el = html`<div class="yn-mr-slot"></div>`;
   const dialog = html`<dialog class="yn-dialog yn-me-dialog" aria-labelledby="yn-mr-dialog-title"></dialog>`;
   dialog.addEventListener("click", (ev) => ev.target === dialog && dialog.close());
@@ -226,7 +231,7 @@ export function mergeRequestsPanel({ cfg, fetchImpl, now = () => new Date(), des
   function publishPending() {
     if (!onPending) return;
     const entries = state.status === "ok" ? state.items.filter((it) => it.changes?.status === "ok").map((it) => ({ mr: { iid: it.detail.iid, title: mrTitleText(it.detail.title), author: it.detail.author.name || it.detail.author.username }, files: it.changes.files })) : [];
-    onPending(pendingKeysOf(entries));
+    onPending(pendingKeysOf(entries), pendingAddedOf(entries));
   }
 
   async function loadChanges(item, { quiet = false } = {}) {
@@ -381,10 +386,47 @@ export function mergeRequestsPanel({ cfg, fetchImpl, now = () => new Date(), des
     </div>`);
   }
 
+  /**
+   * 承認の直前の確かめ（§160）: 申請の変更を本体の今の内容に当てた結果を検証し、承認すると新しく起きる問題の文を返す。
+   * 別々の申請が同じ ID の行を足したときなど、行の重なり（競合）にならない重複をここで止める。読めないときは例外
+   */
+  async function mergeProblems(d, rebased = null) {
+    if (!checkMerge) return [];
+    let r = rebased;
+    if (!r) {
+      // 元の MR をそのまま承認するので、本体と同じ内容の追加も外さずに確かめる（GitLab は両方の行を残す）
+      r = rebaseRemake(await prepareRemake(fetchImpl, cfg, getToken(), d, paths), {}, { keepAlreadyAdded: true });
+      // 当て直せない（同じ行の重なり・ファイルの削除など）ときは GitLab の判定に任せる
+      if (r.blocked || r.unresolved > 0) return [];
+    }
+    const files = r.files.filter((f) => f.text !== null).map((f) => ({ fileId: f.fileId, latest: f.latest, merged: f.text }));
+    if (!files.length) return [];
+    // 申請で変わらないファイルも本体の今の中身を読む（この画面を開いたあとに入った変更との参照のずれも見る）
+    const rest = MASTER_FILE_IDS.filter((id) => !files.some((f) => f.fileId === id));
+    const texts = await Promise.all(rest.map((id) => fetchFileRaw(fetchImpl, cfg, getToken(), pathOf(id), cfg.gitlab.targetBranch)));
+    return checkMerge(files, Object.fromEntries(rest.map((id, i) => [id, texts[i]])));
+  }
+
+  /** 確かめで止めたことを出す。true = 止めた */
+  async function stoppedByCheck(d, rebased = null) {
+    let problems;
+    try {
+      problems = await mergeProblems(d, rebased);
+    } catch (e) {
+      state = { ...state, busy: null, notice: { kind: "error", text: fmt(T.mr.mergeCheckUnavailable, { title: mrTitleText(d.title) }), detail: e?.message ?? String(e) } };
+    }
+    if (problems && problems.length === 0) return false;
+    if (problems) state = { ...state, busy: null, notice: { kind: "error", text: fmt(T.mr.mergeCheckFailed, { title: mrTitleText(d.title) }), problems } };
+    render();
+    fk("mr:notice")?.focus();
+    return true;
+  }
+
   async function runRemake(item, rebased, { thenMerge = false } = {}) {
     const d = item.detail;
     state = { ...state, busy: { kind: thenMerge ? "merge" : "remake", iid: d.iid }, notice: null };
     render();
+    if (thenMerge && (await stoppedByCheck(d, rebased))) return;
     try {
       const description = [d.description, fmt(T.mr.remakeDescription, { iid: d.iid })].filter((x) => x && x.trim() !== "").join("\n\n");
       const { result, closeError } = await remakeMergeRequest(fetchImpl, cfg, getToken(), d, rebased, { message: d.title, description, now: now(), headSha: rebased.headSha });
@@ -469,6 +511,7 @@ export function mergeRequestsPanel({ cfg, fetchImpl, now = () => new Date(), des
     if (kind === "merge" && needsRemake(d)) return mergeWithRemake(item);
     state = { ...state, busy: { kind, iid: d.iid }, notice: null };
     render();
+    if (kind === "merge" && (await stoppedByCheck(d))) return;
     try {
       // 検証（パイプライン）の途中なら、通ったら GitLab が自動で承認する予約にする（終わるのを待って押し直さなくてよい。§149）
       const scheduled = kind === "merge" && pipelineRunning(d);
@@ -570,7 +613,7 @@ export function mergeRequestsPanel({ cfg, fetchImpl, now = () => new Date(), des
       body = shown.length ? html`<ul class="yn-mr-list" id="yn-mr-list">${shown.map(renderItem)}</ul>` : null;
     }
     const notice = state.notice
-      ? html`<div class=${`yn-me-outcome ${state.notice.kind === "ok" ? "is-ok" : "is-error"}`} role=${state.notice.kind === "ok" ? "status" : "alert"} tabindex="-1" data-fk="mr:notice"><p>${state.notice.text}</p>${state.notice.detail ? html`<p class="yn-me-small"><code>${state.notice.detail}</code></p>` : null}</div>`
+      ? html`<div class=${`yn-me-outcome ${state.notice.kind === "ok" ? "is-ok" : "is-error"}`} role=${state.notice.kind === "ok" ? "status" : "alert"} tabindex="-1" data-fk="mr:notice"><p>${state.notice.text}</p>${state.notice.problems?.length ? html`<ul>${state.notice.problems.map((p) => html`<li>${p}</li>`)}</ul>` : null}${state.notice.detail ? html`<p class="yn-me-small"><code>${state.notice.detail}</code></p>` : null}</div>`
       : null;
     const attention = n ? state.items.filter((it) => needsAttention(it.detail)).length : 0;
     const mineN = n && me ? state.items.filter((it) => it.detail.author?.username === me).length : 0;

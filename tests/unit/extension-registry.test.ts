@@ -47,7 +47,7 @@ describe("マスタ（画面で編集するデータ）の登録", () => {
     for (const id of MASTER_FILE_IDS) {
       const def = MASTER_FILES[id];
       const names = new Set(def.columns.map((c) => c.name));
-      const refs = [...def.keyColumns, ...(def.valueColumn ? [def.valueColumn] : []), ...(def.editableColumns ?? []), ...(def.placeAfter ?? []), ...Object.keys(def.effects ?? {})];
+      const refs = [...def.keyColumns, ...(def.valueColumn ? [def.valueColumn] : []), ...(def.editableColumns ?? []), ...(def.placeAfter ?? []), ...(def.uniqueColumns ?? []), ...Object.keys(def.effects ?? {})];
       for (const col of refs) expect(names.has(col), `MASTER_FILES.${id}: ${col} が columns に無い`).toBe(true);
     }
   });

@@ -165,6 +165,6 @@ describe("作業実績の紐付け (SPEC §4.2)", () => {
   it("未紐付け理由の表示名", () => {
     expect(unmappedReasonLabel("NO_RULE")).toBe("マッピングルールなし");
     expect(unmappedReasonLabel("OUT_OF_PERIOD")).toBe("契約期間外");
-    expect(unmappedReasonLabel("UNKNOWN_CONTRACT")).toBe("存在しない契約ID");
+    expect(unmappedReasonLabel("UNKNOWN_CONTRACT")).toBe("存在しない案件ID");
   });
 });

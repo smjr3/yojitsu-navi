@@ -247,7 +247,7 @@ test("案件一覧の Excel: 見出しに同じ名前の列が無い（顧客 / 
   const d = await dl;
   const wb = XLSX.readFile((await d.path())!);
   const aoa = XLSX.utils.sheet_to_json<Array<string | number | null>>(wb.Sheets[wb.SheetNames[0]!]!, { header: 1, defval: null });
-  const header = aoa.find((r) => r.includes("契約ID"))!;
+  const header = aoa.find((r) => r.includes("案件ID"))!;
   expect(header[0]).toBe("顧客 / 案件");
   expect(new Set(header).size).toBe(header.length);
 });
