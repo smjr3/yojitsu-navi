@@ -4263,6 +4263,158 @@ html:has(dialog.yn-dialog[open]) {
 }
 
 /* ---------------------------------------------------------------------------
+ * 確認が必要な実績のベル（§157）: ヘッダー右上のアイコンと吹き出し。吹き出しの形は「今月の残り」と同じ
+ * ------------------------------------------------------------------------- */
+.yn-notice {
+  position: relative;
+  display: inline-flex;
+}
+.yn-notice-btn {
+  position: relative;
+}
+.yn-notice-btn[aria-expanded="true"] {
+  background: var(--yn-wash-strong);
+  color: var(--yn-text-1) !important;
+}
+/* 件数: 本人の分があれば黄（確認要求の色）、チームの分だけなら目立たせすぎない */
+.yn-notice-badge {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--yn-text-2);
+  color: var(--yn-card);
+  font-size: calc(10px * var(--yn-fs));
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--yn-card);
+  pointer-events: none;
+}
+.yn-notice-badge.is-mine {
+  background: var(--yn-warn-text);
+}
+.yn-notice-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 16px));
+  max-height: min(70vh, 560px);
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--yn-hairline-strong);
+  border-radius: var(--yn-radius);
+  background: var(--yn-card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  color: var(--yn-text-1);
+  font-size: calc(13px * var(--yn-fs));
+  text-align: left;
+  white-space: normal;
+}
+.yn-notice-pop[hidden] {
+  display: none;
+}
+.yn-notice-title {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.yn-notice-who,
+.yn-notice-person > summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.yn-notice-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.yn-notice-count {
+  color: var(--yn-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.yn-notice-subtitle {
+  margin: 12px 0 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--yn-hairline);
+  color: var(--yn-text-muted);
+}
+.yn-notice-person > summary {
+  padding: 4px 0;
+  cursor: pointer;
+}
+.yn-notice-person > .yn-notice-list {
+  margin-left: calc(28px * var(--yn-fs));
+}
+.yn-notice-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.yn-notice-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--yn-hairline);
+}
+.yn-notice-item:last-child {
+  border-bottom: 0;
+}
+/* 案件名は長いので折り返す（月・時間を潰さない） */
+.yn-notice-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.yn-notice-kind {
+  align-self: flex-start;
+  margin-bottom: 2px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--yn-warn-bg);
+  color: var(--yn-warn-text);
+  font-size: calc(11px * var(--yn-fs));
+  font-weight: 600;
+  line-height: 1.6;
+}
+.yn-notice-customer {
+  color: var(--yn-text-muted);
+  font-size: calc(11px * var(--yn-fs));
+  line-height: 1.3;
+}
+.yn-notice-when {
+  flex: none;
+  color: var(--yn-text-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.yn-notice-link {
+  display: inline-block;
+  margin-top: 10px;
+  white-space: nowrap;
+}
+@media (max-width: 639px) {
+  .yn-notice-pop {
+    position: fixed;
+    top: var(--yn-my-hours-top, 96px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: calc(100vh - var(--yn-my-hours-top, 96px) - 16px);
+  }
+}
+
+/* ---------------------------------------------------------------------------
  * 台帳（マスタ編集: 1 対象 1 行＋変更の履歴。SPEC §36）
  * ------------------------------------------------------------------------- */
 .yn-me-ledger .yn-me-group.is-open > th,

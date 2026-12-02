@@ -1,3 +1,5 @@
+import { noticeBell } from "./notice-bell.js";
+
 /**
  * 今月の残り時間（SPEC §113）
  *  - myHoursCard: 残り・計画・実績と案件ごとの表（メンバー詳細とヘッダー右上の吹き出しで共用）
@@ -108,10 +110,10 @@ export function myHoursCard(doc, data, L) {
 }
 
 /**
- * ヘッダー右上の「今月の残り」（ブラウザで実行。w = window、card = myHoursCard）
- * @param {{ enabled: boolean, demo: boolean, api: string, demoUser: string, labels: Record<string, string> }} cfg
+ * ヘッダー右上の「今月の残り」と、確認が必要な実績のベル（§157）（ブラウザで実行。w = window、card = myHoursCard、bell = noticeBell）
+ * @param {{ enabled: boolean, demo: boolean, api: string, demoUser: string, labels: Record<string, string>, noticeLabels?: Record<string, string> }} cfg
  */
-export function runMyHours(cfg, w, card) {
+export function runMyHours(cfg, w, card, bell) {
   var KEY_TOKEN = "yojitsu-navi:gitlab-token";
   var KEY_ME = "yojitsu-navi:gitlab-me:v1";
   var TTL = 3600000;
@@ -193,9 +195,13 @@ export function runMyHours(cfg, w, card) {
   var shown = null;
   var shownMark = "";
   var seq = 0;
+  // ベル（§157）: 吹き出しの開閉は「今月の残り」と同じ
+  var bellShown = null;
   function unmount() {
     if (shown && shown.wrap.parentNode) shown.wrap.parentNode.removeChild(shown.wrap);
     shown = null;
+    if (bellShown && bellShown.wrap.parentNode) bellShown.wrap.parentNode.removeChild(bellShown.wrap);
+    bellShown = null;
     var bar = doc.querySelector(".yn-topbar");
     if (bar) bar.classList.remove("has-my-hours");
   }
@@ -246,23 +252,48 @@ export function runMyHours(cfg, w, card) {
     var bar = doc.querySelector(".yn-topbar");
     if (bar) bar.classList.add("has-my-hours");
     btn.addEventListener("click", function () {
-      open(pop.hidden);
+      toggle(shown, pop.hidden);
     });
     shown = { wrap: wrap, btn: btn, pop: pop };
+    mountBell(d, id, m.name, month);
   }
-  function open(on) {
-    if (!shown) return;
-    if (on) shown.pop.style.setProperty("--yn-my-hours-top", Math.round(shown.btn.getBoundingClientRect().bottom + 8) + "px");
-    shown.pop.hidden = !on;
-    shown.btn.setAttribute("aria-expanded", on ? "true" : "false");
+  function mountBell(d, id, name, month) {
+    if (typeof bell !== "function" || !d.notices || !cfg.noticeLabels) return;
+    var b = bell(doc, d.notices, { id: id, name: name, month: month, months: d.notices.months || 3, dataCheckHref: "./data-check" }, cfg.noticeLabels);
+    if (!b) return;
+    var icons = doc.querySelector(".yn-icon-tools");
+    if (!icons) return;
+    var wrap = doc.createElement("span");
+    wrap.className = "yn-notice";
+    wrap.appendChild(b.button);
+    wrap.appendChild(b.pop);
+    icons.insertBefore(wrap, icons.firstChild);
+    bellShown = { wrap: wrap, btn: b.button, pop: b.pop };
+    b.button.addEventListener("click", function () {
+      toggle(bellShown, b.pop.hidden);
+    });
+  }
+  function toggle(t, on) {
+    if (!t) return;
+    // 片方を開いたら、もう片方は閉じる
+    var other = t === shown ? bellShown : shown;
+    if (on && other && !other.pop.hidden) toggle(other, false);
+    if (on) t.pop.style.setProperty("--yn-my-hours-top", Math.round(t.btn.getBoundingClientRect().bottom + 8) + "px");
+    t.pop.hidden = !on;
+    t.btn.setAttribute("aria-expanded", on ? "true" : "false");
   }
   doc.addEventListener("click", function (e) {
-    if (shown && !shown.pop.hidden && !shown.wrap.contains(e.target)) open(false);
+    if (shown && !shown.pop.hidden && !shown.wrap.contains(e.target)) toggle(shown, false);
+    if (bellShown && !bellShown.pop.hidden && !bellShown.wrap.contains(e.target)) toggle(bellShown, false);
   });
   doc.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && shown && !shown.pop.hidden) {
-      open(false);
-      shown.btn.focus();
+    if (e.key !== "Escape") return;
+    var list = [shown, bellShown];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && !list[i].pop.hidden) {
+        toggle(list[i], false);
+        list[i].btn.focus();
+      }
     }
   });
   function start() {
@@ -293,15 +324,15 @@ export function runMyHours(cfg, w, card) {
 export const DEMO_USERNAME = "demo-user";
 
 /** config.json の masterEdit → ボタンの設定（マスタ編集の保存先と同じ GitLab。download は GitLab を使わないので出さない） */
-export function myHoursConfig(masterEdit, labels) {
+export function myHoursConfig(masterEdit, labels, noticeLabels) {
   var me = masterEdit && typeof masterEdit === "object" ? masterEdit : {};
   var g = me.gitlab && typeof me.gitlab === "object" ? me.gitlab : {};
   var mode = me.mode === "download" || me.mode === "demo" ? me.mode : "gitlab";
   var api = typeof g.apiBaseUrl === "string" ? g.apiBaseUrl.trim().replace(/\/+$/, "") : "";
-  return { enabled: mode === "demo" || (mode === "gitlab" && api !== ""), demo: mode === "demo", api: mode === "gitlab" ? api : "", demoUser: DEMO_USERNAME, labels: labels };
+  return { enabled: mode === "demo" || (mode === "gitlab" && api !== ""), demo: mode === "demo", api: mode === "gitlab" ? api : "", demoUser: DEMO_USERNAME, labels: labels, noticeLabels: noticeLabels };
 }
 
 /** <head> に埋め込むスクリプト（E2E は window.__YN_MY_HOURS_CONFIG__ で接続先を差し替える。文言はそのまま） */
 export function myHoursScript(cfg) {
-  return `(${runMyHours.toString()})(Object.assign(${JSON.stringify(cfg).replace(/</g, "\\u003c")}, window.__YN_MY_HOURS_CONFIG__ || {}), window, ${myHoursCard.toString()});`;
+  return `(${runMyHours.toString()})(Object.assign(${JSON.stringify(cfg).replace(/</g, "\\u003c")}, window.__YN_MY_HOURS_CONFIG__ || {}), window, ${myHoursCard.toString()}, ${noticeBell.toString()});`;
 }

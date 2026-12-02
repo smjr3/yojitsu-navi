@@ -1,0 +1,115 @@
+/**
+ * 確認が必要な実績の通知（SPEC §157）
+ * - データ確認と同じ判定（mapWorklogs の unmapped）を人・月に分けるだけ。理由 → 種類（案件が見つからない・終了した案件・期間外）
+ * - 契約ID が無い・不備で除外中は通知しない（管理する人が直すもの）
+ * - 今月を含む直近 NOTICE_MONTHS か月だけ。見られる範囲は本人＋同じチーム＋率いるチームの配下。不在の人は出さない
+ * - 吹き出し（noticeBell）: 同じ案件は 1 行にまとめ、閲覧した月の範囲だけ数える。0 件ならベルを出さない
+ */
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { buildNotices, mapWorklogs, NOTICE_MONTHS, type Contract, type TeamRecord, type UnmappedWorklogGroup, type Worklog } from "../../src/core/index.js";
+import { noticeBell } from "../../src/components/notice-bell.js";
+import { T } from "../../src/i18n/index.js";
+import { member } from "./fixtures.js";
+
+const contract = (contractId: string, projectName: string, startMonth: string, endMonth: string): Contract =>
+  ({ contractId, projectId: "", customerName: "顧客A", projectName, teamId: "T1", startMonth, endMonth, totalAmount: 1200000, note: "" }) as unknown as Contract;
+const wl = (date: string, memberId: string, projectName: string, hours = 1): Worklog =>
+  ({ date, memberId, memberName: memberId, customerName: "顧客A", projectName, task: "保守", hours }) as unknown as Worklog;
+const rule = (projectName: string, contractId: string) => ({ customerName: "顧客A", projectName, contractId }) as never;
+
+const team = (teamId: string, parentTeamId: string | null, leaderMemberId: string | null = null): TeamRecord => ({ teamId, name: teamId, parentTeamId, effectiveFrom: "2000-01", leaderMemberId });
+
+describe("mapWorklogs の unmappedByMember", () => {
+  it("未紐付けのまとまりを人・月に分ける（時間・件数の合計はまとまりと一致）", () => {
+    const r = mapWorklogs([wl("2026-08-03", "M1", "旧案件", 2), wl("2026-09-01", "M1", "旧案件", 1.5), wl("2026-09-02", "M2", "旧案件", 1), wl("2026-09-02", "M2", "知らない案件", 3)], [rule("旧案件", "C1")], [contract("C1", "旧案件", "2025-04", "2026-03")]);
+    const sum = (g: number) => r.unmappedByMember.filter((x) => x.group === g).reduce((s, x) => s + x.hours, 0);
+    r.unmapped.forEach((g, i) => expect(sum(i)).toBe(g.hours));
+    const old = r.unmapped.findIndex((g) => g.projectName === "旧案件");
+    expect(r.unmappedByMember.filter((x) => x.group === old).map((x) => [x.memberId, x.month, x.hours, x.count])).toEqual([
+      ["M1", "2026-08", 2, 1],
+      ["M1", "2026-09", 1.5, 1],
+      ["M2", "2026-09", 1, 1],
+    ]);
+  });
+});
+
+describe("buildNotices", () => {
+  const groups: UnmappedWorklogGroup[] = [
+    { customerName: "顧客A", projectName: "終わった案件", hours: 0, count: 0, firstDate: "2026-09-01", lastDate: "2026-09-01", members: [], reason: "OUT_OF_PERIOD", contracts: [{ contractId: "C1", projectName: "終わった案件", startMonth: "2025-04", endMonth: "2026-03" }] },
+    { customerName: "顧客A", projectName: "これから", hours: 0, count: 0, firstDate: "2026-09-01", lastDate: "2026-09-01", members: [], reason: "OUT_OF_PERIOD", contracts: [{ contractId: "C2", projectName: "これから", startMonth: "2027-01", endMonth: "2027-12" }] },
+    { customerName: "顧客B", projectName: "無い案件", hours: 0, count: 0, firstDate: "2026-09-01", lastDate: "2026-09-01", members: [], reason: "UNREGISTERED_PROJECT" },
+    { customerName: "顧客B", projectName: "除外中", hours: 0, count: 0, firstDate: "2026-09-01", lastDate: "2026-09-01", members: [], reason: "EXCLUDED_CONTRACT" },
+  ];
+  const byMember = [
+    { group: 0, memberId: "M1", month: "2026-09", hours: 2, count: 1, lastDate: "2026-09-10" },
+    { group: 1, memberId: "M1", month: "2026-10", hours: 1, count: 1, lastDate: "2026-10-01" },
+    { group: 2, memberId: "M2", month: "2026-10", hours: 3, count: 2, lastDate: "2026-10-02" },
+    { group: 3, memberId: "M2", month: "2026-10", hours: 5, count: 1, lastDate: "2026-10-02" },
+    // 古い月（直近 3 か月の外）
+    { group: 2, memberId: "M2", month: "2026-07", hours: 4, count: 1, lastDate: "2026-07-02" },
+    { group: 2, memberId: "M3", month: "2026-10", hours: 1, count: 1, lastDate: "2026-10-02" },
+    { group: 2, memberId: "M4", month: "2026-10", hours: 1, count: 1, lastDate: "2026-10-02" },
+    { group: 2, memberId: "M5", month: "2026-10", hours: 1, count: 1, lastDate: "2026-10-02" },
+  ] as const;
+  const members = [
+    member({ memberId: "M1", name: "一郎", teamId: "T11" }),
+    member({ memberId: "M2", name: "二郎", teamId: "T11" }),
+    member({ memberId: "M3", name: "三郎", teamId: "T12" }),
+    member({ memberId: "M4", name: "四郎", teamId: "T11", status: "left", leave: "permanent", effectiveFrom: "2026-01" }),
+    member({ memberId: "M5", name: "五郎", teamId: "T2" }),
+    member({ memberId: "M9", name: "部長", teamId: "T1" }),
+  ];
+  const teams = [team("T1", null, "M9"), team("T11", "T1"), team("T12", "T1"), team("T2", null)];
+  const build = (viewers: string[]) =>
+    buildNotices({ asOfMonth: "2026-10", months: ["2026-10", "2026-11"], viewers: { "2026-10": viewers, "2026-11": viewers }, unmapped: groups, unmappedByMember: [...byMember], members, teams });
+
+  it("理由 → 種類。契約ID が無い・除外中は出さない。直近 3 か月だけ", () => {
+    expect(NOTICE_MONTHS).toBe(3);
+    const n = build(["M1", "M2"]);
+    expect(n.months).toBe(NOTICE_MONTHS);
+    expect(n.items.M1!.map((i) => [i.kind, i.projectName, i.month])).toEqual([
+      ["outOfPeriod", "これから", "2026-10"],
+      ["ended", "終わった案件", "2026-09"],
+    ]);
+    expect(n.items.M2!.map((i) => [i.kind, i.projectName, i.month, i.hours, i.count])).toEqual([["notFound", "無い案件", "2026-10", 3, 2]]);
+  });
+
+  it("本人＋同じチーム。率いるチームは配下も。終了した人・他のチームは出さない。誰も見ない人の分は持たない", () => {
+    const n = build(["M1", "M9"]);
+    expect(n.teams["2026-10"]).toEqual({ M1: ["M2"], M9: ["M1", "M3", "M2"].sort((a, b) => n.names[a]!.localeCompare(n.names[b]!, "ja")) });
+    expect(Object.keys(n.items).sort()).toEqual(["M1", "M2", "M3"]);
+    expect(n.names.M2).toBe("二郎");
+  });
+});
+
+describe("noticeBell", () => {
+  const L = T.notices as unknown as Record<string, string>;
+  const notices = {
+    months: 3,
+    items: {
+      M1: [
+        { kind: "ended", customerName: "顧客A", projectName: "終わった案件", month: "2026-10", hours: 1, count: 1 },
+        { kind: "ended", customerName: "顧客A", projectName: "終わった案件", month: "2026-09", hours: 2, count: 1 },
+        { kind: "notFound", customerName: "顧客B", projectName: "古い", month: "2026-06", hours: 2, count: 1 },
+      ],
+      M2: [{ kind: "notFound", customerName: "顧客B", projectName: "無い案件", month: "2026-10", hours: 3, count: 2 }],
+    },
+    names: { M1: "一郎", M2: "二郎" },
+    teams: { "2026-10": { M1: ["M2"] } },
+  };
+  it("同じ案件は 1 行に月を並べる。範囲外の月は数えない。件数は本人＋チーム", () => {
+    const b = noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check" }, L)!;
+    expect(b.count).toBe(2);
+    expect(b.button.getAttribute("aria-label")).toBe(L.button!.replace("{n}", "2"));
+    const mine = b.pop.querySelectorAll(".yn-notice-me .yn-notice-item");
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.querySelector(".yn-notice-kind")!.textContent).toBe(L.kindEnded);
+    expect(mine[0]!.querySelector(".yn-notice-when")!.textContent).toBe(L.when!.replace("{months}", "9・10").replace("{hours}", "3"));
+    expect(b.pop.querySelector(".yn-notice-person .yn-notice-name")!.textContent).toBe("二郎");
+  });
+  it("閲覧した月の範囲に何も無ければ出さない", () => {
+    expect(noticeBell(document, notices, { id: "M1", name: "一郎", month: "2027-03", months: 3, dataCheckHref: "./data-check" }, L)).toBeNull();
+    expect(noticeBell(document, {}, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check" }, L)).toBeNull();
+  });
+});

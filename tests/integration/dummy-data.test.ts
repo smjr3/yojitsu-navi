@@ -68,7 +68,7 @@ describe("検証（DUMMY_DATA.md「検証結果の期待値」）", () => {
     expect(hasErrors(issues)).toBe(false);
     expect(countBy(issues.map((i) => i.code))).toEqual({
       WORKLOG_INVALID_HOURS: 1,
-      UNMAPPED_WORKLOG: 4,
+      UNMAPPED_WORKLOG: 5,
       EXCLUDED_NO_CUSTOMER: 1,
       UNKNOWN_MEMBER: 1,
       RATE_MISSING: 19 * 3,
@@ -107,7 +107,7 @@ describe("検証（DUMMY_DATA.md「検証結果の期待値」）", () => {
   });
 
   it("Model の警告も同じ内訳。除外時間は顧客名が空の契約内の行の合計と一致（顧客名が空の契約外 = 会社業務は除外しない §50.2）", () => {
-    expect(countBy(model.warnings.map((w) => w.code))).toEqual({ EXCLUDED_NO_CUSTOMER: 1, UNMAPPED_WORKLOG: 4, UNKNOWN_MEMBER: 1, RATE_MISSING: 19 * 3, TASK_UNCLASSIFIED: 1, TASK_CODE_UNREGISTERED: 1, TASK_CODE_RENAMED: 1, TASK_CODE_MATCH_CHANGED: 1 });
+    expect(countBy(model.warnings.map((w) => w.code))).toEqual({ EXCLUDED_NO_CUSTOMER: 1, UNMAPPED_WORKLOG: 5, UNKNOWN_MEMBER: 1, RATE_MISSING: 19 * 3, TASK_UNCLASSIFIED: 1, TASK_CODE_UNREGISTERED: 1, TASK_CODE_RENAMED: 1, TASK_CODE_MATCH_CHANGED: 1 });
     const noCustomer = ds.worklogs.filter((w) => w.customerName.trim() === "" && w.hours > 0 && isValidISODate(w.date));
     const expected = noCustomer.filter((w) => w.task !== "社内会議").reduce((a, w) => a + w.hours, 0);
     expect(expected).toBe(1.5); // 基本シナリオの固定行 1 件だけ
@@ -121,15 +121,16 @@ describe("検証（DUMMY_DATA.md「検証結果の期待値」）", () => {
     expect(model.warnings.find((w) => w.code === "EXCLUDED_NO_CUSTOMER")?.hours).toBe(expected);
   });
 
-  it("未紐付けは 4 グループ（社内/勉強会、社内/技術ナレッジ共有会、もみじ不動産、やまびこ通信 = OUT_OF_PERIOD 2h × 1 件 @2026-10-21）", () => {
+  it("未紐付けは 5 グループ（社内/勉強会、社内/技術ナレッジ共有会、もみじ不動産、やまびこ通信 = OUT_OF_PERIOD 2h × 1 件 @2026-10-21、南ヶ丘県 = 終了した C107 に M016 が 1.5h §157）", () => {
     const groups = model.unmapped.map((u) => [u.customerName, u.projectName, u.reason]).sort();
     expect(groups).toEqual([
       ["もみじ不動産", "営業支援ツール検討", "NO_RULE"],
       ["やまびこ通信株式会社", "ネットワーク監視", "OUT_OF_PERIOD"],
+      ["南ヶ丘県", "防災情報システム運用", "OUT_OF_PERIOD"],
       ["社内", "勉強会", "NO_RULE"],
       ["社内", "技術ナレッジ共有会", "NO_RULE"],
     ]);
-    const c010 = model.unmapped.find((u) => u.reason === "OUT_OF_PERIOD")!;
+    const c010 = model.unmapped.find((u) => u.reason === "OUT_OF_PERIOD" && u.projectName === "ネットワーク監視")!;
     expect(c010).toMatchObject({ hours: 2, count: 1, firstDate: "2026-10-21", lastDate: "2026-10-21" });
     // 2027-01 開始の C010 には 2026-10 の月が無い
     expect(byId("C010").months[0]!.month).toBe("2027-01");

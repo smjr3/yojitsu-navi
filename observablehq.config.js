@@ -259,8 +259,8 @@ const MORE_SCRIPT = `(() => {
   addEventListener("pageshow", (e) => { if (e.persisted) set(false); });
 })();`;
 const BADGE_SCRIPT = mrBadgeScript(badgeConfig(masterEditConfig(), ja.app.mrBadge));
-// ヘッダー右上の「今月の残り」（§113）
-const MY_HOURS_SCRIPT = myHoursScript(myHoursConfig(masterEditConfig(), ja.myHours));
+// ヘッダー右上の「今月の残り」（§113）と確認が必要な実績のベル（§157）
+const MY_HOURS_SCRIPT = myHoursScript(myHoursConfig(masterEditConfig(), ja.myHours, ja.notices));
 /**
  * バージョン情報（設定画面に出す、§59）: package.json の version・ビルドしたコミット・ビルド日時（JST）。
  * コミットは CI の変数か git から取る。取れなければ空（設定画面ではその行を出さない）

@@ -111,6 +111,7 @@ export { allocationFromInput, contractSegments, editMonthAllocation, mergeAdjace
 export { TARGET_KINDS, evaluateTarget, headlineTarget, isTargetKind, isUsableTarget, sameTargetId, targetContractIds, targetForMonth, targetStartMonth, targetsOf, type TargetEvaluation, type TargetStatus } from "./targets.js";
 export { planImpact, type PlanImpact, type PlanImpactRow, type PlanImpactTarget, type PlanInputs } from "./planImpact.js";
 export { buildMyHoursPayload, duplicateGitlabUsernames, gitlabUsernameIndex, myHoursRows, myHoursTotals, normalizeGitlabUsername, type MyHoursContractOf, type MyHoursPayload, type MyHoursRow } from "./myHours.js";
+export { buildNotices, NOTICE_MONTHS, type NoticeItem, type NoticeKind, type NoticesPayload } from "./notices.js";
 export { planTargetAlerts, type PlanTargetAlert, type PlanTargetScope } from "./planTargets.js";
 export { contractCapAt, contractPlanAmounts, planBudgetChart, planRoomAt, type ContractCap, type PlanBudgetChart, type PlanBudgetMonth, type PlanRoom } from "./planBudget.js";
 export { hasErrors, validateDataset, type ValidationIssue } from "./validate.js";

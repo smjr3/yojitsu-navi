@@ -181,6 +181,8 @@ export function buildModel(dataset: Dataset, options: BuildModelOptions): Model 
     holidays: dataset.holidays,
     warnings,
     unmapped: mapping.unmapped,
+    // 未紐付けを人・月に分けたもの（§157。data/my-month.json の通知用）
+    unmappedByMember: mapping.unmappedByMember,
     keywordUnmatched: keywordUnmatchedGroups(outsideLogs, classifier),
     unregisteredTaskCodes: taskCodeFindings.unregistered,
     taskCodeChanges: taskCodeFindings.changes,
