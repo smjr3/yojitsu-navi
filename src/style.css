@@ -4702,6 +4702,32 @@ html:has(dialog.yn-dialog[open]) {
 .yn-me-lead-name {
   font-weight: 600;
 }
+/* 台帳の先頭の名前: 押すだけで変更の履歴を開閉（§161。リソース計画の人の行と同じ形） */
+.yn-me-lead-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  margin: -3px 0 -3px -4px;
+  padding: 3px 6px 3px 4px;
+  border: 0;
+  border-radius: var(--yn-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.yn-me-lead-toggle:hover {
+  background: var(--yn-wash-strong);
+}
+.yn-me-lead-toggle:focus-visible {
+  outline: 2px solid var(--yn-focus);
+  outline-offset: 1px;
+}
+.yn-me-lead-text {
+  min-width: 0;
+}
 /* 終了した人は最下部に薄く（§156。候補の薄い表示 §31.6 と同じ色） */
 .yn-me-group.is-ended .yn-me-lead-name {
   color: var(--yn-text-muted);
