@@ -28,6 +28,7 @@ import {
   draftFileCount,
   impactBetween,
   contractPeriodsOf,
+  emptyMasterText,
   issueText,
   makeDraft,
   parseDraft,
@@ -79,7 +80,7 @@ import { numberButton } from "./breakdown.js";
 import { infoTip } from "./layout.js";
 import { TOKEN_STORAGE_KEY, clearToken, getToken, gitlabFetch } from "./gitlab-client.js";
 import { fileDiff, mergeRequestsPanel } from "./mr-list.js";
-import { pendingFor, pendingKeysOf } from "../core/mrPending.js";
+import { newErrorsAfterMerge, pendingFor, pendingKeysOf, withPendingDuplicates } from "../core/mrPending.js";
 import { combobox } from "./combobox.js";
 import { onTextInput } from "./text-input.js";
 import { planCellEditor, planCellTooltip } from "./plan-cell.js";
@@ -286,10 +287,22 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   /** マージ待ちの変更がある対象（§126.3） */
   let pendingMrs = {};
   let pendingSig = "";
+  /** 申請中の変更が足す行（uniqueColumns の組 → MR。§160）。同じ組の行を足す保存を止める */
+  let pendingAdded = {};
+  let pendingAddedSig = "";
   // マージ待ちの内容も ID ではなく氏名・組織名・「顧客 / 案件名」で出す（§26）
-  const mrPanel = mergeRequestsPanel({ cfg: data.masterEdit, fetchImpl: gitlab, now, paths: Object.fromEntries(MASTER_FILE_IDS.map((id) => [id, data.files[id].repoPath ?? MASTER_FILES[id].path])), describe: { value: (fileId, column, value) => displayValue(fileId, column, value), target: (kind, id) => goalTargetName(kind, id) }, onMerged: () => void checkLatest(), onPending: (p) => {
+  const mrPanel = mergeRequestsPanel({ cfg: data.masterEdit, fetchImpl: gitlab, now, paths: Object.fromEntries(MASTER_FILE_IDS.map((id) => [id, data.files[id].repoPath ?? MASTER_FILES[id].path])), describe: { value: (fileId, column, value) => displayValue(fileId, column, value), target: (kind, id) => goalTargetName(kind, id) }, onMerged: () => void checkLatest(), checkMerge, onPending: (p, added = {}) => {
+    const sigOf = (x) => JSON.stringify(Object.entries(x).map(([id, m]) => [id, [...m].map(([k, list]) => [k, list.map((y) => y.iid)])]));
+    // 申請中の変更と同じ値の行を足していないか（§160）。変わったときだけ検証し直す
+    const addedSig = sigOf(added);
+    if (addedSig !== pendingAddedSig) {
+      pendingAddedSig = addedSig;
+      pendingAdded = added;
+      validation = validateDocs(docs);
+      renderSave();
+    }
     // マージ待ちの変更がある対象に印（§126.3）。変わったときだけ描き直す
-    const sig = JSON.stringify(Object.entries(p).map(([id, m]) => [id, [...m].map(([k, list]) => [k, list.map((x) => x.iid)])]));
+    const sig = sigOf(p);
     if (sig === pendingSig) return;
     pendingSig = sig;
     pendingMrs = p;
@@ -482,7 +495,29 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   let outcome = null;
   let locked = false;
   let downloaded = new Set();
-  let validation = validateEdited(docs, data.context, config);
+  let validation = validateDocs(docs);
+
+  /** 検証（§21）＋ 申請中の変更と同じ値の行を足していないか（§160） */
+  function validateDocs(d) {
+    return withPendingDuplicates(validateEdited(d, data.context, config), d, pendingAdded);
+  }
+
+  /**
+   * 承認の直前の確かめ（§160。mr-list から呼ぶ）: 本体の今の内容と、申請の変更を当てた内容を検証して比べ、承認すると新しく起きる error の文を返す。
+   * 申請で変わらないファイルは、この画面が読んだ本体の内容を両方に使う（比べるのは申請の差だけ）
+   */
+  function checkMerge(files) {
+    const docsWith = (pick) =>
+      Object.fromEntries(
+        MASTER_FILE_IDS.map((id) => {
+          const f = files.find((x) => x.fileId === id);
+          return [id, parseMasterDoc(id, f ? (pick(f) ?? emptyMasterText(id)) : bases[id].text)];
+        }),
+      );
+    const before = validateEdited(docsWith((f) => f.latest), data.context, config).issues;
+    const after = validateEdited(docsWith((f) => f.merged), data.context, config).issues;
+    return newErrorsAfterMerge(before, after).map((i) => issueText(i));
+  }
 
   // 下書き（復元か破棄を選ぶまで自動保存しない）
   let pendingDraft = parseDraft(local.get(DRAFT_STORAGE_KEY));
@@ -500,7 +535,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     for (const id of MASTER_FILE_IDS.filter((x) => d.files[x])) docs = { ...docs, [id]: rebaseDraftFile(id, d.files[id], bases[id].text, {}).doc };
     draftSavedAt = d.savedAt;
     pendingDraft = null;
-    validation = validateEdited(docs, data.context, config);
+    validation = validateDocs(docs);
     // 設定画面などから戻ったときは、変更のあるタブを開く（URL でタブを指定したときを除く）
     if (!VIEW_IDS.includes(initialView) && docs[active] && diffMasterDoc(docs[active]).count === 0) active = VIEW_IDS.find((id) => docs[id] && diffMasterDoc(docs[id]).count > 0) ?? active;
   }
@@ -752,7 +787,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         }
       }
     }
-    validation = validateEdited(docs, data.context, config);
+    validation = validateDocs(docs);
     outcome = outcome?.kind === "error" ? outcome : null;
     downloaded = new Set();
     persistDraft();
@@ -827,7 +862,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       pendingDraft = null;
       draftChoices = {};
       draftMsg = "";
-      validation = validateEdited(docs, data.context, config);
+      validation = validateDocs(docs);
       // 戻した変更のあるタブを開く（今のタブに変更が無いとき）
       if (docs[active] && diffMasterDoc(docs[active]).count === 0) active = VIEW_IDS.find((id) => docs[id] && diffMasterDoc(docs[id]).count > 0) ?? active;
       persistDraft();
@@ -3145,7 +3180,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       // 日付（§119・§123）は写した行の月の日なので引き継がない
       if (template) for (const p of Object.values(pairs)) if (p.dateCol in initial) initial = { ...initial, [p.dateCol]: "" };
       // 新しい案件（§103）の案件ID は、今の ID の続き番号を入れておく
-      if (!template && fileId === "contracts") initial = { ...initial, contract_id: nextContractId(cIndex().list.map((c) => c.id)) };
+      // 申請中の変更で使っている ID も避ける（承認すると重複するため。§160）
+      if (!template && fileId === "contracts") initial = { ...initial, contract_id: nextContractId([...cIndex().list.map((c) => c.id), ...(pendingMrs.contracts?.keys() ?? [])]) };
       if (preset) initial = { ...initial, ...preset };
     }
     // 他システムから取り込む列（案件の顧客名・案件名など。§80）は変えさせない
@@ -4086,7 +4122,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       draftSavedAt = d.savedAt;
       pendingDraft = null;
     }
-    validation = validateEdited(docs, data.context, config);
+    validation = validateDocs(docs);
     renderAll();
     if (focusKeyNow && !panelSlot.contains(document.activeElement)) focusKey(focusKeyNow);
   }
@@ -4110,7 +4146,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     outcome = null;
     typedMessage = null;
     downloaded = new Set();
-    validation = validateEdited(docs, data.context, config);
+    validation = validateDocs(docs);
     persistDraft();
     renderAll();
     focusKey(focus);

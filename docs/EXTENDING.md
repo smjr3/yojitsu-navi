@@ -35,7 +35,7 @@
 
 | 直す場所 | 内容 |
 | --- | --- |
-| `src/core/masterEdit.ts` | `MasterFileId` に ID を足し、`MASTER_FILES` に定義を 1 件足す（パス・列・履歴の種類・キー列・編集する画面 `page`・変更者を書くか `stamped`・列ごとの「変わる内容」`effects`）。ID の一覧・変更者を書くファイル・検証の結び付け・画面のリンクはこの定義から作られる |
+| `src/core/masterEdit.ts` | `MasterFileId` に ID を足し、`MASTER_FILES` に定義を 1 件足す（パス・列・履歴の種類・キー列・編集する画面 `page`・変更者を書くか `stamped`・列ごとの「変わる内容」`effects`・同じ値が 2 つあると error になる列の組 `uniqueColumns`。申請中の変更との重複を保存の前に止める。SPEC §160）。ID の一覧・変更者を書くファイル・検証の結び付け・画面のリンクはこの定義から作られる |
 | `scripts/lib/load.ts` | `DATA_FILES` にパスを足す（ビルド・検証で読む） |
 | `src/core/csv.ts` | `DatasetFiles` に項目を足し、`REQUIRED_COLUMNS` に必須の列、`parseDataset` に読み込みを足す |
 | `src/core/types.ts` | 読み込んだ行の型と `Dataset` の項目 |

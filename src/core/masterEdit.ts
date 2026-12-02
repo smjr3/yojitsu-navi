@@ -97,6 +97,11 @@ export interface MasterFileDef {
    * この列の値が同じ最後の行のすぐ後ろに入れる（別の人の MR と同じ所＝ファイル末尾を書き換えないため）
    */
   placeAfter?: readonly string[];
+  /**
+   * 同じ値の行が 2 つあるとデータ検証が error にする列の組（§160）。
+   * 申請中の変更と同じ組の行を足す保存を止める（別々の申請が承認後に重複するのを防ぐ）。無いファイルは期間の重なりなどで別に見る（承認の直前の確かめ）
+   */
+  uniqueColumns?: readonly string[];
 }
 
 export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
@@ -119,6 +124,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     label: T.masterFiles.members,
     history: "effective",
     keyColumns: ["member_id"],
+    uniqueColumns: ["member_id", "effective_from"],
     placeAfter: ["team_id"],
     columns: [
       { name: "member_id", label: T.masterFiles.colMemberId, input: "memberKey", required: true },
@@ -153,6 +159,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     label: T.masterFiles.rates,
     history: "effective",
     keyColumns: ["key"],
+    uniqueColumns: ["key", "effective_from"],
     columns: [
       { name: "key", label: T.masterFiles.colRateKey, input: "rateKey", required: true },
       { name: "hourly_rate", label: T.masterFiles.colHourlyRate, input: "number", required: true },
@@ -177,6 +184,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     label: T.masterFiles.teams,
     history: "effective",
     keyColumns: ["team_id"],
+    uniqueColumns: ["team_id", "effective_from"],
     placeAfter: ["parent_team_id"],
     columns: [
       { name: "team_id", label: T.masterFiles.colTeamIdKey, input: "text", required: true },
@@ -209,6 +217,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     label: T.masterFiles.contracts,
     history: "list",
     keyColumns: ["contract_id"],
+    uniqueColumns: ["contract_id"],
     placeAfter: ["customer_name"],
     editableColumns: ["start_month", "end_month", "total_amount", "team_id", "note"],
     addable: true,
@@ -241,6 +250,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     label: T.masterFiles.customerTeams,
     history: "list",
     keyColumns: ["customer_name"],
+    uniqueColumns: ["customer_name"],
     optional: true,
     columns: [
       { name: "customer_name", label: T.masterFiles.colCustomer, input: "customer", required: true },
@@ -329,6 +339,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     label: T.masterFiles.targets,
     history: "list",
     keyColumns: ["target_type", "target_id"],
+    uniqueColumns: ["target_type", "target_id", "end_month"],
     optional: true,
     columns: [
       // 対象の種類と対象は、画面では 1 つの欄（チーム・顧客・案件から選ぶ）で入れる

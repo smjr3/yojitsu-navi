@@ -9,7 +9,7 @@
  *   const r = rebaseRemake(plan, choices)                          // 衝突と、選んだ結果の中身（純粋）
  *   await remakeMergeRequest(fetch, cfg, token, mr, r, { message, description })
  */
-import { GitLabError, closeMergeRequest, fetchFileForUpdate, getMergeRequest, mergeMergeRequest, mergeRequestFileChanges, saveToGitLab } from "./gitlab.js";
+import { GitLabError, closeMergeRequest, fetchFileForUpdate, getMergeRequest, mergeMergeRequest, mergeRequestChangedPaths, mergeRequestFileChanges, saveToGitLab } from "./gitlab.js";
 import { T } from "../i18n/index.js";
 import type { FetchLike, MergeRequestDetail, SaveResult } from "./gitlab.js";
 import type { MasterEditConfig } from "./types.js";
@@ -47,6 +47,8 @@ export interface RemakeFileResult {
   changed: boolean;
   create: boolean;
   lastCommitId: string | null;
+  /** 本体の今の中身（承認の直前の確かめで、当て直す前と比べる。§160）。null = 本体に無い */
+  latest: string | null;
   error?: "deleted" | "unreadable";
 }
 
@@ -65,11 +67,14 @@ export async function prepareRemake(
   fetchImpl: FetchLike,
   cfg: MasterEditConfig,
   token: string,
-  mr: Pick<MergeRequestDetail, "baseSha" | "headSha">,
+  mr: Pick<MergeRequestDetail, "baseSha" | "headSha"> & { iid?: number },
   paths: Partial<Record<MasterFileId, string>> = {},
 ): Promise<RemakePlan> {
   const pathOf = (id: MasterFileId) => paths[id] ?? MASTER_FILES[id].path;
-  const changes = await mergeRequestFileChanges(fetchImpl, cfg, token, mr, MASTER_FILE_IDS.map(pathOf));
+  // 変わったファイルだけを読む（§126.3 と同じ。読めない GitLab では全マスタファイルを比べる）
+  const changed = mr.iid !== undefined ? await mergeRequestChangedPaths(fetchImpl, cfg, token, mr.iid) : null;
+  const all = MASTER_FILE_IDS.map(pathOf);
+  const changes = await mergeRequestFileChanges(fetchImpl, cfg, token, mr, changed?.length ? all.filter((p) => changed.includes(p)) : all);
   const files = await Promise.all(
     changes.map(async (c) => {
       const fileId = MASTER_FILE_IDS.find((id) => pathOf(id) === c.path) as MasterFileId;
@@ -115,7 +120,7 @@ function withoutAlreadyAdded(fileId: MasterFileId, draft: DraftFile, beforeText:
 
 /** 1 ファイルの当て直し（純粋）。choices = 衝突 id → mine（この MR）| theirs（本体の今） */
 export function rebaseRemakeFile(f: RemakeFile, choices: Readonly<Record<string, ConflictChoice>> = {}): RemakeFileResult {
-  const base = { fileId: f.fileId, path: f.path, create: f.latest === null, lastCommitId: f.latestCommitId };
+  const base = { fileId: f.fileId, path: f.path, create: f.latest === null, lastCommitId: f.latestCommitId, latest: f.latest };
   if (f.after === null) return { ...base, result: null, text: null, changed: false, error: "deleted" };
   const beforeText = f.before ?? emptyMasterText(f.fileId);
   let source = parseMasterDoc(f.fileId, beforeText);
