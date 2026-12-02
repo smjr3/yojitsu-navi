@@ -252,7 +252,7 @@ test.describe("メンバー詳細 /member", () => {
     // 単価の変遷（昇格 2026-07: 一般 6,000 → 主任 8,500）
     const rates = tableByCaption(page, "単価の変遷");
     await expect(dataRows(rates)).toHaveCount(2);
-    await expect(dataRows(rates).nth(1)).toContainText("8,500円");
+    await expect(dataRows(rates).nth(1)).toContainText("8,500");
     await expect(dataRows(rates).nth(1)).toContainText("主任");
   });
 

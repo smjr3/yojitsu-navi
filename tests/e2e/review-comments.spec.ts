@@ -16,11 +16,11 @@ test.describe("着地見込みの方式", () => {
     await expect(page.locator(".yn-filter-method")).not.toContainText("アサイン");
   });
 
-  test("URL で選んだ方式は既定より優先される", async ({ page }) => {
+  test("URL の方式は既定より優先される。ただし一度選んだ（覚えた）方式は URL より優先する（§169）", async ({ page }) => {
     await gotoPage(page, "/contracts?method=recent3");
     await expect(page.locator("#yn-filter-method")).toHaveValue("recent3");
     await gotoPage(page, "/contracts?method=recent12");
-    await expect(page.locator("#yn-filter-method")).toHaveValue("recent12");
+    await expect(page.locator("#yn-filter-method")).toHaveValue("recent3");
   });
 
   test("知らない方式の値（古い保存値・手打ちの URL）は既定の計画値になる", async ({ page }) => {

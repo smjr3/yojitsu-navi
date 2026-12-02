@@ -175,8 +175,9 @@ test("開いたままの別のタブも、選び直した期間・単位に合�
   // 元のタブの表示とリンクも新しい値になる
   await expect(page.locator('[data-preset="recent12"][aria-pressed="true"]').first()).toBeVisible();
   await expect(page.locator('[data-unit="m"][aria-pressed="true"]').first()).toBeVisible();
+  // 画面の間のリンクは単位・期間を持たない（行き先は覚えた値で開く。§169）
   const href = await page.locator('a[href*="contract?id="]').first().getAttribute("href");
-  expect(new URLSearchParams(href!.split("?")[1]).get("unit")).toBe("m");
+  expect(new URLSearchParams(href!.split("?")[1]).has("unit")).toBe(false);
   // 合わせた側は保存し直さない（チームの違うタブでも、操作したタブの保存が残る）
   const key = "yojitsu-navi:state:v3";
   const teamPage = await context.newPage();
@@ -441,7 +442,9 @@ test("Excel 出力: .xlsx がダウンロードされ、見出しと数値が表
     await page.locator(`.yn-seg-btn[data-unit=${unit}]`).click();
     await expect(page.locator(`.yn-seg-btn[data-unit=${unit}]`)).toHaveAttribute("aria-pressed", "true");
     const first = dataRows(tableByCaption(page, "案件一覧")).first();
-    await expect(cell(first, col(h, "予算"))).toContainText(UNIT_LABEL[unit]);
+    // 単位は見出しに書き、セルは数字だけ（§169）
+    await expect(tableByCaption(page, "案件一覧").locator("thead th").filter({ hasText: new RegExp(`^予算（${UNIT_LABEL[unit]}）`) })).toHaveCount(1);
+    await expect(cell(first, col(h, "予算"))).not.toContainText(UNIT_LABEL[unit]);
     const dl2 = page.waitForEvent("download");
     await page.locator(".yn-table-block").filter({ has: tableByCaption(page, "案件一覧") }).locator(".yn-export").click();
     const d2 = await dl2;

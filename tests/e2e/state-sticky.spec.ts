@@ -10,12 +10,12 @@ test("初めて開くと金額は円。一覧の表は見出しに単位、セ�
   await gotoPage(page, "/teams");
   await expect(pressed(page, "data-unit")).toHaveAttribute("data-unit", "yen");
   const table = tableByCaption(page, "チーム一覧");
-  await expect(table.locator("thead th").filter({ hasText: "予算（円）" })).toHaveCount(1);
+  await expect(table.locator("thead th").filter({ hasText: /^予算（円）/ })).toHaveCount(1);
   const budget = await table.locator("tbody tr").first().locator("td.num").filter({ hasText: /\d{1,3}(,\d{3})+/ }).first().innerText();
   expect(budget).not.toMatch(/円/);
   // 百万円にしても同じ形（見出しに単位）
   await page.locator('[data-unit="m"]').first().click();
-  await expect(table.locator("thead th").filter({ hasText: "予算（百万円）" })).toHaveCount(1);
+  await expect(table.locator("thead th").filter({ hasText: /^予算（百万円）/ })).toHaveCount(1);
   await expect(table.locator("tbody td.num").filter({ hasText: "百万円" })).toHaveCount(0);
 });
 

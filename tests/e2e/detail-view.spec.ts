@@ -78,14 +78,15 @@ test.describe("M5 明細の表は常に円（既定の百万円で開く）", ()
     const d = dialog(page);
     await expect(d).toBeVisible();
     // 根拠は常に円: 「実績合計」も実績行の金額も、フッターの合計も 百万円/千円 を含まない
-    expect(await dialogRow(page, "実績合計")).toBe(amountText);
+    // 表のセルは数字だけ（見出しに（円）。§169）、根拠は「円」付き
+    expect(await dialogRow(page, "実績合計")).toBe(`${amountText}円`);
     await expect(d).not.toContainText("百万円");
     await expect(d).not.toContainText("千円");
     const lines = d.locator("table tbody tr");
     const n = await lines.count();
     expect(n).toBeGreaterThan(0);
     for (let i = 0; i < n; i++) expect(await cellText(lines.nth(i), 4)).toMatch(/^-?[\d,]+円$/);
-    expect(await cellText(d.locator("table tfoot tr"), 4)).toBe(amountText);
+    expect(await cellText(d.locator("table tfoot tr"), 4)).toBe(`${amountText}円`);
     await page.keyboard.press("Escape");
   });
 
@@ -277,7 +278,8 @@ test.describe("L2 / L3 顧客詳細", () => {
     const listed = await cellText(first, col(h, "実績"));
     await first.locator("a").first().click();
     await expect(page.locator(".yn-note", { hasText: "案件だけで集計しています" })).toBeVisible();
-    await expect(kpiValue(page, 1)).toHaveText(listed);
+    // 一覧のセルは数字だけ（見出しに単位。§169）、KPI は単位付き
+    await expect(kpiValue(page, 1)).toHaveText(`${listed}円`);
   });
 });
 

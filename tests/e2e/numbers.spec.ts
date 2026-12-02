@@ -105,10 +105,10 @@ test.describe("全体サマリー", () => {
     expect(q.get("method")).toBe(DEFAULT_METHOD);
   });
 
-  test("単位の切替: 百万円 → 千円 → 円 → 百万円 の往復で KPI・URL・aria-pressed・保存が変わる", { tag: "@smoke" }, async ({ page }) => {
+  test("単位の切替: 円 → 百万円 → 千円 → 円 の往復で KPI・URL・aria-pressed・保存が変わる", { tag: "@smoke" }, async ({ page }) => {
     await gotoPage(page, "/");
-    expect(query(page).get("unit")).toBe("m");
-    for (const unit of ["k", "yen", "m"] as const) {
+    expect(query(page).get("unit")).toBe("yen");
+    for (const unit of ["m", "k", "yen"] as const) {
       await page.locator(`.yn-seg-btn[data-unit=${unit}]`).click();
       for (const u of ["m", "k", "yen"] as const) {
         await expect(page.locator(`.yn-seg-btn[data-unit=${u}]`)).toHaveAttribute("aria-pressed", String(u === unit));
@@ -280,7 +280,7 @@ test.describe("全体サマリー", () => {
     const hqRow = table.locator('tbody tr[data-key="HQ"]');
     await expect(hqRow).toHaveCount(1);
     const ids = teamContractIds("HQ", period, model);
-    await expect(hqRow.locator("th, td").nth(col(h, "予算"))).toHaveText(yen(totalsFor(period, ids, model).budget, "k"));
+    await expect(hqRow.locator("th, td").nth(col(h, "予算"))).toHaveText(cellYen(totalsFor(period, ids, model).budget, "k"));
     void hq;
     // 案件一覧にも引き継がれる
     await gotoPage(page, "/contracts");
@@ -363,7 +363,7 @@ test.describe("案件一覧", () => {
       const burn = (await cellText(row, col(h, "消化率"))).replace(/[▲\s]/g, "");
       expect(burn, `${id} 消化率`).toBe(formatPercent(e.totals.burnRate));
       const fcText = (await cellText(row, col(h, "着地差"))).replace(/[▲\s]/g, "");
-      expect(fcText, `${id} 着地差`).toBe(e.forecastGrossProfit === null ? "—" : yen(e.forecastGrossProfit, unit));
+      expect(fcText, `${id} 着地差`).toBe(e.forecastGrossProfit === null ? "—" : cellYen(e.forecastGrossProfit, unit));
       const status = await cellText(row, col(h, "状態"));
       if (e.isDeficit) expect(status, `${id} 状態`).toContain("超過見込み");
       if (e.isOverBudget) expect(status, `${id} 状態`).toContain("消化率超過");
@@ -438,7 +438,7 @@ test.describe("案件詳細", () => {
         const fcCost = monthlyForecast(m.month);
         expect(fcCost, `${m.month} は残り月`).not.toBeNull();
         const costText = await cellText(row, col(h, "実績"));
-        expect(costText, `${m.month} 実績（見込）`).toContain(yen(fcCost, unit));
+        expect(costText, `${m.month} 実績（見込）`).toContain(cellYen(fcCost, unit));
         expect(costText, `${m.month} 実績は見込と分かる`).toContain("見込");
         expect(await cellText(row, col(h, "残予算")), `${m.month} 残予算（見込）`).toBe(cellYen(m.budget - fcCost!, unit));
         expect(await cellText(row, col(h, "残予算率")), `${m.month} 残予算率（見込）`).toBe(formatPercent(m.budget ? (m.budget - fcCost!) / m.budget : null));
@@ -504,8 +504,8 @@ test.describe("案件詳細", () => {
         expect(v !== 0 && Math.abs(v) < 50_000, `前提: ${id} ${c.month} ${c.key}=${v} は百万円で 0.0 に丸まる非ゼロ`).toBe(true);
         if (v < 0) negative++;
         const text = await cellText(table.locator(`tbody tr[data-key="${c.month}"]`), col(h, label[c.key]));
-        expect(text, `${id} ${c.month} ${label[c.key]}`).toBe(yen(v, "m"));
-        expect(text.replace(/[▲\s]/g, ""), `${id} ${c.month} ${label[c.key]} は 0.0 百万円`).toBe("0.0百万円");
+        expect(text, `${id} ${c.month} ${label[c.key]}`).toBe(cellYen(v, "m"));
+        expect(text.replace(/[▲\s]/g, ""), `${id} ${c.month} ${label[c.key]} は 0.0 百万円`).toBe("0.0");
         expect(text, "マイナスゼロを出さない").not.toMatch(/[-−]\s*0\.0/);
       }
     }

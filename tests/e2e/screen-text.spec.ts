@@ -18,7 +18,7 @@ const PAGES = ["/", "/teams", "/teams?view=chart", "/team?id=S11", "/contracts",
 async function proseItems(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const main = document.querySelector("#observablehq-main") ?? document.body;
-    const skip = "table, .yn-tip, dialog, nav, .yn-meta, .yn-kpi, .yn-stat, button, select, label, svg, .yn-note-warn, .yn-note-danger, .is-warning, .is-error, .yn-state, .yn-me-outcome, .yn-chip, .yn-crumbs, .visually-hidden, .yn-forecast-facts, .yn-team-org";
+    const skip = "table, .yn-tip, dialog, nav, .yn-meta, .yn-kpi, .yn-stat, button, select, label, svg, .yn-note-warn, .yn-note-danger, .is-warning, .is-error, .yn-state, .yn-me-outcome, .yn-chip, .yn-crumbs, .visually-hidden, .yn-forecast-facts, .yn-team-org, dd.num";
     const out: string[] = [];
     for (const el of main.querySelectorAll("p, li, dd, .yn-me-field-hint, .yn-note, small, figcaption")) {
       if (el.closest(skip)) continue;
