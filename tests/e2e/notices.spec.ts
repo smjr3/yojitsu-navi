@@ -4,7 +4,7 @@
  * - 押すと本人の分（終了した案件など）とチームのメンバーの分。中身はデータ確認と同じ判定（model.unmapped）
  * - 今月の残りの吹き出しと同時には開かない。Escape で閉じる。トークンが無ければ出さない
  * - 390px・ダークで画面に収まり、横スクロールしない
- * - トークンの期限（§166）: 期限の 2 週間前から、ベルの先頭に「あと n 日」と設定画面への入口。設定画面のトークン欄にも期限
+ * - トークンの期限（§167）: 期限の 2 週間前から、ベルの先頭に「あと n 日」と設定画面への入口。設定画面のトークン欄にも期限
  */
 import type { Page } from "@playwright/test";
 import { test, expect, gotoPage, useDarkTheme } from "./helpers/app.js";
@@ -55,7 +55,7 @@ test("ベル: 件数、本人の「終了した案件」とチームのメンバ
   await expect(ended.locator(".yn-notice-hours")).toHaveText("1.5h");
   // 件数 = 本人＋チームの行
   const rows = await pop.locator(".yn-notice-item").count();
-  // デモのトークンは期限が近い（§166）ので、トークンの 1 件も数える
+  // デモのトークンは期限が近い（§167）ので、トークンの 1 件も数える
   await expect(btn).toHaveAttribute("aria-label", `${T.notices.button.replace("{n}", String(rows))}、${T.notices.tokenTitle}`);
   await expect(btn.locator(".yn-notice-badge")).toHaveText(String(rows + 1));
   // チームのメンバーは畳んである。開くと行が出る
@@ -128,7 +128,7 @@ test("ベルの中にはコピーのボタンを置かない", async ({ page }) 
   await expect(page.locator(".yn-notice-pop .yn-notice-copy")).toHaveCount(0);
 });
 
-test("トークンの期限（§166）: ベルの先頭に「あと n 日」、押すと設定画面。設定画面のトークン欄にも期限", async ({ page }) => {
+test("トークンの期限（§167）: ベルの先頭に「あと n 日」、押すと設定画面。設定画面のトークン欄にも期限", async ({ page }) => {
   await useDemoGitLab(page);
   // 設定画面をデモの接続先で開く（masters.json の masterEdit を差し替え）
   await page.route(/\/_file\/data\/masters\.[^/]*json/, async (route) => {

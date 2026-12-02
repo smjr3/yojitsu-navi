@@ -6,7 +6,7 @@
  *
  * @param {Document} doc
  * @param {{ months?: number, items?: Record<string, Array<{ kind: string, customerName: string, projectName: string, month: string, hours: number, count: number }>>, names?: Record<string, string>, teams?: Record<string, Record<string, string[]>> }} notices
- * @param {{ id: string | null, name?: string, month: string, months: number, dataCheckHref?: string, only?: boolean, token?: { days: number, date: string, href: string } | null }} me  only = メンバー別の画面用（その人の行だけを返す）。token = トークンの期限の知らせ（§166。期限が近いときだけ）。id が null（マスタに無い人）でも token があれば出す
+ * @param {{ id: string | null, name?: string, month: string, months: number, dataCheckHref?: string, only?: boolean, token?: { days: number, date: string, href: string } | null }} me  only = メンバー別の画面用（その人の行だけを返す）。token = トークンの期限の知らせ（§167。期限が近いときだけ）。id が null（マスタに無い人）でも token があれば出す
  * @param {Record<string, string>} L 文言（T.notices）
  * @returns {{ button: HTMLButtonElement, pop: HTMLElement, count: number } | { list: HTMLElement, count: number } | null} 通知もトークンの知らせも無ければ null（ベルを出さない）
  */
@@ -160,7 +160,7 @@ export function noticeBell(doc, notices, me, L) {
     return own.length > 0 ? { list: rowsOf(own), count: own.length, copy: copyButton(me.name || me.id, own) } : null;
   }
   // その月に在籍していない人（終了・一時不在）は teams に載らない。本人の分も出さない
-  // （トークンの期限の知らせ §166 は実績と関係なく出す）
+  // （トークンの期限の知らせ §167 は実績と関係なく出す）
   var inTeams = !!me.id && Object.prototype.hasOwnProperty.call(teamsAt, me.id);
   var mine = inTeams ? listOf(me.id) : [];
   var team = [];
@@ -198,7 +198,7 @@ export function noticeBell(doc, notices, me, L) {
   pop.setAttribute("role", "dialog");
   pop.setAttribute("aria-label", label);
   pop.hidden = true;
-  // トークンの期限（§166）: 1 行と、作り直す設定画面への入口だけ
+  // トークンの期限（§167）: 1 行と、作り直す設定画面への入口だけ
   if (tok) {
     var tk = el("section", "yn-notice-token");
     var when = dateOf(tok.date);

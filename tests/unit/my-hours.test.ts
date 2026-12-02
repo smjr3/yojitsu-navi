@@ -307,7 +307,7 @@ describe("ヘッダーのスクリプト（runMyHours）", () => {
     expect(document.querySelector(".yn-my-hours-btn")).not.toBeNull();
     payload.users = { "2026-10": { taro: "M1" } };
   });
-  describe("トークンの期限（§166）", () => {
+  describe("トークンの期限（§167）", () => {
     const jstDay = (offset: number) => new Date(Date.now() + 9 * 3600000 + offset * 86400000).toISOString().slice(0, 10);
     function setupExp(user: string | null, expiresAt: unknown, selfStatus = 200) {
       document.body.innerHTML = `<div class="yn-topbar"><nav class="yn-tools"><span class="yn-icon-tools"><a class="yn-icon-btn">設定</a></span></nav></div>`;

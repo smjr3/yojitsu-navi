@@ -1439,7 +1439,7 @@ export default {
     noTask: "（作業名なし）",
     moreDays: "ほか{n}日",
     toDataCheck: "データ確認へ ›",
-    // トークンの期限（§166。期限の 2 週間前から）
+    // トークンの期限（§167。期限の 2 週間前から）
     tokenTitle: "トークンの期限が近づいています",
     tokenSoon: "トークンの期限まであと{n}日（{date}）",
     tokenToday: "トークンの期限は今日です（{date}）",
@@ -2490,7 +2490,7 @@ export default {
     demoRoleTipLabel: "デモの立場の説明",
     tokenSave: "登録",
     tokenSet: "登録済み",
-    // トークンの期限（§166）。2 週間前からは日数も添えて黄
+    // トークンの期限（§167）。2 週間前からは日数も添えて黄
     tokenExpires: "期限 {date}",
     tokenExpiresSoon: "期限 {date}（あと{n}日）",
     tokenExpiresToday: "期限 {date}（今日まで）",

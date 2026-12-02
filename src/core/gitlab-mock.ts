@@ -56,7 +56,7 @@ export interface DemoOptions {
 /** theme_id 1 = GitLab の既定テーマ（Indigo）。カラーモードは返さない（本物の GitLab と同じ。PC の設定に合わせる） */
 export const DEMO_USER = { username: "demo-user", name: "デモ利用者", theme_id: 1 };
 
-/** デモのトークンの期限（今日から何日後か）。期限の知らせ（§166）の見え方をデモで確かめられるよう、知らせ始める 14 日より内側にする。my-hours.js の DEMO_TOKEN_DAYS と同じ */
+/** デモのトークンの期限（今日から何日後か）。期限の知らせ（§167）の見え方をデモで確かめられるよう、知らせ始める 14 日より内側にする。my-hours.js の DEMO_TOKEN_DAYS と同じ */
 export const DEMO_TOKEN_DAYS = 10;
 
 /** デモのトークンの期限（閲覧者の日本時間の今日 + DEMO_TOKEN_DAYS 日、YYYY-MM-DD） */

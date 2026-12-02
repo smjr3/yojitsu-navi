@@ -45,7 +45,7 @@ export function getToken() {
   return get("session", TOKEN_STORAGE_KEY) ?? get("local", TOKEN_STORAGE_KEY) ?? "";
 }
 
-/** 今のトークンの期限（YYYY-MM-DD。§166）。ヘッダーのスクリプト（my-hours.js）が 1 時間に 1 回読んで置いたもの。無い・別のトークンの分なら null */
+/** 今のトークンの期限（YYYY-MM-DD。§167）。ヘッダーのスクリプト（my-hours.js）が 1 時間に 1 回読んで置いたもの。無い・別のトークンの分なら null */
 export function cachedTokenExpiry() {
   const t = getToken();
   if (t === "") return null;

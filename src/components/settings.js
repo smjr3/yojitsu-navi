@@ -35,7 +35,7 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
   const displaySlot = html`<div></div>`;
   /** 接続の確認: null | {busy} | {ok, info} | {error} */
   let check = null;
-  /** ヘッダーのスクリプトが読んだトークンの期限（yn-token-expiry。§166） */
+  /** ヘッダーのスクリプトが読んだトークンの期限（yn-token-expiry。§167） */
   let expiry;
   let notice = "";
 
@@ -105,7 +105,7 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
     focus('[data-role="check-result"]');
   }
 
-  /** トークンの期限（§166）: 接続の確認の結果、無ければヘッダーのスクリプトが読んだもの。期限なし・不明なら出さない */
+  /** トークンの期限（§167）: 接続の確認の結果、無ければヘッダーのスクリプトが読んだもの。期限なし・不明なら出さない */
   function renderExpiry() {
     const at = check?.info?.expiresAt ?? (check?.info ? null : (expiry ?? cachedTokenExpiry()));
     const n = tokenDaysLeft(at);
@@ -218,7 +218,7 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
     </section>`);
   }
 
-  // ヘッダーのスクリプトがトークンの期限を読んだら、トークン欄に出す（設定画面は追加で読まない。§166）
+  // ヘッダーのスクリプトがトークンの期限を読んだら、トークン欄に出す（設定画面は追加で読まない。§167）
   window.addEventListener("yn-token-expiry", (e) => {
     const next = typeof e.detail === "string" ? e.detail : null;
     if (next === (expiry ?? null) || check?.busy) return;

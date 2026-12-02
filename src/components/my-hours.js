@@ -154,7 +154,7 @@ export function runMyHours(cfg, w, card, bell) {
     var today = Date.parse(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10) + "T00:00:00Z");
     return isFinite(end) ? Math.round((end - today) / 86400000) : null;
   }
-  // トークンの持ち主（u）と期限（e、§166）。1 時間に 1 回だけ GitLab に聞く（/user と同時に /personal_access_tokens/self）
+  // トークンの持ち主（u）と期限（e、§167）。1 時間に 1 回だけ GitLab に聞く（/user と同時に /personal_access_tokens/self）
   function whoAmI(token) {
     var mark = markOf(token);
     if (cfg.demo) {
@@ -338,7 +338,7 @@ export function runMyHours(cfg, w, card, bell) {
       .then(function (res) {
         // 待つ間にトークンが替わったら、古い結果は出さない
         if (my !== seq || !res[0].u) return;
-        // 設定画面のトークン欄に期限を出す（§166。設定画面は追加で読まない）
+        // 設定画面のトークン欄に期限を出す（§167。設定画面は追加で読まない）
         try {
           w.dispatchEvent(new w.CustomEvent("yn-token-expiry", { detail: res[0].e }));
         } catch (e) {

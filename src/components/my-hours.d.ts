@@ -9,9 +9,9 @@ export interface MyHoursConfig {
   demo: boolean;
   api: string;
   demoUser: string;
-  /** デモのトークンの期限（今日から何日後か。§166） */
+  /** デモのトークンの期限（今日から何日後か。§167） */
   demoTokenDays?: number;
-  /** トークンの期限を知らせ始める日数（§166） */
+  /** トークンの期限を知らせ始める日数（§167） */
   tokenWarnDays?: number;
   labels: Record<string, string>;
   /** 確認が必要な実績のベル（§157）の文言（T.notices）。無ければベルを出さない */

@@ -158,7 +158,7 @@ describe("ファイルと接続の確認", () => {
   });
 });
 
-describe("トークンの期限（§166）", () => {
+describe("トークンの期限（§167）", () => {
   it("checkConnection: GET /personal_access_tokens/self の expires_at。期限なし・読めない・形が違うときは null", async () => {
     const base = { "GET /user": { body: { username: "sato" } }, "GET /projects/grp%2Fyn": { body: { permissions: {} } } };
     const at = (body: unknown, status = 200) => route({ ...base, "GET /personal_access_tokens/self": { status, body } }).fetch;

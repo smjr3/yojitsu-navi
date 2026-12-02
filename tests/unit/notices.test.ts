@@ -144,7 +144,7 @@ describe("noticeBell", () => {
     expect(team.querySelector(".yn-notice-name")!.textContent).toBe("二郎");
     expect(team.querySelector(".yn-notice-msg")!.textContent).toBe("「無い案件」という案件がありません");
   });
-  it("トークンの期限（§166）: 件数に 1 足し、実績の行より上に 1 行。在籍していない・マスタに無い人もトークンだけ出す", () => {
+  it("トークンの期限（§167）: 件数に 1 足し、実績の行より上に 1 行。在籍していない・マスタに無い人もトークンだけ出す", () => {
     const token = { days: 3, date: "2026-12-05", href: "./settings" };
     const b = noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check", token }, L)!;
     expect(b.count).toBe(4);
