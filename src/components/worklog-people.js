@@ -8,6 +8,7 @@
 import { html } from "htl";
 import { T, fmt } from "../i18n/index.js";
 import { dataTable } from "./table.js";
+import { contractOrder, peopleOrder, textOrder, thenBy } from "./order.js";
 import { formatHours, integer } from "./format.js";
 import { teamName } from "./analysis.js";
 
@@ -90,12 +91,14 @@ export function byPerson(model, groups, groupName) {
 }
 
 const AXES = ["group", "person"];
+const GROUP_ORDER = thenBy(contractOrder((r) => r), textOrder((r) => r.taskCode), textOrder((r) => r.task));
 
 /**
  * 「案件ごと／人ごと」を切り替えられる表
- * @param {{model, groups, columns, caption, exportName, sort, groupName(g), groupLabel?, previewRows?}} opts
+ * order = まとまりの基本の順（§166。既定は 顧客名 → 案件名 → 作業コード → 作業名）。人ごとは人の基本の順
+ * @param {{model, groups, columns, caption, exportName, sort, order?, groupName(g), groupLabel?, previewRows?}} opts
  */
-export function groupedWorklogTable({ model, groups, columns, caption, exportName, sort, groupName, groupLabel = T.dataCheck.groupProject, previewRows = null }) {
+export function groupedWorklogTable({ model, groups, columns, caption, exportName, sort, order = GROUP_ORDER, groupName, groupLabel = T.dataCheck.groupProject, previewRows = null }) {
   const root = html`<div class="yn-grouped-worklogs"></div>`;
   let axis = "group";
   const rows = groups.map((g, i) => ({ key: i, ...g }));
@@ -136,8 +139,8 @@ export function groupedWorklogTable({ model, groups, columns, caption, exportNam
   const draw = () => {
     const table =
       axis === "group"
-        ? dataTable({ columns, rows, caption, exportName, sort, maxHeight: 560, previewRows, toolbar: toolbar() })
-        : dataTable({ columns: personColumns, rows: personRows(), caption, exportName: `${exportName}_by_person`, sort: { key: "hours", dir: "desc" }, maxHeight: 560, previewRows, toolbar: toolbar() });
+        ? dataTable({ columns, rows, caption, exportName, order, sort, maxHeight: 560, previewRows, toolbar: toolbar() })
+        : dataTable({ columns: personColumns, rows: personRows(), caption, exportName: `${exportName}_by_person`, order: peopleOrder(model, model.meta.asOfMonth), sort: { key: "hours", dir: "desc" }, maxHeight: 560, previewRows, toolbar: toolbar() });
     root.replaceChildren(table);
   };
   draw();

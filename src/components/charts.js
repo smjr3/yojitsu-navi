@@ -9,6 +9,7 @@ import { scaledPx } from "./appearance.js";
 import { T, fmt } from "../i18n/index.js";
 import { STATUS_LABELS, formatHours, formatPercent, maxFractionFormat, millions, money, monthJa, monthShort } from "./format.js";
 import { dataTable } from "./table.js";
+import { keyOrder } from "./order.js";
 
 /** 予算の線の太さ（月次推移・今月の進捗・リソース計画の金額のグラフで同じ。§147） */
 export const BUDGET_LINE_WIDTH = 3.5;
@@ -364,7 +365,7 @@ export function seriesTable(series, { unit = "yen", exportName = "monthly", labe
     ...(!noBudget && hasTarget(series) ? [{ key: "targetCap", label: T.charts.legendTarget, type: "money", render: (r, u) => (r.targetCap === null ? "—" : money(r.targetCap, u)) }] : []),
     { key: "hours", label: T.columns.hours, type: "hours", hideOnPhone: true, hideNarrow: true },
   ];
-  return dataTable({ columns, rows, unit, caption: T.charts.monthlyTitle, exportName, sort: { key: "month", dir: "asc" } });
+  return dataTable({ columns, rows, unit, caption: T.charts.monthlyTitle, exportName, order: keyOrder((r) => r.month), sort: { key: "month", dir: "asc" } });
 }
 
 /**

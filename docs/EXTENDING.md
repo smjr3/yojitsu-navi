@@ -28,6 +28,7 @@
 
 - 検査: どこからも行けない画面（タブに足し忘れ）は止まる。
 - 画面の状態（表／図の切り替えなど）は URL に持つ（戻る・リンクで同じ表示になる。§133）。
+- 表（`dataTable`）には基本の順 `order` を必ず渡す（人 `peopleOrder`・案件 `contractOrder`・組織 `teamOrder`・月や日付 `keyOrder`。`src/components/order.js`）。予実の表は開いたときの並び `sort` を実績の大きい順にする（SPEC §166）。渡し忘れはテストで止まる。
 
 ## 2. マスタ（画面で編集するデータ）を足す
 
@@ -41,7 +42,7 @@
 | `src/core/types.ts` | 読み込んだ行の型と `Dataset` の項目 |
 | `src/core/validate.ts` | 値の検証（エラーと確認要求の区別は §103） |
 | `src/components/master-views.js` | 台帳のタブなら `LEDGER_VIEWS`（並び）と `FILE_HELP`（説明） |
-| `src/components/masters.js` | 入力欄の種類が既存（`MasterColumnDef.input`）に無いときだけ、その入力欄 |
+| `src/components/masters.js` | 入力欄の種類が既存（`MasterColumnDef.input`）に無いときだけ、その入力欄。表の基本の順（`ledgerOrder`、SPEC §166）にそのファイルの並べ方を足す（足さないと並びが決まらない） |
 | `src/i18n/ja.js` | `masterFiles`（タブの名前・列の見出し）・`masters`（説明） |
 | [DATA.md](DATA.md)・[DUMMY_DATA.md](DUMMY_DATA.md)・`scripts/generate-dummy.ts` | 列の説明とダミーデータ |
 

@@ -17,6 +17,7 @@ import { mergeMemberAggregates, teamGuests } from "./core/members.js";
 import { createStore } from "./components/state.js";
 import { onTextInput } from "./components/text-input.js";
 import { scopeFor, teamName, memberIdsInTeam } from "./components/analysis.js";
+import { contractOrder, peopleOrder, textOrder, thenBy } from "./components/order.js";
 import { pageHeader, sectionTitle, loadJson, note, withToday } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip } from "./components/kpi.js";
@@ -369,8 +370,9 @@ if (vm) {
       rows,
       unit,
       caption: T.members.caption,
+      order: peopleOrder(model, vm.baseMonth),
       exportName: `members_${period.from}_${period.to}`,
-      sort: { key: "variance", dir: "asc" },
+      sort: { key: "actualCost", dir: "desc" },
       rowHref: (r) => store.href("./member", {}, { id: r.memberId }),
       emptyText: q ? T.members.emptySearch : T.members.emptyTitle,
       summary: (shownRows) => {
@@ -444,6 +446,7 @@ if (vm) {
         rows,
         unit: vm.unit,
         caption: T.members.gapCaption,
+        order: thenBy(peopleOrder(model, vm.baseMonth), contractOrder((r) => r), textOrder((r) => r.outsideLabel)),
         exportName: `plan_gaps_${jp.from}_${jp.to}`,
         sort: { key: "diffHours", dir: "desc" },
         rowHref: (r) => store.href("./member", {}, { id: r.memberId }),

@@ -15,6 +15,7 @@ import { aggregate, forecastTotals, normalizeName } from "./core/index.js";
 import { createStore } from "./components/state.js";
 import { onTextInput } from "./components/text-input.js";
 import { scopeFor } from "./components/analysis.js";
+import { textOrder } from "./components/order.js";
 import { customerGroups, customerHref, idsRow, groupBreakdowns } from "./components/customers.js";
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
@@ -216,7 +217,8 @@ if (vm) {
         unit,
         caption: T.customers.caption,
         exportName: `customers_${scope.period.from}_${scope.period.to}`,
-        sort: { key: "status", dir: "asc" },
+        order: textOrder((r) => r.name),
+        sort: { key: "cost", dir: "desc" },
         rowHref: (r) => customerHref(store, r.key),
         summary,
         summaryBreakdown,

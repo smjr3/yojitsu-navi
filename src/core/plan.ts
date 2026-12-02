@@ -5,6 +5,7 @@
  * 月ごとの配分合計（人月）と、期間に掛かるアサイン行を返す。編集中（保存前）のデータで計算する。
  * 人月と時間の換算（§23.2。保存・表示は人月、時間は入力のときだけ）もここに置く。
  */
+import { personComparator } from "./order.js";
 import { addMonths, isValidYearMonth, monthRange } from "./calendar.js";
 import { parseNumberCell } from "./csv.js";
 import type { HolidayLookup } from "./calendar.js";
@@ -150,6 +151,10 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
     if (list) list.push(a);
     else byMember.set(a.memberId, [a]);
   }
+
+  // 並び（§166）: 所属の人 → 応援の人、その中は人の基本の順（組織の木の順 → リーダー・社員・パートナー → 社員番号）
+  const personCmp = personComparator({ teams: src.teams as TeamRecord[], members: src.members as MemberRecord[] }, to);
+  ids.sort((a, b) => Number(support.has(a)) - Number(support.has(b)) || personCmp(a, b));
 
   const totals = ms.map(() => 0);
   const rows: PlanMemberRow[] = ids.map((memberId) => {
