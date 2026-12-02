@@ -87,10 +87,10 @@ export function personComparator(dataset: Pick<Dataset, "teams" | "members">, mo
 }
 
 export interface ContractLike {
-  customerName?: string | null;
-  projectName?: string | null;
-  startMonth?: string | null;
-  contractId?: string | null;
+  customerName?: string | null | undefined;
+  projectName?: string | null | undefined;
+  startMonth?: string | null | undefined;
+  contractId?: string | null | undefined;
 }
 
 /** 案件の基本の順: 顧客名 → 案件名 → 開始月 → 案件ID */
