@@ -12,7 +12,7 @@ src/
     worklogs/[contractId].json.js 契約ごとの作業ログ明細（遅延取得用）。observablehq.config.js の dynamicPaths で列挙
     dataset-issues.json.ts       データ確認ページ用: CSV 読み込みの問題 + validateDataset（validate-data.ts と同じ内容）
   components/                    フレームワーク非依存の ESM（htl の html`` で DOM を組む。表の行・マスなど数の多い部品は dom.js の h() で直接作る。SPEC §107）
-    format.js      金額・割合・時間・月・日時の書式。単位 "m"（百万円）| "k"（千円）| "yen" を core の MoneyUnit に変換
+    format.js      金額・割合・時間・月・日時の書式。単位 "m"（百万円）| "k"（千円）| "yen" を core の MoneyUnit に変換。`withBareMoney` の中では金額を数字だけにする（表の金額の列。§169）
     state.js       期間・チーム・単位・着地方式の状態 ⇄ URL クエリ ⇄ localStorage
     analysis.js    scope（期間×チーム）の決定、前年同期比、契約行／チーム行の組み立て、見込み額の月割り
     layout.js      ページヘッダ（基準日・取得日時・速報バッジ・パンくず）、空／エラー／読み込み状態、loadJson
@@ -64,10 +64,10 @@ src/
 |---|---|---|
 | `from`, `to` | `YYYY-MM`（`meta.minMonth`〜`maxMonth` に収める。逆転は入れ替え） | asOf の年度をデータ範囲に収めたもの |
 | `team` | チームID / `""`（全体）/ `__unassigned__`（未設定） | `""` |
-| `unit` | `m`（百万円）/ `k`（千円）/ `yen` | `config.currency.defaultUnit`（既定 `millionYen`） |
+| `unit` | `m`（百万円）/ `k`（千円）/ `yen` | `config.currency.defaultUnit`（このリポジトリは `yen`。§169） |
 | `method` | `assignment`（計画値）/ `recent3`（直近 N か月平均）/ `recent12`（直近12か月平均）/ `all`（全期間平均）（この順で表示。§142） | `config.forecastMethodDefault`（既定 `assignment`） |
 
-優先順位は **URL クエリ > localStorage（`yojitsu-navi:state:v2`。既定単位を百万円に変えた際に v1 から切替） > 既定値**。ただしブラウザの「戻る・進む」・再読み込みで開いたとき（bfcache を含む）は 期間・単位・着地方式・運用保守以外は localStorage を URL より優先し（チームは URL のまま）、別のタブでの変更（storage イベント）にも合わせる（前の画面の URL に古い単位・期間が残るため。SPEC §133）。変更は `history.replaceState` で URL に、同時に localStorage に書く。初回表示でも URL を正規化するので、そのまま共有できる。
+優先順位は **URL クエリ > localStorage（`yojitsu-navi:state:v3`。既定単位を円に変えた際に v2 から切替、単位以外は引き継ぐ） > 既定値**。ただし単位・着地方式・運用保守以外は覚えた値があればいつも URL より優先する（SPEC §169）。ブラウザの「戻る・進む」・再読み込み（bfcache を含む）、またはこの画面が前に書いた URL（`history.state` の印。タブの復元など）で開いたときは期間も localStorage を優先し（チームは URL のまま）、別のタブでの変更（storage イベント）にも合わせる（前の画面の URL に古い単位・期間が残るため。SPEC §133・§169）。画面の間のリンク（`store.href`）は期間・単位などを付けない（覚えられないブラウザだけ付ける）。変更は `history.replaceState` で URL に、同時に localStorage に書く。初回表示でも URL を正規化するので、そのまま共有できる。
 フィルタ変更は履歴に積まない（`replaceState`）設計なので、ブラウザの「戻る」は直前の条件ではなく前のページに戻る（条件を残したいときは URL をそのまま共有・ブックマークする）。
 案件詳細の `id`、案件一覧の `f`（`deficit|over|prelim|ending|outside`）・`q`（検索）・`view`（`timeline` で期間の表示）はストアの外（ページ固有）。`store.href("./contracts", {team}, {id})` で状態を引き継いだリンクを作る。
 

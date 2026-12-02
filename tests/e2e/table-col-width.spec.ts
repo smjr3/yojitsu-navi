@@ -63,7 +63,8 @@ test("案件一覧: 矢印キーで狭くすると「…」で切れ、合計行
   await h.focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
   const narrow = await width(table, "budget");
-  expect(narrow).toBeLessThan(before - 100);
+  // 金額のセルは数字だけ（§169）なので元の幅が狭い。最小の幅まで縮む
+  expect(narrow).toBeLessThan(before - 50);
   await expect(table.locator('thead th[data-key="budget"]')).toHaveAttribute("aria-sort", sortBefore ?? "none");
   await expect(h).toHaveAttribute("aria-valuenow", String(narrow));
   // 「…」で切れる（セルの中身がはみ出さない）

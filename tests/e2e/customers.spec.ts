@@ -5,7 +5,7 @@
 import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
 import { test, expect, useDarkTheme, gotoPage, kpiValue, dialog, dialogRow, tableByCaption, dataRows, headerIndex, col, cell, cellText, parseNumber, query, rowKeys, pickTeam } from "./helpers/app.js";
-import { aggregate, fiscalPeriod, forecastFor, formatPercent, getModel, teamContractIds, totalsFor, yen } from "./helpers/core.js";
+import { aggregate, fiscalPeriod, forecastFor, formatPercent, getModel, teamContractIds, totalsFor, yen, cellYen } from "./helpers/core.js";
 import { NONE_CUSTOMER_KEY, customerKey, dailyProgress, encodeDaily, groupByCustomer } from "../../src/core/index.js";
 
 const require = createRequire(import.meta.url);
@@ -44,14 +44,14 @@ async function expectRow(page: Page, key: string, ids: readonly string[], method
   const t = inFy(ids);
   const f = forecastFor(method, ids as string[], model);
   expect(parseNumber(await cellText(row, col(h, "案件数")))).toBe(t.contractCount);
-  expect(await cellText(row, col(h, "予算"))).toBe(yen(t.budget));
-  expect(await cellText(row, col(h, "実績"))).toBe(yen(t.cost));
-  expect(await cellText(row, col(h, "残予算"))).toBe(yen(t.grossProfit));
+  expect(await cellText(row, col(h, "予算"))).toBe(cellYen(t.budget));
+  expect(await cellText(row, col(h, "実績"))).toBe(cellYen(t.cost));
+  expect(await cellText(row, col(h, "残予算"))).toBe(cellYen(t.grossProfit));
   expect(await cellText(row, col(h, "残予算率"))).toBe(formatPercent(t.grossMargin));
   expect(await cellText(row, col(h, "消化率"))).toContain(formatPercent(t.burnRate));
   // 着地差は選んだ期間の終わりまで（§54）。期間に案件が無ければ「—」
   if (t.contractCount === 0) expect(await cellText(row, col(h, "着地差"))).toBe("—");
-  else expect((await cellText(row, col(h, "着地差"))).replace(/[▲\s]/g, "")).toBe(yen(f.forecastGrossProfit));
+  else expect((await cellText(row, col(h, "着地差"))).replace(/[▲\s]/g, "")).toBe(cellYen(f.forecastGrossProfit));
 }
 
 test.describe("顧客一覧 /customers", () => {
@@ -78,9 +78,9 @@ test.describe("顧客一覧 /customers", () => {
     await expect(sum).toBeVisible();
     const all = totalsFor(FY, undefined, model);
     await expect(sum).toContainText("合計");
-    expect(await cellText(sum, col(h, "予算"))).toBe(yen(all.budget));
-    expect(await cellText(sum, col(h, "実績"))).toBe(yen(all.cost));
-    expect(await cellText(sum, col(h, "残予算"))).toBe(yen(all.grossProfit));
+    expect(await cellText(sum, col(h, "予算"))).toBe(cellYen(all.budget));
+    expect(await cellText(sum, col(h, "実績"))).toBe(cellYen(all.cost));
+    expect(await cellText(sum, col(h, "残予算"))).toBe(cellYen(all.grossProfit));
     expect(parseNumber(await cellText(sum, col(h, "案件数")))).toBe(all.contractCount);
     // 行の予算の合計も一致
     const rows = dataRows(table);
@@ -151,7 +151,7 @@ test.describe("顧客一覧 /customers", () => {
     // 合計行 = チームの合計
     const h = await headerIndex(table);
     const sum = table.locator("tfoot tr.yn-summary-row");
-    expect(await cellText(sum, col(h, "予算"))).toBe(yen(totalsFor(FY, ids, model).budget));
+    expect(await cellText(sum, col(h, "予算"))).toBe(cellYen(totalsFor(FY, ids, model).budget));
     // 全チームの顧客より少ない、または案件数が減っている顧客がある
     const full = listed();
     expect(expected.some((g) => g.ids.length < (full.find((f) => f.key === g.key)?.ids.length ?? 0)) || expected.length < full.length).toBe(true);
