@@ -26,6 +26,7 @@ describe("mapWorklogs の unmappedByMember", () => {
     const sum = (g: number) => r.unmappedByMember.filter((x) => x.group === g).reduce((s, x) => s + x.hours, 0);
     r.unmapped.forEach((g, i) => expect(sum(i)).toBe(g.hours));
     const old = r.unmapped.findIndex((g) => g.projectName === "旧案件");
+    expect(r.unmappedByMember.find((x) => x.memberId === "M1" && x.month === "2026-09")!.days).toEqual([{ date: "2026-09-01", task: "保守", hours: 1.5 }]);
     expect(r.unmappedByMember.filter((x) => x.group === old).map((x) => [x.memberId, x.month, x.hours, x.count])).toEqual([
       ["M1", "2026-08", 2, 1],
       ["M1", "2026-09", 1.5, 1],
@@ -72,7 +73,7 @@ describe("buildNotices", () => {
   ];
   const teams = [team("T1", null, "M9"), team("T11", "T1"), team("T12", "T1"), team("T2", null)];
   const build = (viewers: string[]) =>
-    buildNotices({ asOfMonth: "2026-10", months: ["2026-10", "2026-11"], viewers: { "2026-10": viewers, "2026-11": viewers }, unmapped: groups, unmappedByMember: [...byMember], members, teams });
+    buildNotices({ asOfMonth: "2026-10", months: ["2026-10", "2026-11"], viewers: { "2026-10": viewers, "2026-11": viewers }, unmapped: groups, unmappedByMember: byMember.map((x) => ({ ...x, days: [] })), members, teams });
 
   it("理由 → 種類。契約ID が無い・除外中は出さない。直近 3 か月だけ", () => {
     expect(NOTICE_MONTHS).toBe(3);
@@ -83,6 +84,9 @@ describe("buildNotices", () => {
       ["ended", "終わった案件", "2026-09"],
     ]);
     expect(n.items.M2!.map((i) => [i.kind, i.projectName, i.month, i.hours, i.count])).toEqual([["notFound", "無い案件", "2026-10", 3, 2]]);
+    // 終わった月・始まる月
+    expect(n.items.M1!.find((i) => i.kind === "ended")!.endMonth).toBe("2026-03");
+    expect(n.items.M1!.find((i) => i.kind === "outOfPeriod")!.startMonth).toBe("2027-01");
   });
 
   it("本人＋同じチーム。率いるチームは配下も。終了した人・他のチームは出さない。誰も見ない人の分は持たない", () => {
@@ -106,24 +110,56 @@ describe("noticeBell", () => {
     months: 3,
     items: {
       M1: [
-        { kind: "ended", customerName: "顧客A", projectName: "終わった案件", month: "2026-10", hours: 1, count: 1 },
-        { kind: "ended", customerName: "顧客A", projectName: "終わった案件", month: "2026-09", hours: 2, count: 1 },
-        { kind: "notFound", customerName: "顧客B", projectName: "古い", month: "2026-06", hours: 2, count: 1 },
+        { kind: "ended", customerName: "顧客A", projectName: "終わった案件", month: "2026-10", hours: 1, count: 1, endMonth: "2026-03", days: [{ date: "2026-10-14", task: "監視", hours: 1 }] },
+        { kind: "ended", customerName: "顧客A", projectName: "終わった案件", month: "2026-09", hours: 2, count: 1, endMonth: "2026-03", days: [{ date: "2026-09-02", task: "調査", hours: 2 }] },
+        { kind: "outOfPeriod", customerName: "顧客C", projectName: "これから", month: "2026-10", hours: 1, count: 1, startMonth: "2027-01", days: [{ date: "2026-10-01", task: "", hours: 1 }] },
+        { kind: "notFound", customerName: "顧客B", projectName: "古い", month: "2026-06", hours: 2, count: 1, days: [{ date: "2026-06-01", task: "x", hours: 2 }] },
       ],
-      M2: [{ kind: "notFound", customerName: "顧客B", projectName: "無い案件", month: "2026-10", hours: 3, count: 2 }],
+      M2: [{ kind: "notFound", customerName: "顧客B", projectName: "無い案件", month: "2026-10", hours: 3, count: 2, days: [{ date: "2026-10-05", task: "保守", hours: 3 }] }],
     },
     names: { M1: "一郎", M2: "二郎" },
     teams: { "2026-10": { M1: ["M2"] } },
   };
-  it("同じ案件は 1 行に月を並べる。範囲外の月は数えない。件数は本人＋チーム", () => {
+  it("何が問題かを言い切り、日付・作業名・時間を新しい日から並べる。同じ案件は 1 つにまとめる。範囲外の月は数えない", () => {
     const b = noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check" }, L)!;
-    expect(b.count).toBe(2);
-    expect(b.button.getAttribute("aria-label")).toBe(L.button!.replace("{n}", "2"));
-    const mine = b.pop.querySelectorAll(".yn-notice-me .yn-notice-item");
-    expect(mine).toHaveLength(1);
-    expect(mine[0]!.querySelector(".yn-notice-kind")!.textContent).toBe(L.kindEnded);
-    expect(mine[0]!.querySelector(".yn-notice-when")!.textContent).toBe(L.when!.replace("{months}", "9・10").replace("{hours}", "3"));
-    expect(b.pop.querySelector(".yn-notice-person .yn-notice-name")!.textContent).toBe("二郎");
+    expect(b.count).toBe(3);
+    expect(b.button.getAttribute("aria-label")).toBe(L.button!.replace("{n}", "3"));
+    const mine = [...b.pop.querySelectorAll(".yn-notice-me .yn-notice-item")];
+    expect(mine.map((li) => li.querySelector(".yn-notice-msg")!.textContent)).toEqual(["「終わった案件」は2026年3月で終了しています", "「これから」は2027年1月からです"]);
+    const days = [...mine[0]!.querySelectorAll(".yn-notice-days > li")].map((li) => [...li.children].map((c) => c.textContent));
+    expect(days).toEqual([
+      ["10月14日", "監視", "1h"],
+      ["9月2日", "調査", "2h"],
+    ]);
+    expect(mine[1]!.querySelector(".yn-notice-task")!.textContent).toBe(L.noTask);
+    const team = b.pop.querySelector(".yn-notice-person")!;
+    expect(team.querySelector(".yn-notice-name")!.textContent).toBe("二郎");
+    expect(team.querySelector(".yn-notice-msg")!.textContent).toBe("「無い案件」という案件がありません");
+  });
+  it("メンバー別の画面（only）: その人の行だけ。ベルの中にコピーは置かず、コピーの文は誰の・何が問題か・どの日のどの作業かを含む", async () => {
+    const b = noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check" }, L)!;
+    expect(b.pop.querySelector(".yn-notice-copy")).toBeNull();
+    // チームに載っていない人（teams に無い）でも、メンバー別の画面では出す
+    const n = noticeBell(document, notices, { id: "M2", name: "二郎", month: "2026-10", months: 3, only: true } as never, L) as unknown as { list: HTMLElement; count: number; copy: HTMLButtonElement };
+    expect(n.count).toBe(1);
+    expect(n.list.querySelector(".yn-notice-msg")!.textContent).toBe("「無い案件」という案件がありません");
+    let copied = "";
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: (t: string) => ((copied = t), Promise.resolve()) }, configurable: true });
+    n.copy.click();
+    await Promise.resolve();
+    expect(copied).toBe(["二郎さん、次の作業実績の確認をお願いします。", "・「無い案件」という案件がありません（顧客B）", "　10月5日　保守　3h"].join("\n"));
+    await Promise.resolve();
+    expect(n.copy.textContent).toBe(L.copied);
+    expect(noticeBell(document, notices, { id: "M9", month: "2026-10", months: 3, only: true } as never, L)).toBeNull();
+  });
+  it("ベルの中は 1 行に 3 日まで（残りは「ほか n 日」）。メンバー詳細では全部", () => {
+    const many = { months: 3, items: { M1: [{ kind: "notFound", customerName: "顧客B", projectName: "無い", month: "2026-10", hours: 5, count: 5, days: [1, 2, 3, 4, 5].map((d) => ({ date: `2026-10-0${d}`, task: "x", hours: 1 })) }] }, names: { M1: "一郎" }, teams: { "2026-10": { M1: [] } } };
+    const b = noticeBell(document, many, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check" }, L)!;
+    const lis = [...b.pop.querySelectorAll(".yn-notice-days > li")].map((li) => li.textContent);
+    expect(lis).toHaveLength(4);
+    expect(lis[3]).toBe("ほか2日");
+    const n = noticeBell(document, many, { id: "M1", name: "一郎", month: "2026-10", months: 3, only: true } as never, L) as unknown as { list: HTMLElement };
+    expect(n.list.querySelectorAll(".yn-notice-days > li")).toHaveLength(5);
   });
   it("閲覧した月の範囲に何も無ければ出さない", () => {
     expect(noticeBell(document, notices, { id: "M1", name: "一郎", month: "2027-03", months: 3, dataCheckHref: "./data-check" }, L)).toBeNull();

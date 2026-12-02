@@ -4359,44 +4359,74 @@ html:has(dialog.yn-dialog[open]) {
   list-style: none;
 }
 .yn-notice-item {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 6px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--yn-hairline);
 }
 .yn-notice-item:last-child {
   border-bottom: 0;
 }
-/* 案件名は長いので折り返す（月・時間を潰さない） */
-.yn-notice-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+/* 何が問題かの一文（案件名は長いので折り返す）。左に黄の線で確認要求と分かるように */
+.yn-notice-msg {
+  padding-left: 8px;
+  border-left: 3px solid var(--yn-warn-text);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
-.yn-notice-kind {
-  align-self: flex-start;
-  margin-bottom: 2px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--yn-warn-bg);
-  color: var(--yn-warn-text);
-  font-size: calc(11px * var(--yn-fs));
-  font-weight: 600;
-  line-height: 1.6;
-}
 .yn-notice-customer {
+  padding-left: 11px;
   color: var(--yn-text-muted);
   font-size: calc(11px * var(--yn-fs));
   line-height: 1.3;
 }
-.yn-notice-when {
+/* どの日のどの作業か: 日付・作業名（折り返す）・時間 */
+.yn-notice-days {
+  margin: 4px 0 0;
+  padding: 0 0 0 11px;
+  list-style: none;
+}
+.yn-notice-days > li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 1px 0;
+}
+.yn-notice-date {
+  flex: none;
+  min-width: 4.5em;
+  color: var(--yn-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.yn-notice-task {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.yn-notice-hours {
   flex: none;
   color: var(--yn-text-2);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+/* 人ごとにまとめてコピー（メンバー詳細の節の見出しの右） */
+.yn-notice-copy.is-done {
+  color: var(--yn-good-text);
+}
+/* メンバー詳細の節（ベルと同じ行を、枠の中に） */
+.yn-notice-panel {
+  max-width: 760px;
+  padding: 4px 14px;
+  border: 1px solid var(--yn-hairline);
+  border-radius: 8px;
+  background: var(--yn-card);
+}
+/* メンバー別の一覧の件数（押すとメンバー詳細のその節へ） */
+.yn-notice-cell {
+  color: var(--yn-warn-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.yn-notice-days > li.yn-notice-more {
+  color: var(--yn-text-muted);
 }
 .yn-notice-link {
   display: inline-block;

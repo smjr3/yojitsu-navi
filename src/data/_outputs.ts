@@ -6,7 +6,7 @@
  * Model の計算は 1 回だけ）、結果を Framework のキャッシュに置く。ローダを個別に動かしても、まとめて作っても同じ中身になる
  * （docs/DATA_LOADERS.md「6. 増分ビルド」、SPEC §102）。
  */
-import { buildMyHoursPayload, buildNotices, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
+import { buildMyHoursPayload, buildNotices, addMonths, noticeItemsByMember, NOTICE_MONTHS, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
 import type { ParsedDataset } from "../core/csv.js";
 import { buildMastersPayload } from "./_masters.js";
 import { loadDataset } from "../../scripts/lib/load.js";
@@ -61,7 +61,9 @@ function memberMonthsOutput(ctx: OutputContext) {
   const period = { from: model.meta.minMonth, to: model.meta.maxMonth };
   const rateHistory: Record<string, ReturnType<typeof memberRateHistory>> = {};
   for (const id of [...ids].sort()) rateHistory[id] = memberRateHistory(parsed.dataset, id, period);
-  return { asOf: model.meta.asOf, memberMonths: model.memberMonths, rateHistory, _build: buildStamp() };
+  // 確認が必要な実績（§157）。ベルと同じ中身を全員分（誰でも確認できるように）。直近 NOTICE_MONTHS か月と翌月（閲覧する日が翌月になっても出せるように）
+  const items = noticeItemsByMember({ from: addMonths(model.meta.asOfMonth, -(NOTICE_MONTHS - 1)), to: addMonths(model.meta.asOfMonth, 1), unmapped: model.unmapped, unmappedByMember: model.unmappedByMember ?? [] });
+  return { asOf: model.meta.asOf, memberMonths: model.memberMonths, rateHistory, notices: { months: NOTICE_MONTHS, items }, _build: buildStamp() };
 }
 
 /** ヘッダー右上の「今月の残り」（SPEC §113）。GitLab のユーザー名がある人だけ。画面は固定のパス data/my-month.json で読む（dynamicPaths） */
