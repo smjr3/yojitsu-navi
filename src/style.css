@@ -6262,3 +6262,13 @@ summary:has(> .yn-disc)::-webkit-details-marker {
     display: none !important;
   }
 }
+
+/* 稼働実績の 時間｜人月（ページ全体に効くので KPI の上。SPEC §163） */
+.yn-work-measure {
+  margin: 4px 0 12px;
+}
+@media print {
+  .yn-work-measure {
+    display: none !important;
+  }
+}
