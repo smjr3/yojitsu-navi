@@ -14,7 +14,7 @@ import { compareVersion } from "./version.mjs";
 
 export { compareVersion };
 
-/** 持ち込み先のプロジェクトに置く、どの版のどのファイルを入れたかの記録 */
+/** 導入先のプロジェクトに置く、どの版のどのファイルを入れたかの記録 */
 export const MANIFEST = ".yojitsu-navi.json";
 /** 依存込みパッケージの npm キャッシュの置き場（.gitlab-ci.yml がこれを見て npm ci --offline する） */
 export const VENDOR_CACHE = "vendor/npm-cache";
@@ -28,24 +28,24 @@ export const LOG_DIR = ".yojitsu-navi-log";
 export const SAMPLE_DIR = "sample";
 
 /**
- * 社内の CI の設定を書くファイル（SPEC §91.1）。.gitlab-ci.yml が include する。ランナーのタグ・社内レジストリ・証明書など、
+ * プロジェクト独自の CI の設定を書くファイル（SPEC §91.1）。.gitlab-ci.yml が include する。ランナーのタグ・npm のミラー・証明書など、
  * .gitlab-ci.yml を直さずに足す・上書きする設定はここに書く。パッケージには中身の無いひな形が入り、update は無いときだけ足す
  */
 export const LOCAL_CI_FILE = ".gitlab-ci.local.yml";
-/** npm の設定（社内レジストリの URL・認証・証明書）。パッケージには入れない。社内で置いたら update は触らない */
+/** npm の設定（npm のミラーの URL・認証・証明書）。パッケージには入れない。プロジェクトに置いたら update は触らない */
 export const NPMRC = ".npmrc";
 
-/** 社内で書き換えるファイル。update は触らない（消さない。足すのは LOCAL_CI_FILE が無いときだけ） */
+/** プロジェクトで書き換えるファイル。update は触らない（消さない。足すのは LOCAL_CI_FILE が無いときだけ） */
 export function isUserOwned(path) {
   return path === "config.json" || path.startsWith("data/") || path === LOCAL_CI_FILE || path === NPMRC;
 }
 
 /**
  * update でのファイルの扱い（SPEC §91。docs/DEPLOY_GITLAB.md「新しい版にする」の表と同じ）。
- * - keep: 社内のもの。触らない（config.json・data/ 以下すべて・.gitlab-ci.local.yml・.npmrc。.gitlab-ci.local.yml は無ければひな形を足す）
+ * - keep: プロジェクトのもの。触らない（config.json・data/ 以下すべて・.gitlab-ci.local.yml・.npmrc。.gitlab-ci.local.yml は無ければひな形を足す）
  * - vendor: 依存込みのとき、パッケージのもので丸ごと入れ替える（vendor/npm-cache/）
  * - tool: コマンドが書く・使う（.yojitsu-navi.json・.yojitsu-navi-backup/・.yojitsu-navi-log/）
- * - package: それ以外。パッケージの版にする（社内で変えていたら止まる）。パッケージに無く、前の版の記録にも無いファイルは社内で足したものとして触らない
+ * - package: それ以外。パッケージの版にする（プロジェクトで変えていたら止まる）。パッケージに無く、前の版の記録にも無いファイルはプロジェクトで足したものとして触らない
  */
 export function fileKind(path) {
   if (isUserOwned(path)) return "keep";
@@ -57,34 +57,38 @@ export function fileKind(path) {
 export class CliError extends Error {}
 
 export const GITIGNORE = ".gitignore";
-/** .gitignore の社内の行の目印。update はこの下の行を新しい版の後ろに残す（SPEC §104） */
-export const GITIGNORE_MARK = "# 社内で足したもの（yojitsu-navi update はこの下の行を残します）";
+/** .gitignore のプロジェクトの行の目印。update はこの下の行を新しい版の後ろに残す（SPEC §104） */
+export const GITIGNORE_MARK = "# プロジェクトで足したもの（yojitsu-navi update はこの下の行を残します）";
+/** 前の版までの目印（読めるようにし、次の update で今の目印に置き換える） */
+export const GITIGNORE_MARKS_OLD = ["# 社内で足したもの（yojitsu-navi update はこの下の行を残します）"];
+const isGitignoreMark = (l) => l === GITIGNORE_MARK || GITIGNORE_MARKS_OLD.includes(l);
+const gitignoreMarkAt = (lines) => lines.findIndex(isGitignoreMark);
 
 /**
- * .gitignore を新しい版にし、社内で足した行を目印の下に残す。
+ * .gitignore を新しい版にし、プロジェクトで足した行を目印の下に残す。
  * - 目印の下の行はいつも残す（新しい版にもある行は二重にしない）
- * - 社内で目印の上を直していたら（記録と違う）、新しい版に無い行も社内の行として目印の下に移す
+ * - プロジェクトで目印の上を直していたら（記録と違う）、新しい版に無い行もプロジェクトの行として目印の下に移す
  * @returns {{ text: string, local: string[] }}
  */
 /** .gitignore の目印より上（パッケージの行）。改行は LF、最後は改行 1 つにそろえる */
 export function gitignoreAbove(text) {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
-  const at = lines.indexOf(GITIGNORE_MARK);
+  const at = gitignoreMarkAt(lines);
   return `${(at >= 0 ? lines.slice(0, at) : lines).join("\n").replace(/\n*$/, "")}\n`;
 }
 
 export function mergeGitignore(cur, next, unchangedAbove) {
   const lines = cur.replace(/\r\n/g, "\n").split("\n");
-  const at = lines.indexOf(GITIGNORE_MARK);
+  const at = gitignoreMarkAt(lines);
   const above = at >= 0 ? lines.slice(0, at) : lines;
   const below = at >= 0 ? lines.slice(at + 1) : [];
   const nextText = next.replace(/\r\n/g, "\n");
   const inNext = new Set(nextText.split("\n"));
-  // 後に書いた規則が勝つ（! で外す規則がある）ので、社内の行は書いた順・重なりもそのまま残す。
+  // 後に書いた規則が勝つ（! で外す規則がある）ので、プロジェクトの行は書いた順・重なりもそのまま残す。
   // 行の前後の空白も規則の一部（「 a」「a\ 」）なので、行はそのまま写す（空の行だけ除く）
   const local = [];
   if (!unchangedAbove) for (const l of above) if (l.trim() && !l.startsWith("#") && !inNext.has(l)) local.push(l);
-  for (const l of below) if (l.trim() && l !== GITIGNORE_MARK) local.push(l);
+  for (const l of below) if (l.trim() && !isGitignoreMark(l)) local.push(l);
   const text = local.length ? `${nextText.replace(/\n*$/, "")}\n\n${GITIGNORE_MARK}\n${local.join("\n")}\n` : nextText;
   return { text, local };
 }
@@ -112,14 +116,14 @@ export function readTemplate(templateDir) {
 }
 
 /**
- * 社内 GitLab の URL とプロジェクトを、config.json に入れる形にする。両方空なら null。
+ * GitLab の URL とプロジェクトを、config.json に入れる形にする。両方空なら null。
  * url は https://gitlab.example.local でも …/api/v4 でもよい。project は「グループ/プロジェクト」
  */
 export function normalizeGitlab(url, project) {
   const u = String(url ?? "").trim().replace(/\/+$/, "");
   const p = String(project ?? "").trim().replace(/^\/+|\/+$/g, "").replace(/\.git$/, "");
   if (u === "" && p === "") return null;
-  if (u === "") throw new CliError("--gitlab（社内 GitLab の URL。例 https://gitlab.example.local）も指定してください");
+  if (u === "") throw new CliError("--gitlab（GitLab の URL。例 https://gitlab.example.local）も指定してください");
   if (p === "") throw new CliError("--project（グループ/プロジェクト。例 yojitsu-navi/yojitsu-navi）も指定してください");
   if (!/^https?:\/\/[^/\s]+/.test(u)) throw new CliError(`--gitlab は http(s):// から始まる URL にしてください（今: ${u}）`);
   if (!/^[^/\s]+(\/[^/\s]+)+$/.test(p)) throw new CliError(`--project は「グループ/プロジェクト」の形にしてください（今: ${p}）`);
@@ -127,7 +131,7 @@ export function normalizeGitlab(url, project) {
   return { webUrl: web, apiBaseUrl: `${web}/api/v4`, projectId: p, remoteUrl: `${web}/${p}.git` };
 }
 
-/** git remote の URL（https）から社内 GitLab の URL とプロジェクトを読む。読めなければ null */
+/** git remote の URL（https）から GitLab の URL とプロジェクトを読む。読めなければ null */
 export function gitlabFromRemote(remote) {
   const m = /^(https?:\/\/[^/\s]+)\/(.+?)(?:\.git)?\/?$/.exec(String(remote ?? "").trim().replace(/\/\/[^@/]*@/, "//"));
   if (!m || !m[2].includes("/")) return null;
@@ -239,7 +243,7 @@ function copyCache(pkgDir, projectDir) {
 
 /**
  * 記録を書く。files は「パス → コマンドが入れた中身（Buffer）か、その SHA-256」。
- * kept は社内の版を残すと決めたファイル（update --keep-local。次の update でも止まらずに残す）
+ * kept はプロジェクトの版を残すと決めたファイル（update --keep-local。次の update でも止まらずに残す）
  */
 function writeManifest(projectDir, version, files, kept = []) {
   const hashes = {};
@@ -321,7 +325,7 @@ export function init(o) {
     }
   }
   assertCiFiles(dir, template, committed);
-  const remote = gitlab ? gitlab.remoteUrl : "https://<社内GitLab>/<グループ>/<プロジェクト>.git";
+  const remote = gitlab ? gitlab.remoteUrl : "https://<GitLab>/<グループ>/<プロジェクト>.git";
   log("");
   log("次に行うこと（詳しくは docs/DEPLOY_GITLAB.md）:");
   log(`  cd ${relative(cwd(), dir) || "."}`);
@@ -345,7 +349,7 @@ function unifiedDiff(a, b, label, tmp) {
   if (!existsSync(empty)) writeFileSync(empty, "");
   const r = spawnSync("git", ["diff", "--no-index", "--no-color", "--no-ext-diff", "--", a ?? empty, b ?? empty], { encoding: "utf-8" });
   if (r.error || (r.status !== 0 && r.status !== 1)) return null;
-  // 一時フォルダのパスを、プロジェクトでのパスに置き換える（a/ が社内の今のファイル、b/ が新しい版）
+  // 一時フォルダのパスを、プロジェクトでのパスに置き換える（a/ がプロジェクトの今のファイル、b/ が新しい版）
   return r.stdout
     .split("\n")
     .map((l) => (/^diff --git /.test(l) ? `diff --git a/${label} b/${label}` : l.startsWith("--- ") ? (a ? `--- a/${label}` : "--- /dev/null") : l.startsWith("+++ ") ? (b ? `+++ b/${label}` : "+++ /dev/null") : l))
@@ -446,15 +450,15 @@ function reportConfig(log, detail, c, version) {
   detail(c.lines.join("\n"));
 }
 
-const CONFLICT_LABEL = { modified: "社内で変更", created: "社内で作成", removedModified: "新しい版で削除（社内で変更）" };
+const CONFLICT_LABEL = { modified: "プロジェクトで変更", created: "プロジェクトで作成", removedModified: "新しい版で削除（プロジェクトで変更）" };
 
 /**
  * 今あるプロジェクトを、このパッケージの版に入れ替える（SPEC §44・§91）。
  * - data/ と config.json は変えない。それ以外は新しい版にし、前の版の記録にあって新しい版に無いファイルは消す
- * - 上書き・削除するファイルに社内の変更（前の版の記録と中身が違う・同じ名前で作った）があれば、何も変えずに止まる。
- *   overwrite で新しい版にする、keepLocal で社内の版を残す（次の update でも残す）
+ * - 上書き・削除するファイルにプロジェクトの変更（前の版の記録と中身が違う・同じ名前で作った）があれば、何も変えずに止まる。
+ *   overwrite で新しい版にする、keepLocal でプロジェクトの版を残す（次の update でも残す）
  * - 上書き・削除する前のファイルは .yojitsu-navi-backup/<日時>/ に写す
- * - dryRun は何も変えず、変わるファイルの一覧と、社内の変更があるファイルの差分（社内の今 → 新しい版）を出す
+ * - dryRun は何も変えず、変わるファイルの一覧と、プロジェクトの変更があるファイルの差分（プロジェクトの今 → 新しい版）を出す
  * - commit が false（--no-commit）ならブランチを作らず、コミットもしない（変更は git add までする）
  * - detail は詳しい行（ファイルの一覧・差分・変更履歴）。--summary のときは画面に出さずログのファイルにだけ書く（SPEC §94）
  * @param {{ pkgDir: string, version: string, dir: string, force?: boolean, overwrite?: boolean, keepLocal?: boolean, dryRun?: boolean, git?: boolean, commit?: boolean, now?: Date, log: (s: string) => void, detail?: (s: string) => void }} o
@@ -484,7 +488,7 @@ export function update(o) {
   const outsideBackup = ["--", ".", `:(exclude)${BACKUP_DIR}`, `:(exclude)${LOG_DIR}`, ...excludeExtra.map((p) => `:(exclude,literal)${p}`)];
   if (useGit && guard && !o.force) {
     // .gitlab-ci.local.yml だけは、変更履歴の手順どおり update の前に作った・直したものとして止めない（update のコミットに入る）。
-    // .npmrc は社内レジストリのトークンが入ることがあるので、コミットに入れないよう止める（SPEC §94）
+    // .npmrc は npm のミラーのトークンが入ることがあるので、コミットに入れないよう止める（SPEC §94）
     const dirty = gitStatusPaths(dir, outsideBackup).filter((p) => p !== LOCAL_CI_FILE);
     if (dirty.length) stop(`コミットしていない変更があります。コミットするか取り消してから実行してください（差分を MR で確かめられるように）:\n${dirty.map((p) => `  ${p}`).join("\n")}`);
   }
@@ -500,14 +504,14 @@ export function update(o) {
   const notAdded = [];
   /** 記録に書くもの（パス → コマンドが入れた中身のハッシュ） */
   const record = new Map();
-  /** 社内の版を残すファイル（--keep-local。前に残すと決めたものは、新しい版と中身が同じになっても次の版のために覚えておく） */
+  /** プロジェクトの版を残すファイル（--keep-local。前に残すと決めたものは、新しい版と中身が同じになっても次の版のために覚えておく） */
   const kept = [];
   let repairedLocal = false;
   let migratedCi = false;
-  /** .gitignore に残した社内の行の数 */
+  /** .gitignore に残したプロジェクトの行の数 */
   let mergedIgnore = 0;
   let ignoreRecord = "";
-  /** migrate-ci が社内の設定を .gitlab-ci.local.yml へ移したときの .gitlab-ci.yml の中身（同じなら止めずに新しい版にする。SPEC §91.4） */
+  /** migrate-ci が独自の設定を .gitlab-ci.local.yml へ移したときの .gitlab-ci.yml の中身（同じなら止めずに新しい版にする。SPEC §91.4） */
   const migrated = existsSync(join(dir, LOCAL_CI_FILE)) ? migratedHash(readFileSync(join(dir, LOCAL_CI_FILE), "utf-8")) : "";
   for (const [f, abs] of template) {
     const to = join(dir, f);
@@ -534,9 +538,9 @@ export function update(o) {
       continue;
     }
     const base = old[f];
-    // .gitignore は社内で足した行（証明書・社内のツールの出力など）を残して新しい版にする（止めない。SPEC §104）
+    // .gitignore はプロジェクトで足した行（証明書・独自のツールの出力など）を残して新しい版にする（止めない。SPEC §104）
     if (f === GITIGNORE && cur && !(keptBefore.has(f) && !o.overwrite)) {
-      // 記録には目印より上（パッケージの行）のハッシュを書き、次の update で社内が上を直したかを見分ける
+      // 記録には目印より上（パッケージの行）のハッシュを書き、次の update でプロジェクトで上を直したかを見分ける
       const curText = cur.toString("utf-8");
       const m = mergeGitignore(curText, next.toString("utf-8"), Boolean(base && matchesHash(Buffer.from(gitignoreAbove(curText), "utf-8"), base)));
       if (m.local.length) mergedIgnore = m.local.length;
@@ -545,9 +549,9 @@ export function update(o) {
       if (!sameContent(cur, merged)) writes.push({ f, next: merged, kind: "changed" });
       continue;
     }
-    // 無くなっていたファイルは入れ直す（git の除外設定でコミットされなかったもの §85 と、社内で消したものは見分けられないので止めない）
+    // 無くなっていたファイルは入れ直す（git の除外設定でコミットされなかったもの §85 と、プロジェクトで消したものは見分けられないので止めない）
     let type = cur ? (base ? (matchesHash(cur, base) ? null : "modified") : "created") : null;
-    // 前に社内の版を残すと決めたファイルは、記録と中身が同じでも（新しい版と同じだった版を挟んだとき）社内の版として扱う
+    // 前にプロジェクトの版を残すと決めたファイルは、記録と中身が同じでも（新しい版と同じだった版を挟んだとき）プロジェクトの版として扱う
     if (!type && cur && keptBefore.has(f)) type = "modified";
     if (type === "modified" && f === CI_FILE && migrated && ciHash(cur.toString("utf-8")) === migrated) {
       writes.push({ f, next, kind: "changed" });
@@ -562,7 +566,7 @@ export function update(o) {
     else conflicts.push({ f, type: "removedModified", cur });
   }
 
-  // 社内の変更をどうするか
+  // プロジェクトの変更をどうするか
   const keep = (c) => o.keepLocal || (keptBefore.has(c.f) && !o.overwrite);
   const unresolved = conflicts.filter((c) => !keep(c) && !o.overwrite);
   const keptNow = conflicts.filter(keep);
@@ -571,7 +575,7 @@ export function update(o) {
     if (c.type === "removedModified") deletes.push(c.f);
     else writes.push({ f: c.f, next: c.next, kind: "changed" });
   }
-  // 社内の版を残すファイルは「新しい版の中身を入れた」と記録し、次の update でも社内の変更として見分ける（新しい版で消えたものは記録から外し、社内のファイルにする）
+  // プロジェクトの版を残すファイルは「新しい版の中身を入れた」と記録し、次の update でもプロジェクトの変更として見分ける（新しい版で消えたものは記録から外し、プロジェクトのファイルにする）
   for (const c of keptNow) {
     if (c.type === "removedModified") continue;
     record.set(c.f, sha(c.next));
@@ -600,21 +604,21 @@ export function update(o) {
   }
   // config.json の互換確認（SPEC §96）: 新しい版で必須になった項目・型や値の違い・使わなくなった項目だけを見る
   const configCheck = configCompat(dir);
-  // サンプルのまま残っているデータ（本番のデータと混ざって集計を誤らないよう知らせる。消すのは yojitsu-navi reset-data か社内で）
+  // サンプルのまま残っているデータ（本番のデータと混ざって集計を誤らないよう知らせる。消すのは yojitsu-navi reset-data かプロジェクト側で）
   const sampleLeft = sampleLeftovers(pkgDir, dir, template);
-  // パッケージに無いファイル（社内で足したもの。触らないが、使われないまま残ったテスト用のデータなどに気づけるよう知らせる。SPEC §94）
+  // パッケージに無いファイル（プロジェクトで足したもの。触らないが、使われないまま残ったテスト用のデータなどに気づけるよう知らせる。SPEC §94）
   const extras = localExtras(dir, template, old, useGit).filter((f) => !excludeExtra.includes(f));
   // 今の版から新しい版までの変更履歴の「更新後に行うこと」「テスト・CI の前提」「新しい設定と推奨値」（SPEC §91.2）
   const notes = template.has(CHANGELOG) ? updateNotes(readFileSync(template.get(CHANGELOG), "utf-8"), manifest.version, version, localConfig) : [];
   const ciNotes = [
-    ...(migratedCi ? [`${CI_FILE}: 社内の設定は migrate-ci で ${LOCAL_CI_FILE} に移してあるので、新しい版にします`] : []),
-    ...(mergedIgnore ? [`${GITIGNORE}: 社内で足した ${mergedIgnore} 行を「${GITIGNORE_MARK}」の下に残して新しい版にします`] : []),
+    ...(migratedCi ? [`${CI_FILE}: 独自の設定は migrate-ci で ${LOCAL_CI_FILE} に移してあるので、新しい版にします`] : []),
+    ...(mergedIgnore ? [`${GITIGNORE}: プロジェクトで足した ${mergedIgnore} 行を「${GITIGNORE_MARK}」の下に残して新しい版にします`] : []),
     ...(repairedLocal ? [`${LOCAL_CI_FILE}: 中身の無い項目（GitLab が「config can't be blank」で失敗にする）を直します（ほかの行は変えません）`] : []),
   ];
   const ciNote = () => {
     if (ciNotes.length) log(ciNotes.join("\n"));
   };
-  // 社内の版のまま残す、新しい版で無くなったファイル（社内のファイルとして残る。テストを動かす理由になる。SPEC §104）
+  // プロジェクトの版のまま残す、新しい版で無くなったファイル（プロジェクトのファイルとして残る。テストを動かす理由になる。SPEC §104）
   const keptRemoved = keptNow.filter((c) => c.type === "removedModified").map((c) => c.f).sort();
   const base = { changed, added, removed: deletes, migratedCi, repairedLocal, mergedIgnore, keptRemoved, blockers, conflicts: conflicts.map((c) => ({ path: c.f, type: c.type })), overwritten, kept, missing, newData, notes, sampleLeft, extras, configCheck };
   /** 一覧（--summary のときは件数だけを画面に出し、一覧はログのファイルに書く） */
@@ -626,16 +630,16 @@ export function update(o) {
   const reportFound = () => {
     list(`サンプルのまま残っているデータ（本番のデータと混ざらないよう消すか本番のものに置き換える。yojitsu-navi reset-data で見出しの行だけにできます。docs/DEPLOY_GITLAB.md「サンプルのデータを消す」）`, sampleLeft);
     if (extras.length) {
-      list(`パッケージに無いファイル（社内で足したもの。update は触りません。使っていないものは消してください。${summarizeDirs(extras)}）`, extras);
+      list(`パッケージに無いファイル（プロジェクトで足したもの。update は触りません。使っていないものは消してください。${summarizeDirs(extras)}）`, extras);
     }
   };
 
   // 2. 確かめるだけ（--dry-run）
   if (dry) {
     log(`予実ナビ ${manifest.version} → ${version} の確認（何も変えていません）: 変更 ${changed.length}・追加 ${added.length}・削除 ${deletes.length} ファイル${pkgHasDeps ? "・依存を入れ替え" : ""}（data/ と config.json はそのまま）`);
-    if (unresolved.length) log(`社内で変えたファイル（このままでは止まります。--overwrite で新しい版に、--keep-local で社内の版のまま）:\n${listConflicts(unresolved)}`);
-    if (take.length) log(`社内で変えていたが新しい版にするファイル（前のものは ${BACKUP_DIR}/ に残します）:\n${listConflicts(take)}`);
-    if (keptNow.length) log(`社内の版のまま残すファイル:\n${listConflicts(keptNow)}`);
+    if (unresolved.length) log(`プロジェクトで変えたファイル（このままでは止まります。--overwrite で新しい版に、--keep-local でプロジェクトの版のまま）:\n${listConflicts(unresolved)}`);
+    if (take.length) log(`プロジェクトで変えていたが新しい版にするファイル（前のものは ${BACKUP_DIR}/ に残します）:\n${listConflicts(take)}`);
+    if (keptNow.length) log(`プロジェクトの版のまま残すファイル:\n${listConflicts(keptNow)}`);
     ciNote();
     list("新しい版にするファイル", changed);
     list("足すファイル", added);
@@ -659,7 +663,7 @@ export function update(o) {
           diffs.push(d);
         }
         if (diffs.length) {
-          log(`社内で変えたファイルの差分: ${diffs.length} ファイル（- が社内の今、+ が新しい版）`);
+          log(`プロジェクトで変えたファイルの差分: ${diffs.length} ファイル（- がプロジェクトの今、+ が新しい版）`);
           detail(diffs.join("\n"));
         }
       } finally {
@@ -672,14 +676,14 @@ export function update(o) {
   if (unresolved.length) {
     const e = new CliError(
       [
-        `社内で変えたファイルがあるので止めました（何も変えていません）:`,
+        `プロジェクトで変えたファイルがあるので止めました（何も変えていません）:`,
         listConflicts(unresolved),
         "",
         "差分を見る:                         yojitsu-navi update --dry-run",
         `新しい版にする（前のものは ${BACKUP_DIR}/ に残す）: yojitsu-navi update --overwrite`,
-        "社内の版のまま残す（次の更新でも残す）: yojitsu-navi update --keep-local",
+        "プロジェクトの版のまま残す（次の更新でも残す）: yojitsu-navi update --keep-local",
         ...(unresolved.some((c) => c.f === CI_FILE || c.f === "package.json")
-          ? ["", `社内向けの CI の設定（ランナーのタグ・変数・社内だけのジョブ）は yojitsu-navi migrate-ci で ${LOCAL_CI_FILE} に移せます。移したあとの update は ${CI_FILE} を止まらずに新しい版にします。レジストリ・証明書は ${NPMRC}・CI/CD 変数へ（docs/DEPLOY_GITLAB.md「社内の設定の置き場」）`]
+          ? ["", `プロジェクト独自の CI の設定（ランナーのタグ・変数・独自のジョブ）は yojitsu-navi migrate-ci で ${LOCAL_CI_FILE} に移せます。移したあとの update は ${CI_FILE} を止まらずに新しい版にします。レジストリ・証明書は ${NPMRC}・CI/CD 変数へ（docs/DEPLOY_GITLAB.md「独自の設定の置き場」）`]
           : []),
       ].join("\n"),
     );
@@ -708,8 +712,8 @@ export function update(o) {
   const touched = [...changed.map((f) => `  変更 ${f}`), ...added.map((f) => `  追加 ${f}`), ...deletes.map((f) => `  削除 ${f}`)];
   if (touched.length) detail(touched.join("\n"));
   if (backup) log(`前のファイルは ${backup}/ に写しました（git には入りません。要らなければ消してください）`);
-  if (overwritten.length) log(`社内で変えていたが新しい版にしたファイル（要るものは ${backup || BACKUP_DIR}/ から入れ直してください）:\n${listConflicts(take)}`);
-  if (keptNow.length) log(`社内の版のまま残したファイル（新しい版の変更は入っていません。yojitsu-navi update --dry-run で差分を確かめられます）:\n${listConflicts(keptNow)}`);
+  if (overwritten.length) log(`プロジェクトで変えていたが新しい版にしたファイル（要るものは ${backup || BACKUP_DIR}/ から入れ直してください）:\n${listConflicts(take)}`);
+  if (keptNow.length) log(`プロジェクトの版のまま残したファイル（新しい版の変更は入っていません。yojitsu-navi update --dry-run で差分を確かめられます）:\n${listConflicts(keptNow)}`);
   list("新しい版で増えたデータのファイルで、このプロジェクトに無いもの（入れていません。要るなら docs/DATA.md を見て作ってください）", newData);
   reportFound();
   if (missing.length) {
@@ -791,7 +795,7 @@ function backupFiles(dir, files, now, manifestPath) {
 const NOT_PROJECT_FILES = new Set([".git", "node_modules", "dist", ".npm", ".observablehq", "test-results", "playwright-report", BACKUP_DIR, LOG_DIR, VENDOR_CACHE.split("/")[0]]);
 
 /**
- * パッケージに無く、前の版の記録にも無いファイル（社内で足したもの）。社内のもの（config.json・data/ など）とコマンドのものは除く。
+ * パッケージに無く、前の版の記録にも無いファイル（プロジェクトで足したもの）。プロジェクトのもの（config.json・data/ など）とコマンドのものは除く。
  * git のプロジェクトでは git が管理する・除外設定に当たらないファイルから、そうでなければフォルダを辿って探す
  */
 export function localExtras(dir, template, recorded = {}, useGit = isGitRepo(dir)) {
@@ -826,10 +830,10 @@ function summarizeDirs(files) {
 
 /**
  * サンプルのまま残っているデータを空にする（yojitsu-navi reset-data。SPEC §94）。
- * 対象はパッケージのサンプルと中身が同じファイルだけ（sampleLeftovers。本番のデータ・社内で直したファイル・config.json には触らない）。
+ * 対象はパッケージのサンプルと中身が同じファイルだけ（sampleLeftovers。本番のデータ・プロジェクトで直したファイル・config.json には触らない）。
  * - data/worklogs/ の月のファイル・_meta.json: 消す（取り込みで作り直される）
  * - そのほかの CSV: 見出しの行だけを残す（消すとビルドが止まるものがあるため）
- * - 変える前のファイルは .yojitsu-navi-backup/<日時>/ に写す。git のコミットはしない（MR にするのは社内で）
+ * - 変える前のファイルは .yojitsu-navi-backup/<日時>/ に写す。git のコミットはしない（MR にするのはプロジェクト側で）
  * @param {{ pkgDir: string, dir: string, dryRun?: boolean, now?: Date, log: (s: string) => void }} o
  */
 export function resetData(o) {
@@ -888,7 +892,7 @@ function originalCi(dir, templateCi, hash) {
 }
 
 /**
- * 社内で直した .gitlab-ci.yml から、ランナーのタグ・変数・社内だけのジョブを .gitlab-ci.local.yml に移す（yojitsu-navi migrate-ci。SPEC §91.4）。
+ * プロジェクトで直した .gitlab-ci.yml から、ランナーのタグ・変数・独自のジョブを .gitlab-ci.local.yml に移す（yojitsu-navi migrate-ci。SPEC §91.4）。
  * .gitlab-ci.yml は変えない。移し終えたら .gitlab-ci.local.yml に印を書き、次の update はその .gitlab-ci.yml を止めずに新しい版にする
  * @param {{ pkgDir: string, dir: string, dryRun?: boolean, force?: boolean, log: (s: string) => void }} o
  */
@@ -908,7 +912,7 @@ export function migrateCiCommand(o) {
   const hash = manifest.files?.[CI_FILE] ?? "";
   const localPath = join(dir, LOCAL_CI_FILE);
   if (hash && matchesHash(Buffer.from(current, "utf-8"), hash)) {
-    log(`${CI_FILE} は社内で変えていません（移すものはありません）`);
+    log(`${CI_FILE} はプロジェクトで変えていません（移すものはありません）`);
     // 0.2.0〜0.2.1 のひな形（GitLab が失敗にする）だけは直す（SPEC §91.3）
     const before = existsSync(localPath) ? readFileSync(localPath, "utf-8") : null;
     const fixed = before === null ? null : repairLocalPlaceholder(before);
@@ -923,7 +927,7 @@ export function migrateCiCommand(o) {
   const r = migrateCi({ current, base: original ?? templateCi.toString("utf-8"), local, force: o.force });
   const dry = Boolean(o.dryRun);
   const list = (xs) => xs.map((x) => `  ${x}`).join("\n");
-  log(`${CI_FILE} の社内の変更を${original ? "もとの版" : `この版（${manifest.version ?? "?"} の記録と合うものが見つからないので新しい版）`}と比べました${dry ? "（何も変えていません）" : ""}`);
+  log(`${CI_FILE} のプロジェクトの変更を${original ? "もとの版" : `この版（${manifest.version ?? "?"} の記録と合うものが見つからないので新しい版）`}と比べました${dry ? "（何も変えていません）" : ""}`);
   if (r.moved.length) log(`${LOCAL_CI_FILE} に${dry ? "移すもの" : "移したもの"}:\n${list(r.moved)}`);
   if (r.same.length) log(`${LOCAL_CI_FILE} にもうあるもの:\n${list(r.same)}`);
   if (r.manual.length) log(`自動で移せないもの（手で直す）:\n${list(r.manual)}`);
@@ -936,7 +940,7 @@ export function migrateCiCommand(o) {
   } else {
     log("次に行うこと:");
     if (dry) log("  yojitsu-navi migrate-ci");
-    if (r.changed) log(`  git add ${LOCAL_CI_FILE} && git commit -m "社内の CI の設定を ${LOCAL_CI_FILE} に移す"`);
+    if (r.changed) log(`  git add ${LOCAL_CI_FILE} && git commit -m "プロジェクト独自の CI の設定を ${LOCAL_CI_FILE} に移す"`);
     log(`  yojitsu-navi update   （${CI_FILE} を新しい版にします。前のものは ${BACKUP_DIR}/ に残します）`);
   }
   if (!original) log("（もとの版が見つからないので新しい版と比べました。新しい版で変わったところも「自動で移せないもの」に出ることがあります）");

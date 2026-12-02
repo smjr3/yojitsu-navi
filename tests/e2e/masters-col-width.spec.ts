@@ -88,7 +88,7 @@ test("矢印キーで変えられ、上限・下限で止まる。Home で戻る
   for (let i = 0; i < 20; i++) await page.keyboard.press("Shift+ArrowRight");
   await expect(handle(page, "title")).toHaveAttribute("aria-valuenow", "640");
 
-  // 単価の表は別に覚える（メンバーの幅は持ち込まない）
+  // 単価の表は別に覚える（メンバーの幅は使わない）
   await page.getByRole("tab", { name: /単価/ }).click();
   await expect(panel(page).locator("thead .yn-col-resizer").first()).toBeVisible();
   await expect(panel(page).locator(".is-col-sized")).toHaveCount(0);

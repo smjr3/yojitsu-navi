@@ -633,13 +633,13 @@ GitHub Actions の無料枠を使い切ったため、CI の分数を減らす�
 - 全件はマージ前にローカルで通す（CONTRIBUTING.md）。縮小版の中身は `tests/e2e/README.md`。
 
 ## 39. 本番 GitLab の構成と権限（2026-10-29 要望）
-展開を迷わず進められるよう、社内 GitLab 側の構成・権限・ファイルの置き場をこのリポジトリで決め、確認・適用を自動化する。推奨構成と手順の正は `docs/DEPLOY_GITLAB.md`。
+展開を迷わず進められるよう、GitLab 側の構成・権限・ファイルの置き場をこのリポジトリで決め、確認・適用を自動化する。推奨構成と手順の正は `docs/DEPLOY_GITLAB.md`。
 - 構成: グループ `yojitsu-navi` の下にプロジェクト `yojitsu-navi`（どちらも Private）1 つ。コード・データ・CI・Pages を同じプロジェクトに置く。メンバーはグループに追加する。
 - ブランチ: `main` は保護ブランチ（直接プッシュ = No one、マージ = Maintainers、force push 不可）。画面の保存は `masters/<日時>-<ユーザー>`（§19.2）、定期取り込みは `data/<種類>-<日時>` の MR を通す。
 - 権限: 閲覧 = Guest、編集（MR 作成）= Developer、マージ = Maintainer（リーダー層）、管理 = Owner。トークンは各自の PAT（scope `api`）と、取り込み用の Project Access Token（Maintainer・`write_repository`、CI/CD 変数 `GIT_PUSH_TOKEN` は Protected・Masked）。
 
 ### 39.1 接続先を GitLab CI から補う
-- `config.json` の `masterEdit.gitlab.apiBaseUrl`・`projectId` が空のとき、ビルド時の環境変数 `YOJITSU_GITLAB_API_URL`・`YOJITSU_GITLAB_PROJECT` で埋める（`src/components/gitlab-env.js`）。`.gitlab-ci.yml` の build ジョブが `CI_API_V4_URL`・`CI_PROJECT_PATH` を渡すので、社内 GitLab では config を書き換えずに保存先がそのプロジェクトになる。
+- `config.json` の `masterEdit.gitlab.apiBaseUrl`・`projectId` が空のとき、ビルド時の環境変数 `YOJITSU_GITLAB_API_URL`・`YOJITSU_GITLAB_PROJECT` で埋める（`src/components/gitlab-env.js`）。`.gitlab-ci.yml` の build ジョブが `CI_API_V4_URL`・`CI_PROJECT_PATH` を渡すので、GitLab では config を書き換えずに保存先がそのプロジェクトになる。
 - config に値があればそちらを優先する。`mode` が `demo`・`download` なら補わない。マスタ編集のローダとヘッダーのバッジ（§27）は同じ結果を使う。
 - 環境変数はローダの入力の指紋に入れる（接続先が変わればキャッシュを捨てる）。
 
@@ -698,23 +698,23 @@ GitHub Actions の無料枠を使い切ったため、CI の分数を減らす�
 
 ## 43. 計算コアの npm パッケージ（2026-10-29 要望）
 > §84 で別パッケージをやめ、`yojitsu-navi` 1 つに入れた。下は当時の決定（ソースの正・import の制約・検査は今も有効）。
-「npm にしたい」への対応。計算コアをほかの社内プロジェクト（工数・負荷分析のダッシュボードなど）から同じ計算・型で使えるようにする。画面は変えない。
+「npm にしたい」への対応。計算コアをほかのプロジェクト（工数・負荷分析のダッシュボードなど）から同じ計算・型で使えるようにする。画面は変えない。
 - パッケージ名 `@yojitsu-navi/core`（スコープは GitLab のグループ名 §39）。置き場は `packages/core/`（`package.json`・`README.md`・`tsconfig.json` だけ）。版はアプリと別に持つ（semver）。
 - **ソースの正は `src/core/`**（コピーを置かない）。画面は今までどおり `src/core/` を直接読む（Framework はルートの外を読めず、パッケージ経由にすると開発中に毎回ビルドが要るため）。
 - 当時の `core:build`（§84 で `npm run app:build` に統合）が `tsc` で `packages/core/dist/core/`（`.js`＋`.d.ts`）を作り、計算コアが使う文言 `src/i18n/index.js`・`index.d.ts`・`ja.js` を `dist/i18n/` に写す。外部の依存なし、ES Modules のみ、`exports` は `.`（`index`）と `./*`（`gitlab`・`types` など個別のモジュール）。`dist/` は git に入れない。
 - 公開先はこのプロジェクトの GitLab Package Registry。タグ `core-v<版>` の push で `.gitlab-ci.yml` の `publish-core` が、タグと版の一致・型チェック・テスト・ビルドのあと `CI_JOB_TOKEN` で `npm publish` する。`core-v*` は Maintainer だけが作れる保護タグにする。手順は `docs/DEPLOY_GITLAB.md`。
 - 再発防止: `tests/integration/core-package.test.ts`（ビルドが通る・`dist` の公開 API が `src/core/index.ts` と同じ・パッケージに入るのは `dist` と README だけ・別プロジェクトから Node で読み込めて NodeNext で型が解決できる）。
 
-## 44. アプリ全体を npm パッケージで社内に持ち込む（2026-10-29 要望）
-「この仕組みを npm パッケージで社内に持ち込む」への対応。社内は外部（開発元のリポジトリ）に接続できない前提で、`.tgz` のファイル 1 つから社内 GitLab のプロジェクトを作り、Pages まで流せるようにする。画面は変えない。
+## 44. アプリ全体を npm パッケージで導入する（2026-10-29 要望）
+「この仕組みを npm パッケージで導入できるようにしたい」への対応。導入先は外部（開発元のリポジトリ）に接続できない前提で、`.tgz` のファイル 1 つから GitLab のプロジェクトを作り、Pages まで流せるようにする。画面は変えない。
 - パッケージ名 `yojitsu-navi`（コマンド `yojitsu-navi`）、置き場 `packages/app/`。**依存を持たない**（Node の標準モジュールだけ）ので、`npm install -g` や `npx` で入れるときに外部へ接続しない。版はルートの `package.json` と同じ値にする（違うと `npm run app:pack` が止まる）。
 - 中身: `template/` = git が管理するファイル一式（`.github/` を除く。`.gitignore` は `_gitignore` として入れ、`init` で戻す）、`bin/`・`lib/` = コマンド、`dist/gitlab-setup.mjs` = `scripts/gitlab-setup.ts` の型を外した JS（依存なしで §39.2 の確認・適用ができる）。`template`・`dist`・`deps` と `.tgz` は git に入れない。
-- **依存の扱い（決定）**: 2 種類を作る。社内に npm のミラーがあれば依存なし版（約 8 MB。うち画面フォント約 4 MB §46、CI は `NPM_CONFIG_REGISTRY` で取る）。無ければ依存込み版（`--with-deps`、約 64 MB）で、`package-lock.json` の依存を npm のキャッシュとして `deps/npm-cache/` に入れ、`init` が `vendor/npm-cache/` に写す。`.gitlab-ci.yml` はこのフォルダがあれば `npm ci --offline --cache vendor/npm-cache` する。キャッシュには Linux x64 と Windows x64 の両方の OS 別バイナリ（esbuild・rollup）を入れる（Runner・PC がどちらの OS でも `npm ci` できる。§79）。理由: 社内のミラーの有無が未確認で、どちらでも止まらないようにするため。node_modules をそのまま入れる案は OS ごとのバイナリが合わず採らない。
-- **計算コアとの関係（→ §84 で変更。1 つのパッケージにまとめた）**: `@yojitsu-navi/core`（§43）は別パッケージのまま残す（monorepo の 2 パッケージ）。core はほかのプロジェクトが `import` して使う部品、`yojitsu-navi` は予実ナビのプロジェクトを作る道具で、使う人と更新の仕方が違うため。`yojitsu-navi` の template には `packages/core/` も入るので、社内でも §43 の手順で core を公開できる。
-- **個人・会社の情報を入れない**: 社内 GitLab の URL・グループ名・個人名・アカウント名はパッケージに入れない（`template/config.json` の接続先は空）。接続先は社内で `init --gitlab <URL> --project <グループ/プロジェクト>` のときに入れる（`config.json` の `masterEdit.gitlab` と `git remote` の 2 か所。省くと聞かれ、空でも §39.1 のとおり CI が補う）。利用者が設定画面で入れるのは自分のトークンだけ。
+- **依存の扱い（決定）**: 2 種類を作る。npm のミラーがあれば依存なし版（約 8 MB。うち画面フォント約 4 MB §46、CI は `NPM_CONFIG_REGISTRY` で取る）。無ければ依存込み版（`--with-deps`、約 64 MB）で、`package-lock.json` の依存を npm のキャッシュとして `deps/npm-cache/` に入れ、`init` が `vendor/npm-cache/` に写す。`.gitlab-ci.yml` はこのフォルダがあれば `npm ci --offline --cache vendor/npm-cache` する。キャッシュには Linux x64 と Windows x64 の両方の OS 別バイナリ（esbuild・rollup）を入れる（Runner・PC がどちらの OS でも `npm ci` できる。§79）。理由: npm のミラーの有無が未確認で、どちらでも止まらないようにするため。node_modules をそのまま入れる案は OS ごとのバイナリが合わず採らない。
+- **計算コアとの関係（→ §84 で変更。1 つのパッケージにまとめた）**: `@yojitsu-navi/core`（§43）は別パッケージのまま残す（monorepo の 2 パッケージ）。core はほかのプロジェクトが `import` して使う部品、`yojitsu-navi` は予実ナビのプロジェクトを作る道具で、使う人と更新の仕方が違うため。`yojitsu-navi` の template には `packages/core/` も入るので、導入先でも §43 の手順で core を公開できる。
+- **個人・会社の情報を入れない**: GitLab の URL・グループ名・個人名・アカウント名はパッケージに入れない（`template/config.json` の接続先は空）。接続先は導入するときに `init --gitlab <URL> --project <グループ/プロジェクト>` のときに入れる（`config.json` の `masterEdit.gitlab` と `git remote` の 2 か所。省くと聞かれ、空でも §39.1 のとおり CI が補う）。利用者が設定画面で入れるのは自分のトークンだけ。
 - `yojitsu-navi init [フォルダ]`: 空のフォルダに一式を写し、`.yojitsu-navi.json`（入れた版と各ファイルの SHA-256）を書き、`git init -b main`・最初のコミットまで行う。push は利用者が行う（外部に出す操作なので）。
-- `yojitsu-navi update [フォルダ]`: `data/` と `config.json` は足しも消しもしない。それ以外は新しい版に入れ替え、前の版の記録にあって新しい版に無いファイルは消す。前の版の記録と中身が違う（社内で手を入れた）ファイルがあれば、何も変えずに止まる（→ §91）。`config.json` に無い新しい設定の項目と、サンプルにだけある新しいデータのファイル（`data/worklogs/` は除く）も知らせる。結果はブランチ `update-<版>` にコミットし、MR でマージする（§39 の保護ブランチのまま）。コミットしていない変更がある・古い版にする・依存込みのプロジェクトを依存なし版で更新する、のときは止まる（`--force` で続ける）。上書きするファイル・残すファイルの区分、差分の確認とバックアップは §91。社内の CI・npm の設定の置き場（`.gitlab-ci.local.yml`・`.npmrc`）は §91.1、更新後に出す導入先で行うこと（`CHANGELOG.md`）は §91.2。利用環境の `package.json` の名前は `yojitsu-navi-site`（§91.3）。
-- `yojitsu-navi migrate-ci [フォルダ]`: 社内で `.gitlab-ci.yml` に書いたランナーのタグ・変数・社内だけのジョブを `.gitlab-ci.local.yml` に移す（§91.4）。
+- `yojitsu-navi update [フォルダ]`: `data/` と `config.json` は足しも消しもしない。それ以外は新しい版に入れ替え、前の版の記録にあって新しい版に無いファイルは消す。前の版の記録と中身が違う（プロジェクトで手を入れた）ファイルがあれば、何も変えずに止まる（→ §91）。`config.json` に無い新しい設定の項目と、サンプルにだけある新しいデータのファイル（`data/worklogs/` は除く）も知らせる。結果はブランチ `update-<版>` にコミットし、MR でマージする（§39 の保護ブランチのまま）。コミットしていない変更がある・古い版にする・依存込みのプロジェクトを依存なし版で更新する、のときは止まる（`--force` で続ける）。上書きするファイル・残すファイルの区分、差分の確認とバックアップは §91。プロジェクト独自の CI・npm の設定の置き場（`.gitlab-ci.local.yml`・`.npmrc`）は §91.1、更新後に出す導入先で行うこと（`CHANGELOG.md`）は §91.2。利用環境の `package.json` の名前は `yojitsu-navi-site`（§91.3）。
+- `yojitsu-navi migrate-ci [フォルダ]`: プロジェクトで `.gitlab-ci.yml` に書いたランナーのタグ・変数・独自のジョブを `.gitlab-ci.local.yml` に移す（§91.4）。
 - `init`・`update` の最後に、CI 定義が使うファイルがそろいコミットされているか・GitLab が受け付けない書き方が無いかを確かめる（§85・§91.3。`yojitsu-navi check`、プロジェクトの中では `npm run ci:check` でも確かめられる）。
 - `yojitsu-navi upgrade`（`update` からビルドまでを 1 回で）・`reset-data`（サンプルのまま残ったデータを空に）・`update` の `--no-commit`・`--summary`・`--log` は §94。
 - `yojitsu-navi gitlab-setup [--apply]`: §39.2 と同じ。接続先は `config.json`、空なら `git remote` の `origin`（https）から読む。トークンは `GITLAB_TOKEN`、無ければ画面に出さずにその場で聞く（Windows のコマンドプロンプトでも使えるように。引数では受け取らない）。
@@ -1148,32 +1148,32 @@ GitHub Actions の無料枠を使い切ったため、CI の分数を減らす�
 ## 78. 設定画面からトークンの作成画面を開く（2026-10-31 要望）
 - 設定画面のトークン欄の「登録」の右に「トークンを作成 ↗」を置く。GitLab の個人アクセストークンの作成画面を新しいタブで開く。登録済みのときも「削除」の右に出す（期限切れ・scope 不足で作り直すため）。
 - 開く先の既定 = `apiBaseUrl` から `/api/v4` を除いた GitLab の URL ＋ `/-/user_settings/personal_access_tokens`（GitLab 15 以降の標準の場所）。名前 `yojitsu-navi` と scope `api` をクエリ（`?name=…&scopes=api`）で入れておく。
-- 開く先は `config.json` の `masterEdit.gitlab.tokenUrl` で変えられる: `"/…"` = GitLab 上のパス（例 古い版の `/-/profile/personal_access_tokens`）、`"https://…"` = そのまま使う。`?` を含まない URL には名前と scope を付ける。リポジトリには社内の URL を書かない（本番の config で入れる）。
+- 開く先は `config.json` の `masterEdit.gitlab.tokenUrl` で変えられる: `"/…"` = GitLab 上のパス（例 古い版の `/-/profile/personal_access_tokens`）、`"https://…"` = そのまま使う。`?` を含まない URL には名前と scope を付ける。リポジトリには組織の URL を書かない（本番の config で入れる）。
 - 作れないとき（`apiBaseUrl` が `…/api/v4` でなく `tokenUrl` も無い）はボタンを出さない。デモは開く先が無いので押せないボタンだけ出す。
 - 横展開: 接続先の「プロジェクト」も `group/project` 形式なら GitLab のプロジェクト画面へのリンクにする（新しいタブ）。
 - 実装: `src/core/gitlab.ts` の `tokenPageUrl`・`webProjectUrl`・`webOrigin`、`src/components/settings.js`。
 
 ## 79. Windows・Linux のどちらでも動く（2026-10-31 依頼者）
-社内の GitLab Runner は Windows。Linux に変わることもあるので、ビルド・テスト・取り込み・公開はどちらの OS でも同じに動かす。
+GitLab Runner は Windows のことも Linux のこともあるので、ビルド・テスト・取り込み・公開はどちらの OS でも同じに動かす。
 - `.gitlab-ci.yml` の `script` は `node scripts/ci/*.mjs`・`npm run`・`npx vitest` だけにする。sh と PowerShell で意味が変わる書き方（`if`・`$変数` の展開・`find`・`gzip` など）は Node のスクリプト（`scripts/ci/`: `install`・`e2e`・`pages`・`publish-core`・`fetch-data`・`push-data-mr`）に入れ、変数は `variables:` で渡す。`tests/unit/ci-portable.test.ts` で検査。
 - 改行は `.gitattributes` で LF に固定する（Windows の `core.autocrlf=true` でも CSV・スクリプトが CRLF にならない）。
 - 作業実績の並び順（`sortWorklogs`）は言語を `en-US` に固定して比べる（OS の言語設定で半角カナと全角カナの順が変わらない。既存のデータと同じ順）。
 - スクリプトのパスは `fileURLToPath`・`path.join`・`basename` で扱い、`/` 区切りを前提にしない。npm は `scripts/lib/npm.mjs` で `npm-cli.js` を Node で直接動かす（Windows の `npm.cmd` を起動しない）。
 - テストも同じ: `bash`・`grep` を使わない、シンボリックリンクは Windows ではジャンクション、`tsx` は `node --import tsx`。
-- 確認済みは Linux だけ。Windows では 2026-10-31 の外部の実行結果（改行・ロケール・`npm`/`tsx`/`grep`/`bash` の起動・シンボリックリンク・パス区切り）で落ちた箇所を直した。社内の Runner での確認は持ち込み後。
+- 確認済みは Linux だけ。Windows では 2026-10-31 の外部の実行結果（改行・ロケール・`npm`/`tsx`/`grep`/`bash` の起動・シンボリックリンク・パス区切り）で落ちた箇所を直した。プロジェクトの Runner での確認は導入後。
 
 ### 79.1 テストの実行環境の差（2026-11-03 依頼者）
-社内の Windows（Git Bash）で、結合テストの失敗・Vitest のワーカーのタイムアウト・性能テストの時間超過が出た（導入先は並列数とタイムアウトを変え、`tests/integration/app-package.test.ts` を一時的に外していた）。テストを外さずに通すため、次のようにする。手順と推奨値は `docs/OPERATIONS.md`「テストを Windows で動かす」。
+導入先の Windows（Git Bash）で、結合テストの失敗・Vitest のワーカーのタイムアウト・性能テストの時間超過が出た（導入先は並列数とタイムアウトを変え、`tests/integration/app-package.test.ts` を一時的に外していた）。テストを外さずに通すため、次のようにする。手順と推奨値は `docs/OPERATIONS.md`「テストを Windows で動かす」。
 - タイムアウトは `tests/test-env.ts` の `scaled()` で倍率を掛ける。倍率は `YOJITSU_TEST_TIMEOUT_SCALE`、既定は Windows で 3、それ以外は 1。`vitest.config.ts` と、テストごとの個別のタイムアウトの両方に使う。ワーカーは `forks` に固定し、同時に動かす数は `VITEST_MAX_FORKS` で減らせる（Vitest 4 の名前は `VITEST_MAX_WORKERS`。§84.2 で Vitest 4 に上げたので、設定済みの `VITEST_MAX_FORKS` は `vitest.config.ts` が `defaultMaxWorkers()` で読んで同じ意味にする。両方あれば `VITEST_MAX_WORKERS`）。Windows では既定で 2（`tests/test-env.ts` の `defaultMaxWorkers()`。`VITEST_MAX_FORKS` を設定すればそちら。2026-11-04、導入先で並列実行時にワーカーのタイムアウトが出たため）。導入先の Windows の Runner には `2` でも安定せず `1` で安定した環境があった（2026-11-05）ので、docs/OPERATIONS.md で Windows の Runner は `1` を勧める。
 - 別プロセスを長く待つテストは `runAsync`（`tests/test-env.ts`）で待つ。`spawnSync`・`execFileSync` で数十秒止めると、その間ワーカーが Vitest の本体と通信できず「`[vitest-worker]: Timeout calling …`」で落ちるため。結合テストのパッケージの組み立て・`npm pack`（1 回だけ作って使い回す）・一式の `init`（コマンドで実行）・`tsc`・データローダが対象。
 - 結合テストが作る一時の git は、PC の設定に左右されないよう `core.autocrlf=false`・`core.longpaths=true`・`commit.gpgsign=false` を環境変数で渡す。一時フォルダは消せるまで何度か試す（Windows でファイルが一時的に使用中になるため）。
 - 作業ログ明細の作り置き（`src/data/_shared.ts`、docs/DATA_LOADERS.md §5）は、一時フォルダを書き終えてから名前を変える。名前の変更に失敗しても無視してよいのは、別のプロセスが同じ指紋の作り置きを置き終えていた（`.complete` がある）ときだけで、それ以外は止める（2026-11-04 導入先のレビュー指摘。黙って続けて `.complete` の無いまま進み、全体テストが 1 回落ちた）。Windows でウイルス対策や別プロセスがファイルを掴んで起きる一時的な失敗（`EPERM`・`EACCES`・`EBUSY`）は、少し待って 6 回までやり直す（`renameWithRetry`、`scripts/lib/atomic.ts`。`writeFileAtomic` も同じ）。`tests/unit/memo-publish.test.ts`。
-- 性能テストは `measure()`（`tests/test-env.ts`）で測り、`YOJITSU_PERF` で判定を変える: 既定 `loose` は目安の 3 倍（`YOJITSU_PERF_FACTOR`）まで・超えたら 3 回まで測り直して最速で判定、`strict` は目安どおり、`report` は表示だけ。性能テストは開発元だけにある（§93。社内の `test` ジョブには入らない）。`performance.now()` で直接比べるテストを書かない（`tests/unit/test-env.test.ts` で検査）。
+- 性能テストは `measure()`（`tests/test-env.ts`）で測り、`YOJITSU_PERF` で判定を変える: 既定 `loose` は目安の 3 倍（`YOJITSU_PERF_FACTOR`）まで・超えたら 3 回まで測り直して最速で判定、`strict` は目安どおり、`report` は表示だけ。性能テストは開発元だけにある（§93。導入先の `test` ジョブには入らない）。`performance.now()` で直接比べるテストを書かない（`tests/unit/test-env.test.ts` で検査）。
 - 確認は Linux（1 コアに絞った負荷の高い状態を含む）。Windows の実機での確認は導入先で行う。
 
-### 79.2 社内のパイプラインではテストを既定で動かさない（2026-11-04 依頼者）
+### 79.2 プロジェクトのパイプラインではテストを既定で動かさない（2026-11-04 依頼者）
 テスト（型チェック・ユニット・結合・性能）はアプリ本体の確認で、このリポジトリで公開前に済ませている。導入先で変わるのはデータと `config.json` だけなので、毎回の push・MR で動かす必要がない（Windows の Runner では時間がかかり、タイムアウトの原因にもなっていた）。
-- `.gitlab-ci.yml` の `test` ジョブは CI/CD 変数 `YOJITSU_RUN_TESTS=1` のときだけ動く（Run pipeline で入れても同じ）。既定のパイプラインは既定ブランチで `pages`（ビルドと公開。§79.3・§128）、スケジュールは取り込み。E2E は社内のプロジェクトに入れない（§93。`PLAYWRIGHT_E2E` と `scripts/ci/e2e.mjs` は廃止）。
+- `.gitlab-ci.yml` の `test` ジョブは CI/CD 変数 `YOJITSU_RUN_TESTS=1` のときだけ動く（Run pipeline で入れても同じ）。既定のパイプラインは既定ブランチで `pages`（ビルドと公開。§79.3・§128）、スケジュールは取り込み。E2E は導入先のプロジェクトに入れない（§93。`PLAYWRIGHT_E2E` と `scripts/ci/e2e.mjs` は廃止）。
 - 導入先で確かめるのは、データ検証とビルド（`build`）・取り込み（`fetch-worklogs`・`fetch-members`）の成否。`yojitsu-navi check`（CI が使うファイルの不足）は `init`・`update` で動く。
 - `tests/unit/ci-portable.test.ts` で、`test` ジョブが既定で動かないことを検査する。
 
@@ -1216,13 +1216,13 @@ GitHub Actions の無料枠を使い切ったため、CI の分数を減らす�
 
 ## 82. npm パッケージ公開の準備（2026-11-01 依頼者）
 「npm パッケージにするための準備」への対応。§43（`@yojitsu-navi/core`）・§44（`yojitsu-navi`）の公開前の抜けを埋める。画面は変えない。
-- **公開先は社内 GitLab の Package Registry だけ**（→ §83 で npmjs.com にも公開することに変更）。`npm publish` の直前（`prepublishOnly`）に `scripts/check-publish.mjs` が、配布物が組み立て済みか（`core:build`／`app:build` 忘れで `package.json` と README だけが公開されるのを防ぐ）、`yojitsu-navi` の版がルートと同じか、公開先が公開の npm（registry.npmjs.org）でないかを確かめ、だめなら止める。公開先は `.npmrc` か `--registry` で指定する（`publish-core` は CI が `.npmrc` を書く）。`packages/*/.npmrc` は git に入れない（トークンを含むため）。
-- `package.json` に `license: "UNLICENSED"`（社内専用。npm の警告を消し、再配布を認めない意味）と `keywords` を入れる。`repository`・`author`・`homepage` は個人・会社の情報になるので入れない。
+- **公開先は GitLab の Package Registry だけ**（→ §83 で npmjs.com にも公開することに変更）。`npm publish` の直前（`prepublishOnly`）に `scripts/check-publish.mjs` が、配布物が組み立て済みか（`core:build`／`app:build` 忘れで `package.json` と README だけが公開されるのを防ぐ）、`yojitsu-navi` の版がルートと同じか、公開先が公開の npm（registry.npmjs.org）でないかを確かめ、だめなら止める。公開先は `.npmrc` か `--registry` で指定する（`publish-core` は CI が `.npmrc` を書く）。`packages/*/.npmrc` は git に入れない（トークンを含むため）。
+- `package.json` に `license: "UNLICENSED"`（非公開。npm の警告を消し、再配布を認めない意味）と `keywords` を入れる。`repository`・`author`・`homepage` は個人・会社の情報になるので入れない。
 - template に個人名が入っていたので削除し、`tests/integration/app-package.test.ts` で「英字の名前＋さん」も検査する（`YOJITSU_PRIVATE_WORDS` を渡さなくても見つかる）。
 - GitHub Actions: `main` の E2E 全件が 1 本で 60 分を超えて打ち切られていたので、`e2e-full` ジョブで 3 分割（`--shard`）して並べて動かす。Pull Request は今までどおり縮小版だけ。
 
 ## 83. npmjs.com に公開する（2026-11-02 依頼者）
-§82 の質問に「npmjs.com にも公開」、ライセンスは「MIT」と回答。社内 GitLab の Package Registry への公開（§43）も残す。
+§82 の質問に「npmjs.com にも公開」、ライセンスは「MIT」と回答。GitLab の Package Registry への公開（§43）も残す。
 - ライセンスは MIT（ルートの `LICENSE`。著作権者は「yojitsu-navi contributors」と書き、個人名・年を書かない）。`core:build`・`app:build` がパッケージにも写す。画面フォントは SIL OFL 1.1 のまま（§46）。
 - 公開は GitHub Actions の `publish-npm`（`.github/workflows/publish-npm.yml` → `scripts/ci/publish-npm.mjs`）だけ（→ §121 で版上げのマージから自動で公開・タグ・リリース）。タグ `core-v<版>`／`app-v<版>` で、版とタグの一致・型チェック・テスト・ビルドのあと `npm publish --access public`。認証は Secrets の `NPM_TOKEN`。`scripts/check-publish.mjs` は npmjs.com への公開を `YOJITSU_PUBLIC_PUBLISH=1`（このジョブ）のときだけ通す（手元の PC からうっかり公開しない）。
 - `--provenance` は付けない（npm のページに GitHub のアカウント名が出るため）。`repository`・`author` も入れない（§44。→ §121 で `repository` だけ入れる）。npm のユーザー名も個人名・会社名にしない。
@@ -1233,11 +1233,11 @@ GitHub Actions の無料枠を使い切ったため、CI の分数を減らす�
 - 中身: アプリ一式を作るコマンド（`bin`・`lib`・`template`・`dist/gitlab-setup.mjs`、§44 のまま）と、計算コア（`dist/core`・`dist/i18n`）。`import { buildModel } from "yojitsu-navi"`、個別のモジュールは `"yojitsu-navi/gitlab"` など（`exports` の `.` と `./*`）。型定義同梱、ES Modules のみ、依存なし。
 - 組み立ては `npm run app:build`／`app:pack` だけ（`packages/app/tsconfig.core.json` で `src/core` を `dist/core` に出す）。`core:build`・`core:pack`・`packages/core/` は削除。
 - 版はルートの `package.json` と同じ 1 つ。npmjs.com への公開はタグ `v<版>`（§83 の `core-v`・`app-v` をやめる）。
-- 社内 GitLab の Package Registry へ計算コアを出す `publish-core` ジョブは削除（ほかのプロジェクトは npmjs.com か `.tgz` から入れる）。
+- GitLab の Package Registry へ計算コアを出す `publish-core` ジョブは削除（ほかのプロジェクトは npmjs.com か `.tgz` から入れる）。
 - 再発防止: `tests/integration/app-package.test.ts`（計算コアの公開 API が `src/core` と同じ・`src/core` の import の制約・別プロジェクトから Node と NodeNext の型で使える。パッケージを組み立てるテストは並行で template を消し合うので 1 ファイルにまとめる）。
 
 ### 84.1 組み立ては開発元のリポジトリだけ（2026-11-04 導入先のレビュー指摘）
-`scripts/build-app.mjs` は git が管理するファイルを template に写すので、`init` で作ったプロジェクト（利用環境）で動かすと社内の設定（`config.json`・`data/`・CI の設定・`.npmrc` の参照先・証明書）がパッケージに入る。§93 で `build-app.mjs` と `app:build`・`app:pack` は利用環境に配らなくなったが、写して動かす・開発元のリポジトリに社内のファイルが紛れる、といった誤操作に備えて次の確かめを残す（`package-guard.mjs` も配らない）。
+`scripts/build-app.mjs` は git が管理するファイルを template に写すので、`init` で作ったプロジェクト（利用環境）で動かすと独自の設定（`config.json`・`data/`・CI の設定・`.npmrc` の参照先・証明書）がパッケージに入る。§93 で `build-app.mjs` と `app:build`・`app:pack` は利用環境に配らなくなったが、写して動かす・開発元のリポジトリに導入先のファイルが紛れる、といった誤操作に備えて次の確かめを残す（`package-guard.mjs` も配らない）。
 - `npm run app:build`・`app:pack` は、何か作る前に次を確かめて止める（`scripts/lib/package-guard.mjs`）: ①`.yojitsu-navi.json`（`init`・`update` の記録）がある＝利用環境 ②写すファイルに `.npmrc`・`.yarnrc`・`.env`・証明書と鍵（`.pem`・`.crt`・`.cer`・`.key`・`.p12`・`.pfx`）・`.yojitsu-navi-backup/`・`vendor/` がある。
 - 利用環境で新しい版にするのは `npm install -g yojitsu-navi@<版>` → `yojitsu-navi update`（§91）。
 - `tests/unit/package-guard.test.ts`。
@@ -1250,7 +1250,7 @@ GitHub Actions の無料枠を使い切ったため、CI の分数を減らす�
 
 | パッケージ | 内容 | 残す理由 | 予定 |
 |---|---|---|---|
-| `xlsx`（high・本体の依存） | 細工した Excel ファイルを**読む**ときのプロトタイプ汚染・ReDoS | 画面の Excel 出力（書くだけ）と E2E テスト（自分で出したファイルを読む）でしか使わない。npm に修正版が無い（配布元の CDN にはあるが、社内のミラーで取れない恐れがある） | 社内のミラーから配布元の版が取れると分かれば差し替える |
+| `xlsx`（high・本体の依存） | 細工した Excel ファイルを**読む**ときのプロトタイプ汚染・ReDoS | 画面の Excel 出力（書くだけ）と E2E テスト（自分で出したファイルを読む）でしか使わない。npm に修正版が無い（配布元の CDN にはあるが、npm のミラーで取れない恐れがある） | npm のミラーから配布元の版が取れると分かれば差し替える |
 | `deepmerge`（low・Framework 経由。`@rollup/plugin-node-resolve`・Framework も同じ 1 件として数えられて 3 件） | マージ結果のオブジェクトのプロトタイプ汚染 | ビルドのときに Framework が自分の設定を合わせるだけで、外からの入力を渡さない。修正版がまだ無い。`npm audit fix --force` は Framework を 1.10 に**下げる**ので採らない | 修正版か Framework の新しい版が出たら上げる |
 
 - 非推奨の警告（`npm warn deprecated`。脆弱性ではない）: `inflight`・`glob@8`（`@rollup/plugin-commonjs` 25 経由）、`whatwg-encoding`（`jsdom` 23 経由）。どちらも Framework 1.13 が版を決めていて、上げると Framework の作りが変わる（commonjs は 29 で `glob` を使わなくなったが、Rollup の設定の互換を確かめていない）。動きには影響しないので Framework の新しい版を待つ。
@@ -1259,12 +1259,12 @@ GitHub Actions の無料枠を使い切ったため、CI の分数を減らす�
 ### 84.3 依存のインストールスクリプト（2026-11-05 導入先のレビュー指摘）
 npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.json` の `allowScripts` で許可したものだけが動き、ほかは止めて `install scripts blocked because they are not covered by allowScripts` と知らせる。依存の中でスクリプトがあるのは `esbuild`（`postinstall: node install.js`）だけ。
 - `esbuild` の `postinstall` は、OS ごとの本体（`@esbuild/win32-x64` など。`optionalDependencies` で入る）が入っているかを確かめ、速く起動できるよう置き換えるだけ。止めても本体は入るのでビルドは動く（npm 12 で止めた状態でビルドできることを確かめた）。
-- 推奨: `package.json` に `"allowScripts": { "esbuild": true }`（版を付けない書き方。`npm install-scripts approve esbuild` は版を付けて書くので、`esbuild` を上げるたびに書き直しが要る）。npm 11 以前は `allowScripts` を読まず、これまでどおりすべて動く。`package.json` は `update` で新しい版になるので、社内で書き足さない。
-- 社内の `.npmrc` で `ignore-scripts=true` にしているなら、`allowScripts` に関わらずスクリプトは動かない（それでもビルドは通る）。依存込みのパッケージ（`vendor/npm-cache`）は組み立てのときにスクリプトを動かさずに作る。
+- 推奨: `package.json` に `"allowScripts": { "esbuild": true }`（版を付けない書き方。`npm install-scripts approve esbuild` は版を付けて書くので、`esbuild` を上げるたびに書き直しが要る）。npm 11 以前は `allowScripts` を読まず、これまでどおりすべて動く。`package.json` は `update` で新しい版になるので、プロジェクトで書き足さない。
+- プロジェクトの `.npmrc` で `ignore-scripts=true` にしているなら、`allowScripts` に関わらずスクリプトは動かない（それでもビルドは通る）。依存込みのパッケージ（`vendor/npm-cache`）は組み立てのときにスクリプトを動かさずに作る。
 - 依存を足して新しくスクリプトがある部品が入ったら、中身を確かめてから `allowScripts` に足す（`npm install-scripts ls` で一覧）。
 
 ## 85. 初期化・更新で CI のファイルを欠かさない（2026-11-03 依頼者）
-社内で `init` したプロジェクトの CI が「`scripts/ci/install.mjs` が無い」で失敗した、への対応。CI 定義（`.gitlab-ci.yml`）が使うファイルを、組み立て・`init`・`update` のたびに確かめる。
+`init` で作ったプロジェクトの CI が「`scripts/ci/install.mjs` が無い」で失敗した、への対応。CI 定義（`.gitlab-ci.yml`）が使うファイルを、組み立て・`init`・`update` のたびに確かめる。
 - 洗い出し（`scripts/lib/ci-files.mjs`。プロジェクトにも入り、`npm run app:build` が `packages/app/lib` に写す）: `script`・`before_script`・`after_script` のコマンドに書いたファイル、`npm run X` の `package.json` の中身（`preX`・`postX` も）、`scripts/ci/` のスクリプトが中で `npm run` するもの、それらが相対パスで import する先（`.js` と書いた `.ts` も）を辿ったすべてと、`npm ci` が読む `package.json`・`package-lock.json`。
 - 確かめること: フォルダにある・git にコミットされている（push しても CI から見えないものを出さない）・`npm run` する名前が `package.json` にある・CI 定義（`.gitlab-ci.yml` と include 先）に GitLab が受け付けない書き方が無い（§91.3）。
 - `npm run app:build` は template で足りなければ止まる（壊れたパッケージを作らない）。`init`・`update` は最後に確かめ、足りなければ一覧を出して止まる（終了コード 2）。`yojitsu-navi check [フォルダ]`、プロジェクトの中では `npm run ci:check`（`scripts/ci/check.mjs`）で今あるプロジェクトも確かめられる。
@@ -1306,7 +1306,7 @@ npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.
 - 案件をキーワードだけで自動で決めることはしない（依頼者の方針）。未登録の作業コードは一覧に出し、人が mapping.csv に書く。作業名の案件名の完全一致・登録した別名による紐付けは §97。
 
 ## 87. 作業実績 API の取得対象をメンバーマスタから作る（2026-11-03 依頼者）
-本番導入先の社内レビューの指摘への対応。取得する人は 100 人を超える見込みで、社員番号をメンバーマスタと API 設定の両方で持たない。
+導入先のレビューの指摘への対応。取得する人は 100 人を超える見込みで、社員番号をメンバーマスタと API 設定の両方で持たない。
 - **対象者はメンバーマスタ（`data/masters/members.csv`）から作る**。`worklogSource.http.members` を設定したときだけ、取得する期間（既定は直近 `refetchMonths` か月）に **1 か月でも在籍している人** を対象にする。期間の最初の月に不在になった人（前月は在籍）も入れる（不在した月の実績を拾うため。§35）。区分（社員・パートナー）・チームの有無（ヘルプ、§72）は問わない。入社前・不在後の期間には入れない。社員番号を API の設定に書く項目は作らない。
 - **複数人をまとめて 1 リクエストで取る**: `param=A,B,…`（`style: join`、区切りは `separator`、既定 `,`）か `param=A&param=B`（`style: repeat`）。`url`・`query` に `{members}` と書けばその位置に入る。`chunkSize` 人（既定 50）ずつに分けて順に取る。ページング（§20.1・§90）は 1 回ごとに効く。
 - **過去の実績の取り直し（退職者・異動者を含む）**: 期間を指定すると、その期間の在籍者が自動で対象になる（今は退職・異動していても、その期間にマスタで在籍なら入る。異動は所属が変わるだけで社員番号は同じなので対象のまま）。
@@ -1333,7 +1333,7 @@ npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.
 ## 89. ファビコン（2026-11-03 依頼者）
 「ファビコンを追加してほしい」への対応。ブラウザのタブ・ブックマークで既定のアイコン（空白）になっていた。
 - 図柄は角丸の四角に「右へ伸びる 3 本の棒」（予実の推移）。色はテーマカラーの既定（Blue、`--yn-accent`）。OS がダーク表示なら SVG 内の `prefers-color-scheme` でダーク側の色にする（アプリの表示モード・テーマカラーの選択には合わせない。ブラウザがファビコンにページの状態を渡さないため）。
-- **ファイルで置く**（2026-11-04 依頼者「GitLab Pages だから SVG 苦手とかある？別に画像置いてもいいよ」）: 当初は画像ファイルを置かない（§44）ため SVG を data URI で `head` に埋め込んだが、社内の配信先で最新のブラウザでもタブに出なかった。配信先の `Content-Security-Policy` の `img-src` が `data:` を許していないなどが考えられる（社内で未確認）。ファイルなら同じ配信元から読むので、この影響を受けない。
+- **ファイルで置く**（2026-11-04 依頼者「GitLab Pages だから SVG 苦手とかある？別に画像置いてもいいよ」）: 当初は画像ファイルを置かない（§44）ため SVG を data URI で `head` に埋め込んだが、本番の配信先で最新のブラウザでもタブに出なかった。配信先の `Content-Security-Policy` の `img-src` が `data:` を許していないなどが考えられる（導入先で未確認）。ファイルなら同じ配信元から読むので、この影響を受けない。
 - 置き場は `src/icons/`: `favicon.svg`（`src/components/favicon.js` の `FAVICON_SVG` と同じ中身）、`favicon-32.png`（SVG のファビコンを使わないブラウザ向け。ライトの色）、`apple-touch-icon.png`（180px。iPhone のホーム画面。角は OS が丸めるので塗りつぶし）。§44 の画像の許可リストに入れる。`observablehq.config.js` の `head` が `./icons/…` を参照し、Framework が `dist/_file/icons/` にハッシュ付きの名前で出す（名前が変わるのでブラウザの古いアイコンが残りにくい）。
 - 図柄・色を変えたら `src/components/favicon.js` を直して `node scripts/make-favicons.mjs` で 3 ファイルを作り直す（開発元だけ。利用環境には配らない）。
 - 再発防止: `tests/unit/favicon.test.ts`（リンク先が許可リストのファイル・`favicon.svg` が `FAVICON_SVG` と同じ・PNG の大きさ・色が `style.css` の既定と同じ）、`tests/e2e/smoke.spec.ts`（全ページにアイコンのリンクが 3 つあり、どれも画像として読める）。
@@ -1348,23 +1348,23 @@ npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.
 - 既存設定（`stopWhen` 無し・件数パラメータあり）の送るパラメータ・終了位置・結果は変えない（`tests/unit/api-adapter.test.ts`「既存のページング設定は従来どおり」、property テストで新旧の結果一致）。
 
 ## 91. 更新でローカルの変更を守る（2026-11-03 依頼者。導入先のレビュー指摘）
-「更新で上書きするファイルと保持するファイルを明確に定義し、ローカルの変更があれば上書き前に検出して警告。可能なら更新前の差分確認とバックアップ」への対応。§44 の `update` は社内で変えたファイルを上書きしてから一覧で知らせていた（MR の差分で気づく前提）が、上書きの前に止めるようにする。
-- **区分**（`packages/app/lib/project.mjs` の `fileKind`。表は `docs/DEPLOY_GITLAB.md`「新しい版にする」）: 残す＝`config.json`・`data/` 以下すべて（足しも消しもしない）、および パッケージにも前の版の記録にも無いファイル（社内で足したもの）。入れ替え＝`vendor/npm-cache/`（依存込みのとき）。コマンドのもの＝`.yojitsu-navi.json`・`.yojitsu-navi-backup/`。それ以外でパッケージに入っているもの（`.gitlab-ci.yml`・`package.json`・`src/`・`scripts/`・`docs/` など）は上書き、前の版の記録にあって新しい版に無いものは削除。
+「更新で上書きするファイルと保持するファイルを明確に定義し、ローカルの変更があれば上書き前に検出して警告。可能なら更新前の差分確認とバックアップ」への対応。§44 の `update` はプロジェクトで変えたファイルを上書きしてから一覧で知らせていた（MR の差分で気づく前提）が、上書きの前に止めるようにする。
+- **区分**（`packages/app/lib/project.mjs` の `fileKind`。表は `docs/DEPLOY_GITLAB.md`「新しい版にする」）: 残す＝`config.json`・`data/` 以下すべて（足しも消しもしない）、および パッケージにも前の版の記録にも無いファイル（プロジェクトで足したもの）。入れ替え＝`vendor/npm-cache/`（依存込みのとき）。コマンドのもの＝`.yojitsu-navi.json`・`.yojitsu-navi-backup/`。それ以外でパッケージに入っているもの（`.gitlab-ci.yml`・`package.json`・`src/`・`scripts/`・`docs/` など）は上書き、前の版の記録にあって新しい版に無いものは削除。
 - **検出**: `.yojitsu-navi.json` の SHA-256（コマンドが入れたときの中身）と今の中身を比べる。上書き・削除するファイルが「中身が違う」「記録に無いのに同じ名前である」のどちらかなら、**何も変えずに止まり**（終了コード 2）一覧を出す。改行が CRLF になっただけ（Windows の `core.autocrlf`）は変えたことにしない。記録にあるのに無くなっていたファイルは、git の除外設定でコミットされなかったもの（§85）と見分けられないので、止めずに入れ直す。`--force` でもこの確認は飛ばさない。
-- **選び方**: `--overwrite` は新しい版にする。`--keep-local` は社内の版を残し、記録の `kept` に入れて次の `update` でも止まらずに残す（残したことは毎回一覧に出る。`--overwrite` で新しい版に戻せる）。2 つは同時に指定できない。
-- **差分の確認**: `--dry-run` は何も変えず（コミットしていない変更・古い版でも止まらない）、変更・追加・削除の一覧と、社内で変えたファイルの差分（`git diff --no-index`。`-` が社内の今、`+` が新しい版）を出す。git が無ければ一覧だけ。
+- **選び方**: `--overwrite` は新しい版にする。`--keep-local` はプロジェクトの版を残し、記録の `kept` に入れて次の `update` でも止まらずに残す（残したことは毎回一覧に出る。`--overwrite` で新しい版に戻せる）。2 つは同時に指定できない。
+- **差分の確認**: `--dry-run` は何も変えず（コミットしていない変更・古い版でも止まらない）、変更・追加・削除の一覧と、プロジェクトで変えたファイルの差分（`git diff --no-index`。`-` がプロジェクトの今、`+` が新しい版）を出す。git が無ければ一覧だけ。
 - **バックアップ**: 上書き・削除する前のファイルを毎回 `.yojitsu-navi-backup/<年月日-時分秒>/`（ローカル時刻。ロケールによらず、Windows で使えない文字を使わない。同じ名前があれば `-2` を付ける）に写し、前の版の `.yojitsu-navi.json` も入れる。git には入れない（`.gitignore`。古い版の `.gitignore` でも入らないよう、`update` の `git status`・`git add` はこのフォルダを除く）。
-- 理由: 上書きしてからの一覧では、MR を見落とすと社内の CI 定義などの直しが消えたまま本番に入る。`config.json`・`data/` 以外を「社内で変えてよいファイル」として一律に残すと、新しい版の直し（CI の参照先など）が入らず動かなくなるため、ファイルごとに選ぶ形にした。
+- 理由: 上書きしてからの一覧では、MR を見落とすとプロジェクトの CI 定義などの直しが消えたまま本番に入る。`config.json`・`data/` 以外を「プロジェクトで変えてよいファイル」として一律に残すと、新しい版の直し（CI の参照先など）が入らず動かなくなるため、ファイルごとに選ぶ形にした。
 - 再発防止: `tests/integration/app-package.test.ts` の `update`（止まる 3 種類・無くなっていたファイルは入れ直す・何も変えない・`--dry-run` の差分・`--overwrite` のバックアップ・`--keep-local` が次の版でも残る・CRLF・区分・コマンドの終了コード）。
 
-### 91.1 社内の CI・npm の設定を残す（2026-11-04 依頼者。導入先のレビュー指摘）
-「上書きで社内向けの CI 設定（社内レジストリ・`.npmrc` の参照先・システム証明書・ランナーのタグ）が消える。CI/CD 変数や別ファイルで社内設定を上書きできる仕組みが欲しい」への対応。
-- `.gitlab-ci.yml` は `include: - local: .gitlab-ci.local.yml` で社内の設定ファイルを読む。パッケージには何もしない項目だけのひな形（空だと GitLab が include を失敗にする）を入れる。項目の形は §91.3。
+### 91.1 プロジェクト独自の CI・npm の設定を残す（2026-11-04 依頼者。導入先のレビュー指摘）
+「上書きでプロジェクト独自の CI 設定（npm のミラー・`.npmrc` の参照先・システム証明書・ランナーのタグ）が消える。CI/CD 変数や別ファイルで独自の設定を上書きできる仕組みが欲しい」への対応。
+- `.gitlab-ci.yml` は `include: - local: .gitlab-ci.local.yml` で独自の設定ファイルを読む。パッケージには何もしない項目だけのひな形（空だと GitLab が include を失敗にする）を入れる。項目の形は §91.3。
 - `.gitlab-ci.local.yml` と `.npmrc` は区分「残す」（`isUserOwned`）。`update` は上書き・削除しない。`.gitlab-ci.local.yml` が無いとき（前の版からの更新）だけひな形を足す（無いとパイプラインが作られないため）。`.npmrc` はパッケージに入れない。
 - CI のファイルの確認（§85）は `include:` の `local` のファイルも要るファイルにし、その中の `script` が使うファイルも辿る。
-- 置き場の表（Runner のタグ＝`.gitlab-ci.local.yml`、社内レジストリ＝CI/CD 変数 `NPM_CONFIG_REGISTRY` か `.npmrc`、認証＝`.npmrc` の `${変数}`、証明書＝File 型の CI/CD 変数 `NODE_EXTRA_CA_CERTS`、イメージ＝`NODE_IMAGE`）は `docs/DEPLOY_GITLAB.md`「社内の設定の置き場」。GitLab の include は同じ項目で `.gitlab-ci.yml` が勝つので、`.gitlab-ci.yml` にある変数は CI/CD 変数で変える。
-- `update` が `.gitlab-ci.yml`・`package.json` の社内の変更で止まったときは、置き場への移し方を添える。
-- 再発防止: `tests/integration/app-package.test.ts`「社内の CI・npm の設定」。
+- 置き場の表（Runner のタグ＝`.gitlab-ci.local.yml`、npm のミラー＝CI/CD 変数 `NPM_CONFIG_REGISTRY` か `.npmrc`、認証＝`.npmrc` の `${変数}`、証明書＝File 型の CI/CD 変数 `NODE_EXTRA_CA_CERTS`、イメージ＝`NODE_IMAGE`）は `docs/DEPLOY_GITLAB.md`「独自の設定の置き場」。GitLab の include は同じ項目で `.gitlab-ci.yml` が勝つので、`.gitlab-ci.yml` にある変数は CI/CD 変数で変える。
+- `update` が `.gitlab-ci.yml`・`package.json` のプロジェクトの変更で止まったときは、置き場への移し方を添える。
+- 再発防止: `tests/integration/app-package.test.ts`「プロジェクト独自の CI・npm の設定」。
 
 ### 91.2 更新後に導入先で行うことを出す・変更履歴（2026-11-04 依頼者。導入先のレビュー指摘）
 「新しい推奨設定を案内してほしい（`stopWhen` の既定が従来どおりで手動設定が要ったが、案内は `taskCodeCheck` だけだった）」「更新でテストの前提が変わるなら変更履歴に書いてほしい（変更履歴が無くソースを読んだ）」への対応。既定値は変えない（`stopWhen` の既定 `short` は §90 のとおり。既存設定の動きを変えないため）。
@@ -1383,15 +1383,15 @@ npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.
 - `npx yojitsu-navi` がプロジェクトの中で「could not determine executable to run」になるのは、プロジェクトの `package.json` の名前がコマンドのパッケージと同じ `yojitsu-navi` だったため（npm が自分自身を指す）。利用環境の `package.json`・`package-lock.json` の `name` を `yojitsu-navi-site` にする（`packages/app/lib/template-files.mjs`。開発元のリポジトリは `yojitsu-navi` のまま）。
 - 再発防止: `tests/unit/ci-local.test.ts`（GitLab の CI Lint の代わりに、YAML として読んで GitLab と同じく合わせ、空のファイル・中身の無いジョブ・`script` の無いジョブが無いこと。古いひな形を見つけて直す）、`tests/integration/app-package.test.ts`「config can't be blank」。GitLab の実機の CI Lint は導入先で確かめる（CI/CD > エディタ > 検証）。
 
-### 91.4 社内で直した .gitlab-ci.yml の設定を移す（2026-11-05 依頼者。導入先のレビュー指摘）
-「社内で `.gitlab-ci.yml` を直していた場合に、ランナーのタグや変数を `.gitlab-ci.local.yml` へ自動で移す機能が欲しい（今回は手作業で移した）」への対応。
-- `yojitsu-navi migrate-ci [フォルダ] [--dry-run] [--force]`。`.gitlab-ci.yml` は変えず、`.gitlab-ci.local.yml` だけを書く（無ければひな形から作り、古いひな形は §91.3 のとおり直す。`.gitlab-ci.yml` を社内で変えていなくても古いひな形は直す）。
+### 91.4 プロジェクトで直した .gitlab-ci.yml の設定を移す（2026-11-05 依頼者。導入先のレビュー指摘）
+「プロジェクトで `.gitlab-ci.yml` を直していた場合に、ランナーのタグや変数を `.gitlab-ci.local.yml` へ自動で移す機能が欲しい（今回は手作業で移した）」への対応。
+- `yojitsu-navi migrate-ci [フォルダ] [--dry-run] [--force]`。`.gitlab-ci.yml` は変えず、`.gitlab-ci.local.yml` だけを書く（無ければひな形から作り、古いひな形は §91.3 のとおり直す。`.gitlab-ci.yml` をプロジェクトで変えていなくても古いひな形は直す）。
 - 比べる相手（もとの版）: 記録（`.yojitsu-navi.json`）のハッシュと同じ中身の `.gitlab-ci.yml` を、インストールしたパッケージ・git の履歴（直近 200 コミット）から探す。見つからなければインストールしたパッケージの版と比べる（そのときは新しい版での変更も「自動で移せないもの」に出ることがあると添える）。
-- 移すもの: `default:` とジョブの `tags:`、全体・ジョブの `variables:` のうちもとの版に無いもの、もとの版に無いジョブ・項目（社内だけのジョブ）、もとの版のジョブに無い項目。`.gitlab-ci.local.yml` に同じ項目があれば中へ足し、同じものがあれば何もしない。
+- 移すもの: `default:` とジョブの `tags:`、全体・ジョブの `variables:` のうちもとの版に無いもの、もとの版に無いジョブ・項目（独自のジョブ）、もとの版のジョブに無い項目。`.gitlab-ci.local.yml` に同じ項目があれば中へ足し、同じものがあれば何もしない。
 - 自動で移せないもの（一覧に出す）: もとの版にある変数の値の変更・消した変数（include は `.gitlab-ci.yml` が勝つので CI/CD 変数で変える）、1 行で書いた `variables: { … }`（読めない）、ほかで定義したアンカーを使う（`*名前`）項目（アンカーはファイルをまたげない）、`<<: *名前` で受け継ぐ項目の追加（`.gitlab-ci.yml` が勝つ）、ジョブの `script:` などの変更、消したジョブ・項目、`include:` の追加、`.gitlab-ci.local.yml` に同じ名前で違う中身があるもの。
-- 自動で移せないものが無ければ（か `--force`）、`.gitlab-ci.local.yml` の最後に印 `# yojitsu-navi migrate-ci: .gitlab-ci.yml sha256=<そのときの .gitlab-ci.yml>` を書く。`update` は `.gitlab-ci.yml` が社内で変わっていても、中身（改行の違いは見ない）が印と同じなら止めずに新しい版にする（前のものはバックアップ）。印のあとでまた変えたら従来どおり止まる。
+- 自動で移せないものが無ければ（か `--force`）、`.gitlab-ci.local.yml` の最後に印 `# yojitsu-navi migrate-ci: .gitlab-ci.yml sha256=<そのときの .gitlab-ci.yml>` を書く。`update` は `.gitlab-ci.yml` がプロジェクトで変わっていても、中身（改行の違いは見ない）が印と同じなら止めずに新しい版にする（前のものはバックアップ）。印のあとでまた変えたら従来どおり止まる。
 - 字下げで読む簡単な YAML の解釈（アンカー・フロー形式の中は見ない）。読めないものは自動で移さず一覧に出す。移す項目の行はそのまま写す（値の中の「 #」・複数行の文字列を変えない）。比べるときだけコメントの行・空行を除く。
-- 再発防止: `tests/unit/ci-local.test.ts`「migrate-ci」（移したものと新しい版を GitLab と同じく合わせると社内の `.gitlab-ci.yml` と同じ設定になる・2 回目は変わらない・既存の項目に足す・手で移すもの）、`tests/integration/app-package.test.ts`「migrate-ci」（git の履歴からもとの版を探す・`--dry-run` は変えない・移したあとの `update` が止まらない・また変えたら止まる）。
+- 再発防止: `tests/unit/ci-local.test.ts`「migrate-ci」（移したものと新しい版を GitLab と同じく合わせるとプロジェクトの `.gitlab-ci.yml` と同じ設定になる・2 回目は変わらない・既存の項目に足す・手で移すもの）、`tests/integration/app-package.test.ts`「migrate-ci」（git の履歴からもとの版を探す・`--dry-run` は変えない・移したあとの `update` が止まらない・また変えたら止まる）。
 
 ## 92. 作業コードでの紐付けと、未登録の作業コードの検出（2026-11-03 依頼者。導入先のレビュー指摘）
 「契約の増減で作業コードの追加・作業名の変更が頻繁に起きる。キーワードに合うのに mapping.csv に無い作業コードを、作業名・初回日・最終日・工数とともに見たい。作業名の変更・キーワードの一致状況の変化も見つけたい。見つけたときに警告か処理停止かを選びたい」「契約の更新後も同じ作業コードを使い続けるとき、期間の違う案件に対応付けたい。重なり・一意に決まらないときは検証と警告。終わった案件・過去の対応を残したまま新しい案件を足したい」への対応。案件の割り当ては人が行う（キーワードで自動で決めない）。本番の作業実績には作業コードの列がある（依頼者）。
@@ -1441,19 +1441,19 @@ npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.
 - **利用環境のテスト**は運用に要るもの（取り込み・データ検証・CI のスクリプト）だけ: `USER_TESTS` の 10 ファイル（§98 で `project-fetch.test.ts` を追加）と、それが読むヘルパー・`tests/test-env.ts`・`tests/fixtures/`。計算・画面・パッケージ・ダミーデータ・ファズ・プロパティ・性能・E2E は開発元だけ。型チェックは配ったファイルで通す。
 - **テストは本番の設定・データを使わない**: 設定は `tests/fixtures/project.ts` の `testConfig()`、データは `tests/fixtures/project/data/`（ダミーデータから作った固定の小さなもの。作業実績は 3 か月の各月 1〜5 日）を一時フォルダに写して使う。ダミーデータの生成を変えても作り直さない。開発元だけのテスト（`dummy-data.test.ts` など）はリポジトリのサンプル `data/` を見てよい。
 - **data/ はサンプルなし**: template の `data/` は各 CSV の見出しの行だけ（祝日 `holidays.csv`・作業種類 `task-types.csv` はそのまま。作業実績は入れない）。空のままでも検証・ビルドは通る。サンプル（リポジトリの `data/` 一式）はパッケージの `sample/` に入れ、`yojitsu-navi init --sample` のときだけ入れる（既定はなし。`--no-sample` も受け付ける）。`init` は知らないオプションで止める。
-- **update**: 前の版で配っていた開発元だけのファイルは「新しい版に無い」ので消える（社内で変えていたら §91 のとおり止まる）。`data/` のうちパッケージのサンプルと中身が同じファイル（空の `data/` と同じものは除く）を「サンプルのまま残っているデータ」として一覧に出す（消さない。`--dry-run` でも出す）。消し方は `docs/DEPLOY_GITLAB.md`「サンプルのデータを消す」。
+- **update**: 前の版で配っていた開発元だけのファイルは「新しい版に無い」ので消える（プロジェクトで変えていたら §91 のとおり止まる）。`data/` のうちパッケージのサンプルと中身が同じファイル（空の `data/` と同じものは除く）を「サンプルのまま残っているデータ」として一覧に出す（消さない。`--dry-run` でも出す）。消し方は `docs/DEPLOY_GITLAB.md`「サンプルのデータを消す」。
 - 確認: `tests/integration/app-package.test.ts`（配るファイル・テスト・空の data/・sample/、配ったファイルだけで型チェックと運用のテストが通る、`init --sample`、update のサンプル残りの一覧）、`tests/unit/test-env.test.ts`（Windows の並列数の既定）。
 
 ## 94. 版上げを 1 回で行う・update の出力を読みやすくする（2026-11-05 依頼者。導入先のレビュー指摘）
-0.2.1 の適用で: 版上げに update・npm ci・check・データ検証・テスト・ビルドを 1 つずつ打った、update が自動でコミットしたことに気づきにくい、`update --dry-run` の出力が画面からあふれた、社内で足したテスト用のデータが使われないまま残っていた、サンプルのまま残ったデータを手で空にした、PowerShell で日本語が化けた、変更履歴の手順どおり先に `.gitlab-ci.local.yml` を作ると「コミットしていない変更」で止まった。作り変えはパッケージ側で行う（社内のスクリプトにしない。どの導入先でも同じ手順にするため）。
-- **`yojitsu-navi upgrade [フォルダ]`**（`packages/app/lib/upgrade.mjs`）: ①`update` ②設定の互換確認（§96）③依存（`node scripts/ci/install.mjs`。CI の before_script と同じ）④`check` ⑤`npm run validate` ⑥テスト（`npm run typecheck`・`npm test`。社内で手を加えたコードがあるときだけ動かす。`--test` か環境変数 `YOJITSU_RUN_TESTS=1` で必ず。§79.2 の CI と同じ考え。§104）⑦`npm run build` を順に行い、失敗した手順で止める（残りは「未実行」）。最後に手順ごとの結果（済み・失敗・飛ばした・未実行、件数・かかった秒）を出す。`update` のオプション（`--overwrite`・`--keep-local`・`--no-commit`・`--force`）を受け付ける。終了コードは `update` の社内の変更で止まれば 2、ほかの失敗は 1。
+0.2.1 の適用で: 版上げに update・npm ci・check・データ検証・テスト・ビルドを 1 つずつ打った、update が自動でコミットしたことに気づきにくい、`update --dry-run` の出力が画面からあふれた、プロジェクトで足したテスト用のデータが使われないまま残っていた、サンプルのまま残ったデータを手で空にした、PowerShell で日本語が化けた、変更履歴の手順どおり先に `.gitlab-ci.local.yml` を作ると「コミットしていない変更」で止まった。作り変えはパッケージ側で行う（プロジェクトのスクリプトにしない。どの導入先でも同じ手順にするため）。
+- **`yojitsu-navi upgrade [フォルダ]`**（`packages/app/lib/upgrade.mjs`）: ①`update` ②設定の互換確認（§96）③依存（`node scripts/ci/install.mjs`。CI の before_script と同じ）④`check` ⑤`npm run validate` ⑥テスト（`npm run typecheck`・`npm test`。プロジェクトで手を加えたコードがあるときだけ動かす。`--test` か環境変数 `YOJITSU_RUN_TESTS=1` で必ず。§79.2 の CI と同じ考え。§104）⑦`npm run build` を順に行い、失敗した手順で止める（残りは「未実行」）。最後に手順ごとの結果（済み・失敗・飛ばした・未実行、件数・かかった秒）を出す。`update` のオプション（`--overwrite`・`--keep-local`・`--no-commit`・`--force`）を受け付ける。終了コードは `update` のプロジェクトの変更で止まれば 2、ほかの失敗は 1。
 - **ログ**: `upgrade` は画面に要約だけを出し（`update` は `--summary` と同じ。npm の出力は出さず、失敗したときだけその手順の最後の 40 行を出す）、全部を `.yojitsu-navi-log/upgrade-<年月日-時分秒>.log` に書く（`--log <ファイル>` で変える）。`.yojitsu-navi-log/` は区分「コマンドのもの」で git に入れない（`.gitignore`。古い版の `.gitignore` でも `update` の `git status`・`git add` はこのフォルダを除く）。
 - **`--log <ファイル>`**（`update`・`check`・`reset-data`）: 出力を UTF-8（BOM 付き。メモ帳・PowerShell 5.1 の `Get-Content` でも化けない）のファイルにも書く。止まったときのメッセージも書く。画面の文字コードは変えない（`chcp` はコンソール全体を変えてほかのプログラムに響くため）。PowerShell で化けるときの対処（`[Console]::OutputEncoding`）は `docs/DEPLOY_GITLAB.md`。
-- **`--summary`**（`update`）: 画面には件数（変更・追加・削除・一覧の件数・変更履歴の行数）と、社内で変えたファイルの一覧（止まるかどうかの判断に要る）だけを出す。ファイルの一覧・差分・変更履歴の中身・新しい設定の項目は `--log` のファイルにだけ書く。
+- **`--summary`**（`update`）: 画面には件数（変更・追加・削除・一覧の件数・変更履歴の行数）と、プロジェクトで変えたファイルの一覧（止まるかどうかの判断に要る）だけを出す。ファイルの一覧・差分・変更履歴の中身・新しい設定の項目は `--log` のファイルにだけ書く。
 - **コミット**: 自動でコミットしたら「【自動でコミットしました】ブランチ <名前>（<元のブランチ> から作成）に「…」（<短いハッシュ>）」と取り消し方を出す。同じ名前のブランチがあれば `update-<版>-2` のように番号を付ける（前は今のブランチにコミットしていた）。`--no-commit` はブランチを作らずコミットもしない（`git add` まで。git の除外設定に当たるファイルも入れておく）で、MR にする手順を出す。
-- **コミットしていない変更**: `.gitlab-ci.local.yml` だけは止めずに `update` のコミットに入れる（変更履歴の手順で先に作る・直すため）。`.npmrc` は社内レジストリのトークンが入ることがあるので、自動でコミットに入れず止める。止めるときは対象のファイルを一覧に出す。
-- **パッケージに無いファイル**: `update`（`--dry-run` も）は、パッケージにも前の版の記録にも無いファイル（社内で足したもの。区分「残す」）を一覧で知らせる（触らない）。git のプロジェクトでは git が管理する・除外設定に当たらないファイルから探す。`config.json`・`data/`・`.gitlab-ci.local.yml`・`.npmrc`・コマンドのものは出さない。
-- **`yojitsu-navi reset-data [フォルダ] [--dry-run]`**: §93 の「サンプルのまま残っているデータ」（パッケージのサンプルと中身が同じファイル）だけを直す。`data/worklogs/` の月のファイル・`_meta.json` は消し（取り込みで作り直される）、ほかの CSV は見出しの行だけにする（消すとビルドが止まるものがあるため）。本番のデータ・社内で直したファイル・`config.json` は対象にならない。変える前のファイルは `.yojitsu-navi-backup/<日時>/` に写す。コミットはしない（本番のデータを入れて検証してから MR にするため）。
+- **コミットしていない変更**: `.gitlab-ci.local.yml` だけは止めずに `update` のコミットに入れる（変更履歴の手順で先に作る・直すため）。`.npmrc` は npm のミラーのトークンが入ることがあるので、自動でコミットに入れず止める。止めるときは対象のファイルを一覧に出す。
+- **パッケージに無いファイル**: `update`（`--dry-run` も）は、パッケージにも前の版の記録にも無いファイル（プロジェクトで足したもの。区分「残す」）を一覧で知らせる（触らない）。git のプロジェクトでは git が管理する・除外設定に当たらないファイルから探す。`config.json`・`data/`・`.gitlab-ci.local.yml`・`.npmrc`・コマンドのものは出さない。
+- **`yojitsu-navi reset-data [フォルダ] [--dry-run]`**: §93 の「サンプルのまま残っているデータ」（パッケージのサンプルと中身が同じファイル）だけを直す。`data/worklogs/` の月のファイル・`_meta.json` は消し（取り込みで作り直される）、ほかの CSV は見出しの行だけにする（消すとビルドが止まるものがあるため）。本番のデータ・プロジェクトで直したファイル・`config.json` は対象にならない。変える前のファイルは `.yojitsu-navi-backup/<日時>/` に写す。コミットはしない（本番のデータを入れて検証してから MR にするため）。
 - 確認: `tests/integration/app-package.test.ts`「upgrade・reset-data・update の出力」（順番・失敗で止まる・テストは既定で飛ばす・ログ・`--summary`・`--log`・BOM・コミットの表示と番号・`--no-commit`・`.gitlab-ci.local.yml` と `.npmrc`・パッケージに無いファイル・`reset-data`）。
 
 ## 96. 取り込む期間の使い分けと、本番の設定の互換確認（2026-11-05 依頼者。導入先のレビュー指摘）
@@ -1692,14 +1692,14 @@ GitLab の `rules:changes`（MR は対象ブランチとの差分、push は前�
 - 再発防止: `tests/unit/unset.test.ts`、`tests/integration/masters.test.ts`（顧客の書き戻し）、`tests/integration/dummy-data.test.ts`（ダミーデータの顧客の既定）、`tests/e2e/master-fix-flow.spec.ts`。
 
 ## 104. 本番の設定を守ったまま 1 回で版を上げる（2026-11-09 依頼者。導入先のレビュー指摘）
-「本番運用の開始後は、版上げを更新ボタンに近い手間にしたい。`config.json`・`.gitlab-ci.local.yml`・CI・`.npmrc`・本番のデータ・社内レジストリ・API の設定を確実に守り、毎回差分を人が確かめなくても安全に更新したい」「upgrade・互換確認・npm ci・validate・必要なときだけテスト・ビルドを自動で判断してほしい」「パッケージ側で設定が増えたら、既存の設定を残して不足分だけ示し、移せるようにしたい」「main 保護を前提にした本番の GitLab の構成を標準にしたい」への対応。§91・§94・§96 の続き。
-- **境界**: 導入先のもの（`config.json`・`data/`・`.gitlab-ci.local.yml`・`.npmrc`・パッケージに無いファイル・`.gitignore` に足した行・証明書とトークンの CI/CD 変数）は `update`・`upgrade` が変えない。パッケージのもの（それ以外でパッケージに入っているファイル）を社内で変えていれば、何も変えずに止まる（§91）。表は `docs/DEPLOY_GITLAB.md`「本番固有の部分とパッケージの部分」。
-- **`.gitignore`**: 社内で足した行を残して新しい版にする（止めない）。新しい版の後ろに目印 `# 社内で足したもの（yojitsu-navi update はこの下の行を残します）` を置き、その下に社内の行を並べる。目印の下の行はいつも残す。目印より上（パッケージの行）を社内で直していたら、新しい版に無い行も目印の下へ移す（記録 `.yojitsu-navi.json` には目印より上のハッシュを書いて見分ける）。新しい版にもある行は二重にしない。
+「本番運用の開始後は、版上げを更新ボタンに近い手間にしたい。`config.json`・`.gitlab-ci.local.yml`・CI・`.npmrc`・本番のデータ・npm のミラー・API の設定を確実に守り、毎回差分を人が確かめなくても安全に更新したい」「upgrade・互換確認・npm ci・validate・必要なときだけテスト・ビルドを自動で判断してほしい」「パッケージ側で設定が増えたら、既存の設定を残して不足分だけ示し、移せるようにしたい」「main 保護を前提にした本番の GitLab の構成を標準にしたい」への対応。§91・§94・§96 の続き。
+- **境界**: 導入先のもの（`config.json`・`data/`・`.gitlab-ci.local.yml`・`.npmrc`・パッケージに無いファイル・`.gitignore` に足した行・証明書とトークンの CI/CD 変数）は `update`・`upgrade` が変えない。パッケージのもの（それ以外でパッケージに入っているファイル）をプロジェクトで変えていれば、何も変えずに止まる（§91）。表は `docs/DEPLOY_GITLAB.md`「本番固有の部分とパッケージの部分」。
+- **`.gitignore`**: プロジェクトで足した行を残して新しい版にする（止めない）。新しい版の後ろに目印 `# プロジェクトで足したもの（yojitsu-navi update はこの下の行を残します）` を置き、その下にプロジェクトの行を並べる。目印の下の行はいつも残す。目印より上（パッケージの行）をプロジェクトで直していたら、新しい版に無い行も目印の下へ移す（記録 `.yojitsu-navi.json` には目印より上のハッシュを書いて見分ける）。新しい版にもある行は二重にしない。
 - **`upgrade` の自動の判断**（`packages/app/lib/upgrade.mjs`）:
   - 依存（3 番目）: `package-lock.json`・依存込みのキャッシュの有無・Node の主な版・OS が前に入れたときと同じで `node_modules` があれば入れ直さない（「飛ばした」）。入れたら印 `node_modules/.yojitsu-navi-install.json` を書く。`--install` で必ず入れる。
-  - テスト（6 番目）: 社内で手を加えたコード（`--keep-local` で残したパッケージのファイル、社内で足した `src/`・`scripts/`・`tests/` のファイルと `*.config.*`・`package.json`・`tsconfig.json`）があるときだけ動かす。無ければ開発元が確かめたものと同じなので飛ばす（§79.2 の CI と同じ考え）。`--test`・`YOJITSU_RUN_TESTS=1` で必ず、`--no-test`・`YOJITSU_RUN_TESTS=0` で動かさない。動かす理由（ファイルの数）を要約に、一覧をログに出す。
+  - テスト（6 番目）: プロジェクトで手を加えたコード（`--keep-local` で残したパッケージのファイル、プロジェクトで足した `src/`・`scripts/`・`tests/` のファイルと `*.config.*`・`package.json`・`tsconfig.json`）があるときだけ動かす。無ければ開発元が確かめたものと同じなので飛ばす（§79.2 の CI と同じ考え）。`--test`・`YOJITSU_RUN_TESTS=1` で必ず、`--no-test`・`YOJITSU_RUN_TESTS=0` で動かさない。動かす理由（ファイルの数）を要約に、一覧をログに出す。
   - 設定の互換確認（2 番目）: 新しい版のひな形にあって `config.json` に無い項目の数を要約に、一覧をログに出す（止めない）。
-- **`upgrade --dry-run`**: 何も変えずに、止まらずに進めるかを出す。止まる理由（社内で変えたパッケージのファイル、`config.json` のエラー）があれば一覧と直し方を出して終了コード 2、無ければ 0。残すもの・`.gitignore` に残す行の数・依存を入れ直すか・テストを動かすか・無い新しい設定の数も出す。`--overwrite`・`--keep-local` も付けられる（付けたときの結果を出す）。
+- **`upgrade --dry-run`**: 何も変えずに、止まらずに進めるかを出す。止まる理由（プロジェクトで変えたパッケージのファイル、`config.json` のエラー）があれば一覧と直し方を出して終了コード 2、無ければ 0。残すもの・`.gitignore` に残す行の数・依存を入れ直すか・テストを動かすか・無い新しい設定の数も出す。`--overwrite`・`--keep-local` も付けられる（付けたときの結果を出す）。
 - **`yojitsu-navi migrate-config [フォルダ] [--apply] [--add <項目>,…]`**（`scripts/lib/config-migrate.mjs`。`npm run app:build` が `packages/app/lib` に写す）:
   - 出すもの: 新しい版のひな形（`config.json`）にあって導入先に無い項目（ひな形の値つき。`_` で始まるメモは見ない）、名前が変わった項目（スキーマの `renamedTo`）。`--apply` が無ければ何も変えない。
   - `--apply`: 名前が変わった項目の値を新しい名前へ移す（新しい名前もあれば移さず知らせる）。`--add` で選んだ無い項目だけをひな形の値で書き足す（親を選べば下の無い項目をまとめて）。無い項目は既定値で動くので、選ばないものは足さない（ひな形の値が既定値と同じとは限らないため）。
@@ -1707,7 +1707,7 @@ GitLab の `rules:changes`（MR は対象ブランチとの差分、push は前�
   - 開発元: 項目の名前だけを変えるときは、スキーマの古い項目に `deprecated` と `renamedTo`（新しい項目のパス）を書く（`CONTRIBUTING.md`）。
 - **本番の GitLab の標準構成**（§39 の続き。`docs/DEPLOY_GITLAB.md`「本番運用の標準構成」）: `main` は保護（直接 push は誰も不可・マージは Maintainer・force push 不可・パイプライン成功が条件）。Developer はブランチの作成・push・MR まで、Maintainer が `main` にマージ。定期取り込みはプロジェクトアクセストークン（Maintainer・`write_repository`。CI/CD 変数 `GIT_PUSH_TOKEN`）でデータのブランチを push して MR を作り、パイプラインが通れば自動でマージする（今の仕組みのまま）。版上げは自動にしない（依頼者: 誰でも簡単に上げられるのは困る）。決めた管理者が手元で `upgrade` を実行し、MR を Maintainer がマージする。自動の MR は取り込みのデータだけ。
   - `yojitsu-navi gitlab-setup` の確認を足す: `GIT_PUSH_TOKEN` が要るとき（登録した・スケジュールがある）、条件に合うプロジェクトアクセストークン（有効・Maintainer 以上・`write_repository`）があるか、期限が 30 日より先か（日本時間の今日で数える）。トークンの値は API で読めないので、条件に合うものが 1 つでもあれば通す。`PROJECT_API_TOKEN`・`NPM_AUTH_TOKEN` も、登録していれば Protected・Masked かを見る。
-- 再発防止: `tests/unit/config-migrate.test.ts`（書き足し・消し方の書式、メモ、CRLF、名前が変わった項目）、`tests/integration/app-package.test.ts`「.gitignore に社内で足した行」「migrate-config」「依存は package-lock.json が前と同じなら」「--dry-run は何も変えずに」、`tests/unit/gitlab-setup.test.ts`「プロジェクトアクセストークン」。
+- 再発防止: `tests/unit/config-migrate.test.ts`（書き足し・消し方の書式、メモ、CRLF、名前が変わった項目）、`tests/integration/app-package.test.ts`「.gitignore にプロジェクトで足した行」「migrate-config」「依存は package-lock.json が前と同じなら」「--dry-run は何も変えずに」、`tests/unit/gitlab-setup.test.ts`「プロジェクトアクセストークン」。
 
 ## 105. 検索欄で日本語の変換中に文字が確定されない（2026-11-10 依頼者）
 「マスタの検索窓に全角入力すると勝手に確定される」への対応。
@@ -1752,7 +1752,7 @@ GitLab の `rules:changes`（MR は対象ブランチとの差分、push は前�
 - **対象外**: マスタ編集・設定（下書きの復元・GitLab への確認があるため）、`download`・`target` の付いたリンク。
 - **裏で表まで作る**: 画面の計算（Observable の実行）は `requestAnimationFrame` で進むが、裏で作っている間はブラウザが呼ばない。そのままでは部品の読み込みしか先に済まないので、裏で作っている間だけ時計（`setTimeout`）で代わりに呼ぶ（`PRERENDER_SCRIPT`）。表示された後は元に戻る。
 - **古い状態で作った先読みを使わない**: 先読みした画面は、そのときの期間・チーム・列の設定など（このブラウザに覚えた表示の状態。`localStorage`・`sessionStorage` の `yojitsu-navi` で始まるものと配色の `yn-theme`・`yn-accent`）で作られる。表示するときに、先読みを始めたときから値が変わっていたら（増えた・消えた値も含む。例: マスタ編集の下書きが作られた）、先読みを始めたときの URL で開き直す（先読みの画面が自分で書いた値は見ない）。先読み中の画面は表示の状態を保存先に書かず、表示されたときに、変わっていなければ書く（`createStore`。元の画面の状態を古い値で上書きしない）。
-- 社内で Content-Security-Policy を付けている場合、インラインのスクリプトが許されていれば先読みも動く（許されていなければ先読みだけが止まり、画面はこれまでどおり動く）。
+- 配信先で Content-Security-Policy を付けている場合、インラインのスクリプトが許されていれば先読みも動く（許されていなければ先読みだけが止まり、画面はこれまでどおり動く）。
 - 再発防止: `tests/e2e/prerender.spec.ts`（先読みの決まりがエラーなく読まれること。Playwright では DevTools がつながるため先読みそのものは動かない）。
 
 ## 109. 表の列の絞り込みを日付・数値の条件に（2026-11-10 依頼者）
@@ -2088,7 +2088,7 @@ MR は互いに順番待ちにならない（どれからでもマージでき�
 
 ## 128. マージ後に画面へ反映されるまでを短くする（2026-11-16 依頼者）
 「マージリクエスト後の処理を速くしてほしい」。開発元で測ると、ビルド（検証・ローダ・`observable build`）は実運用と同じくらいの量のデータで十数秒〜数十秒で、待ちの大半はビルドの外（ジョブの待ち・リポジトリの取得・依存の取得・成果物の上げ下ろし）にあった。Windows の Runner ではとくに `npm ci` と、多数のファイルの圧縮・展開が遅い（§79.3）。
-- 既定ブランチでは、`pages` ジョブが検証・ビルド・公開（`scripts/ci/pages.mjs`）を続けて行う。`build` ジョブは既定ブランチでは動かない（MR・ほかのブランチだけ）。ジョブ 1 つ分の待ちと取得、`dist/` の成果物の上げ下ろしが無くなる。`variables`・`cache` は `build` と同じ（`tests/unit/ci-rules.test.ts`）。社内で `.gitlab-ci.local.yml` の `build:` に足したタグなどは `pages:` にも足す（CHANGELOG「更新後に行うこと」）。
+- 既定ブランチでは、`pages` ジョブが検証・ビルド・公開（`scripts/ci/pages.mjs`）を続けて行う。`build` ジョブは既定ブランチでは動かない（MR・ほかのブランチだけ）。ジョブ 1 つ分の待ちと取得、`dist/` の成果物の上げ下ろしが無くなる。`variables`・`cache` は `build` と同じ（`tests/unit/ci-rules.test.ts`）。プロジェクトで `.gitlab-ci.local.yml` の `build:` に足したタグなどは `pages:` にも足す（CHANGELOG「更新後に行うこと」）。
 - 依存の使い回し: `GIT_CLEAN_FLAGS: "-ffdx -e node_modules/"` で、作業フォルダを使い回す Runner では `node_modules/` を消さない。`scripts/ci/install.mjs` は、`node_modules/.yojitsu-navi-install.json` の印（`package-lock.json` と `package.json` の依存の項目の SHA-256・依存込みのキャッシュの有無・Node の主な版・OS）が今と同じなら `npm ci` を飛ばす。入れる前に印を消し、入れ終わってから書く（途中で止まった `node_modules/` を使わない）。印は `yojitsu-navi upgrade` と同じもの（`scripts/lib/install-stamp.mjs`。`npm run app:build` が `packages/app/lib` に写す。§104）。CI/CD 変数 `YOJITSU_FRESH_INSTALL=1` で必ず入れ直す（`upgrade` が入れるときもこれを付けるので、`--install` は印があっても入れ直す）。作業フォルダを使い回さない Runner ではこれまでどおり毎回入れる。
 - `cache:` に `node_modules/` は入れない（§79.3 のまま）。
 - 画面の切り替え: 同じ量のデータで CPU を 4 倍遅くして測ると 1 画面 0.7〜2 秒で、大半は表の配置の計算（レイアウト）と描画。データ（JSON）の読み込みを HTML の先頭で先に始める（`<link rel="preload">`）案は、読み込みは早まるが画面の組み立てが遅れて合計は変わらなかったので入れない。戻る・進むはブラウザの前後のキャッシュから即座に戻る。Chrome・Edge ではリンクに載せたところからの先読み（§108）が効く。
@@ -2417,6 +2417,16 @@ MR は互いに順番待ちにならない（どれからでもマージでき�
 - **手引き**: [docs/EXTENDING.md](EXTENDING.md)（画面・マスタ・データのファイル・取り込み元・実績の種類・運用保守以外の分類・データ確認とベルの項目・設定を足すときに直す場所）。
 - **登録漏れの検査**: `tests/unit/extension-registry.test.ts`（マスタの定義とビルドで読むファイル・必須の列・タブ・説明・列名の食い違い、ファイルの説明が DATA.md にあるか、取り込み元の登録と設定の検査の候補、どこからも行けない画面）。
 - 導入先: 作業なし（`config.json`・データ・CI は変わらない）。
+
+## 159. 文書・コマンドの言い回しを導入先に依存しない言い方にする（2026-12-02 依頼者）
+
+依頼者「README などに、外から持ち込んだ感じの強い書き込みが多い」。README・docs・コマンドの表示・CI 定義のコメント・画面の文言で、特定の組織に外から入れる前提の言い回し（「社内」「持ち込む」）を使っていた。公開パッケージの説明としても、チームで使う道具の説明としても読めるよう、中立の言い方にそろえる（依頼者が選択）。コマンド名・設定キー・ファイル名・動作は変えない。
+
+- **言い換え**: パッケージと対になる側は「プロジェクト」（例「プロジェクトで変えたファイル」「プロジェクトの版のまま残す」「プロジェクト独自の CI の設定」）、導入する組織の環境は「導入先」、接続先は「GitLab」、npm の取得元は「npm のミラー」、証明書は「独自の証明書・独自の CA」、パッケージを入れることは「導入する」。見出し「独自の設定の置き場」「独自の証明書」「導入時に確認すること（チェックリスト）」「0. 導入に使うもの」（`docs/DEPLOY_GITLAB.md`）。
+- **`.gitignore` の目印**（§104）: 新しい目印は `# プロジェクトで足したもの（yojitsu-navi update はこの下の行を残します）`。前の版の目印（`GITIGNORE_MARKS_OLD`。`packages/app/lib/project.mjs`）も目印として読み、次の `update` で今の目印に置き換える（下の行は残す）。
+- 作業名・顧客名などデータの例（作業「社内会議」など）は言い回しではないので変えない。CHANGELOG の過去の版の記述は当時の記録として残す（依頼者が選択）。
+- 再発防止: `tests/unit/neutral-wording.test.ts`（README・CONTRIBUTING・docs・CHANGELOG の「次の版」・パッケージの文書とコマンド・スクリプト・画面・CI 定義に「社内」「持ち込む」を書かない。データの例と前の版の目印は除く）。
+- 導入先: 作業なし（`.gitignore` の目印は `update` が置き換える）。
 
 ## 160. 別々の申請が同じ ID の行を足しても、承認の前に止める（2026-12-02 依頼者）
 

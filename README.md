@@ -1,10 +1,10 @@
 # 予実ナビ
 
-保守契約の **予実（予算と実績）と残予算** を見るための社内ダッシュボードです。
+保守契約の **予実（予算と実績）と残予算** を見るためのチームのダッシュボードです。
 契約総額を営業日で月に按分した「予算」と、作業実績 × 時間単価で求めた「実績」を突き合わせ、
 組織・顧客・案件・メンバーごとの消化率と選んだ期間の終わりの着地見込み（超過／範囲内。案件詳細では案件終了時点も）、稼働実績（工数）の内訳を表示します。
 
-- 静的サイト（[Observable Framework](https://observablehq.com/framework/)）。サーバ不要、社内 GitLab Pages に公開
+- 静的サイト（[Observable Framework](https://observablehq.com/framework/)）。サーバ不要、GitLab Pages に公開
 - データは CSV（`data/`）。Git で履歴管理し、CI で検証してから公開。マスタは画面で編集して GitLab に MR を作る
 - 画面フォントは BIZ UDPゴシック（同梱、外部に取りに行かない。SIL OFL 1.1）
 - 利用者向けの使い方はアプリの中（右端「⋯」→「使い方」）にあります。この README は開発・運用する人向けです
@@ -49,7 +49,7 @@ npm run dev                                           # http://localhost:3000（
 | `npm run test:e2e` | 画面の E2E 全件（Playwright。[tests/e2e/README.md](tests/e2e/README.md)） |
 | `npm run test:e2e:smoke` | E2E の縮小版（`@smoke` の付いたテストだけ。全画面の表示と主要な操作。数十秒） |
 | `npm run build` | `dist/` に静的サイトを生成し、出力を検証する（`YOJITSU_AS_OF=2026-10-27` で計算基準日を固定。本番は指定せず、画面が開いた人の今日（日本時間）で計算する）。古いキャッシュは自動で捨てる（[docs/DATA_LOADERS.md](docs/DATA_LOADERS.md)） |
-| `npm run app:pack` | 社内へ持ち込むパッケージ `packages/app/yojitsu-navi-<版>.tgz` を作る（`-- --with-deps` で依存込み。使い方は [docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md#0-持ち込むもの)） |
+| `npm run app:pack` | 導入用のパッケージ `packages/app/yojitsu-navi-<版>.tgz` を作る（`-- --with-deps` で依存込み。使い方は [docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md#0-導入に使うもの)） |
 | `npm run fetch` / `npm run fetch:members` / `npm run fetch:projects` | 作業実績・所属・正式な案件の一覧（案件の顧客名・案件名）を取り込み元から取り直す（[docs/OPERATIONS.md](docs/OPERATIONS.md)） |
 
 ビルドは必ず `npm run build` を使います（`npx observable build` を直接使うと、データを直しても古い数字のまま公開されることがあります）。
@@ -74,10 +74,10 @@ npm run dev                                           # http://localhost:3000（
 
 ## 公開（GitLab Pages）
 
-社内へは npm パッケージ（`.tgz` 1 つ）で持ち込みます。`npm run app:pack` で作り、社内で `yojitsu-navi init` するとプロジェクトのフォルダができ、push すれば Pages まで流れます。新しい版は `yojitsu-navi upgrade`（`update` からビルドまでを 1 回で確かめる。依存・テストは要るときだけ動かし、`--dry-run` で先に止まらずに進めるかを確かめられる。SPEC §94・§104）か `yojitsu-navi update` で `data/` と `config.json` を残したまま入れ替えます（社内で変えたファイルがあれば上書きの前に止まり、`--dry-run` で差分を確かめられます。前のファイルは `.yojitsu-navi-backup/` に残ります）。`init` は `data/` を空（見出しの行だけ）で作ります（試すだけなら `--sample` でサンプル入り）。開発元だけのテスト・スクリプトはパッケージに入れず、社内のプロジェクトのテストは運用に要るもの（取り込み・データ検証・CI）だけです（SPEC §93）。社内 GitLab の URL はパッケージに入れず、社内で `init` するときに入れます（[docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md)）。
+npm パッケージ（`.tgz` 1 つ）で導入します。`npm run app:pack` で作り、導入先で `yojitsu-navi init` するとプロジェクトのフォルダができ、push すれば Pages まで流れます。新しい版は `yojitsu-navi upgrade`（`update` からビルドまでを 1 回で確かめる。依存・テストは要るときだけ動かし、`--dry-run` で先に止まらずに進めるかを確かめられる。SPEC §94・§104）か `yojitsu-navi update` で `data/` と `config.json` を残したまま入れ替えます（プロジェクトで変えたファイルがあれば上書きの前に止まり、`--dry-run` で差分を確かめられます。前のファイルは `.yojitsu-navi-backup/` に残ります）。`init` は `data/` を空（見出しの行だけ）で作ります（試すだけなら `--sample` でサンプル入り）。開発元だけのテスト・スクリプトはパッケージに入れず、導入先のプロジェクトのテストは運用に要るもの（取り込み・データ検証・CI）だけです（SPEC §93）。GitLab の URL はパッケージに入れず、`init` するときに入れます（[docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md)）。
 
-`.gitlab-ci.yml` のパイプラインは `build`（データ検証とビルド）→ `pages` です。既定ブランチでは `pages` ジョブが `dist/` を公開します。テスト（`test` ジョブ）はパッケージの公開前に済ませているので、社内では既定で動かしません（CI/CD 変数 `YOJITSU_RUN_TESTS=1` で動く）。
-GitLab 側の推奨構成（グループ・プロジェクト・保護ブランチ・権限・トークン）、展開の手順、社内で確認することのチェックリストは [docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md) にあります。
+`.gitlab-ci.yml` のパイプラインは `build`（データ検証とビルド）→ `pages` です。既定ブランチでは `pages` ジョブが `dist/` を公開します。テスト（`test` ジョブ）はパッケージの公開前に済ませているので、導入先では既定で動かしません（CI/CD 変数 `YOJITSU_RUN_TESTS=1` で動く）。
+GitLab 側の推奨構成（グループ・プロジェクト・保護ブランチ・権限・トークン）、展開の手順、導入時に確認することのチェックリストは [docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md) にあります。
 プロジェクトの設定は `GITLAB_TOKEN=… npm run gitlab:setup -- --api <URL> --project <グループ/プロジェクト>` で確認でき、`--apply` で推奨値に直せます。
 
 CI/CD 変数・作業実績 API への切り替え・人事データの取り込み・マスタ編集の設定は [docs/OPERATIONS.md](docs/OPERATIONS.md) にあります。
@@ -85,7 +85,7 @@ CI/CD 変数・作業実績 API への切り替え・人事データの取り込
 
 npm パッケージは `yojitsu-navi` 1 つです。アプリ一式を作るコマンド（`yojitsu-navi init` など）と、ほかのプロジェクトから `import { … } from "yojitsu-navi"` で使える計算コア（`src/core/`）の両方が入っています（SPEC §84）。npmjs.com に公開します（MIT ライセンス、[LICENSE](LICENSE)。手順は [docs/RELEASE.md](docs/RELEASE.md)）。
 
-開発元の GitHub Actions（`.github/workflows/ci.yml`。社内へ持ち込むパッケージには入らない）は Pull Request と `main` への push（マージ）で動き、作業ブランチへの push だけでは動きません。E2E は Pull Request では縮小版（`npm run test:e2e:smoke`）、`main` では全件です。また `*.md`（`src/` の画面は除く）・`docs/`・`.gitlab-ci.yml` などテストに関係ないファイルだけの変更では起動しません。文書の変更では代わりに軽い検査（`docs.yml`: リンク切れ・画像を置いていないか）だけが動きます。画像はリポジトリ全体で置きません（拡張子と中身で検査。どうしても必要なものだけ `tests/unit/docs-links.test.ts` の許可リストに理由つきで足す）。
+開発元の GitHub Actions（`.github/workflows/ci.yml`。配るパッケージには入らない）は Pull Request と `main` への push（マージ）で動き、作業ブランチへの push だけでは動きません。E2E は Pull Request では縮小版（`npm run test:e2e:smoke`）、`main` では全件です。また `*.md`（`src/` の画面は除く）・`docs/`・`.gitlab-ci.yml` などテストに関係ないファイルだけの変更では起動しません。文書の変更では代わりに軽い検査（`docs.yml`: リンク切れ・画像を置いていないか）だけが動きます。画像はリポジトリ全体で置きません（拡張子と中身で検査。どうしても必要なものだけ `tests/unit/docs-links.test.ts` の許可リストに理由つきで足す）。
 
 ## ドキュメント
 
@@ -96,7 +96,7 @@ npm パッケージは `yojitsu-navi` 1 つです。アプリ一式を作るコ�
 | [docs/DUMMY_DATA.md](docs/DUMMY_DATA.md) | ダミーデータのシナリオと検証結果の期待値 |
 | [docs/DATA_LOADERS.md](docs/DATA_LOADERS.md) | データローダとキャッシュの決まり（壊れた・古い出力を公開しない） |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | 運用と設定（CI/CD 変数・API・人事取り込み・マスタ編集・実績の種類の追加） |
-| [docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md) | 社内 GitLab の推奨構成・権限・展開手順・確認チェックリスト |
+| [docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md) | GitLab の推奨構成・権限・展開手順・確認チェックリスト |
 | [docs/RELEASE.md](docs/RELEASE.md) | npmjs.com への公開（最初の設定・公開するたびの手順） |
 | [docs/UI_NOTES.md](docs/UI_NOTES.md) | 画面の構成・状態管理・ページの追加方法 |
 | [docs/CORE_NOTES.md](docs/CORE_NOTES.md) | 計算コアの実装メモ |
@@ -106,7 +106,7 @@ npm パッケージは `yojitsu-navi` 1 つです。アプリ一式を作るコ�
 ## これから
 
 - 作業実績 API・人事 API の本番適用（列名の確認、定期取り込み）
-- 社内 GitLab での確認（Pages の閲覧制限・トークン・CORS・保護ブランチ。[チェックリスト](docs/DEPLOY_GITLAB.md#社内で確認することチェックリスト)）
+- GitLab での確認（Pages の閲覧制限・トークン・CORS・保護ブランチ。[チェックリスト](docs/DEPLOY_GITLAB.md#導入時に確認することチェックリスト)）
 - 前年比（1 年分のデータがたまってから）
 
 ## リポジトリ構成

@@ -1,10 +1,10 @@
 /**
- * 社内の CI 設定（.gitlab-ci.local.yml）の点検と移し替え（SPEC §91.3・§91.4）。
+ * プロジェクト独自の CI 設定（.gitlab-ci.local.yml）の点検と移し替え（SPEC §91.3・§91.4）。
  * - GitLab の CI Lint の代わり: .gitlab-ci.yml と .gitlab-ci.local.yml を YAML として読み、GitLab と同じく合わせて（include は深くマージ、同じ項目は .gitlab-ci.yml が勝つ）、
  *   GitLab が失敗にする形（空のファイル・中身の無いジョブ「config can't be blank」・script の無いジョブ）が無いことを確かめる。
  *   中身の無い項目を失敗にするのは、GitLab のどの版でもジョブ（. で始まる隠しジョブも）の設定が空でないことを求めるため
  * - 0.2.0〜0.2.1 のひな形「.yojitsu-navi-local: {}」を見つけて直す
- * - migrate-ci: 社内で直した .gitlab-ci.yml から、タグ・変数・社内だけのジョブを移す
+ * - migrate-ci: プロジェクトで直した .gitlab-ci.yml から、タグ・変数・独自のジョブを移す
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -65,7 +65,7 @@ describe("GitLab が受け付ける CI 定義か（CI Lint の代わり）", () 
   });
 
   it("0.2.0〜0.2.1 のひな形（.yojitsu-navi-local: {}）は GitLab が失敗にし、点検も見つける", () => {
-    const old = "# 社内の設定\n.yojitsu-navi-local: {}\n";
+    const old = "# 独自の設定\n.yojitsu-navi-local: {}\n";
     expect(gitlabLint(CI, { ".gitlab-ci.local.yml": old })).toEqual(["jobs:.yojitsu-navi-local config can't be blank"]);
     expect(lintCiYaml(old, ".gitlab-ci.local.yml")).toEqual([expect.stringContaining("config can't be blank")]);
   });
@@ -100,8 +100,8 @@ describe("合わせた結果で見る（SPEC §91.3）", () => {
 
 describe("ひな形の直し（SPEC §91.3）", () => {
   it("0.2.0〜0.2.1 のひな形の行だけを直し、ほかの行・改行（CRLF）は変えない", () => {
-    const fixed = repairLocalPlaceholder("# 社内\r\n.yojitsu-navi-local: {}\r\ndefault:\r\n  tags: [windows]\r\n");
-    expect(fixed).toBe(`# 社内\r\n${PLACEHOLDER.replace(/\n/g, "\r\n")}\r\ndefault:\r\n  tags: [windows]\r\n`);
+    const fixed = repairLocalPlaceholder("# 独自\r\n.yojitsu-navi-local: {}\r\ndefault:\r\n  tags: [windows]\r\n");
+    expect(fixed).toBe(`# 独自\r\n${PLACEHOLDER.replace(/\n/g, "\r\n")}\r\ndefault:\r\n  tags: [windows]\r\n`);
     expect(lintCiYaml(fixed, "a.yml")).toEqual([]);
     expect(gitlabLint(CI, { ".gitlab-ci.local.yml": fixed })).toEqual([]);
     for (const ok of [LOCAL, "default:\n  tags: [w]\n", ".yojitsu-navi-local:\n  variables:\n    X: \"1\"\n"]) expect(repairLocalPlaceholder(ok)).toBe(ok);
@@ -109,21 +109,21 @@ describe("ひな形の直し（SPEC §91.3）", () => {
 });
 
 describe("migrate-ci（SPEC §91.4）", () => {
-  // 社内で .gitlab-ci.yml に書き足したもの: 全ジョブのタグ・新しい変数・既存の変数の値の変更・build の変数・社内だけのジョブ
+  // プロジェクトで .gitlab-ci.yml に書き足したもの: 全ジョブのタグ・新しい変数・既存の変数の値の変更・build の変数・独自のジョブ
   const custom = CI.replace("default:\n  before_script:", "default:\n  tags: [windows, yojitsu]\n  before_script:")
     .replace('  GIT_DEPTH: "20"\n', '  GIT_DEPTH: "20"\n  NODE_OPTIONS: "--use-system-ca"\n')
     .replace("build:\n  stage: build\n", 'build:\n  stage: build\n  tags:\n    - large\n')
     .replace('    GIT_DEPTH: "0"\n', '    GIT_DEPTH: "0"\n    VITEST_MAX_FORKS: "1"\n')
     .concat("\ninternal-job:\n  stage: build\n  script:\n    - node -v\n");
 
-  it("タグ・変数・社内だけのジョブを移し、合わせた結果が社内で直した .gitlab-ci.yml と同じ設定になる", () => {
+  it("タグ・変数・独自のジョブを移し、合わせた結果がプロジェクトで直した .gitlab-ci.yml と同じ設定になる", () => {
     expect(custom).not.toBe(CI);
-    const r = migrateCi({ current: custom, base: CI, local: "# 社内\n.yojitsu-navi-local: {}\n" });
+    const r = migrateCi({ current: custom, base: CI, local: "# 独自\n.yojitsu-navi-local: {}\n" });
     expect(r.manual).toEqual([]);
     expect(r.moved).toEqual(["変数 NODE_OPTIONS", "default のタグ", "build のタグ", "build の変数 VITEST_MAX_FORKS", "ジョブ internal-job"]);
     expect(lintCiYaml(r.local, ".gitlab-ci.local.yml")).toEqual([]);
     expect(gitlabLint(CI, { ".gitlab-ci.local.yml": r.local })).toEqual([]);
-    // 新しい版の .gitlab-ci.yml + 移した .gitlab-ci.local.yml = 社内で直した .gitlab-ci.yml
+    // 新しい版の .gitlab-ci.yml + 移した .gitlab-ci.local.yml = プロジェクトで直した .gitlab-ci.yml
     const merged = deepMerge(load(r.local), load(CI)) as Obj;
     const want = load(custom) as Obj;
     for (const k of Object.keys(want)) expect([k, merged[k]]).toEqual([k, want[k]]);

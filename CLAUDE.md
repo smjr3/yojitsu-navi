@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-予実ナビ: 保守案件の予実（予算と実績）とリソース計画を見る社内ダッシュボード。Observable Framework 1.13 の静的サイト、計算コアは `src/core`（純粋な TypeScript）。
+予実ナビ: 保守案件の予実（予算と実績）とリソース計画を見るチームのダッシュボード。Observable Framework 1.13 の静的サイト、計算コアは `src/core`（純粋な TypeScript）。
 
 - 仕様の正は [docs/SPEC.md](docs/SPEC.md)。経緯・未対応・判断待ちは [docs/PROJECT_HANDOVER.md](docs/PROJECT_HANDOVER.md)。
 - 変更時のチェックリスト（どの文書を直すか・テスト・文言の置き場）は [CONTRIBUTING.md](CONTRIBUTING.md) に従う。画面・マスタ・データ・取り込み元を足すときに直す場所は [docs/EXTENDING.md](docs/EXTENDING.md)。

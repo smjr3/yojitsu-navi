@@ -1,6 +1,6 @@
 /**
  * ファビコン（§89）。src/icons/ のファイル（favicon.svg・favicon-32.png・apple-touch-icon.png）を全ページの <head> から読む。
- * data URI の埋め込みは社内の配信先で表示されなかったため、ファイルにした（2026-11-04）。
+ * data URI の埋め込みは本番の配信先で表示されなかったため、ファイルにした（2026-11-04）。
  * favicon.svg はこの FAVICON_SVG と同じ中身（tests/unit/favicon.test.ts で確かめる）。PNG は scripts/make-favicons.mjs で作り直す。
  * 色はテーマカラーの既定（Blue）。OS がダーク表示ならダーク側の色にする（SVG 内の prefers-color-scheme。PNG はライトの色だけ）。
  * 図柄は「月ごとに伸びる 3 本の棒」（予実の推移）。16px でも潰れないよう線を細くしない。
