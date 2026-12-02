@@ -190,6 +190,12 @@ test.describe("工数 /workload", () => {
     expect(await cellText(foot, col(h, "実績"))).toBe(`${new Intl.NumberFormat("ja-JP").format(all.cost)}円`);
     const outsideRow = table.locator(`tbody tr[data-key^="outside:"]`).first();
     expect(await cellText(outsideRow, col(h, "実績"))).toBe("対象外");
+    // 時間・人月はセルに単位を付けず、見出しだけ（§165）。月の列は最初の月の見出しの下に「（時間）」
+    await expect(table.locator("tbody")).not.toContainText(/\dh\b/);
+    await expect(table.locator("tbody")).not.toContainText(/\d人月/);
+    expect(await cellText(table.locator("tbody tr").first(), col(h, "時間"))).toBe(hNum(lines.filter((l) => l.category === "contract")[0]!.hours));
+    await expect(table.locator('thead th[data-key^="m:"]').first()).toContainText("（時間）");
+    await expect(table.locator('thead th[data-key^="m:"]').nth(1)).not.toContainText("（時間）");
   });
 
   test("ダーク・390px でも横スクロールしない", async ({ page }) => {
@@ -212,7 +218,7 @@ test.describe("詳細画面の作業種別の内訳", () => {
     const h = await headerIndex(table);
     const t = aggregate(model, { period: FY, contractIds: [id] });
     const foot = table.locator("tfoot tr");
-    expect(await cellText(foot, col(h, "時間"))).toBe(hoursText(t.hours));
+    expect(await cellText(foot, col(h, "時間"))).toBe(hNum(t.hours));
     expect(await cellText(foot, col(h, "実績"))).toBe(`${new Intl.NumberFormat("ja-JP").format(t.cost)}円`);
     const outside = filterWorkRows(rows, { period: FY, contractIds: [id] }).filter((r) => r.category === "outside");
     expect(outside.length).toBeGreaterThan(0);

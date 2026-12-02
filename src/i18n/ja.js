@@ -466,6 +466,8 @@ export default {
     colPm: "人月",
     // 表の見出しに単位を 1 回だけ書く（セルは数字だけ。§163）
     colWithUnit: "{label}（{unit}）",
+    // 見出しの下の単位（作業種別の内訳の月の列。§165）
+    unitSub: "（{unit}）",
     // 時間｜人月 の切り替え（§163）
     measureLabel: "単位",
     colShare: "構成比",
