@@ -4,6 +4,17 @@ Observable Framework 1.13 で作った画面側の構成と決定事項。計算
 
 ## 全体像
 
+```mermaid
+flowchart LR
+  data[("data/・config.json")] --> loaders["src/data/ のローダ<br>buildModel など"]
+  loaders --> json["model.json などの JSON"]
+  json --> pages["src/*.md の画面"]
+  comp["src/components/<br>表・グラフ・フィルタ・計算根拠"] --> pages
+  core["src/core/<br>計算（純粋関数）"] --> loaders
+  core --> comp
+  i18n["src/i18n/<br>文言・使い方・計算ルール"] --> pages
+```
+
 ```
 src/
   data/
@@ -23,6 +34,9 @@ src/
     chart-zoom.js  グラフの枠（凡例＋「拡大」ボタン＋幅に合わせた再描画）と拡大表示のダイアログ（全グラフ共通。SPEC §33）
     filters.js     フィルタ行（期間＋プリセット、チーム、着地方式（選択欄。§142）、単位）。mountFilterBar() で上部ヘッダの固定バーに差し込む
     dom.js         h(tag, attrs, ...children): 表の行・マスなど数の多い部品を document.createElement で直接作る（html`` と同じ DOM。SPEC §107）
+    diagrams.js    使い方・計算ルールの本文の図（Mermaid）をテーマの色・文字で描く。図の部品は図のある画面だけで読む（SPEC §170）
+  vendor/
+    mermaid-tiny.js.js 図の部品（@mermaid-js/tiny）をモジュールにして出すローダ（docs/DATA_LOADERS.md 7.）
   index.md / teams.md / contracts.md / contract.md / rules.md / data-check.md
   style.css        デザイントークン（ライト／ダーク・テーマカラー・文字の大きさ）とスタイル
 ```
@@ -41,6 +55,14 @@ src/
 - 1 段だけのパンくずはタブと重複するので `pageHeader` は 2 段以上のときだけ出す。タブにないページ（リソース計画・マスタ編集・データ確認・使い方・計算ルール）は全体サマリーを親にしない＝パンくずなし（SPEC §69）
 
 ## ページの構成（一画面一問）
+
+```mermaid
+flowchart LR
+  top["/ 全体<br>全体は今どうか"] --> list["一覧<br>どれが悪いか"]
+  list --> detail["詳細<br>なぜ悪いか"]
+  detail --> bd["計算根拠<br>この数字はどう出たか"]
+  detail --> wl["作業ログ<br>誰がいつ何をしたか"]
+```
 
 | ページ | 問い | 構成 |
 |---|---|---|
@@ -67,6 +89,15 @@ src/
 | `unit` | `m`（百万円）/ `k`（千円）/ `yen` | `config.currency.defaultUnit`（このリポジトリは `yen`。§169） |
 | `method` | `assignment`（計画値）/ `recent3`（直近 N か月平均）/ `recent12`（直近12か月平均）/ `all`（全期間平均）（この順で表示。§142） | `config.forecastMethodDefault`（既定 `assignment`） |
 
+```mermaid
+flowchart LR
+  url{"URL に値がある？"} -->|"ある"| use1["URL の値"]
+  url -->|"ない"| ls{"localStorage に<br>覚えた値がある？"}
+  ls -->|"ある"| use2["覚えた値"]
+  ls -->|"ない"| def["既定値（config）"]
+  use1 & use2 & def --> store["store → state → vm → 各セルを描き直す"]
+```
+
 優先順位は **URL クエリ > localStorage（`yojitsu-navi:state:v3`。既定単位を円に変えた際に v2 から切替、単位以外は引き継ぐ） > 既定値**。ただし単位・着地方式・運用保守以外は覚えた値があればいつも URL より優先する（SPEC §169）。ブラウザの「戻る・進む」・再読み込み（bfcache を含む）、またはこの画面が前に書いた URL（`history.state` の印。タブの復元など）で開いたときは期間も localStorage を優先し（チームは URL のまま）、別のタブでの変更（storage イベント）にも合わせる（前の画面の URL に古い単位・期間が残るため。SPEC §133・§169）。画面の間のリンク（`store.href`）は期間・単位などを付けない（覚えられないブラウザだけ付ける）。変更は `history.replaceState` で URL に、同時に localStorage に書く。初回表示でも URL を正規化するので、そのまま共有できる。
 フィルタ変更は履歴に積まない（`replaceState`）設計なので、ブラウザの「戻る」は直前の条件ではなく前のページに戻る（条件を残したいときは URL をそのまま共有・ブックマークする）。
 案件詳細の `id`、案件一覧の `f`（`deficit|over|prelim|ending|outside`）・`q`（検索）・`view`（`timeline` で期間の表示）はストアの外（ページ固有）。`store.href("./contracts", {team}, {id})` で状態を引き継いだリンクを作る。
@@ -85,6 +116,18 @@ src/
 - ビルド後の `dist/` に `_npm/` が無いことが「CDN 不要」の確認になる。
 
 ## データの流れ
+
+```mermaid
+sequenceDiagram
+  participant B as npm run build
+  participant L as ローダ
+  participant P as 画面（ブラウザ）
+  B->>L: data/ を読んで buildModel
+  L-->>B: model.json（明細なし）・契約ごとの作業ログ
+  P->>P: model.json を読み、今日（日本時間）に置き換える
+  P->>P: 集計して描く
+  P->>L: 計算根拠で作業ログを開いたときだけ<br>data/worklogs/契約.json を取る
+```
 
 1. `npm run build` → `src/data/model.json.ts` が `data/` を読み `buildModel()`。`asOf` は `YOJITSU_AS_OF`（テスト・試用版で固定したい場合）か今日（JST）。固定しないビルドは、画面が `model.json` を読んだ直後に開いた人の今日（JST）へ置き換える（`loadModel`→`rebaseModel`。SPEC §75）。
 2. `model.json` には `worklogs` 明細を含めない（`costLines` までは含む）。明細は `src/data/worklogs/[contractId].json.js` が契約ごとに出力し、`observablehq.config.js` の `dynamicPaths` が `data/contracts.csv` の契約ID から `/data/worklogs/<id>.json` を列挙する。
@@ -148,6 +191,25 @@ node serve.mjs dist 3000                     # 任意の静的サーバ（/contr
 ```
 Playwright のスモークテスト（全ページのコンソールエラー 0、KPI が core の `aggregate()` / `forecastTotals()` と一致、内訳パネル、チーム→契約→詳細の遷移、Excel ダウンロード、ダーク、390px 幅）は `tests/e2e/`（一覧は `tests/e2e/README.md`）。ブラウザは `PLAYWRIGHT_BROWSERS_PATH` にある chromium を `executablePath` で指定すると、`playwright` のバージョンと同梱ブラウザの版がずれていても動く。
 
+## 読み物の図（`diagrams.js`。SPEC §170）
+
+使い方・計算ルールの本文（`src/i18n/guide.txt`・`rules.txt`）の ` ```mermaid ` は、`prose-page.js` が `<pre class="yn-mermaid">` にし、`renderDiagrams()` が図にします。Framework の組み込みの mermaid は CDN（`npm:`）から読むので使いません。
+
+```mermaid
+flowchart LR
+  txt["guide.txt・rules.txt<br>の mermaid のブロック"] -->|"prose-page.js"| pre["pre.yn-mermaid<br>記法のまま（透明）"]
+  pre --> q{"図がある画面？"}
+  q -->|"ある"| load["図の部品を読む<br>_file/vendor/mermaid-tiny.*.js"]
+  load --> theme["テーマの色・文字を CSS から読む<br>--yn-card・--yn-accent・--yn-fs など"]
+  theme --> svg["SVG に描く"]
+  attr["html の data-theme・<br>data-accent・data-text-size が変わる"] --> theme
+  q -->|"ない"| none["何も読まない"]
+```
+
+- 色はテーマの値（カードの面・文字・テーマカラー・線）を読んで Mermaid の `base` テーマに当てるので、表示モード・テーマカラーを切り替えると描き直します。文字はアプリのフォントで、大きさは文字の大きさの設定（`--yn-fs`）に合わせます。
+- 狭い画面では元の 75% までは縮め、それより狭ければ枠の中で横にスクロールします（文字が読めないほど小さくしない）。
+- 描けない記法は記法のまま出し、コンソールに警告します（本文は図が無くても読めるように書く）。
+
 ## 計算コアに欲しいもの（API の隙間）
 
 画面側で回避済み。コアを変えるときの参考。
@@ -184,6 +246,17 @@ Playwright のスモークテスト（全ページのコンソールエラー 0�
 問い: 「マスタを直して、安全に保存するには」。構成: 説明（何を編集すると何が変わるか・履歴は行を追加・保存までの流れ）→ 下書きの復元（あれば）→ 台帳のタブ（メンバー・単価・組織・案件・顧客・目標・祝日）→ 表（1 対象 1 行・開くと変更の履歴）→ 検証 → 変更内容（差分）→ 保存。
 - 表の列幅（SPEC §73）: 列見出しの右端の境目をドラッグ／矢印キーで変える（状態・操作の列以外）。幅を決めた列は「…」で切り、全文は title。ファイルごとに localStorage へ覚える。
 アサイン・運用保守以外の予定はリソース計画 `/plan`（同じ `mastersEditor` を `views: PLAN_VIEWS` で開く）。台帳とリソース計画の持ち方は下の「台帳とリソース計画（SPEC §36）」。
+
+```mermaid
+flowchart LR
+  page["masters.md・plan.md"] --> ui["components/masters.js<br>画面と状態"]
+  ui --> me["core/masterEdit.ts<br>CSV・差分・影響の月"]
+  ui --> gl["core/gitlab.ts<br>ブランチ・コミット・MR"]
+  ui --> rb["core/mrRebase.ts<br>競合ありを載せ直す"]
+  ui --> lg["core/ledger.ts<br>台帳・履歴"]
+  json["data/masters.json<br>ビルド時の CSV の中身"] --> ui
+  gl --> gitlab[("GitLab")]
+```
 
 | ファイル | 役割 |
 |---|---|

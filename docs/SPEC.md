@@ -3,6 +3,20 @@
 要件定義（2026-10-27 確定）を実装可能な粒度に落としたもの。画面・テスト・計算コアはこの仕様に従う。
 型は `src/core/types.ts`。設定は `config.json`。
 
+```mermaid
+flowchart LR
+  c["contracts.csv<br>契約総額・期間"] -->|"§3 営業日で按分"| b["月の予算"]
+  w["作業実績"] -->|"§4・§86 紐付け"| cw["案件の作業"]
+  r["単価・メンバー<br>§5 有効レコード・§6"] --> cost
+  cw -->|"§7 時間 × 単価"| cost["月の実績"]
+  b --> agg["§11 集計<br>残予算・消化率"]
+  cost --> agg
+  cost --> fc["§10・§54 着地見込み"]
+  b --> fc
+  a["アサイン（リソース計画）"] --> fc
+  st["§8 月の状態<br>確定・速報・未来"] --> agg
+```
+
 ## 1. 用語
 
 | 用語 | 意味 |
@@ -40,6 +54,16 @@ remainder    = totalAmount − Σ baseAmount(m)
 budget(m)    = baseAmount(m)                    (最終月以外)
              = baseAmount(m) + remainder        (最終月)
 ```
+
+```mermaid
+flowchart LR
+  t["totalAmount"] --> x["× days(m) ÷ totalDays<br>切り捨て = baseAmount(m)"]
+  x --> q{"最終月？"}
+  q -->|"いいえ"| b1["budget(m) = baseAmount(m)"]
+  q -->|"はい"| b2["budget(m) = baseAmount(m) ＋ remainder"]
+  b1 & b2 --> sum["Σ budget(m) = totalAmount"]
+```
+
 - `totalDays = 0`（祝日表の誤りで全日休みなど）のときは月数で均等に割る: `baseAmount(m) = floor(totalAmount / monthCount)`。
 - 全月の合計は必ず `totalAmount` と一致する（テストで保証）。
 - 内訳 `BudgetBreakdown` に `totalAmount, monthCount, businessDays, totalBusinessDays, byBusinessDays, baseAmount, remainder, isLastMonth` を入れる。
@@ -56,6 +80,23 @@ budget(m)    = baseAmount(m)                    (最終月以外)
 5. 空になったら空文字。
 
 ### 4.2 照合
+
+```mermaid
+flowchart TD
+  w["作業ログ"] --> e{"顧客名が空？"}
+  e -->|"はい"| ex["除外 EXCLUDED_NO_CUSTOMER"]
+  e -->|"いいえ"| r{"(顧客, 案件) の完全一致ルール？"}
+  r -->|"ない"| r2{"(顧客, &quot;&quot;) のルール？"}
+  r2 -->|"ない"| nr["未紐付け NO_RULE"]
+  r -->|"ある"| k
+  r2 -->|"ある"| k{"ルールの contractId は？"}
+  k -->|"存在しない"| uc["未紐付け UNKNOWN_CONTRACT"]
+  k -->|"不備で除外中"| ec["未紐付け EXCLUDED_CONTRACT"]
+  k -->|"ある"| p{"作業日の月が期間に入る契約"}
+  p -->|"1 件"| ok["紐付け"]
+  p -->|"2 件以上"| amb["contractId 昇順の先頭<br>MAPPING_AMBIGUOUS"]
+  p -->|"0 件"| out["未紐付け OUT_OF_PERIOD"]
+```
 1. 顧客名が空（正規化後）の工数は**除外**。`excludedHours` に合算し `EXCLUDED_NO_CUSTOMER` 警告1件（時間と件数）。
 2. キー `(顧客, 案件)` の完全一致ルールを探す。無ければ `(顧客, "")` のルールを探す。
 3. 該当ルールが指す契約のうち、作業日の月が `startMonth..endMonth` に含まれる契約を選ぶ。
@@ -79,7 +120,25 @@ teams / members / rates は `effectiveFrom`（適用開始月）付きの履歴�
 同じキー・同じ `effectiveFrom` が複数ある場合は後の行（ファイル末尾側）を採用。
 `effectiveFrom > m` しか無ければ「その月には存在しない」。
 
+```mermaid
+flowchart LR
+  rows["同じキーの行"] --> f["effectiveFrom ≤ m の行だけ"]
+  f --> q{"残った行は？"}
+  q -->|"ない"| none["その月には存在しない"]
+  q -->|"ある"| max["effectiveFrom が最大<br>（同じならファイルの後の行）"]
+```
+
 ## 6. 時間単価
+
+```mermaid
+flowchart TD
+  a{"rates に key = memberId の有効レコード？"} -->|"ある"| p["個人単価"]
+  a -->|"ない"| b{"members にいる？"}
+  b -->|"いない"| u["0・UNKNOWN_MEMBER"]
+  b -->|"いる"| c{"rates に key = その月の title？"}
+  c -->|"ある"| t["役職の単価"]
+  c -->|"ない"| z["0・rateMissing・RATE_MISSING"]
+```
 
 月 m のメンバー x の単価:
 1. `rates` に `key == memberId` の有効レコードがあればそれ（パートナー個人単価）。
@@ -106,6 +165,19 @@ costs[labor] = cost
 
 ## 8. 月の状態（確定・速報・未来）
 
+```mermaid
+flowchart TD
+  m["月 m"] --> a{"m ＞ asOfMonth？"}
+  a -->|"はい"| fut["future"]
+  a -->|"いいえ"| b{"m ＝ asOfMonth？"}
+  b -->|"はい"| pre1["preliminary"]
+  b -->|"いいえ"| c{"asOf ≥ 確定日<br>（翌月の第 closingBusinessDay 営業日）？"}
+  c -->|"いいえ"| pre2["preliminary"]
+  c -->|"はい"| d{"worklogFetchedAt の日付 ≥ 確定日？"}
+  d -->|"いいえ"| pre3["preliminary（§136）"]
+  d -->|"はい"| fin["final"]
+```
+
 - `asOfMonth` = asOf の年月。
 - 月 m の確定日 = m の翌月の第 `closingBusinessDay` 営業日（営業日 = 土日でも `holidays` でもない日）。
 - `status(m)`:
@@ -125,6 +197,22 @@ costs[labor] = cost
 - 月の稼働時間 `monthHours(m)` = businessDays(m) × `hoursPerBusinessDay`。リソース計画の 1.0 人月の時間（§114）。
 
 ## 10. 着地見込み（案件＝契約ごと・対象の月ごと）
+
+```mermaid
+flowchart LR
+  tm["targetMonths ∩ 契約期間"] --> am["actualMonths<br>m ＜ asOfMonth"]
+  tm --> rm["remainingMonths<br>m ≥ asOfMonth"]
+  am --> ac["actualCost"]
+  rm --> how{"方式"}
+  how -->|"assignment"| as["Σ allocation × monthHours × 単価"]
+  how -->|"recent3・recent12・all"| av["基礎月の平均 × 残り月数"]
+  ac --> fcost["forecastCost"]
+  as --> fcost
+  av --> fcost
+  tb["targetBudget"] --> gp["forecastGrossProfit<br>= targetBudget − forecastCost"]
+  fcost --> gp
+  gp -->|"＜ 0"| def["isDeficit"]
+```
 
 対象の月 `targetMonths` = 画面で選んだ期間の月（§54。`model.json` に入る既定値は asOf の年度の 12 か月）。契約 c について:
 
@@ -150,6 +238,16 @@ isDeficit           = forecastGrossProfit < 0
 全方式（`FORECAST_METHODS` = 計画値・直近 N か月平均・直近12か月平均・全期間平均）を `forecasts` に入れ、画面で切り替える。
 
 ## 11. 集計（画面側）
+
+```mermaid
+flowchart LR
+  scope["scope<br>period・contractIds"] --> cm["期間内の ContractMonth"]
+  cm --> tot["budget・costs・cost・<br>grossProfit・hours の合計"]
+  tot --> gm["grossMargin = grossProfit ÷ budget"]
+  cm --> el["elapsedMonths<br>m ≤ asOfMonth"]
+  el --> br["burnRate = Σcost ÷ Σbudget"]
+  br -->|"＞ threshold"| over["isOverBudget"]
+```
 
 `aggregate(model, scope)`:
 - `scope.period = {from, to}`（両端含む）。`scope.contractIds`（省略 = 全契約）。
@@ -270,6 +368,17 @@ actualCost(x,c,m)   = 同 CostLine の amount
 対象: `data/masters/members.csv`（所属・役職・チーム）、`data/masters/rates.csv`（単価）、`data/masters/teams.csv`（チーム）、`data/targets.csv`（目標。§63）。アサイン（`data/assignments.csv`）と契約外予定（`data/outside-plans.csv`）はリソース計画 `/plan` で編集する（§36.1）。編集はリーダー層（GitLab の Developer 以上）だけが実際に保存できる。閲覧は誰でも可。
 
 ### 19.1 編集の考え方
+
+```mermaid
+flowchart TD
+  ed["行の追加・修正・削除"] --> past{"過去の月の値が変わる？"}
+  past -->|"はい"| conf["確認ダイアログ<br>変わる列ごとの影響と月数"]
+  past -->|"いいえ"| v
+  conf --> v["ブラウザ内で parseDataset ＋ validateDataset"]
+  v --> q{"error がある？"}
+  q -->|"ある"| no["保存できない（理由を行に）"]
+  q -->|"ない"| diff["差分を一覧 → 保存<br>変更していない行はバイト単位で元のまま"]
+```
 - 履歴マスタ（§5）は **行を追加する** のが基本操作（「4月から単価変更」= 新しい `effective_from` の行を足す）。既存行の修正・削除もできるが、過去月の数値が変わる操作には確認ダイアログで「過去の計算結果が変わります（影響: N か月）」と出す。
 - 確認ダイアログの「何が変わるか」は、過去の月で **実際に値が変わる列** に応じて出し分ける（一律に「実績・残予算など」と書かない）:
   - メンバーの `title`（役職）・単価の行 → 時間単価と、実績・残予算・消化率・着地見込み
@@ -386,6 +495,16 @@ actualCost(x,c,m)   = 同 CostLine の amount
 §19 の編集の考え方（行の追加・修正・削除、影響月、検証、差分、下書き）は変えない。
 
 ## 24. 保存方式（§19.2 の変更）
+
+```mermaid
+flowchart LR
+  save["保存"] --> m{"masterEdit.mode"}
+  m -->|"gitlab（既定）"| c{"接続できる？"}
+  c -->|"できる"| mr["新しいブランチに 1 コミット → MR"]
+  c -->|"CORS・ネットワーク・未設定"| dl["download（退避）<br>CSV をダウンロード"]
+  m -->|"download"| dl
+  m -->|"demo"| demo["ブラウザ内の模擬"]
+```
 - `masterEdit.mode` の既定を `gitlab` にする（`gitlab` | `download` | `demo`）。`commitMode` の既定は従来どおり `mr`。
 - 保存 = 編集した各ファイルを **新しいブランチに 1 コミット** し、**MR（マージリクエスト）を作る**。本体（`targetBranch`）に入るのはマージされたときだけ。
 - `download`（CSV をダウンロードして GitLab の画面でアップロード）は、接続できないとき（CORS・ネットワーク失敗、接続先が未設定）の **退避手段** としてだけ残す。画面の主な流れには出さない。
@@ -405,6 +524,19 @@ actualCost(x,c,m)   = 同 CostLine の amount
 - メンバーの CSV 編集はできない（表で編集する。社員番号・氏名と取り込み列を書き換えさせないため。§81）。
 
 ## 26. マージ待ちの変更（MR 一覧とマージ）
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> 申請中: 保存（MR を作る）
+  申請中 --> 競合あり: 本体の同じ行あたりが先に変わる
+  競合あり --> 申請中: 最新に載せ直す（§120.2）
+  申請中 --> 承認済み: 承認（can_merge の人だけ）
+  競合あり --> 承認済み: 承認 = 載せ直してマージ（§126.2）
+  申請中 --> 取り下げ: 作成者かマージできる人
+  承認済み --> [*]
+  取り下げ --> [*]
+```
 マスタ編集画面の上部に「申請中の変更」（MR の一覧。画面の言葉は §126.4）を出す（`gitlab`・`demo` で、トークンがあるとき）。
 - 対象 = `targetBranch` 向けで開いている MR のうち、ソースブランチが `masters/` で始まるもの（この画面で作った MR）。`GET /projects/:id/merge_requests?state=opened&target_branch=<targetBranch>&per_page=100` を画面で絞る。
 - 各 MR: タイトル、作成者、作成日時、検証（MR のパイプラインの状態。あれば）、マージできるか。「内容を見る」で、そのMRで変わる行を §19 の差分と同じ形（追加・変更・削除、変わった列）で出す。差分は MR の `diff_refs.base_sha` と `head_sha` の各マスタファイルを取得し、§25 の対応付けで求める（GitLab の行差分より読みやすいため）。
@@ -562,6 +694,16 @@ actualCost(x,c,m)   = 同 CostLine の amount
 
 ## 35. 不在（退職・休職など。`members.csv` の `status` 列）
 
+```mermaid
+flowchart TD
+  m["不在の行の月"] --> q{"その月に計画か作業実績がある？"}
+  q -->|"ある"| w["その月までは稼働"]
+  q -->|"ない"| n["その月から稼働しない"]
+  w --> next["翌月から稼働しない"]
+  n --> keep["実績があれば捨てずに数える<br>（直前の役職・単価）"]
+  next --> keep
+```
+
 実運用では退職・休職・育休・パートナーの契約終了などでいなくなる人がいる。過去の月の実績と単価は残したまま、いなくなった月から「在籍していない」と分かるようにする。
 理由はパターン化しない（想定外の理由で直さずに済むよう）。画面は理由を出さず、戻ってくるかどうかだけで「一時不在」か「終了」（§155。まとめて呼ぶときは「不在」）。
 
@@ -588,6 +730,19 @@ actualCost(x,c,m)   = 同 CostLine の amount
 「同じ対象が複数行あると、対象の一覧なのか変更の一覧なのか分からない。アサインは変更が多い」への対応。**画面の持ち方だけを変え、CSV の形式（1 行 = 適用開始月の値、または 1 期間）は変えない**。
 
 ### 36.1 マスタ編集とリソース計画の役割
+
+```mermaid
+flowchart LR
+  subgraph masters["マスタ編集（台帳）"]
+    m1["メンバー・単価・組織<br>1 行 = 1 対象・履歴を開く"]
+    m2["案件・顧客・祝日・目標"]
+  end
+  subgraph plan["リソース計画"]
+    p1["人 × 案件 × 月<br>アサイン・契約外予定"]
+  end
+  masters --> save["共通の保存<br>下書き・検証・差分・1 本の MR"]
+  plan --> save
+```
 - **マスタ編集 `/masters` = 台帳**: メンバー・単価・組織（いつから何の値か）。ほかに一覧の「案件」「顧客」「祝日」（§80・§103）と「目標」（§63）。タブは 7 つ。
 - **リソース計画 `/plan` = 人 × 案件 × 月の配分**: アサイン（`data/assignments.csv`）と契約外予定（`data/outside-plans.csv`）。タブは無い 1 画面。
 - 旧 URL `/masters?view=assignments` / `?view=plan` は `/plan` へ転送する。
@@ -904,6 +1059,15 @@ GitHub Actions の無料枠を使い切ったため、CI の分数を減らす�
 「1 つの案件に運用保守と導入・設計などの作業が混ざる。運用保守の作業は作業名に特定のキーワード（識別子）が入っている。作業 ID は取り込むまで分からない。作業名で対象案件の運用保守として抜き出したい」への対応。作業名には作業種別も識別子も入っている（作業実績の `task` 列）。
 
 ### 62.1 mapping.csv の作業名キーワード
+
+```mermaid
+flowchart TD
+  w["作業ログ"] --> k{"(顧客, 案件) のルールのどれかに<br>task_include / task_exclude？"}
+  k -->|"ない"| tt["task-types.csv で分類（§30）"]
+  k -->|"ある"| h{"どれかの行の条件に合う？<br>（除くを含まず、含むが空か含む）"}
+  h -->|"合う"| hit["運用保守（hit）<br>合った行の契約から §4.2 の 3."]
+  h -->|"合わない"| miss["運用保守以外（miss）<br>案件の実績に入れない"]
+```
 - 任意列 `task_include`（含むキーワード）・`task_exclude`（除くキーワード）。`|`（全角 `｜` も可）区切りで複数。照合は `normalizeKeyword`（NFKC・小文字化・空白をすべて除く）した作業名の部分一致。列が無い・空なら条件なし（従来どおり）。
 - 作業ログの (顧客, 案件) のルールを §4.2 と同じ順（完全一致 → (顧客, "")）で探し、そのキーのルールのどれかにキーワードがあれば:
   - どれかの行の条件に合う（除くを含まず、含むが空かどれかを含む）→ **運用保守**（hit）。紐付ける契約は条件に合った行の契約から §4.2 の 3. で選ぶ（同じ案件名の契約をキーワードで分けられる）。
@@ -1275,6 +1439,24 @@ npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.
 導入先のレビュー「未登録の作業・契約期間の判定など、集計の正確さに関わる仕様を明確に」への対応。§4・§30・§62 に分かれていた判定を 1 か所にまとめる（挙動は変えない）。
 
 ### 86.1 判定の順序
+
+```mermaid
+flowchart TD
+  w["作業実績の 1 行"] --> ig{"1. 時間・日付が不正？"}
+  ig -->|"はい"| ign["無視（件数だけ）"]
+  ig -->|"いいえ"| op{"2. 運用保守か<br>キーワード → task-types.csv"}
+  op -->|"運用保守以外"| out["案件の実績に入れない<br>（メンバー別・稼働実績で数える）"]
+  op -->|"運用保守"| cu{"3. 顧客名が空？"}
+  cu -->|"はい"| ex["除外"]
+  cu -->|"いいえ"| rule{"4. ルール<br>作業コード → (顧客, 案件) → (顧客, &quot;&quot;) → 作業名の案件名"}
+  rule -->|"無い"| nr["未紐付け NO_RULE"]
+  rule -->|"ある"| cand{"5. 候補の契約は存在する？"}
+  cand -->|"いいえ"| uc["未紐付け UNKNOWN / EXCLUDED_CONTRACT"]
+  cand -->|"はい"| per{"6. 作業日の月が期間に入る契約"}
+  per -->|"1 件"| ok["7. 紐付け<br>金額 = 時間 × その月の単価"]
+  per -->|"2 件以上"| amb["先頭＋MAPPING_AMBIGUOUS"]
+  per -->|"0 件"| oop["未紐付け OUT_OF_PERIOD"]
+```
 ビルドのたびに、取り込み済みの**全期間**の作業実績に対して計算し直す。過去月も、mapping.csv・contracts.csv・task-types.csv を直せば結果が変わる。
 
 1. **無視**: 時間が数値でない・0 以下、日付が不正（`YYYY-MM-DD` でない・存在しない日）の行。どこにも入れない（データ確認の検証に件数）。
@@ -1306,6 +1488,16 @@ npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.
 - 案件をキーワードだけで自動で決めることはしない（依頼者の方針）。未登録の作業コードは一覧に出し、人が mapping.csv に書く。作業名の案件名の完全一致・登録した別名による紐付けは §97。
 
 ## 87. 作業実績 API の取得対象をメンバーマスタから作る（2026-11-03 依頼者）
+
+```mermaid
+flowchart LR
+  mem[("members.csv")] --> t["取得期間に 1 か月でも在籍<br>（期間の最初の月に不在になった人も）"]
+  t --> ch["chunkSize 人ずつ<br>join か repeat"]
+  ch --> pg["回ごとにページング（§90）"]
+  pg --> q{"全部の回が成功？"}
+  q -->|"はい"| w["月ファイルをまとめて差し替え"]
+  q -->|"いいえ"| f["1 つも書かない<br>lastFailure を記録 → データ確認に警告"]
+```
 導入先のレビューの指摘への対応。取得する人は 100 人を超える見込みで、社員番号をメンバーマスタと API 設定の両方で持たない。
 - **対象者はメンバーマスタ（`data/masters/members.csv`）から作る**。`worklogSource.http.members` を設定したときだけ、取得する期間（既定は直近 `refetchMonths` か月）に **1 か月でも在籍している人** を対象にする。期間の最初の月に不在になった人（前月は在籍）も入れる（不在した月の実績を拾うため。§35）。区分（社員・パートナー）・チームの有無（ヘルプ、§72）は問わない。入社前・不在後の期間には入れない。社員番号を API の設定に書く項目は作らない。
 - **複数人をまとめて 1 リクエストで取る**: `param=A,B,…`（`style: join`、区切りは `separator`、既定 `,`）か `param=A&param=B`（`style: repeat`）。`url`・`query` に `{members}` と書けばその位置に入る。`chunkSize` 人（既定 50）ずつに分けて順に取る。ページング（§20.1・§90）は 1 回ごとに効く。
@@ -1475,6 +1667,16 @@ npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.
 - 目印の照合は `normalizeKeyword`（NFKC・小文字・空白を除く）と同じく全角半角・空白を区別しない。案件名は作業名（NFKC）の**最初の**目印より前を前後の空白を除いたもの。目印の後ろ（括弧内の表記など）は使わない。案件名の照合は §4.1 の `normalizeName` 後の完全一致。
 
 ### 97.2 紐付けの順序（§86.1 の 4. に足す）
+
+```mermaid
+flowchart LR
+  a["1. mapping.csv の<br>作業コードの行"] -->|"無い"| b["2. mapping.csv の<br>名前の行"]
+  b -->|"無い"| c{"3. 作業名に目印がある？"}
+  c -->|"ある"| d{"目印より前の案件名が<br>project_name と完全一致<br>（または別名）？"}
+  d -->|"する"| ok["その案件の契約<br>（期間で選ぶ）"]
+  d -->|"しない"| un["未紐付け<br>UNREGISTERED_PROJECT"]
+  c -->|"ない"| old["従来どおり<br>除外か NO_RULE"]
+```
 1. mapping.csv の作業コードの行（§92）
 2. mapping.csv の名前の行（(顧客, 案件) → (顧客, "")）
 3. 作業名に目印があれば、抜き出した案件名が contracts.csv の `project_name` と完全一致する契約。無ければ別名で引いた `project_name` の契約。顧客名は見ない（空でもよい）。
@@ -1508,6 +1710,15 @@ npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.
 - 再発防止: `tests/unit/project-from-task.test.ts`、`tests/integration/task-code-fetch.test.ts`（§97）。
 
 ## 98. 案件管理システムの正式な案件の一覧と照合する（2026-11-05 依頼者。導入先のレビュー指摘）
+
+```mermaid
+flowchart LR
+  api["案件管理システム"] -->|"fetch:projects"| pj[("projects.csv")]
+  pj -->|"project_id が同じ"| ct[("contracts.csv<br>顧客名・案件名を正式な値に")]
+  man["人が入れる<br>期間・金額・担当チーム"] --> ct
+  pj -.-> dc1["データ確認：マスタに無い正式な案件"]
+  ct -.-> dc2["データ確認：正式な案件IDの無い案件"]
+```
 案件の顧客名・案件名を人が推測して入れるのをやめ、外部の案件管理システムの正式な値（案件ID・顧客名・案件名）を正とする。期間・金額などの手入力の情報と組み合わせる。案件ID はメモではなく正式な列で持つ。ページングに対応しない API、サーバー側で絞り込めない API にも合わせる。照合できない案件は推測で登録せず保留し、外部にあってマスタに無い案件を確かめられるようにする。接続先・列名・条件は導入先の `config.json` に置く。
 
 ### 98.1 データ
@@ -1621,6 +1832,16 @@ npm 12 から、依存の `preinstall`・`install`・`postinstall` は `package.
 
 ### 102.2 フルビルドと増分ビルドの分かれ目
 
+```mermaid
+flowchart TD
+  fp["入力の指紋<br>データ / プログラム"] --> q{"前回と比べて"}
+  q -->|"プログラムが違う・初回・記録が読めない・<br>YOJITSU_FULL_BUILD=1"| full["フルビルド<br>キャッシュを全部捨てる"]
+  q -->|"データだけ違う"| inc["増分ビルド<br>_node・_observablehq・ローダの出力を残す"]
+  q -->|"同じ"| same["そのまま使う"]
+  full & inc & same --> pre["prebuild：変わった出力だけ書き換え"]
+  pre --> ver["verify-dist"]
+```
+
 - 入力の指紋（docs/DATA_LOADERS.md。`scripts/lib/inputs.ts`）を「データ」（`data/`・`config.json`）と「プログラム」（それ以外: 計算コア・ローダ・文言・読み込み処理・`package-lock.json`・Node の版）に分け、プログラムの分の指紋（`codeHash`）も記録する（`.yojitsu-inputs.json`）。
   - プログラムが変わった・初回・記録が読めない・CI/CD 変数 `YOJITSU_FULL_BUILD=1` → キャッシュを全部捨てる（フルビルド）。
   - データだけが変わった → `_node/`・`_observablehq/`（依存ライブラリの束）とローダの出力を残し、ほかを捨てる（増分ビルド）。`npm run dev` はローダの出力も捨てる（ローダに作り直させる）。
@@ -1648,6 +1869,15 @@ GitLab の `rules:changes`（MR は対象ブランチとの差分、push は前�
 - 再発防止: `tests/unit/ci-rules.test.ts`（GitLab の rules の評価を真似て、パイプラインの種類と変わったファイルごとに動くジョブを確かめる。依存を取るジョブがパイプライン 1 回につき 1 つまで、`pages` があれば `build` もある）、`tests/integration/incremental-build.test.ts`（変わったものだけ書き換える・明細は影響のある契約だけ・消えたものを消す・失敗したら記録を残さない・ローダとの対応）、`tests/unit/loader-integrity.test.ts`（フル／増分の分かれ目・出力の記録との突き合わせ）。
 
 ## 103. 確認要求からマスタ修正へ・未設定と仮の値・顧客の既定の担当チーム（2026-11-09 依頼者。導入先のレビュー指摘）
+
+```mermaid
+flowchart LR
+  p["データの問題"] --> q{"severity"}
+  q -->|"error"| e["エラー<br>公開を止める"]
+  q -->|"warning"| w["確認要求<br>公開は止めない・人が判断"]
+  w --> l["「案件に登録」「案件を開く」<br>「マスタで直す」"]
+  l --> me["マスタ編集の該当箇所<br>（自動では直さない）"]
+```
 
 本番データの投入で出た「データを勝手に補正せず、管理者が判断できる動線を強くしたい」への対応。データは自動では直さない・登録しない。画面はマスタ編集の該当箇所を開くだけで、最後に決めて保存（GitLab のマージ）するのは人。
 
@@ -1692,6 +1922,17 @@ GitLab の `rules:changes`（MR は対象ブランチとの差分、push は前�
 - 再発防止: `tests/unit/unset.test.ts`、`tests/integration/masters.test.ts`（顧客の書き戻し）、`tests/integration/dummy-data.test.ts`（ダミーデータの顧客の既定）、`tests/e2e/master-fix-flow.spec.ts`。
 
 ## 104. 本番の設定を守ったまま 1 回で版を上げる（2026-11-09 依頼者。導入先のレビュー指摘）
+
+```mermaid
+flowchart LR
+  u["update"] --> cfg["設定の互換確認"]
+  cfg --> dep["依存<br>lock が変わったときだけ"]
+  dep --> chk["check"]
+  chk --> val["データ検証"]
+  val --> t["テスト<br>手を加えたコードがあるときだけ"]
+  t --> b["ビルド"]
+  b --> sum["要約とログ"]
+```
 「本番運用の開始後は、版上げを更新ボタンに近い手間にしたい。`config.json`・`.gitlab-ci.local.yml`・CI・`.npmrc`・本番のデータ・npm のミラー・API の設定を確実に守り、毎回差分を人が確かめなくても安全に更新したい」「upgrade・互換確認・npm ci・validate・必要なときだけテスト・ビルドを自動で判断してほしい」「パッケージ側で設定が増えたら、既存の設定を残して不足分だけ示し、移せるようにしたい」「main 保護を前提にした本番の GitLab の構成を標準にしたい」への対応。§91・§94・§96 の続き。
 - **境界**: 導入先のもの（`config.json`・`data/`・`.gitlab-ci.local.yml`・`.npmrc`・パッケージに無いファイル・`.gitignore` に足した行・証明書とトークンの CI/CD 変数）は `update`・`upgrade` が変えない。パッケージのもの（それ以外でパッケージに入っているファイル）をプロジェクトで変えていれば、何も変えずに止まる（§91）。表は `docs/DEPLOY_GITLAB.md`「本番固有の部分とパッケージの部分」。
 - **`.gitignore`**: プロジェクトで足した行を残して新しい版にする（止めない）。新しい版の後ろに目印 `# プロジェクトで足したもの（yojitsu-navi update はこの下の行を残します）` を置き、その下にプロジェクトの行を並べる。目印の下の行はいつも残す。目印より上（パッケージの行）をプロジェクトで直していたら、新しい版に無い行も目印の下へ移す（記録 `.yojitsu-navi.json` には目印より上のハッシュを書いて見分ける）。新しい版にもある行は二重にしない。
@@ -1808,6 +2049,16 @@ GitLab の `rules:changes`（MR は対象ブランチとの差分、push は前�
 - 再発防止: `tests/e2e/plan-groups.spec.ts`。
 
 ## 113. 今月の残り時間を本人とメンバー詳細に出す（2026-11-11 依頼者）
+
+```mermaid
+flowchart LR
+  tok["GitLab のトークン"] --> user["GitLab のユーザー名"]
+  user -->|"members.csv の gitlab_username"| me["本人"]
+  me --> plan["今月の計画の時間<br>配分 × 営業日 × 1 日の時間"]
+  me --> act["今月の実績の時間"]
+  plan --> rest["今月の残り = 計画 − 実績"]
+  act --> rest
+```
 「GitLab 連携している人に、今月はあと何時間使えるかを表示したい」への対応。依頼者がサンプル画像（ヘッダー右上・全体サマリーの上・メンバー詳細の 3 案）から「ヘッダー右上」と「メンバー詳細」を選んだ。
 - 残り（`src/core/myHours.ts`）:
 ```
@@ -1898,6 +2149,15 @@ GitLab の `rules:changes`（MR は対象ブランチとの差分、push は前�
 
 ## 118. 予算を月の営業日数で配分する（2026-11-11 依頼者）
 
+```mermaid
+flowchart LR
+  h[("holidays.csv<br>行の無い年は国民の祝日")] --> bd["月の営業日"]
+  bd --> bud["月の予算 §3"]
+  bd --> mh["1 人月の時間 §114"]
+  mh --> pl["計画の時間・計画額"]
+  bud <-->|"同じ割合で増減するので比べやすい"| pl
+```
+
 依頼: 予算の配分も営業日換算にしたい（§114 でリソース計画を営業日に連動させたのに合わせる）。
 
 - 月の予算 = 契約総額 × その月の営業日 ÷ 契約期間の営業日（切り捨て、端数は最終月。§3）。営業日は §9 と同じ（土日・`holidays.csv`・行の無い年は国民の祝日）。営業日の多い月ほど予算が大きくなり、計画額（§114）と月ごとに比べやすくなる。
@@ -1947,6 +2207,21 @@ GitLab の `rules:changes`（MR は対象ブランチとの差分、push は前�
 - 下書き（§19.2）は足した行ごとに「その前にあった土台の行」（`addedAfter`）を持ち、当て直しではその行（最新で消えていればその前の残っている行）のすぐ後ろに戻す。位置を持たない古い下書きは同じキーの行の後ろ。最新で消えた行を「自分の下書き」で残したときも同じキーの行の後ろ。
 
 ### 120.2 最新に載せ直す
+
+```mermaid
+sequenceDiagram
+  participant U as 画面
+  participant G as GitLab
+  U->>G: MR の base_sha・head_sha の各マスタファイル
+  U->>U: MR の変更を行の差分にする（§25）
+  U->>G: 本体の今の中身
+  U->>U: 本体に当て直す
+  alt 同じ行を本体でも変えていた
+    U->>U: ダイアログでどちらを残すか選ぶ
+  end
+  U->>G: 新しいブランチに 1 コミット → 同じタイトルの新しい MR
+  U->>G: 元の MR を取り下げ
+```
 - 「マージ待ちの変更」（§26）で、GitLab が競合と判定した MR（`has_conflicts`、または `detailed_merge_status` が `conflict`・`need_rebase`）に「最新に載せ直す」ボタンを出す。押せるのは作成者とマージできる人（取り下げと同じ）。
 - 押すと、MR の変更（`diff_refs.base_sha` → `head_sha` の各マスタファイル）を行の差分にし（§25 の対応付け）、本体（`targetBranch`）の今の中身（`GET /repository/files/:path?ref=`。`last_commit_id` も取る）に、下書きの当て直し（§19.2 `rebaseDraftFile`）と同じ規則で当て直す（`src/core/mrRebase.ts`）。
   - 本体で別の行が変わっていればそのまま当て直す。同じ行を本体でも別の値に変えた・消した（またはその逆）ときだけ、ダイアログで「この変更を残す／本体の今の内容を残す」を選ぶ（行は氏名・案件名など §26 と同じ名前で出す）。選ぶまで載せ直さない。
@@ -1958,6 +2233,15 @@ GitLab の `rules:changes`（MR は対象ブランチとの差分、push は前�
 
 
 ## 121. リリースを自動で終わらせる（2026-11-16 依頼者）
+
+```mermaid
+flowchart LR
+  bump["npm run version:bump"] --> pr["版上げ PR"]
+  pr -->|"main にマージ"| wf["publish-npm"]
+  wf --> q{"npm とリリースに<br>その版がある？"}
+  q -->|"両方ある"| end1["何もしない"]
+  q -->|"無い"| run["型チェック・テスト・ビルド<br>→ npm publish → タグ・リリース"]
+```
 「リリースとかも勝手に終わらせてほしい」への対応。§83 のタグの手作り（GitHub の Releases でタグ `v<版>` を作る）をやめる。
 - `publish-npm`（`.github/workflows/publish-npm.yml` → `scripts/ci/publish-npm.mjs`）は、`main` の `packages/app/package.json` が変わったとき（版を上げる PR のマージ）と手動（Run workflow）で動く。タグの push では動かない。
 - 最初に、その版が npmjs.com にあるか（認証なしで読む）と GitHub のリリースがあるかだけを調べ、両方あれば依存も入れずに終わる（Actions の時間を使わない）。無ければ型チェック・テスト・ビルド → `npm publish` → タグ `v<版>` とリリース（`gh release create`、説明は CHANGELOG.md のその版。`scripts/lib/release.mjs` の `releaseNotes()`）。済んだ分は飛ばすので、失敗しても Run workflow で残りだけやり直せる。
@@ -2046,6 +2330,18 @@ GitLab の `rules:changes`（MR は対象ブランチとの差分、push は前�
 - 幅 768px 以上では 1 件を「見出し・作成者など」と「ボタン」の 1 段に並べ、1 件の高さを抑える（内容を開いたときは下に全幅で出す）。
 
 ### 126.2 競合ありの MR は「承認」で載せ直してからマージする
+
+```mermaid
+flowchart TD
+  a["競合ありの MR で「承認」"] --> b{"同じ行を本体でも変えた？"}
+  b -->|"はい"| c["どちらを残すか選ぶ"]
+  b -->|"いいえ"| d
+  c --> d["載せ直した新しい MR を作り、元の MR は取り下げ"]
+  d --> e{"GitLab の判定（1.5 秒おき・最大 12 回）"}
+  e -->|"mergeable"| m["その head_sha でマージ"]
+  e -->|"検証の途中・待ち"| r["検証が通ったら自動でマージを予約"]
+  e -->|"競合・失敗・判定が終わらない"| x["マージしない<br>一覧から新しい MR を承認してもらう"]
+```
 MR は互いに順番待ちにならない（どれからでもマージできる）。先に入った変更と行が近いと後の MR が「競合あり」になるが、これを GitLab を開かず、手順も増やさずに解消する。
 - マージできる人が「競合あり」（§120.2 と同じ判定）の MR の「承認」を押すと、確認のあと §120.2 の載せ直しを行い、できた新しい MR をそのままマージする。元の MR は取り下げる。
   - 同じ行を本体でも変えていた（衝突がある）ときは、§120.2 のダイアログ（見出し「載せ直して承認」、ボタン「載せ直して承認する」）でどちらを残すか選んでから進む。ファイルを消す変更など載せ直せないときも同じダイアログで理由を出す。
@@ -2146,6 +2442,14 @@ MR は互いに順番待ちにならない（どれからでもマージでき�
 - 実装 `src/components/contract-timeline.js`（`arrangeTimeline`・`monthBars`・`isEndingSoon` など）。再発防止: `tests/unit/contract-timeline.test.ts`、`tests/e2e/contract-timeline.spec.ts`。
 
 ## 133. 「戻る」で表示条件（期間・単位など）を戻さない（2026-11-18 依頼者）
+
+```mermaid
+flowchart TD
+  open["画面を開く"] --> how{"開き方"}
+  how -->|"戻る・進む・再読み込み"| ls["期間・単位・着地方式・運用保守以外は<br>覚えた値（URL より優先）"]
+  how -->|"リンク・URL を貼る"| url["URL の値"]
+  ls & url --> team["チームは URL のまま"]
+```
 
 - 依頼者「画面を切り替えた際に、金額の単位や期間が勝手に変わることがある」。原因: 表示条件（期間・チーム・単位・着地方式・運用保守以外）は URL のクエリ ＞ このブラウザに覚えた値（`localStorage` の `yojitsu-navi:state:v2`）＞ 既定 の順で読む。詳細へのリンクと前の画面の URL には離れたときの値が残るため、詳細で単位・期間を選び直してからブラウザの「戻る」で一覧に戻ると、一覧の URL の古い値で表示し、覚えた値も古い値で上書きしていた（その後どのタブへ移っても古い値のまま）。
 - 依頼者「たまに選んだことのない直近12か月などに変わっている」。期間を自動で選ぶ処理は無く、変わるのは古い URL（前の画面・開いたままの別のタブ・再読み込み）に残った以前の期間が、覚えた値を上書きしたとき。
@@ -2299,6 +2603,14 @@ MR は互いに順番待ちにならない（どれからでもマージでき�
 
 ## 149. 承認した変更をリソース計画・マスタ編集ですぐ出す（2026-11-18 依頼者）
 
+```mermaid
+flowchart LR
+  open["リソース計画・マスタ編集を開く"] --> q{"既定ブランチの先頭 ＝ このビルドのコミット？"}
+  q -->|"同じ"| build["ビルドの中身を土台に"]
+  q -->|"違う"| fetch["承認したファイルだけ読み、<br>それを土台に＋「承認済み」の印"]
+  fetch -.->|"編集中・保存中・ダイアログ・<br>UTF-8 でない・通信失敗"| build
+```
+
 - 依頼者「リソース計画を入れただけで、反映まで 10 分くらいかかった。これ以上速くできないか」。保存（申請）→ 申請の検証（MR のパイプライン）→ 承認（マージ）→ 既定ブランチの `pages`（ビルドと公開）の 2 本のパイプラインを待っていた。ビルドそのものは短く（§102・§128）、待ちの大半は Runner の準備・取得・キャッシュ・依存の取得・公開で、アプリ側では縮めきれない。そこで、待ちが要るのは他の画面の数値だけにする。
 - **承認済みの中身を土台にする**: リソース計画・マスタ編集を開いたとき（bfcache から戻ったとき・承認した直後も）、GitLab の既定ブランチの先頭とこのビルドのコミット（`masters.json` の `headCommit` = ビルド時の `git rev-parse HEAD`）を比べる。同じなら問い合わせ 1 回で終わる（ふだんはこれだけ）。違えば、ファイルごとに最後に変えたコミット（`GET /repository/commits?ref_name=<先頭>&path=…&per_page=1`）をビルドの `lastCommitId` と比べ、変わったファイルだけ中身を読み（`GET /repository/files/:path?ref=<先頭>`）、編集の土台を差し替える。実装は `src/core/latestMasters.ts`（`fetchLatestMasters`）、`src/components/masters.js`（`checkLatest`・`adoptLatest`）。
   - 土台が新しくなるので、承認直後に続けて直しても古い土台との競合（§120）にならない。
@@ -2359,6 +2671,18 @@ MR は互いに順番待ちにならない（どれからでもマージでき�
 
 ## 155. 一時不在と終了を分ける（2026-11-21 依頼者）
 
+```mermaid
+stateDiagram-v2
+  direction LR
+  在籍 --> 一時不在: status に「休」か「一時」を含む値
+  在籍 --> 終了: それ以外の値（退職・契約終了など）
+  一時不在 --> 終了: 終了の行を足す
+  一時不在 --> 在籍: 在籍の行を足す
+  終了 --> 在籍: 復帰の行を足す
+  note right of 一時不在: 体制図に薄く残る・メンバー別でいつも出る
+  note right of 終了: メンバー別・マスタ編集で既定は隠す
+```
+
 依頼者「完全に居なくなる退職や契約終了と、一時的に居なくなる休職や育休、区別できるようにしたい」。§35 の不在は 1 種類で、休職・育休の人も退職と同じく一覧から隠れ（§138）、体制図からも消えていた。言葉は依頼者が決定（「休職」「退職」は意味が固定的なので「一時不在」「終了」）。
 
 - **データ**: 列は増やさない。`members.csv` の `status` の値で見分ける（`memberStatus` が `leave` を付ける）。「休」か「一時」を含む値（`休職`・`育休`・`産休`・`介護休業`・`一時不在` など）は一時不在（`temporary`）、ほかの値（`退職`・`契約終了`・`終了` など）は終了（`permanent`）。書いてある値は書き換えない。在籍・稼働・計算（§35・§119）は今までどおりで、種類で変わるのは表示と隠し方だけ。
@@ -2383,6 +2707,18 @@ MR は互いに順番待ちにならない（どれからでもマージでき�
 - 再発防止: `tests/e2e/masters-ended-last.spec.ts`（既定で隠す・一時不在は出す・出したときの並びと薄い表示・名前で並べ替えても段を保つ）、`masters-filter.spec.ts`（名前の並べ替えは段ごと）。
 
 ## 157. 確認が必要な実績をヘッダー右上のベルで知らせる（2026-12-02 依頼者）
+
+```mermaid
+flowchart LR
+  um["Model.unmapped<br>（データ確認と同じ判定）"] --> split["人・月に分ける<br>直近 3 か月"]
+  split --> k{"種類"}
+  k --> nf["案件が見つからない"]
+  k --> ended["終了した案件"]
+  k --> outp["期間外の案件"]
+  k --> mp["対応表の期間外"]
+  nf & ended & outp & mp --> bell["ベル：本人＋同じチーム<br>1 行に 3 日まで"]
+  nf & ended & outp & mp --> md["メンバー詳細：すべての日＋コピー"]
+```
 
 依頼者「右上の個人宛ての工数みたいな感じで通知マークを作れないか」「その人の作業情報で、案件が見つからないものを教えてあげたい。終了した案件で登録している人がいるので気づいてあげたい」「本人だけでなくチーム内のメンバーの分も見られるように」「作業情報の取得のような、時間がかかってもよい処理に混ぜたい」。
 
@@ -2430,6 +2766,17 @@ MR は互いに順番待ちにならない（どれからでもマージでき�
 - 導入先: 作業なし（`.gitignore` の目印は `update` が置き換える）。
 
 ## 160. 別々の申請が同じ ID の行を足しても、承認の前に止める（2026-12-02 依頼者）
+
+```mermaid
+flowchart TD
+  s["保存の前"] -->|"申請中の変更の ID も含めて<br>uniqueColumns の重複を調べる"| s2{"重複？"}
+  s2 -->|"ある"| stop1["保存を止める"]
+  s2 -->|"ない"| mr["申請"]
+  mr --> a["承認の直前"]
+  a -->|"申請の変更を本体の今の内容に当てて調べる"| a2{"重複？"}
+  a2 -->|"ある"| stop2["承認を止める"]
+  a2 -->|"ない"| ok["承認"]
+```
 
 2 人が近いタイミングで別々に案件を追加すると、両方の申請に同じ案件ID が付くことがある。行は離れているので GitLab では競合にならず、申請の検証（パイプライン）は申請のブランチ単体で通るため、両方が承認されたあとの既定ブランチのデータ検証で初めて重複が分かり、公開が止まる。依頼者「待ち時間はあまり増やしたくない」ので、承認までの待ちを増やさずアプリの中で止める。
 
@@ -2521,6 +2868,16 @@ MR は互いに順番待ちにならない（どれからでもマージでき�
 
 ## 169. 金額の既定を円にし、期間・単位が勝手に戻るのを直す（2026-12-02 依頼者）
 
+```mermaid
+flowchart TD
+  open["画面を開く"] --> k{"どの値？"}
+  k -->|"単位・着地方式・運用保守以外"| look["このブラウザで最後に選んだ値<br>（無ければ URL、それも無ければ既定）"]
+  k -->|"期間"| p{"開き方"}
+  p -->|"ブックマーク・共有されたリンク"| link["リンクの期間"]
+  p -->|"画面の間の移動・戻る・再読み込み"| last["覚えた期間"]
+  k -->|"チーム"| team["URL のまま"]
+```
+
 依頼者「既定の表示を百万円ではなく円にしてほしい。変えても勝手に百万円に変わるときがある」「期間も、今年度を選んでいても直近12か月に変わるときがある」。
 
 - **原因**: 表示条件は URL のクエリ ＞ このブラウザに覚えた値 ＞ 既定 の順で読み、開いた画面の値を覚え直す。§133 で「戻る・進む」と再読み込みは覚えた値を優先にしたが、それ以外の開き方（ブックマーク、前に開いたままの画面・タブの復元、アプリの開き直し、画面の間のリンク）では URL に残った前の単位・期間で表示し、覚えた値もそれで上書きしていた。前に百万円・直近12か月を選んでいたときの URL から開くと、その後どの画面でも百万円・直近12か月に戻る。
@@ -2532,3 +2889,32 @@ MR は互いに順番待ちにならない（どれからでもマージでき�
 - **幅**: 数値の列は右寄せなので左の余白を 2px にし（右の余白は今までどおり）、数字の字間を少し詰めた。組織の木の名前の列（チーム一覧など）の最低幅を少し小さくした（長いチーム名は 3 行になることがある）。チーム一覧は 1280px で円の 10 桁でも横にはみ出さない。1024・768px でも今の百万円より狭く収まる。
 - 導入先: 既定を円にするには `config.json` の `currency.defaultUnit` を `"yen"` にする（書き換えなければ今の既定のまま。覚えた単位は一度既定に戻る）。
 - 実装 `src/components/state.js`（`createStore`・`buildHref`）、`src/components/format.js`（`withBareMoney`）、`src/components/table.js`（`headLabel`）。再発防止: `tests/e2e/state-sticky.spec.ts`。
+
+## 170. 文書とアプリの使い方を図で示す（2026-12-03 依頼者）
+
+依頼者「README・ドキュメント・計算式が文字ばかりで読みにくい。Mermaid で図解してほしい。過去のものもすべて」「多用して、わかりやすく」「アプリ側のマニュアル系も全て」「テーマは守ってね」。
+
+```mermaid
+flowchart LR
+  subgraph docs["文書（GitHub・GitLab が図を描く）"]
+    r["README・CONTRIBUTING・docs/・tests/e2e/README"]
+  end
+  subgraph app["アプリ（使い方・計算ルール）"]
+    t["guide.txt・rules.txt"] -->|"prose-page.js"| pre["pre.yn-mermaid"]
+    pre -->|"図のある画面だけ"| lib["@mermaid-js/tiny を読む"]
+    lib --> th["テーマの色・文字で SVG に"]
+  end
+  npm["packages/app/README.md<br>（npm のページ）"] -.->|"図を入れない"| x["npm は Mermaid を描かない"]
+```
+
+- **書き方**: 流れ・手順・判断の分かれ道・ファイルや数値の関係は、文章に加えて Mermaid の図（` ```mermaid `）でも示す。**文章は残す**（2026-12-03 依頼者が選択。SPEC は仕様の正なので、細かい条件を図に置き換えて落とさない。図と文章が食い違わないよう両方直す）。図はテキストなので画像の禁止（§37・CONTRIBUTING）に当たらない。
+- **文書**: README・CONTRIBUTING・docs/ のすべて（SPEC・DATA・DATA_LOADERS・OPERATIONS・DEPLOY_GITLAB・RELEASE・EXTENDING・UI_NOTES・CORE_NOTES・TEXTS・DUMMY_DATA・PROJECT_HANDOVER）と tests/e2e/README に図を足した。GitHub・GitLab は図として描く。npm のページに出る `packages/app/README.md` には入れない（npm は Mermaid を描かず記法のまま出るため）。
+- **アプリの使い方・計算ルール**: 本文（`src/i18n/guide.txt`・`rules.txt`）に同じ書き方で図を置く。`prose-page.js` が ` ```mermaid ` を `<pre class="yn-mermaid">` にし、`src/components/diagrams.js` の `renderDiagrams()` が描く。Framework の組み込みの mermaid は CDN（`npm:`）から読むので使わない（§「ライブラリの読み込み」）。
+  - **図の部品は図のある画面だけで読む**（2026-12-03 依頼者が選択）: 依存 `@mermaid-js/tiny`（Mermaid の軽量版。依存なし・約 2.8 MB、gzip で約 0.76 MB）を、ローダ `src/vendor/mermaid-tiny.js.js` がモジュールの形にして `_file/vendor/` に出す（配布物は `<script>` 向けで、最後の行の `globalThis` への代入を `export default` に置き換えるだけ。docs/DATA_LOADERS.md 7.）。ほかの画面は読まない。本体の `mermaid`（約 130 MB）は依存込みのパッケージが大きくなるので使わない。SVG に書き出してコミットするのは画像の禁止に当たるので使わない。
+  - **テーマを守る**（依頼者）: 色はアプリの CSS の値（カードの面 `--yn-card`・文字 `--yn-text-1`/`--yn-text-2`・テーマカラー `--yn-accent`・線 `--yn-hairline-strong`・面 `--yn-wash`）を読んで Mermaid の `base` テーマに当てる。文字はアプリのフォント、大きさは文字の大きさの設定（`--yn-fs`）に合わせる。`<html>` の `data-theme`・`data-accent`・`data-text-size` が変わったら描き直す。
+  - 狭い画面では元の 75% までは縮め、それより狭いときは枠の中で横にスクロールする。描く前は記法を透明にして高さだけ取る。描けない記法は記法のまま出す（本文は図が無くても読めるように書く）。
+  - 図の中でも `{project}` などの差し込み口は置き換わる（呼び名の設定に合わせるため。docs/TEXTS.md）。
+  - 使い方の「予算」の説明が「総額 ÷ 月数。月ごとに同じ額」のままだった（§118 で営業日の按分に変えたときの直し漏れ）ので、営業日の按分に直した。
+- **ビルドの時間**: 図の部品のローダは依存の版だけで決まるので、データだけが変わった増分ビルド（§102）ではキャッシュを残す（`scripts/lib/loader-cache.ts` の `KEEP_ON_DATA` に `vendor`）。キャッシュの無いビルドで約 2.5 秒増える（この開発環境、ダミーデータ。図の数には依らない）。
+- 導入先: 作業なし（`npm ci` で依存が 1 つ増える。依存込みのパッケージにも入る）。
+- 再発防止: `tests/unit/diagrams.test.ts`（` ```mermaid ` を `pre.yn-mermaid` にする・エスケープ・差し込み口・テーマの設定）、`tests/e2e/diagrams.spec.ts`（使い方・計算ルールの図が描ける・ほかの画面は図の部品を読まない・ダークとテーマカラーの切り替えで描き直す・390px）。

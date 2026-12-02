@@ -3,6 +3,59 @@
 すべて UTF-8（BOM可）の CSV。1行目ヘッダ。列名は下記のとおり（順不同、余分な列は無視）。
 年月は `YYYY-MM`、日付は `YYYY-MM-DD`、金額は円の整数、時間は小数可。
 
+ファイル同士のつながり（線の文字は、どの列で相手を指すか）:
+
+```mermaid
+erDiagram
+  CONTRACTS ||--o{ MAPPING : "contract_id"
+  CONTRACTS ||--o{ ASSIGNMENTS : "contract_id"
+  CONTRACTS }o--o| PROJECTS : "project_id"
+  CONTRACTS }o--o| TEAMS : "team_id（担当チーム）"
+  CUSTOMER_TEAMS }o--|| TEAMS : "team_id（顧客の既定）"
+  MEMBERS ||--o{ ASSIGNMENTS : "member_id"
+  MEMBERS ||--o{ OUTSIDE_PLANS : "member_id"
+  MEMBERS }o--o| TEAMS : "team_id（所属）"
+  TEAMS }o--o| TEAMS : "parent_team_id"
+  RATES }o--o| MEMBERS : "key = member_id か役職"
+  WORKLOGS }o--o{ MAPPING : "顧客名・案件名・作業コード"
+  WORKLOGS }o--o| MEMBERS : "member_id"
+  TARGETS }o--o| CONTRACTS : "target_id（案件）"
+  TARGETS }o--o| TEAMS : "target_id（チーム）"
+  WORKLOGS }o--o| TASK_TYPES : "作業名"
+```
+
+| 図の名前 | ファイル |
+|---|---|
+| CONTRACTS | `data/contracts.csv` |
+| PROJECTS | `data/projects.csv` |
+| MAPPING | `data/mapping.csv` |
+| ASSIGNMENTS | `data/assignments.csv` |
+| OUTSIDE_PLANS | `data/outside-plans.csv` |
+| TARGETS | `data/targets.csv` |
+| TEAMS・MEMBERS・RATES | `data/masters/teams.csv`・`members.csv`・`rates.csv` |
+| CUSTOMER_TEAMS | `data/customer-teams.csv` |
+| TASK_TYPES | `data/task-types.csv` |
+| WORKLOGS | `data/worklogs/*.csv` |
+
+誰がどのファイルを書くか:
+
+```mermaid
+flowchart LR
+  subgraph auto["取り込み（コマンド・定期実行）"]
+    f1["npm run fetch"] --> wl[("worklogs/*.csv")]
+    f2["npm run fetch:members"] --> mem[("masters/members.csv<br>変わった人の行を足す")]
+    f3["npm run fetch:projects"] --> pj[("projects.csv")]
+    f3 --> ct[("contracts.csv<br>顧客名・案件名")]
+  end
+  subgraph screen["画面（申請 → 承認）"]
+    me["マスタ編集"] --> mst[("masters/*.csv・contracts.csv・<br>targets.csv・holidays.csv・customer-teams.csv")]
+    pl["リソース計画"] --> as[("assignments.csv・outside-plans.csv")]
+  end
+  subgraph hand["人が GitLab で直す"]
+    mp[("mapping.csv・task-types.csv・<br>project-aliases.csv")]
+  end
+```
+
 | ファイル | 列 |
 |---|---|
 | `data/contracts.csv` | `contract_id[, project_id], customer_name, project_name, team_id, start_month, end_month, total_amount, note[, updated_by, updated_at]` （updated_by・updated_at は assignments.csv と同じ（マスタ編集の「案件」で保存した人と保存日）。計算には使わない。project_id = 案件管理システムの正式な案件ID（省略可・空 = 未照合で保留。更新の前後の行は同じ ID でよい）。project_id のある行の顧客名・案件名は `npm run fetch:projects` が正式な案件の一覧の値に書き換える。期間・金額・担当チームは手入力が正（team_id は空でよい）。team_id が空なら customer-teams.csv の顧客の既定の担当チーム（SPEC §103.6）。登録済みの行でマスタ編集が直せるのは start_month・end_month・total_amount・team_id・note。project_id の無い行は、正式な案件を選んで project_id を入れるか、customer_name・project_name を直せる（SPEC §137）。project_id のある行も、projects.csv があれば正式な案件を選び直せる（customer_name・project_name はその値。SPEC §152。取り込みに無い案件はマスタ編集の「＋ 新しい案件」で足せる。SPEC §103.3）。SPEC §80・§98） |

@@ -12,11 +12,20 @@ export const PLACEHOLDERS = [
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+/**
+ * 図（```mermaid のブロック）を <pre class="yn-mermaid"> にする。画面で components/diagrams.js が描く
+ * （Framework の組み込みの mermaid は CDN から読むため使わない。SPEC §170）。図でないものはそのまま返す
+ */
+export function diagramHtml(text) {
+  return text.replace(/^```mermaid\r?\n([\s\S]*?)^```$/gm, (_, src) => `<pre class="yn-mermaid">${escapeHtml(src.trimEnd())}</pre>`);
+}
+
 /** 本文（Markdown）を読み、コメントを除いて差し込み口を ${名前} にする */
 export function readProse(file) {
   return readFileSync(new URL(`./i18n/${file}`, import.meta.url), "utf-8")
     .replace(/^﻿/, "")
     .replace(/<!--[\s\S]*?-->\n?/g, "")
+    .replace(/^```mermaid\r?\n[\s\S]*?^```$/gm, diagramHtml) // 図（SPEC §170）
     // インラインコード（`…`）の中は Markdown では ${} が効かないので、差し込み口を含むものは <code> に書き換える
     .replace(/`([^`\n]*\{\w+\}[^`\n]*)`/g, (whole, code) => ([...code.matchAll(/\{(\w+)\}/g)].some((m) => PLACEHOLDERS.includes(m[1])) ? `<code>${code}</code>` : whole))
     .replace(/\{(\w+)\}/g, (whole, name) => (PLACEHOLDERS.includes(name) ? `\${${name}}` : whole))
@@ -50,6 +59,7 @@ title: ${JSON.stringify(title)}
 import { T, fmt } from "./i18n/index.js";
 import { pageHeader, loadModel } from "./components/layout.js";
 import { formatPercent, monthJa, methodLabel } from "./components/format.js";
+import { renderDiagrams } from "./components/diagrams.js";
 \`\`\`
 
 \`\`\`js
@@ -101,5 +111,10 @@ ${toc}
 ${body}
 
 </div>
+
+\`\`\`js
+// 本文の図を描く（図のある画面だけ部品を読む。SPEC §170）
+renderDiagrams(document.querySelector(".yn-prose"));
+\`\`\`
 `;
 }

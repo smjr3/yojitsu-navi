@@ -4,6 +4,27 @@ npm パッケージ `yojitsu-navi` を npmjs.com に公開する手順です。�
 
 公開は GitHub Actions の `publish-npm`（`.github/workflows/publish-npm.yml`）だけが行います。版を上げる PR が `main` にマージされると、npm への公開・タグ `v<版>`・GitHub のリリースまで自動で終わります（タグを手で作らない。SPEC §121）。手元の PC で `npm publish` すると、公開前の確認（`scripts/check-publish.mjs`）が止めます。
 
+```mermaid
+sequenceDiagram
+  autonumber
+  actor D as 開発する人
+  participant PR as 版上げの PR
+  participant A as GitHub Actions（publish-npm）
+  participant N as npmjs.com
+  participant R as GitHub のリリース
+  D->>PR: npm run version:bump -- patch など
+  PR->>A: main にマージ（packages/app/package.json が変わる）
+  A->>N: その版はもうある？
+  alt npm にもリリースにもある
+    A-->>D: 何もせず終わる
+  else まだ無い
+    A->>A: 型チェック・テスト・ビルド
+    A->>N: npm publish
+    A->>R: タグ v版 とリリース（説明は CHANGELOG）
+  end
+  Note over D,A: 途中で失敗したら直して Run workflow。済んだ分は飛ばす
+```
+
 ## 最初に 1 回（npmjs.com と GitHub の画面）
 
 1. npmjs.com でアカウントを作る（Sign Up）。**ユーザー名は公開ページに出るので、個人名・会社名にしない**。2 段階認証を有効にする。
@@ -32,6 +53,13 @@ npm は 2 段階認証を飛ばすトークンでの CI からの公開を 2027 
 設定から 2 日以内に 1 回公開しないと設定が無効になるので、版上げ PR をマージする直前に行う（無効になったら消して作り直す）。trusted publishing で公開できたら、Secrets の `NPM_TOKEN` を消し、パッケージの Settings > Publishing access を「Require two-factor authentication and disallow tokens」にしてよい（trusted publishing はそのまま使える）。
 
 ## 変更履歴の書き方
+
+```mermaid
+flowchart LR
+  pr["導入先に届く変更の PR"] --> next["CHANGELOG の「## 次の版」に書く"]
+  next -->|"版上げ PR"| ver["「## 版」に変わる"]
+  ver -->|"導入先で update"| show["今の版から新しい版までの<br>更新後に行うこと・テスト・CI の前提・<br>新しい設定と推奨値 を表示"]
+```
 
 [CHANGELOG.md](../CHANGELOG.md) は導入先の管理者が読みます。`yojitsu-navi update` が、今の版から新しい版までの次の 3 つの小見出しを端末に出します（SPEC §91.2）。導入先に届く変更の PR では、同じ PR で「## 次の版」に書きます。
 

@@ -1,0 +1,113 @@
+/**
+ * 使い方・計算ルールの図（Mermaid。SPEC §170）
+ * - 本文の図がすべて描ける（記法の誤りが無い）。図の部品は図のある画面だけで読む
+ * - テーマ（表示モード・テーマカラー・文字の大きさ）に合わせて描き、切り替えると描き直す
+ * - 390px でページが横にはみ出さない
+ * - README・docs の図も、同じ部品で記法が正しいかを確かめる（GitHub・GitLab で描けないまま残さない）
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Page } from "@playwright/test";
+import { test, expect, gotoPage } from "./helpers/app.js";
+
+const ROOT = join(import.meta.dirname, "..", "..");
+const TINY = /\/_file\/vendor\/mermaid-tiny\.[0-9a-f]+\.js$/;
+
+async function waitDiagrams(page: Page): Promise<number> {
+  const blocks = page.locator(".yn-prose pre.yn-mermaid");
+  const n = await blocks.count();
+  expect(n).toBeGreaterThanOrEqual(5);
+  await expect(page.locator('.yn-prose pre.yn-mermaid:not([data-state="done"])')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator(".yn-prose pre.yn-mermaid > svg")).toHaveCount(n);
+  return n;
+}
+
+/** 図の最初の箱の塗り */
+const firstNodeFill = (page: Page) => page.locator(".yn-prose pre.yn-mermaid svg .node rect, .yn-prose pre.yn-mermaid svg .node polygon").first().evaluate((e) => getComputedStyle(e).fill);
+
+for (const path of ["/guide", "/rules"]) {
+  test(`${path} の図がすべて描け、図の部品を 1 回だけ読む`, { tag: "@smoke" }, async ({ page }) => {
+    const loads: string[] = [];
+    page.on("request", (r) => {
+      if (TINY.test(new URL(r.url()).pathname)) loads.push(r.url());
+    });
+    await gotoPage(page, path);
+    await waitDiagrams(page);
+    expect(loads).toHaveLength(1);
+    // 読み上げ用の名前が付き、記法の文字は残らない
+    await expect(page.locator(".yn-prose pre.yn-mermaid").first()).toHaveAttribute("role", "img");
+    await expect(page.locator(".yn-prose pre.yn-mermaid").first()).not.toContainText("-->");
+  });
+}
+
+test("ほかの画面は図の部品を読まない", async ({ page }) => {
+  const loads: string[] = [];
+  page.on("request", (r) => {
+    if (/mermaid/.test(r.url())) loads.push(r.url());
+  });
+  for (const p of ["/", "/contracts", "/plan", "/masters", "/data-check", "/settings"]) await gotoPage(page, p);
+  expect(loads).toEqual([]);
+});
+
+test.describe("テーマに合わせる", () => {
+  test.use({ colorScheme: "light" });
+  test("表示モード・テーマカラー・文字の大きさを変えると描き直す", async ({ page }) => {
+    await gotoPage(page, "/rules");
+    await waitDiagrams(page);
+    const light = await firstNodeFill(page);
+    const card = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--yn-card").trim());
+    expect(card).not.toBe("");
+    // 自動（PC に合わせる）なので、PC の設定をダークにすると描き直す
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect.poll(() => firstNodeFill(page)).not.toBe(light);
+    const dark = await firstNodeFill(page);
+    // テーマカラー
+    await page.evaluate(() => (document.documentElement.dataset.accent = "green"));
+    await expect.poll(() => firstNodeFill(page)).not.toBe(dark);
+    // 文字の大きさ
+    const fontOf = () => page.locator(".yn-prose pre.yn-mermaid svg").first().evaluate((svg) => getComputedStyle(svg.querySelector(".nodeLabel, .label, text") ?? svg).fontSize);
+    const before = Number.parseFloat(await fontOf());
+    await page.evaluate(() => (document.documentElement.dataset.textSize = "xxl"));
+    await expect.poll(async () => Number.parseFloat(await fontOf())).toBeGreaterThan(before);
+  });
+});
+
+test.describe("スマホ幅", () => {
+  test.use({ viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+  test("390px のダークでもページが横にはみ出さない（図は枠の中でスクロール）", async ({ page }) => {
+    await gotoPage(page, "/guide");
+    await waitDiagrams(page);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over).toBeLessThanOrEqual(1);
+  });
+});
+
+test("README・docs の図の記法が正しい", async ({ page }) => {
+  const docs = ["README.md", "CONTRIBUTING.md", "tests/e2e/README.md", ...readdirSync(join(ROOT, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)];
+  const blocks = docs.flatMap((f) => [...readFileSync(join(ROOT, f), "utf-8").matchAll(/^```mermaid\r?\n([\s\S]*?)^```$/gm)].map((m, i) => ({ id: `${f} の ${i + 1} 番目`, src: m[1]! })));
+  expect(blocks.length).toBeGreaterThan(50);
+  let tiny = "";
+  page.on("request", (r) => {
+    if (TINY.test(new URL(r.url()).pathname)) tiny = r.url();
+  });
+  await gotoPage(page, "/rules");
+  await waitDiagrams(page);
+  expect(tiny).not.toBe("");
+  const failures = await page.evaluate(
+    async ({ url, blocks }) => {
+      const mermaid = (await import(url)).default;
+      const out: string[] = [];
+      for (const b of blocks) {
+        try {
+          await mermaid.parse(b.src);
+        } catch (e) {
+          out.push(`${b.id}: ${String((e as Error)?.message ?? e).split("\n")[0]}`);
+        }
+      }
+      return out;
+    },
+    { url: tiny, blocks },
+  );
+  expect(failures).toEqual([]);
+});

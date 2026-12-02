@@ -159,6 +159,17 @@
 
 ### 2.3 技術構成
 
+```mermaid
+flowchart LR
+  src["取り込み元<br>作業実績・人事・案件管理"] --> data[("data/ の CSV")]
+  data --> ci["GitLab CI<br>検証・ビルド"]
+  core["src/core<br>計算コア"] --> ci
+  ci --> pages["GitLab Pages"]
+  pages --> user(["閲覧者"])
+  user -->|"マスタ編集・リソース計画<br>申請 → リーダーが承認"| data
+  pkg["npm パッケージ yojitsu-navi<br>アプリ一式＋計算コア"] -->|"init・upgrade"| ci
+```
+
 - Observable Framework 1.13 の静的サイト。データは data/ の CSV。データローダーとキャッシュの扱いは [DATA_LOADERS.md](DATA_LOADERS.md)。
 - 計算コアは純粋な TypeScript（src/core）。npm パッケージ `yojitsu-navi` から import できる（[CORE_NOTES.md](CORE_NOTES.md)）。
 - アプリ一式も npm 化（packages/app）。ひな形は `git ls-files` から .github を除いたもの。
@@ -167,6 +178,7 @@
 
 ### 2.4 開発方針（CONTRIBUTING とメモリ）
 
+- 流れ・関係・判断の分かれ道は、文章に加えて Mermaid の図でも示す（文章は残す。アプリの使い方・計算ルールも同じ。SPEC §170）。
 - docs は同じ PR で直す。どの領域を変えたらどの文書を直すかは [CONTRIBUTING.md](../CONTRIBUTING.md) のチェックリストに従う。
 - 画像はコミットしない。
 - マージ前に `npm run check` と `npm run test:e2e`（全件）をローカルで通す。

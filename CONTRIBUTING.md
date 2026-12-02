@@ -20,10 +20,20 @@ PR を出す前に確認すること:
   - 設定・運用・公開 → [docs/OPERATIONS.md](docs/OPERATIONS.md)、[docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md)、npmjs.com への公開 → [docs/RELEASE.md](docs/RELEASE.md)
   - テスト → [tests/e2e/README.md](tests/e2e/README.md)
 - [ ] README・docs に画像（スクリーンショット・バッジ）を載せていない・リポジトリに画像ファイルを置いていない（画面を変えるたびに古くなり、npm パッケージも大きくなるため。画面は `npm run dev` で確かめる）。どうしても必要な画像だけ `tests/unit/docs-links.test.ts` の `IMAGE_ALLOWLIST` に理由つきで足す（今は 0 件）
+- [ ] 流れ・手順・判断の分かれ道・ファイルや数値の関係は、文章に加えて Mermaid の図（` ```mermaid ` のコードブロック）でも示した（SPEC §170）。図はテキストなので画像の禁止に当たらない。文章は消さずに残し、図と食い違わないように両方直す。npm のページに出る `packages/app/README.md` には図を入れない（npm は Mermaid を描かない）。アプリの使い方・計算ルール（`src/i18n/guide.txt`・`rules.txt`）にも同じ書き方で図を置ける（画面が開いたときだけ図の部品を読む）
 - [ ] 文書の中のリンク・ファイル名・コマンドが今も存在する
 - [ ] PR の説明に「ドキュメント: 何を直したか」を書いた（直す必要が無ければ理由）
 
 画面・マスタ・データのファイル・取り込み元などを**足す**ときに直す場所は [docs/EXTENDING.md](docs/EXTENDING.md)（登録の漏れは `tests/unit/extension-registry.test.ts` が止める。SPEC §158）。
+
+```mermaid
+flowchart LR
+  code["画面・データ・計算・手順を変える"] --> docs["同じ PR で README・docs・<br>使い方・SPEC・CHANGELOG を直す"]
+  docs --> check["npm run check<br>npm run test:e2e（全件）"]
+  check --> pr["PR（テンプレートに沿う）"]
+  pr --> review["レビュー対応"]
+  review --> merge["マージ"]
+```
 
 ## テスト
 

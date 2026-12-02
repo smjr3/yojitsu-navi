@@ -15,6 +15,18 @@ GitLab 側の構成・権限はこの文書の「推奨構成」に合わせて�
       └─ data/<種類>-<日時>                  … 作業実績・人事の定期取り込みが作る MR のブランチ（自動マージ）
 ```
 
+変更がどの道を通って公開されるか:
+
+```mermaid
+flowchart LR
+  subgraph proj["プロジェクト yojitsu-navi（Private）"]
+    m1["masters/&lt;日時&gt;-&lt;ユーザー&gt;<br>画面の保存"] -->|"MR → リーダーが承認"| main["main<br>保護ブランチ"]
+    d1["data/&lt;種類&gt;-&lt;日時&gt;<br>定期取り込み"] -->|"MR → 検証が通れば自動マージ"| main
+    u1["update-&lt;版&gt;<br>版上げ"] -->|"MR → Maintainer がマージ"| main
+  end
+  main -->|"pages ジョブ"| pages["GitLab Pages<br>メンバーだけが見られる"]
+```
+
 **1 プロジェクトにまとめる理由**: 画面の保存（MR）→ CI の検証 → マージ → Pages の更新が 1 本のパイプラインで完結し、トークンも 1 種類で済みます。データを別プロジェクトに分けると、プロジェクトをまたぐトリガーとトークンの管理が増えるだけで、閲覧制限は Pages 側で十分にかけられます。
 
 **main を「直接プッシュ不可」にする理由**: 本体に入る変更はすべて MR を通り、CI の検証（データだけの MR は `validate`、プログラムの MR は `build` のデータ検証とビルド）が通ったものだけになります。画面の保存も定期取り込みも MR を作るので、この設定のまま動きます。
@@ -37,6 +49,13 @@ GitLab 側の構成・権限はこの文書の「推奨構成」に合わせて�
 
 ### 権限（ロール）
 
+```mermaid
+flowchart LR
+  g["Guest<br>Pages を見るだけ"] --> d["Developer<br>＋ 申請（MR を作る）・<br>自分の申請の取り下げ"]
+  d --> m["Maintainer<br>＋ 承認（マージ）"]
+  m --> o["Owner<br>＋ 設定・トークン・CI/CD 変数"]
+```
+
 | 人 | ロール | できること |
 |---|---|---|
 | 閲覧だけの人（経営層・メンバー） | **Guest** | Pages の閲覧だけ。ソース・CSV・MR は見えない |
@@ -57,6 +76,18 @@ Premium 以上なら、保護ブランチの「Allowed to merge」に特定の�
 ### 本番運用の標準構成
 
 本番で運用を始めたら、次の形を標準にします（SPEC §104）。どれも上の表の設定で成り立ち、`yojitsu-navi gitlab-setup`（プロジェクトの中では `npm run gitlab:setup`）で確かめられます。
+
+```mermaid
+flowchart TD
+  a["マスタ・計画・設定<br>Developer"] --> mr["MR"]
+  b["版上げ<br>決めた管理者が手で upgrade"] --> mr
+  c["取り込みのデータ<br>スケジュール（自動）"] --> mr
+  mr --> pl{"パイプライン<br>検証・ビルドが緑？"}
+  pl -->|"いいえ"| fix["MR は開いたまま<br>理由を直す"]
+  pl -->|"はい・人の変更"| mt["Maintainer がマージ"]
+  pl -->|"はい・取り込みのデータ"| auto["自動でマージ"]
+  mt & auto --> main["main → Pages"]
+```
 
 | 変更 | 誰が | 流れ |
 |---|---|---|
@@ -83,6 +114,15 @@ Premium 以上なら、保護ブランチの「Allowed to merge」に特定の�
 
 ## 展開の手順
 
+```mermaid
+flowchart LR
+  s0["0. パッケージを<br>用意する"] --> s1["1. グループ・プロジェクト<br>を作って push"]
+  s1 --> s2["2. gitlab-setup で<br>設定を確認・適用"]
+  s2 --> s3["3. メンバーを追加"]
+  s3 --> s4["4. Runner と<br>CI/CD 変数"]
+  s4 --> s5["5. 公開と接続を確認"]
+```
+
 ### 0. 導入に使うもの
 
 予実ナビは npm パッケージ（`.tgz` のファイル 1 つ）で導入します。中身は画面・計算・データローダ・CI 定義・運用のテスト・文書の一式と、試す用のサンプルデータ、展開用のコマンド `yojitsu-navi` です（SPEC §44・§93）。
@@ -93,6 +133,12 @@ Premium 以上なら、保護ブランチの「Allowed to merge」に特定の�
 |---|---|---|
 | `yojitsu-navi-<版>.tgz` | 約 8 MB | npm のミラー（Nexus・Artifactory など）がある。CI/CD 変数 `NPM_CONFIG_REGISTRY` を設定する（手順 4） |
 | `yojitsu-navi-<版>-with-deps.tgz` | 約 64 MB | npm のミラーが無い。依存（npm のキャッシュ）を `vendor/npm-cache/` に入れ、CI は外に出ずに `npm ci --offline` する。Linux x64・Windows x64 の Runner と PC で使える |
+
+```mermaid
+flowchart LR
+  q{"npm のミラーがある？"} -->|"ある"| a["yojitsu-navi-&lt;版&gt;.tgz<br>＋ CI/CD 変数 NPM_CONFIG_REGISTRY"]
+  q -->|"ない"| b["yojitsu-navi-&lt;版&gt;-with-deps.tgz<br>CI は npm ci --offline"]
+```
 
 どちらも、開発元のリポジトリで `npm run app:pack`（依存込みは `npm run app:pack -- --with-deps`）を実行すると `packages/app/` にできます。
 使う PC には Node.js 20 以上と git が要ります。パッケージ自体は依存を持たないので、入れるときに外部へ接続しません。
@@ -197,6 +243,18 @@ git push -u origin update-<新しい版>
 
 `yojitsu-navi upgrade` は、CI と同じ確かめ方を手元で 1 回に行います（SPEC §94）。失敗したところで止まり、最後に結果の要約を出します。
 
+```mermaid
+flowchart TD
+  u1["1. update<br>ブランチ update-&lt;版&gt; にコミット"] --> u2["2. 設定の互換確認"]
+  u2 --> u3["3. 依存を入れる<br>変わったときだけ"]
+  u3 --> u4["4. check<br>CI が使うファイル"]
+  u4 --> u5["5. データ検証"]
+  u5 --> u6["6. テスト<br>手を加えたコードがあるときだけ"]
+  u6 --> u7["7. ビルド"]
+  u7 --> ok["要約を出す → push して MR"]
+  u1 & u2 & u3 & u4 & u5 & u6 & u7 -.->|"失敗"| stop["そこで止まる<br>直して upgrade をやり直す"]
+```
+
 | 順 | すること | 中身 |
 |---|---|---|
 | 1 | ファイルを新しい版にする | `yojitsu-navi update`（下）。ブランチ `update-<版>` を作って自動でコミットする |
@@ -221,6 +279,21 @@ git push -u origin update-<新しい版>
 ### 本番固有の部分とパッケージの部分
 
 本番で決めた設定・データはすべて「本番固有」の置き場にあり、`update`・`upgrade` は触りません（SPEC §96）。版上げのたびに見直す必要はなく、`upgrade` の「設定の互換確認」が通ればそのまま MR・CI に進めます。
+
+```mermaid
+flowchart LR
+  subgraph own["本番固有（update は触らない）"]
+    c1["config.json"]
+    c2["data/ 以下"]
+    c3[".gitlab-ci.local.yml・.npmrc"]
+    c4["CI/CD 変数"]
+  end
+  subgraph pkg["パッケージ（update が新しい版にする）"]
+    p1[".gitlab-ci.yml・package.json"]
+    p2["src/・scripts/・docs/ など"]
+  end
+  new["新しい版の .tgz"] --> pkg
+```
 
 | 区分 | 置き場 | 中身 |
 |---|---|---|
@@ -248,6 +321,17 @@ yojitsu-navi migrate-config --apply --add projectFromTask     # 選んだ項目�
 - 名前が変わった項目は、`--apply` で値を新しい名前へ移します（動きは変わりません）。新しい名前もあれば移さずに知らせます。
 
 ### 手を加えたプロジェクトの版を上げる順番
+
+```mermaid
+flowchart TD
+  a["1. 新しい版を入れる"] --> b["2. main を最新に・変更なしを確かめる"]
+  b --> q{".gitlab-ci.yml を<br>プロジェクトで直していた？"}
+  q -->|"はい"| c["3. migrate-ci で<br>.gitlab-ci.local.yml に移してコミット"]
+  q -->|"いいえ"| d
+  c --> d["4. upgrade"]
+  d --> e["5. 更新後に行うこと・新しい設定を<br>update-&lt;版&gt; でコミット"]
+  e --> f["6. push → MR → 緑ならマージ"]
+```
 
 `.gitlab-ci.yml` にランナーのタグなどを書いていた、`.gitlab-ci.local.yml`・`config.json` をプロジェクトで直している、といったプロジェクトは次の順に進めます。独自の設定ファイルを作る・直すのは手順 3 からにします（`git pull` の前に作ったものは `git status` で確かめます。`.gitlab-ci.local.yml` だけは残っていても止まらず、更新のコミットに入ります）。
 
@@ -296,6 +380,18 @@ yojitsu-navi update --dry-run --summary --log update.log   # 画面には件数�
 
 ### 上書きするファイルと残すファイル
 
+```mermaid
+flowchart TD
+  f["ファイル"] --> q1{"config.json・data/ 以下・<br>.gitlab-ci.local.yml・.npmrc？"}
+  q1 -->|"はい"| keep["残す"]
+  q1 -->|"いいえ"| q2{"パッケージに入っている？"}
+  q2 -->|"いいえ・前の版にも無い"| keep2["触らない<br>（プロジェクトで足したもの）"]
+  q2 -->|"いいえ・前の版にはあった"| del["消す"]
+  q2 -->|"はい"| q3{"プロジェクトで変えていた？"}
+  q3 -->|"いいえ"| over["上書き"]
+  q3 -->|"はい"| stop["止まる<br>--overwrite か --keep-local を選ぶ"]
+```
+
 | 区分 | ファイル | `update` での扱い |
 |---|---|---|
 | 残す（プロジェクトのもの） | `config.json`・`data/` 以下すべて（`mapping.csv`・`task-types.csv`・`masters/`・`worklogs/` など） | 足しも消しもしない。新しい版で増えた設定の項目・データのファイルは一覧で知らせる（無くても既定値で動く）。サンプルのまま残っているデータも一覧で知らせる（下の「サンプルのデータを消す」） |
@@ -308,6 +404,14 @@ yojitsu-navi update --dry-run --summary --log update.log   # 画面には件数�
 | コマンドのもの | `.yojitsu-navi.json`・`.yojitsu-navi-backup/` | コマンドが書く |
 
 ### プロジェクトで変えたファイルがあるとき
+
+```mermaid
+flowchart LR
+  stop["update が止まる"] --> dry["update --dry-run<br>差分を見る"]
+  dry --> q{"プロジェクトの変更は<br>まだ要る？"}
+  q -->|"要らない"| ow["--overwrite<br>新しい版に（前のものはバックアップ）"]
+  q -->|"要る"| kl["--keep-local<br>プロジェクトの版を残す（新しい直しは入らない）"]
+```
 
 上書き・削除するファイルをプロジェクトで変えていると（前の版の記録と中身が違う・記録に無いのに同じ名前のファイルがある）、**何も変えずに止まり**、そのファイルの一覧が出ます。改行が CRLF になっただけのものは変えたことにしません。無くなっていたファイル（git の除外設定でコミットされなかったものなど）は止まらずに入れ直します。
 
@@ -409,6 +513,13 @@ yojitsu-navi reset-data             # 上のとおりに直す（作業実績の
 スケジュールを登録しない限り動かないので、今は何もしなくて構いません。
 
 本番 API の仕様（列名・認証）を dry-run で確認したあとに、次を行います。
+
+```mermaid
+flowchart LR
+  a["1. worklogSource を<br>本番 API に合わせる"] --> b["2. GIT_PUSH_TOKEN・<br>WORKLOG_API_TOKEN を登録"]
+  b --> c["3. スケジュールを登録<br>平日朝・対象 main"]
+  c --> d["4. gitlab:setup で<br>GIT_PUSH_TOKEN が ✓"]
+```
 
 1. `config.json` の `worklogSource` を本番 API に合わせる（[DATA.md](DATA.md)）
 2. Project Access Token（role **Maintainer**、scope **`write_repository`**）を作り、CI/CD 変数 `GIT_PUSH_TOKEN` に登録する。`WORKLOG_API_TOKEN` も登録する。どちらも **Protected・Masked** をオン（Protected の変数は保護ブランチ `main` のスケジュールでだけ渡る）

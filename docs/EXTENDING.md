@@ -6,6 +6,20 @@
 
 ## 目次
 
+```mermaid
+flowchart TD
+  q{"何を足す？"}
+  q -->|"画面"| a["1. src/&lt;名前&gt;.md ＋ nav-items.js ＋ 文言 ＋ 使い方"]
+  q -->|"画面で編集するデータ"| b["2. masterEdit.ts の MASTER_FILES ＋ load.ts ＋ csv.ts ＋ 検証 ＋ タブ"]
+  q -->|"画面で編集しないデータ"| c["3. load.ts ＋ csv.ts ＋ DATA.md"]
+  q -->|"作業実績の取り込み元"| d["4. adapters の ADAPTERS ＋ config-schema"]
+  q -->|"実績の種類"| e["5. costTypes ＋ cost.ts の CostProvider"]
+  q -->|"運用保守以外の分類"| f["6. task-types.csv の group だけ"]
+  q -->|"データ確認・ベルの項目"| g["7. validate.ts ＋ 文言（＋ notices.ts）"]
+  q -->|"設定項目"| h["8. config-schema.mjs ＋ テスト"]
+  a & b & c & d & e & g & h --> t["npm run check<br>extension-registry.test.ts が登録漏れを止める"]
+```
+
 1. [画面を足す](#1-画面を足す)
 2. [マスタ（画面で編集するデータ）を足す](#2-マスタ画面で編集するデータを足す)
 3. [画面で編集しないデータのファイルを足す](#3-画面で編集しないデータのファイルを足す)
@@ -36,6 +50,16 @@
 
 | 直す場所 | 内容 |
 | --- | --- |
+```mermaid
+flowchart LR
+  def["masterEdit.ts<br>MASTER_FILES に定義"] --> load["load.ts<br>DATA_FILES"]
+  load --> csv["csv.ts<br>読み込み・必須の列"]
+  csv --> val["validate.ts<br>検証"]
+  def --> ui["master-views.js・masters.js<br>タブ・入力欄・並び"]
+  ui --> txt["ja.js<br>タブの名前・説明"]
+  csv --> doc["DATA.md・ダミーデータ"]
+```
+
 | `src/core/masterEdit.ts` | `MasterFileId` に ID を足し、`MASTER_FILES` に定義を 1 件足す（パス・列・履歴の種類・キー列・編集する画面 `page`・変更者を書くか `stamped`・列ごとの「変わる内容」`effects`・同じ値が 2 つあると error になる列の組 `uniqueColumns`。申請中の変更との重複を保存の前に止める。SPEC §160）。ID の一覧・変更者を書くファイル・検証の結び付け・画面のリンクはこの定義から作られる |
 | `scripts/lib/load.ts` | `DATA_FILES` にパスを足す（ビルド・検証で読む） |
 | `src/core/csv.ts` | `DatasetFiles` に項目を足し、`REQUIRED_COLUMNS` に必須の列、`parseDataset` に読み込みを足す |

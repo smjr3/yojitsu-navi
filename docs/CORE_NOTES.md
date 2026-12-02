@@ -5,6 +5,27 @@
 `src/core/` は npm パッケージ `yojitsu-navi` で import できる計算コアのソースでもあります（SPEC §43・§84）。`src/core/` の中から読んでよいのは `src/core/` と `src/i18n/`（`index.js`・`ja.js`）だけです（ほかを読むとパッケージに入りません。`tests/integration/app-package.test.ts` が検査）。`index.ts` の公開 API を消す・引数を変えるときはパッケージの版（ルートと `packages/app/package.json`）の 1 桁目を上げます。
 
 ## 解釈・決定事項
+## 計算の流れ
+
+```mermaid
+flowchart LR
+  csv["CSV の文字列"] -->|"parseDataset"| ds["Dataset<br>＋ 読み込みの問題"]
+  ds -->|"validateDataset"| issues["検証の問題<br>error / warning"]
+  ds -->|"buildModel(dataset, { asOf })"| model["Model"]
+  subgraph inside["buildModel の中"]
+    b["budget.ts<br>月の予算"]
+    m["mapping.ts<br>作業実績の紐付け"]
+    c["cost.ts<br>実績（時間 × 単価）"]
+    s["月の状態"]
+    f["forecast.ts<br>着地見込み"]
+    m --> c --> f
+    b --> f
+  end
+  model -->|"aggregate(model, scope)"| totals["Totals<br>期間・チームの合計"]
+  model -->|"forecastTotals"| fc["着地の合計"]
+  model -->|"setForecastPeriod"| model
+```
+
 
 | 箇所 | 曖昧点 | 決定 |
 |---|---|---|
