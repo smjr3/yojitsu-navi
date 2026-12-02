@@ -213,7 +213,7 @@ test("存在しない ID は空状態（チーム一覧へのリンク）。ID �
 });
 
 test("遷移: チーム一覧の行・全体サマリーのチーム別の行からチーム詳細へ。詳細内のリンクで案件一覧へ", async ({ page }) => {
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   await tableByCaption(page, "チーム一覧").locator('tbody tr[data-key="T111"] .yn-row-link').click();
   await expect(page).toHaveURL(/\/team\?/);
   expect(query(page).get("id")).toBe("T111");

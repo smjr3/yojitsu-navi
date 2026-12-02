@@ -34,7 +34,8 @@ test("単位・期間を変えてから、上のタブと詳細を行き来し�
   for (const [list, detail] of [["/contracts", /\/contract\?/], ["/members", /\/member\?/], ["/customers", /\/customer\?/], ["/teams", /\/team\?/]] as const) {
     await page.locator(`.yn-tabs a[href="./${list.slice(1)}"]`).click();
     await keep(list);
-    await page.locator("table tbody a[href]").first().click();
+    // チーム一覧は体制図が既定（§166）。組織の見出しからチーム詳細へ
+    await page.locator(list === "/teams" ? ".yn-org-head" : "table tbody a[href]").first().click();
     await expect(page).toHaveURL(detail);
     await keep(`${list} の詳細`);
   }
