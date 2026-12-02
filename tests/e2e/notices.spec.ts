@@ -4,6 +4,7 @@
  * - 押すと本人の分（終了した案件など）とチームのメンバーの分。中身はデータ確認と同じ判定（model.unmapped）
  * - 今月の残りの吹き出しと同時には開かない。Escape で閉じる。トークンが無ければ出さない
  * - 390px・ダークで画面に収まり、横スクロールしない
+ * - トークンの期限（§166）: 期限の 2 週間前から、ベルの先頭に「あと n 日」と設定画面への入口。設定画面のトークン欄にも期限
  */
 import type { Page } from "@playwright/test";
 import { test, expect, gotoPage, useDarkTheme } from "./helpers/app.js";
@@ -12,6 +13,7 @@ import { ROOT_DIR } from "./constants.js";
 import { loadDataset } from "../../scripts/lib/load.js";
 import { gitlabUsernameIndex } from "../../src/core/index.js";
 import { T } from "../../src/i18n/index.js";
+import { DEMO_TOKEN_DAYS } from "../../src/components/my-hours.js";
 
 const model = getModel();
 const dataset = loadDataset(ROOT_DIR).dataset;
@@ -53,8 +55,9 @@ test("ベル: 件数、本人の「終了した案件」とチームのメンバ
   await expect(ended.locator(".yn-notice-hours")).toHaveText("1.5h");
   // 件数 = 本人＋チームの行
   const rows = await pop.locator(".yn-notice-item").count();
-  await expect(btn).toHaveAttribute("aria-label", T.notices.button.replace("{n}", String(rows)));
-  await expect(btn.locator(".yn-notice-badge")).toHaveText(String(rows));
+  // デモのトークンは期限が近い（§166）ので、トークンの 1 件も数える
+  await expect(btn).toHaveAttribute("aria-label", `${T.notices.button.replace("{n}", String(rows))}、${T.notices.tokenTitle}`);
+  await expect(btn.locator(".yn-notice-badge")).toHaveText(String(rows + 1));
   // チームのメンバーは畳んである。開くと行が出る
   const person = pop.locator(".yn-notice-person").first();
   await expect(person.locator(".yn-notice-item").first()).toBeHidden();
@@ -70,7 +73,7 @@ test("ベル: 件数、本人の「終了した案件」とチームのメンバ
   await expect(pop).toBeHidden();
   await expect(btn).toBeFocused();
   await btn.click();
-  await pop.locator(".yn-notice-link").click();
+  await pop.locator(`.yn-notice-link[href="./data-check"]`).click();
   await expect(page).toHaveURL(/data-check/);
 });
 
@@ -123,4 +126,44 @@ test("ベルの中にはコピーのボタンを置かない", async ({ page }) 
   await page.locator(".yn-notice-btn").click();
   await expect(page.locator(".yn-notice-pop")).toBeVisible();
   await expect(page.locator(".yn-notice-pop .yn-notice-copy")).toHaveCount(0);
+});
+
+test("トークンの期限（§166）: ベルの先頭に「あと n 日」、押すと設定画面。設定画面のトークン欄にも期限", async ({ page }) => {
+  await useDemoGitLab(page);
+  // 設定画面をデモの接続先で開く（masters.json の masterEdit を差し替え）
+  await page.route(/\/_file\/data\/masters\.[^/]*json/, async (route) => {
+    try {
+      const res = await route.fetch();
+      const json = await res.json();
+      const masterEdit = { mode: "demo", gitlab: { apiBaseUrl: "https://gitlab.demo.invalid/api/v4", projectId: "demo/yojitsu-navi", targetBranch: "main", commitMode: "mr" } };
+      await route.fulfill({ response: res, body: JSON.stringify({ ...json, masterEdit }), headers: { ...res.headers(), "content-type": "application/json" } });
+    } catch (e) {
+      if (!/disposed|Target closed|has been closed/i.test(String((e as Error)?.message ?? e))) throw e;
+    }
+  });
+  await gotoPage(page, "/");
+  await page.locator(".yn-notice-btn").click();
+  const tok = page.locator(".yn-notice-pop > .yn-notice-token");
+  await expect(tok.locator(".yn-notice-msg")).toHaveText(new RegExp(`^トークンの期限まであと${DEMO_TOKEN_DAYS}日（\\d+月\\d+日）$`));
+  await tok.locator("a").click();
+  await expect(page).toHaveURL(/settings/);
+  const exp = page.locator('[data-role="token-expiry"]');
+  await expect(exp).toHaveText(new RegExp(`^期限 \\d+年\\d+月\\d+日（あと${DEMO_TOKEN_DAYS}日）$`));
+  await expect(exp).toHaveClass(/is-soon/);
+  // 接続の確認（GitLab に聞き直す）でも同じ期限
+  await page.locator('[data-role="check"]').click();
+  await expect(page.locator('[data-role="check-result"]')).toBeVisible();
+  await expect(exp).toHaveText(new RegExp(`（あと${DEMO_TOKEN_DAYS}日）$`));
+});
+
+test("トークンの期限が 2 週間より先ならベルに出さない", async ({ page }) => {
+  await useDemoGitLab(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __YN_MY_HOURS_CONFIG__: Record<string, unknown> };
+    w.__YN_MY_HOURS_CONFIG__ = { ...w.__YN_MY_HOURS_CONFIG__, demoTokenDays: 30 };
+  });
+  await gotoPage(page, "/");
+  await page.locator(".yn-notice-btn").click();
+  await expect(page.locator(".yn-notice-pop")).toBeVisible();
+  await expect(page.locator(".yn-notice-token")).toHaveCount(0);
 });

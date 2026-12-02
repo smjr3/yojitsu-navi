@@ -5,8 +5,8 @@
  */
 import { html } from "htl";
 import { T, fmt } from "../i18n/index.js";
-import { ACCESS_LEVELS, checkConnection, effectiveSaveMode, tokenPageUrl, webProjectUrl } from "../core/gitlab.js";
-import { clearToken, demoCanMerge, getToken, gitlabFetch, publishMrCount, resetDemo, setDemoCanMerge, setToken, tokenRemembered } from "./gitlab-client.js";
+import { ACCESS_LEVELS, checkConnection, effectiveSaveMode, TOKEN_WARN_DAYS, tokenDaysLeft, tokenPageUrl, webProjectUrl } from "../core/gitlab.js";
+import { cachedTokenExpiry, clearToken, demoCanMerge, getToken, gitlabFetch, publishMrCount, resetDemo, setDemoCanMerge, setToken, tokenRemembered } from "./gitlab-client.js";
 import { infoTip, sectionTitle } from "./layout.js";
 import { ACCENTS, TEXT_SIZES } from "./appearance.js";
 
@@ -35,6 +35,8 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
   const displaySlot = html`<div></div>`;
   /** 接続の確認: null | {busy} | {ok, info} | {error} */
   let check = null;
+  /** ヘッダーのスクリプトが読んだトークンの期限（yn-token-expiry。§166） */
+  let expiry;
   let notice = "";
 
   const focus = (sel) => root.querySelector(sel)?.focus();
@@ -103,15 +105,27 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
     focus('[data-role="check-result"]');
   }
 
+  /** トークンの期限（§166）: 接続の確認の結果、無ければヘッダーのスクリプトが読んだもの。期限なし・不明なら出さない */
+  function renderExpiry() {
+    const at = check?.info?.expiresAt ?? (check?.info ? null : (expiry ?? cachedTokenExpiry()));
+    const n = tokenDaysLeft(at);
+    if (n === null) return null;
+    const date = fmt(T.settings.tokenExpiresDate, { y: Number(at.slice(0, 4)), m: Number(at.slice(5, 7)), d: Number(at.slice(8, 10)) });
+    const soon = n <= TOKEN_WARN_DAYS;
+    const text = !soon ? fmt(T.settings.tokenExpires, { date }) : n > 0 ? fmt(T.settings.tokenExpiresSoon, { date, n }) : fmt(T.settings.tokenExpiresToday, { date });
+    return html`<span class=${`yn-settings-token-expiry${soon ? " is-soon" : ""}`} data-role="token-expiry">${text}</span>`;
+  }
+
   function renderToken() {
     const token = getToken();
     if (token !== "") {
       return html`<div class="yn-settings-field">
         <span class="yn-me-label" id="yn-set-token-label">${T.settings.tokenLabel}</span>
-        <p class="yn-me-token-set" aria-labelledby="yn-set-token-label"><span class="yn-chip yn-chip-ok"><span aria-hidden="true">✓</span> ${T.settings.tokenSet}</span> <span class="yn-me-small">${tokenRemembered() ? T.settings.tokenWhereLocal : T.settings.tokenWhereSession}</span>
+        <p class="yn-me-token-set" aria-labelledby="yn-set-token-label"><span class="yn-chip yn-chip-ok"><span aria-hidden="true">✓</span> ${T.settings.tokenSet}</span> <span class="yn-me-small">${tokenRemembered() ? T.settings.tokenWhereLocal : T.settings.tokenWhereSession}</span> ${renderExpiry()}
           <button type="button" class="yn-btn yn-btn-sm" data-role="token-clear" onclick=${() => {
             clearToken();
             check = null;
+            expiry = undefined;
             renderGitlab();
             focus("#yn-set-token");
           }}>${T.settings.tokenClear}</button>${tokenLink(true)}</p>
@@ -123,6 +137,7 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
       if (input.value.trim() === "") return input.focus();
       setToken(input.value, remember.checked);
       check = null;
+      expiry = undefined;
       renderGitlab();
       // 登録したらすぐに接続を確かめる（もう 1 回押させない）
       runCheck();
@@ -202,6 +217,14 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
       <fieldset class="yn-settings-theme"><legend class="yn-me-label">${T.settings.textSize}</legend>${group("yn-set-text-size", look.textSize, sizes, (v) => window.ynAppearance?.setTextSize(v))}</fieldset>
     </section>`);
   }
+
+  // ヘッダーのスクリプトがトークンの期限を読んだら、トークン欄に出す（設定画面は追加で読まない。§166）
+  window.addEventListener("yn-token-expiry", (e) => {
+    const next = typeof e.detail === "string" ? e.detail : null;
+    if (next === (expiry ?? null) || check?.busy) return;
+    expiry = next;
+    if (getToken() !== "" && !gitlabSlot.contains(document.activeElement)) renderGitlab();
+  });
 
   // 他のタブ・PC の設定・GitLab の読み直しで配色が変わったら、ラジオの選択を合わせる
   window.addEventListener("yn-theme", () => {

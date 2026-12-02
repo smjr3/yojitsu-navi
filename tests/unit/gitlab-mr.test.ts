@@ -6,6 +6,9 @@ import {
   DEMO_API_BASE,
   GitLabError,
   checkConnection,
+  DEMO_PROJECT_ID,
+  tokenDaysLeft,
+  TOKEN_WARN_DAYS,
   closeMergeRequest,
   fetchFileRaw,
   getMergeRequest,
@@ -18,7 +21,7 @@ import {
   saveToGitLab,
   type FetchLike,
 } from "../../src/core/gitlab.js";
-import { DEMO_STORAGE_KEY, createGitLabMock, readDemoStore } from "../../src/core/gitlab-mock.js";
+import { DEMO_STORAGE_KEY, DEMO_TOKEN_DAYS, createGitLabMock, demoTokenExpiresAt, readDemoStore } from "../../src/core/gitlab-mock.js";
 import type { MasterEditConfig } from "../../src/core/types.js";
 
 const cfg: MasterEditConfig = { mode: "gitlab", gitlab: { apiBaseUrl: "https://g.local/api/v4", projectId: "grp/yn", targetBranch: "main", commitMode: "mr" } };
@@ -141,7 +144,7 @@ describe("ファイルと接続の確認", () => {
   });
   it("checkConnection: ユーザーと権限（プロジェクトとグループの大きいほう）", async () => {
     const { fetch } = route({ "GET /user": { body: { username: "sato", name: "佐藤" } }, "GET /projects/grp%2Fyn": { body: { permissions: { project_access: { access_level: 30 }, group_access: { access_level: 40 } } } } });
-    expect(await checkConnection(fetch, cfg, "t")).toEqual({ user: { username: "sato", name: "佐藤" }, appearance: { theme_id: null, color_mode_id: null }, accessLevel: 40, warnings: [] });
+    expect(await checkConnection(fetch, cfg, "t")).toEqual({ user: { username: "sato", name: "佐藤" }, appearance: { theme_id: null, color_mode_id: null }, accessLevel: 40, warnings: [], expiresAt: null });
   });
   it("checkConnection: 配色に使う GitLab のテーマ・カラーモード（§53）", async () => {
     const { fetch } = route({ "GET /user": { body: { username: "sato", theme_id: 10, color_mode_id: 2 } }, "GET /projects/grp%2Fyn": { body: { permissions: {} } } });
@@ -152,6 +155,39 @@ describe("ファイルと接続の確認", () => {
     expect((await checkConnection(ok.fetch, cfg, "t")).accessLevel).toBeNull();
     const bad = route({ "GET /user": { status: 401, body: { message: "401 Unauthorized" } } });
     await expect(checkConnection(bad.fetch, cfg, "t")).rejects.toMatchObject({ kind: "permission", status: 401 });
+  });
+});
+
+describe("トークンの期限（§166）", () => {
+  it("checkConnection: GET /personal_access_tokens/self の expires_at。期限なし・読めない・形が違うときは null", async () => {
+    const base = { "GET /user": { body: { username: "sato" } }, "GET /projects/grp%2Fyn": { body: { permissions: {} } } };
+    const at = (body: unknown, status = 200) => route({ ...base, "GET /personal_access_tokens/self": { status, body } }).fetch;
+    expect((await checkConnection(at({ scopes: ["api"], expires_at: "2027-01-05" }), cfg, "t")).expiresAt).toBe("2027-01-05");
+    expect((await checkConnection(at({ scopes: ["api"], expires_at: null }), cfg, "t")).expiresAt).toBeNull();
+    expect((await checkConnection(at({ message: "404" }, 404), cfg, "t")).expiresAt).toBeNull();
+    expect((await checkConnection(at({ scopes: ["api"], expires_at: "あした" }), cfg, "t")).expiresAt).toBeNull();
+  });
+  it("tokenDaysLeft: 今日 = 日本時間の日付。当日 0、過ぎたら負", () => {
+    // 日本時間 12/02 08:59（UTC では 12/01）
+    const now = Date.parse("2026-12-01T23:59:00Z");
+    expect(tokenDaysLeft("2026-12-02", now)).toBe(0);
+    expect(tokenDaysLeft("2026-12-16", now)).toBe(14);
+    expect(tokenDaysLeft("2027-01-05", now)).toBe(34);
+    expect(tokenDaysLeft("2026-12-01", now)).toBe(-1);
+    // 日本時間で日付が替わる直前（UTC 14:59）はまだ同じ日
+    expect(tokenDaysLeft("2026-12-03", Date.parse("2026-12-02T14:59:00Z"))).toBe(1);
+    expect(tokenDaysLeft("2026-12-03", Date.parse("2026-12-02T15:00:00Z"))).toBe(0);
+    expect(tokenDaysLeft(null, now)).toBeNull();
+    expect(tokenDaysLeft("", now)).toBeNull();
+    expect(TOKEN_WARN_DAYS).toBe(14);
+  });
+  it("デモの期限は今日から DEMO_TOKEN_DAYS 日後（知らせる範囲の内側）", async () => {
+    const now = new Date("2026-12-01T23:59:00Z");
+    expect(demoTokenExpiresAt(now)).toBe("2026-12-12");
+    expect(DEMO_TOKEN_DAYS).toBeLessThanOrEqual(TOKEN_WARN_DAYS);
+    const mem = new Map<string, string>();
+    const fetch = createGitLabMock({ storage: { get: (k) => mem.get(k) ?? null, set: (k, v) => void mem.set(k, v) }, baseFiles: {}, canMerge: () => true, now: () => now });
+    expect((await checkConnection(fetch, { ...cfg, mode: "demo", gitlab: { ...cfg.gitlab, apiBaseUrl: DEMO_API_BASE, projectId: DEMO_PROJECT_ID } }, "demo")).expiresAt).toBe("2026-12-12");
   });
 });
 

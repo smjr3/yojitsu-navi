@@ -144,6 +144,20 @@ describe("noticeBell", () => {
     expect(team.querySelector(".yn-notice-name")!.textContent).toBe("二郎");
     expect(team.querySelector(".yn-notice-msg")!.textContent).toBe("「無い案件」という案件がありません");
   });
+  it("トークンの期限（§166）: 件数に 1 足し、実績の行より上に 1 行。在籍していない・マスタに無い人もトークンだけ出す", () => {
+    const token = { days: 3, date: "2026-12-05", href: "./settings" };
+    const b = noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check", token }, L)!;
+    expect(b.count).toBe(4);
+    expect(b.button.getAttribute("aria-label")).toBe(`${L.button!.replace("{n}", "3")}、${L.tokenTitle}`);
+    const first = b.pop.firstElementChild!;
+    expect(first.classList.contains("yn-notice-token")).toBe(true);
+    expect(first.querySelector(".yn-notice-msg")!.textContent).toBe("トークンの期限まであと3日（12月5日）");
+    expect(b.pop.querySelector(".yn-notice-title")).not.toBeNull();
+    const none = noticeBell(document, notices, { id: null, name: "", month: "2026-10", months: 3, dataCheckHref: "./data-check", token }, L)!;
+    expect(none.count).toBe(1);
+    expect(none.pop.querySelectorAll(".yn-notice-item")).toHaveLength(0);
+    expect(noticeBell(document, notices, { id: "M9", name: "", month: "2026-10", months: 3, dataCheckHref: "./data-check", token: null }, L)).toBeNull();
+  });
   it("メンバー別の画面（only）: その人の行だけ。ベルの中にコピーは置かず、コピーの文は誰の・何が問題か・どの日のどの作業かを含む", async () => {
     const b = noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check" }, L)!;
     expect(b.pop.querySelector(".yn-notice-copy")).toBeNull();

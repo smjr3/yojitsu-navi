@@ -9,11 +9,18 @@ export interface MyHoursConfig {
   demo: boolean;
   api: string;
   demoUser: string;
+  /** デモのトークンの期限（今日から何日後か。§166） */
+  demoTokenDays?: number;
+  /** トークンの期限を知らせ始める日数（§166） */
+  tokenWarnDays?: number;
   labels: Record<string, string>;
   /** 確認が必要な実績のベル（§157）の文言（T.notices）。無ければベルを出さない */
   noticeLabels?: Record<string, string>;
 }
 export const DEMO_USERNAME: string;
+export const DEMO_TOKEN_DAYS: number;
+export const TOKEN_WARN_DAYS: number;
+export const GITLAB_ME_KEY: string;
 export function myHoursCard(doc: Document, data: { name?: string; memberHref?: string; rows: MyHoursCardRow[] }, labels: Record<string, string>): HTMLElement;
 export function runMyHours(cfg: MyHoursConfig, w: unknown, card: typeof myHoursCard, bell?: unknown): void;
 export function myHoursConfig(masterEdit: unknown, labels: Record<string, string>, noticeLabels?: Record<string, string>): MyHoursConfig;

@@ -8,9 +8,11 @@
 import { describe, expect, it } from "vitest";
 import { buildMyHoursPayload, duplicateGitlabUsernames, gitlabUsernameIndex, myHoursRows, myHoursTotals, normalizeGitlabUsername, type MemberMonth } from "../../src/core/index.js";
 import { validateDataset } from "../../src/core/validate.js";
-import { DEMO_USER } from "../../src/core/gitlab-mock.js";
-import { DEMO_USERNAME, myHoursCard, myHoursConfig, myHoursScript, runMyHours } from "../../src/components/my-hours.js";
-import { TOKEN_STORAGE_KEY } from "../../src/components/gitlab-client.js";
+import { DEMO_TOKEN_DAYS as MOCK_TOKEN_DAYS, DEMO_USER } from "../../src/core/gitlab-mock.js";
+import { TOKEN_WARN_DAYS as CORE_WARN_DAYS } from "../../src/core/gitlab.js";
+import { noticeBell } from "../../src/components/notice-bell.js";
+import { DEMO_TOKEN_DAYS, DEMO_USERNAME, GITLAB_ME_KEY, TOKEN_WARN_DAYS, myHoursCard, myHoursConfig, myHoursScript, runMyHours } from "../../src/components/my-hours.js";
+import { TOKEN_STORAGE_KEY, cachedTokenExpiry } from "../../src/components/gitlab-client.js";
 import { formatMembersCsv, mergeMembers } from "../../scripts/lib/members-merge.js";
 import { parseDataset } from "../../src/core/csv.js";
 import { T } from "../../src/i18n/index.js";
@@ -220,7 +222,7 @@ describe("ヘッダーのスクリプト（runMyHours）", () => {
     expect(pop.hidden).toBe(true);
     // 2 回目からはユーザー名を覚えている（GitLab を呼ばない）
     const again = setup("glpat-x", "Taro");
-    localStorage.setItem("yojitsu-navi:gitlab-me:v1", JSON.stringify({ u: "taro", t: `${"glpat-x".length}:${"glpat-x".slice(-4)}`, at: Date.now() }));
+    localStorage.setItem("yojitsu-navi:gitlab-me:v1", JSON.stringify({ u: "taro", t: `${"glpat-x".length}:${"glpat-x".slice(-4)}`, at: Date.now(), e: null }));
     runMyHours(cfg, window, myHoursCard);
     await tick();
     await tick();
@@ -304,6 +306,92 @@ describe("ヘッダーのスクリプト（runMyHours）", () => {
     expect(calls.some((u) => u.endsWith("/user"))).toBe(false);
     expect(document.querySelector(".yn-my-hours-btn")).not.toBeNull();
     payload.users = { "2026-10": { taro: "M1" } };
+  });
+  describe("トークンの期限（§166）", () => {
+    const jstDay = (offset: number) => new Date(Date.now() + 9 * 3600000 + offset * 86400000).toISOString().slice(0, 10);
+    function setupExp(user: string | null, expiresAt: unknown, selfStatus = 200) {
+      document.body.innerHTML = `<div class="yn-topbar"><nav class="yn-tools"><span class="yn-icon-tools"><a class="yn-icon-btn">設定</a></span></nav></div>`;
+      sessionStorage.clear();
+      localStorage.clear();
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, "glpat-x");
+      const calls: string[] = [];
+      const fetch = async (url: string) => {
+        calls.push(url);
+        if (url.endsWith("/user")) return { ok: user !== null, status: user ? 200 : 401, json: async () => ({ username: user }) };
+        if (url.endsWith("/personal_access_tokens/self")) return { ok: selfStatus === 200, status: selfStatus, json: async () => ({ scopes: ["api"], expires_at: expiresAt }) };
+        if (url.includes("my-month.json")) return { ok: true, status: 200, json: async () => payload };
+        return { ok: false, status: 404, json: async () => null };
+      };
+      Object.assign(window, { fetch });
+      return calls;
+    }
+    const cfgN = myHoursConfig({ mode: "gitlab", gitlab: { apiBaseUrl: "https://g/api/v4/" } }, T.myHours, T.notices as unknown as Record<string, string>);
+    const run = async () => {
+      runMyHours(cfgN, window, myHoursCard, noticeBell);
+      for (let i = 0; i < 4; i++) await tick();
+    };
+    it("定数は core と同じ", () => {
+      expect(TOKEN_WARN_DAYS).toBe(CORE_WARN_DAYS);
+      expect(DEMO_TOKEN_DAYS).toBe(MOCK_TOKEN_DAYS);
+      expect(GITLAB_ME_KEY).toBe("yojitsu-navi:gitlab-me:v1");
+      expect(myHoursScript(cfgN)).toContain(GITLAB_ME_KEY);
+    });
+    it("2 週間前から、ベルに「あと n 日」と設定画面への入口。マスタに無い人にも出す", async () => {
+      setupExp("someone", jstDay(10));
+      await run();
+      const btn = document.querySelector<HTMLButtonElement>(".yn-notice-btn")!;
+      expect(btn).not.toBeNull();
+      expect(btn.getAttribute("aria-label")).toBe(T.notices.tokenTitle);
+      expect(btn.querySelector(".yn-notice-badge")?.textContent).toBe("1");
+      expect(btn.querySelector(".yn-notice-badge")?.classList.contains("is-mine")).toBe(true);
+      const tok = document.querySelector(".yn-notice-pop .yn-notice-token")!;
+      expect(tok.querySelector(".yn-notice-msg")?.textContent).toMatch(/^トークンの期限まであと10日（\d+月\d+日）$/);
+      expect(tok.querySelector("a")?.getAttribute("href")).toBe("./settings");
+      // 実績の通知が無いときは見出し・データ確認への入口を出さない
+      expect(document.querySelector(".yn-notice-pop .yn-notice-title")).toBeNull();
+      expect(document.querySelector(".yn-notice-pop a[href='./data-check']")).toBeNull();
+      // 「今月の残り」は出さない（マスタに無い人）
+      expect(document.querySelector(".yn-my-hours")).toBeNull();
+      // 設定画面が使う期限（トークンそのものは置かない）
+      expect(cachedTokenExpiry()).toBe(jstDay(10));
+      expect(localStorage.getItem(GITLAB_ME_KEY)).not.toContain("glpat-x");
+    });
+    it("当日は「今日です」。14 日より先・過ぎた・期限なし・読めない・形が違うときは出さず、止めない", async () => {
+      setupExp("taro", jstDay(0));
+      await run();
+      expect(document.querySelector(".yn-notice-token .yn-notice-msg")?.textContent).toMatch(/^トークンの期限は今日です（\d+月\d+日）$/);
+      for (const [e, status] of [[jstDay(15), 200], [jstDay(-1), 200], [null, 200], [jstDay(3), 404], ["あした", 200]] as const) {
+        setupExp("taro", e, status);
+        await run();
+        expect(document.querySelector(".yn-notice-btn")).toBeNull();
+        // 今月の残りはいつもどおり
+        expect(document.querySelector(".yn-my-hours-btn")).not.toBeNull();
+      }
+      setupExp("taro", jstDay(14));
+      await run();
+      expect(document.querySelector(".yn-notice-token .yn-notice-msg")?.textContent).toContain("あと14日");
+    });
+    it("GitLab に聞くのは 1 時間に 1 回（/user と同時）。トークンが無効なら出さない", async () => {
+      const calls = setupExp("taro", jstDay(5));
+      await run();
+      expect(calls.filter((u) => u.includes("/api/v4/")).sort()).toEqual(["https://g/api/v4/personal_access_tokens/self", "https://g/api/v4/user"]);
+      const cached = localStorage.getItem(GITLAB_ME_KEY)!;
+      const again = setupExp("taro", jstDay(5));
+      localStorage.setItem(GITLAB_ME_KEY, cached);
+      await run();
+      expect(again.some((u) => u.includes("/api/v4/"))).toBe(false);
+      expect(document.querySelector(".yn-notice-token")).not.toBeNull();
+      setupExp(null, jstDay(5));
+      await run();
+      expect(document.querySelector(".yn-notice-btn")).toBeNull();
+    });
+    it("デモは今日から DEMO_TOKEN_DAYS 日後（GitLab を呼ばない）", async () => {
+      const calls = setupExp(null, null);
+      runMyHours(myHoursConfig({ mode: "demo" }, T.myHours, T.notices as unknown as Record<string, string>), window, myHoursCard, noticeBell);
+      for (let i = 0; i < 4; i++) await tick();
+      expect(calls.some((u) => u.includes("/api/v4/"))).toBe(false);
+      expect(document.querySelector(".yn-notice-token .yn-notice-msg")?.textContent).toContain(`あと${DEMO_TOKEN_DAYS}日`);
+    });
   });
   it("埋め込みスクリプトに </script> を含めない", () => {
     expect(myHoursScript({ ...cfg, labels: { ...T.myHours, title: "</script>" } })).not.toContain("</script>");

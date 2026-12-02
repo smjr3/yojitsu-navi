@@ -18,7 +18,7 @@ export interface NoticeBellData {
 export function noticeBell(
   doc: Document,
   notices: NoticeBellData,
-  me: { id: string; name: string; month: string; months: number; dataCheckHref: string },
+  me: { id: string | null; name: string; month: string; months: number; dataCheckHref: string; token?: { days: number; date: string; href: string } | null },
   labels: Record<string, string>,
 ): { button: HTMLButtonElement; pop: HTMLElement; count: number } | null;
 /** メンバー別の画面: その人の行だけ */

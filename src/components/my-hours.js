@@ -111,7 +111,7 @@ export function myHoursCard(doc, data, L) {
 
 /**
  * ヘッダー右上の「今月の残り」と、確認が必要な実績のベル（§157）（ブラウザで実行。w = window、card = myHoursCard、bell = noticeBell）
- * @param {{ enabled: boolean, demo: boolean, api: string, demoUser: string, labels: Record<string, string>, noticeLabels?: Record<string, string> }} cfg
+ * @param {{ enabled: boolean, demo: boolean, api: string, demoUser: string, demoTokenDays?: number, tokenWarnDays?: number, labels: Record<string, string>, noticeLabels?: Record<string, string> }} cfg
  */
 export function runMyHours(cfg, w, card, bell) {
   var KEY_TOKEN = "yojitsu-navi:gitlab-token";
@@ -147,26 +147,46 @@ export function runMyHours(cfg, w, card, bell) {
       .replace(/^@+/, "")
       .toLowerCase();
   }
-  function username(token) {
-    if (cfg.demo) return Promise.resolve(norm(cfg.demoUser));
+  // 今日（閲覧者の日本時間）から期限の日まで何日か（core/gitlab.ts の tokenDaysLeft と同じ。期限なし・読めなければ null）
+  function daysLeft(e) {
+    if (typeof e !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return null;
+    var end = Date.parse(e + "T00:00:00Z");
+    var today = Date.parse(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10) + "T00:00:00Z");
+    return isFinite(end) ? Math.round((end - today) / 86400000) : null;
+  }
+  // トークンの持ち主（u）と期限（e、§166）。1 時間に 1 回だけ GitLab に聞く（/user と同時に /personal_access_tokens/self）
+  function whoAmI(token) {
     var mark = markOf(token);
+    if (cfg.demo) {
+      var demo = { u: norm(cfg.demoUser), e: cfg.demoTokenDays ? new Date(Date.now() + 9 * 3600000 + cfg.demoTokenDays * 86400000).toISOString().slice(0, 10) : null };
+      // 設定画面のトークン欄が読む（本物と同じ置き場所）
+      sset("localStorage", KEY_ME, JSON.stringify({ u: demo.u, t: mark, at: Date.now(), e: demo.e }));
+      return Promise.resolve(demo);
+    }
     try {
       var c = JSON.parse(sget("localStorage", KEY_ME) || "null");
-      if (c && c.t === mark && Date.now() - Number(c.at) < TTL && typeof c.u === "string") return Promise.resolve(c.u);
+      if (c && c.t === mark && Date.now() - Number(c.at) < TTL && typeof c.u === "string" && "e" in c) return Promise.resolve({ u: c.u, e: c.e });
     } catch (e) {
       /* 読み直す */
     }
-    if (!cfg.api) return Promise.resolve("");
-    return w
-      .fetch(cfg.api + "/user", { headers: { "PRIVATE-TOKEN": token, Accept: "application/json" } })
-      .then(function (r) {
+    if (!cfg.api) return Promise.resolve({ u: "", e: null });
+    function get(path) {
+      return w.fetch(cfg.api + path, { headers: { "PRIVATE-TOKEN": token, Accept: "application/json" } }).then(function (r) {
         return r.ok ? r.json() : null;
-      })
-      .then(function (u) {
-        var name = u && typeof u.username === "string" ? norm(u.username) : "";
-        if (name) sset("localStorage", KEY_ME, JSON.stringify({ u: name, t: mark, at: Date.now() }));
-        return name;
       });
+    }
+    var user = get("/user");
+    // 期限は読めなくても止めない（古い GitLab に無い API）
+    var exp = get("/personal_access_tokens/self").catch(function () {
+      return null;
+    });
+    return Promise.all([user, exp]).then(function (res) {
+      var u = res[0];
+      var name = u && typeof u.username === "string" ? norm(u.username) : "";
+      var e = res[1] && daysLeft(res[1].expires_at) !== null ? res[1].expires_at : null;
+      if (name) sset("localStorage", KEY_ME, JSON.stringify({ u: name, t: mark, at: Date.now(), e: e }));
+      return { u: name, e: e };
+    });
   }
   // ビルド済みサイトは data/my-month.json、開発プレビュー（npm run dev）は _file/data/my-month.json
   var dataPromise = null;
@@ -205,16 +225,24 @@ export function runMyHours(cfg, w, card, bell) {
     var bar = doc.querySelector(".yn-topbar");
     if (bar) bar.classList.remove("has-my-hours");
   }
-  function mount(d, user) {
+  // 今月の残り（出せたら本人の社員番号・名前・月を返す）とベル（確認が必要な実績・トークンの期限）
+  function mount(d, who) {
+    var me = d ? mountHours(d, who.u) : null;
+    var days = daysLeft(who.e);
+    // 期限の 2 週間前から当日まで（過ぎたトークンは GitLab が受け付けないので、設定画面の「接続を確認」で分かる）
+    var token = days !== null && days >= 0 && days <= cfg.tokenWarnDays ? { days: days, date: who.e, href: "./settings" } : null;
+    mountBell(d, me, token);
+  }
+  function mountHours(d, user) {
     var month = monthOf(d);
     // ユーザー名 → 社員番号は月ごと（月が替わって付け替えたときも、その月の持ち主を出す）
     var users = d && d.users ? d.users[month] : null;
     var id = users ? users[user] : null;
     var m = id && d.members ? d.members[id] : null;
     var rows = m && m.months ? m.months[month] : null;
-    if (!rows) return;
+    if (!rows) return null;
     var tools = doc.querySelector(".yn-tools");
-    if (!tools) return;
+    if (!tools) return null;
     var planned = 0;
     var actual = 0;
     for (var i = 0; i < rows.length; i++) {
@@ -255,11 +283,14 @@ export function runMyHours(cfg, w, card, bell) {
       toggle(shown, pop.hidden);
     });
     shown = { wrap: wrap, btn: btn, pop: pop };
-    mountBell(d, id, m.name, month);
+    return { id: id, name: m.name, month: month };
   }
-  function mountBell(d, id, name, month) {
-    if (typeof bell !== "function" || !d.notices || !cfg.noticeLabels) return;
-    var b = bell(doc, d.notices, { id: id, name: name, month: month, months: d.notices.months || 3, dataCheckHref: "./data-check" }, cfg.noticeLabels);
+  function mountBell(d, me, token) {
+    if (typeof bell !== "function" || !cfg.noticeLabels) return;
+    // 確認が必要な実績は「今月の残り」が出る人だけ。トークンの期限はマスタに無い人にも出す
+    var notices = me && d && d.notices ? d.notices : {};
+    if (!me && !token) return;
+    var b = bell(doc, notices, { id: me ? me.id : null, name: me ? me.name : "", month: me ? me.month : "", months: notices.months || 3, dataCheckHref: "./data-check", token: token }, cfg.noticeLabels);
     if (!b) return;
     var icons = doc.querySelector(".yn-icon-tools");
     if (!icons) return;
@@ -303,10 +334,17 @@ export function runMyHours(cfg, w, card, bell) {
     unmount();
     shownMark = mark;
     if (!token) return;
-    Promise.all([username(token), data()])
+    Promise.all([whoAmI(token), data()])
       .then(function (res) {
         // 待つ間にトークンが替わったら、古い結果は出さない
-        if (my === seq && res[0] && res[1]) mount(res[1], res[0]);
+        if (my !== seq || !res[0].u) return;
+        // 設定画面のトークン欄に期限を出す（§166。設定画面は追加で読まない）
+        try {
+          w.dispatchEvent(new w.CustomEvent("yn-token-expiry", { detail: res[0].e }));
+        } catch (e) {
+          /* 無視 */
+        }
+        mount(res[1], res[0]);
       })
       .catch(function () {
         /* 出せなければ何も出さない */
@@ -322,6 +360,12 @@ export function runMyHours(cfg, w, card, bell) {
 
 /** デモ（§29）のユーザー名。core/gitlab-mock.ts の DEMO_USER と同じ（tests/unit/my-hours.test.ts で確認） */
 export const DEMO_USERNAME = "demo-user";
+/** デモのトークンの期限（今日から何日後か）。core/gitlab-mock.ts の DEMO_TOKEN_DAYS と同じ（同上） */
+export const DEMO_TOKEN_DAYS = 10;
+/** トークンの期限を知らせ始める日数。core/gitlab.ts の TOKEN_WARN_DAYS と同じ（同上） */
+export const TOKEN_WARN_DAYS = 14;
+/** 期限（YYYY-MM-DD）を置く localStorage のキー（runMyHours が書き、設定画面が読む。トークンそのものは置かない） */
+export const GITLAB_ME_KEY = "yojitsu-navi:gitlab-me:v1";
 
 /** config.json の masterEdit → ボタンの設定（マスタ編集の保存先と同じ GitLab。download は GitLab を使わないので出さない） */
 export function myHoursConfig(masterEdit, labels, noticeLabels) {
@@ -329,7 +373,7 @@ export function myHoursConfig(masterEdit, labels, noticeLabels) {
   var g = me.gitlab && typeof me.gitlab === "object" ? me.gitlab : {};
   var mode = me.mode === "download" || me.mode === "demo" ? me.mode : "gitlab";
   var api = typeof g.apiBaseUrl === "string" ? g.apiBaseUrl.trim().replace(/\/+$/, "") : "";
-  return { enabled: mode === "demo" || (mode === "gitlab" && api !== ""), demo: mode === "demo", api: mode === "gitlab" ? api : "", demoUser: DEMO_USERNAME, labels: labels, noticeLabels: noticeLabels };
+  return { enabled: mode === "demo" || (mode === "gitlab" && api !== ""), demo: mode === "demo", api: mode === "gitlab" ? api : "", demoUser: DEMO_USERNAME, demoTokenDays: DEMO_TOKEN_DAYS, tokenWarnDays: TOKEN_WARN_DAYS, labels: labels, noticeLabels: noticeLabels };
 }
 
 /** <head> に埋め込むスクリプト（E2E は window.__YN_MY_HOURS_CONFIG__ で接続先を差し替える。文言はそのまま） */

@@ -5,6 +5,7 @@
  *  - ヘッダーのマージ待ち件数バッジへの通知（header-badge.js が受け取る）
  */
 import { createGitLabMock, DEMO_ROLE_KEY, DEMO_STORAGE_KEY } from "../core/gitlab-mock.js";
+import { GITLAB_ME_KEY } from "./my-hours.js";
 
 export const TOKEN_STORAGE_KEY = "yojitsu-navi:gitlab-token";
 export const MR_COUNT_KEY = "yojitsu-navi:mr-count:v1";
@@ -42,6 +43,19 @@ function remove(kind, key) {
 /** 登録済みのトークン（タブ → ブラウザの順に探す）。無ければ "" */
 export function getToken() {
   return get("session", TOKEN_STORAGE_KEY) ?? get("local", TOKEN_STORAGE_KEY) ?? "";
+}
+
+/** 今のトークンの期限（YYYY-MM-DD。§166）。ヘッダーのスクリプト（my-hours.js）が 1 時間に 1 回読んで置いたもの。無い・別のトークンの分なら null */
+export function cachedTokenExpiry() {
+  const t = getToken();
+  if (t === "") return null;
+  try {
+    const c = JSON.parse(get("local", GITLAB_ME_KEY) ?? "null");
+    // トークンそのものは置かず、長さと末尾 4 文字で見分ける（my-hours.js の markOf と同じ）
+    return c && c.t === `${t.length}:${t.slice(-4)}` && typeof c.e === "string" ? c.e : null;
+  } catch {
+    return null;
+  }
 }
 
 /** このブラウザに記憶しているか */

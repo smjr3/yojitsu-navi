@@ -4,6 +4,8 @@ export const TOKEN_STORAGE_KEY: string;
 export const MR_COUNT_KEY: string;
 export const MR_COUNT_EVENT: string;
 export function getToken(): string;
+/** 今のトークンの期限（YYYY-MM-DD。§166）。無い・別のトークンの分なら null */
+export function cachedTokenExpiry(): string | null;
 export function tokenRemembered(): boolean;
 export function setToken(value: string, remember?: boolean): void;
 export function clearToken(): void;
