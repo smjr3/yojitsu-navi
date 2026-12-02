@@ -21,6 +21,61 @@ export function pm(hours, config) {
   return fmt(T.numbers.personMonths, { value: decimal(personMonths(hours, config.standardHoursPerMonth), 2) });
 }
 
+/**
+ * 稼働実績の表し方（時間｜人月。SPEC §163）。既定は時間。選んだ方はこのブラウザ（localStorage）に覚える。
+ * 表・グラフは見出し・軸に単位を 1 回だけ書き、セルは数字だけ（workNum）。KPI・吹き出しは単位つき（workText）
+ */
+export const WORK_UNITS = ["hours", "pm"];
+const WORK_UNIT_KEY = "yojitsu-navi:work-unit";
+export function loadWorkUnit() {
+  try {
+    const v = localStorage.getItem(WORK_UNIT_KEY);
+    return WORK_UNITS.includes(v) ? v : "hours";
+  } catch {
+    return "hours";
+  }
+}
+export function saveWorkUnit(unit) {
+  try {
+    if (unit === "hours") localStorage.removeItem(WORK_UNIT_KEY);
+    else localStorage.setItem(WORK_UNIT_KEY, unit);
+  } catch {
+    // 保存できなくても切り替えは効く
+  }
+}
+/** 並べ替え・Excel 出力の値（時間か人月の数） */
+export function workValue(hours, config, unit) {
+  return unit === "pm" ? personMonths(hours, config.standardHoursPerMonth) : hours;
+}
+/** 時間の数字（10h 以上は整数、未満は小数 1 桁まで） */
+function hoursNum(hours) {
+  return maxFractionFormat(Math.abs(hours) >= 10 ? 0 : 1).format(hours);
+}
+/** 表のセル（数字だけ。単位は列の見出し） */
+export function workNum(hours, config, unit) {
+  if (typeof hours !== "number" || !Number.isFinite(hours)) return EMPTY_VALUE;
+  return unit === "pm" ? decimal(personMonths(hours, config.standardHoursPerMonth), 2) : hoursNum(hours);
+}
+/** 単位つき（KPI・吹き出し） */
+export function workText(hours, config, unit) {
+  if (typeof hours !== "number" || !Number.isFinite(hours)) return EMPTY_VALUE;
+  return unit === "pm" ? pm(hours, config) : `${hoursNum(hours)}h`;
+}
+/** 差（+／−。0 に丸まるときは符号なし）。withUnit = 単位も付ける */
+export function workSigned(hours, config, unit, withUnit = true) {
+  const text = withUnit ? workText(Math.abs(hours), config, unit) : workNum(Math.abs(hours), config, unit);
+  const zero = unit === "pm" ? Math.abs(personMonths(hours, config.standardHoursPerMonth)) < 0.005 : Math.abs(hours) < 0.05;
+  return zero ? (withUnit ? workText(0, config, unit) : workNum(0, config, unit)) : hours > 0 ? `+${text}` : `−${text}`;
+}
+/** 列の見出し・軸の単位（「時間」「人月」） */
+export function workUnitName(unit) {
+  return unit === "pm" ? T.work.colPm : T.work.colHours;
+}
+/** 列の見出し（「運用保守（時間）」） */
+export function workColLabel(label, unit) {
+  return fmt(T.work.colWithUnit, { label, unit: workUnitName(unit) });
+}
+
 export function categoryLabel(category) {
   return category === "outside" ? T.work.outside : T.work.contract;
 }
@@ -82,7 +137,7 @@ export function workTaskSection({ rows, months, unit, config, title = T.work.sec
       exportValue: (r) => taskLabel(r),
     },
     { key: "hours", label: T.work.colHours, type: "hours" },
-    { key: "pm", label: T.work.colPm, type: "custom", align: "num", get: (r) => personMonths(r.hours, config.standardHoursPerMonth), render: (r) => pm(r.hours, config), exportLabel: T.work.colPm },
+    { key: "pm", label: T.work.colPm, type: "custom", align: "num", get: (r) => personMonths(r.hours, config.standardHoursPerMonth), render: (r) => decimal(personMonths(r.hours, config.standardHoursPerMonth), 2), exportLabel: T.work.colPm },
     { key: "share", label: T.work.colShare, sublabel: T.work.colShareSub, type: "percent", hideOnPhone: true },
     ...(showAmount ? [{ key: "amount", label: T.work.colAmount, type: "money", render: (r, u) => (r.amount === null ? T.work.notCounted : money(r.amount, u)), exportValue: (r) => (r.amount === null ? null : r.amount) }] : []),
     ...shownMonths.map((m) => ({ key: `m:${m}`, label: monthShort(m, m === shownMonths[0]), type: "hours", hideOnPhone: true, get: (r) => r.byMonth[m] ?? 0, render: (r) => (r.byMonth[m] ? formatHours(r.byMonth[m]) : EMPTY_VALUE), exportLabel: fmt(T.work.monthHours, { month: m }) })),
@@ -138,25 +193,24 @@ export function workHoursLegend(dark, { plan = false, prelim = false } = {}) {
  * series は月（core の workMonthlySeries ＋ plannedHours）か、まとめた期間（core の bucketWork）。
  * 今日を含む期間（isNow）は速報なので斜線（§125）。onPick(d, plot) を渡すと棒を押したときに呼ぶ
  */
-export function workHoursChart({ series, config, dark = false, width = 640, height = 260, asOfMonth, tick = null, tipLabel = null, tipName = T.charts.tipMonth, isFuture = null, isNow = null, unitName = T.charts.unitLabels.month, onPick = null }) {
+export function workHoursChart({ series, config, dark = false, width = 640, height = 260, asOfMonth, tick = null, tipLabel = null, tipName = T.charts.tipMonth, isFuture = null, isNow = null, unitName = T.charts.unitLabels.month, onPick = null, unit = "hours" }) {
   const c = workColors(dark);
   const n = series.length;
   if (n === 0) return html`<div class="yn-chart-empty">${T.charts.noMonths}</div>`;
-  const std = config.standardHoursPerMonth;
   const now = (p) => (isNow ? isNow(p) : p.month === asOfMonth) && p.contractHours + p.outsideHours > 0;
   const hatch = series.some(now) ? { contract: hatchFill(c.contract), outside: hatchFill(c.outside) } : null;
   const data = [];
   series.forEach((p, i) => {
     const h = hatch && now(p);
-    data.push({ i, kind: "contract", pm: personMonths(p.contractHours, std), fill: h ? hatch.contract.fill : c.contract, stroke: h ? c.contract : "none", p });
-    data.push({ i, kind: "outside", pm: personMonths(p.outsideHours, std), fill: h ? hatch.outside.fill : c.outside, stroke: h ? c.outside : "none", p });
+    data.push({ i, kind: "contract", pm: workValue(p.contractHours, config, unit), fill: h ? hatch.contract.fill : c.contract, stroke: h ? c.contract : "none", p });
+    data.push({ i, kind: "outside", pm: workValue(p.outsideHours, config, unit), fill: h ? hatch.outside.fill : c.outside, stroke: h ? c.outside : "none", p });
   });
   const every = Math.max(n > 14 ? 2 : 1, Math.ceil(n / Math.max(1, Math.floor((width - 64) / 44))));
   const ticks = series.map((_, i) => i).filter((i) => i % every === 0);
   const firstFuture = series.findIndex((p) => (isFuture ? isFuture(p) : p.month > asOfMonth));
   const half = Math.min(0.35, Math.max(0.12, 12 / Math.max(1, (width - 80) / n)));
   const hasPlan = series.some((p) => p.plannedHours > 0);
-  const planPm = (p) => personMonths(p.plannedHours ?? 0, std);
+  const planPm = (p) => workValue(p.plannedHours ?? 0, config, unit);
   // 吹き出し・押したときの値（plot.value）は { ...期間, i }
   const points = series.map((p, i) => ({ ...p, i }));
   const plot = Plot.plot({
@@ -169,7 +223,7 @@ export function workHoursChart({ series, config, dark = false, width = 640, heig
     style: { background: "transparent", color: c.text, fontSize: `${scaledPx(12)}px`, fontFamily: "inherit", overflow: "visible" },
     x: { domain: [-0.5, n - 0.5], ticks, tickFormat: (i) => (series[i] ? (tick ? tick(series[i], i) : monthShort(series[i].month, i === 0)) : ""), tickSize: 0, label: null, line: false },
     // すべて 0 人月だと domain が [0,0] になり棒が全高で描かれるので、範囲を与える
-    y: { grid: true, label: T.work.pmAxis, labelAnchor: "top", labelArrow: "none", nice: true, zero: true, tickSize: 0, line: false, ...(data.every((d) => !(d.pm > 0)) && !hasPlan ? { domain: [0, 1] } : {}) },
+    y: { grid: true, label: workUnitName(unit), labelAnchor: "top", labelArrow: "none", nice: true, zero: true, tickSize: 0, line: false, ...(data.every((d) => !(d.pm > 0)) && !hasPlan ? { domain: [0, 1] } : {}) },
     // 塗りは色をそのまま（速報の斜線は url(#…)）
     color: { type: "identity" },
     marks: [
@@ -184,7 +238,7 @@ export function workHoursChart({ series, config, dark = false, width = 640, heig
         points,
         Plot.pointerX({
           x: "i",
-          y: (d) => Math.max(personMonths(d.contractHours + d.outsideHours, std), planPm(d)),
+          y: (d) => Math.max(workValue(d.contractHours + d.outsideHours, config, unit), planPm(d)),
           preferredAnchor: "bottom",
           dy: scaledPx(-6),
           fill: c.surface,
@@ -192,9 +246,9 @@ export function workHoursChart({ series, config, dark = false, width = 640, heig
           fontSize: scaledPx(12),
           channels: {
             [tipName]: (d) => (tipLabel ? tipLabel(d) : fmt(T.charts.tipMonthValue, { month: monthJa(d.month), status: STATUS_LABELS[d.status], suffix: "" })),
-            ...(hasPlan ? { [T.work.legendPlan]: (d) => pm(d.plannedHours ?? 0, config) } : {}),
-            [T.work.contract]: (d) => pm(d.contractHours, config),
-            [T.work.outside]: (d) => pm(d.outsideHours, config),
+            ...(hasPlan ? { [T.work.legendPlan]: (d) => workText(d.plannedHours ?? 0, config, unit) } : {}),
+            [T.work.contract]: (d) => workText(d.contractHours, config, unit),
+            [T.work.outside]: (d) => workText(d.outsideHours, config, unit),
             ...(series.some((p) => typeof p.memberCount === "number") ? { [T.work.colMembers]: (d) => (typeof d.memberCount === "number" ? fmt(T.work.peopleValue, { n: d.memberCount }) : EMPTY_VALUE) } : {}),
           },
           format: { x: false, y: false },
@@ -203,7 +257,7 @@ export function workHoursChart({ series, config, dark = false, width = 640, heig
     ].filter(Boolean),
   });
   plot.setAttribute("role", "img");
-  plot.setAttribute("aria-label", fmt(T.work.chartAriaUnit, { unit: unitName }));
+  plot.setAttribute("aria-label", fmt(T.work.chartAriaUnit, { unit: unitName, measure: workUnitName(unit) }));
   if (hatch) {
     hatch.contract.attach(plot);
     hatch.outside.attach(plot);
@@ -226,15 +280,15 @@ export function workHoursChart({ series, config, dark = false, width = 640, heig
 }
 
 /** 月次推移の表（グラフと同じ値）。label(r) を渡すと期間の名前（日・週・四半期・年度。§150） */
-export function workSeriesTable({ series, config, exportName, label = null, colLabel = T.charts.colMonth }) {
-  const std = config.standardHoursPerMonth;
+export function workSeriesTable({ series, config, exportName, label = null, colLabel = T.charts.colMonth, unit = "hours" }) {
   const hasPlan = series.some((p) => p.plannedHours > 0);
+  const col = (key, name, hoursOf) => ({ key, label: workColLabel(name, unit), type: "custom", align: "num", get: (r) => workValue(hoursOf(r), config, unit), render: (r) => workNum(hoursOf(r), config, unit) });
   const columns = [
     { key: "label", label: colLabel, type: "text", sortValue: (r) => r.order, exportValue: (r) => r.label },
-    ...(hasPlan ? [{ key: "plan", label: T.work.legendPlan, type: "custom", align: "num", get: (r) => personMonths(r.plannedHours ?? 0, std), render: (r) => pm(r.plannedHours ?? 0, config) }] : []),
-    { key: "contract", label: T.work.contract, type: "custom", align: "num", get: (r) => personMonths(r.contractHours, std), render: (r) => pm(r.contractHours, config) },
-    { key: "outside", label: T.work.outside, type: "custom", align: "num", get: (r) => personMonths(r.outsideHours, std), render: (r) => pm(r.outsideHours, config) },
-    { key: "total", label: T.work.total, type: "custom", align: "num", get: (r) => personMonths(r.contractHours + r.outsideHours, std), render: (r) => pm(r.contractHours + r.outsideHours, config) },
+    ...(hasPlan ? [col("plan", T.work.legendPlan, (r) => r.plannedHours ?? 0)] : []),
+    col("contract", T.work.contract, (r) => r.contractHours),
+    col("outside", T.work.outside, (r) => r.outsideHours),
+    col("total", T.work.total, (r) => r.contractHours + r.outsideHours),
     ...(series.some((p) => typeof p.memberCount === "number") ? [{ key: "memberCount", label: T.work.colMembers, type: "int" }] : []),
   ];
   const rows = series.map((p, i) => ({ ...p, key: p.key ?? p.month, order: i, label: label ? label(p) : monthJa(p.month) }));
@@ -249,9 +303,8 @@ export function workSeriesTable({ series, config, exportName, label = null, colL
  * height を渡すと（拡大表示）、行の高さをその枠に合わせて広げる（28〜40px）。行が多くて収まらないときは 28px で縦に伸び、
  * 縦にスクロールしても目盛りを読めるように人月の軸を上に置く
  */
-export function workGroupChart({ groups, config, dark = false, width = 640, height, maxRows = 20, ariaLabel }) {
+export function workGroupChart({ groups, config, dark = false, width = 640, height, maxRows = 20, ariaLabel, unit = "hours" }) {
   const c = workColors(dark);
-  const std = config.standardHoursPerMonth;
   // 多いときは合計の多い上位 maxRows 件を選び、並びは元の順（チームは組織の木の順）のまま
   const total = (g) => g.totals.contractHours + g.totals.outsideHours;
   const keep = groups.length > maxRows ? new Set(groups.map((g, i) => [total(g), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, maxRows).map(([, i]) => i)) : null;
@@ -259,8 +312,8 @@ export function workGroupChart({ groups, config, dark = false, width = 640, heig
   if (shown.length === 0) return html`<div class="yn-chart-empty">${T.work.empty}</div>`;
   const data = [];
   for (const g of shown) {
-    data.push({ label: g.label, kind: "contract", pm: personMonths(g.totals.contractHours, std), g });
-    data.push({ label: g.label, kind: "outside", pm: personMonths(g.totals.outsideHours, std), g });
+    data.push({ label: g.label, kind: "contract", pm: workValue(g.totals.contractHours, config, unit), g });
+    data.push({ label: g.label, kind: "outside", pm: workValue(g.totals.outsideHours, config, unit), g });
   }
   const longest = Math.max(...shown.map((g) => [...g.label].length));
   // 1 文字の幅（文字の大きさ §111 に合わせる）
@@ -276,7 +329,7 @@ export function workGroupChart({ groups, config, dark = false, width = 640, heig
     marginBottom: scaledPx(height ? 8 : 24),
     style: { background: "transparent", color: c.text, fontSize: `${scaledPx(12)}px`, fontFamily: "inherit", overflow: "visible" },
     y: { domain: shown.map((g) => g.label), label: null, tickSize: 0, tickFormat: (s) => ([...s].length > Math.floor((marginLeft - 8) / cw) ? `${[...s].slice(0, Math.floor((marginLeft - 8) / cw) - 1).join("")}…` : s) },
-    x: { axis: height ? "top" : "bottom", grid: true, label: T.work.pmAxis, labelAnchor: "right", labelArrow: "none", nice: true, zero: true, tickSize: 0, line: false, ...(data.every((d) => !(d.pm > 0)) ? { domain: [0, 1] } : {}) },
+    x: { axis: height ? "top" : "bottom", grid: true, label: workUnitName(unit), labelAnchor: "right", labelArrow: "none", nice: true, zero: true, tickSize: 0, line: false, ...(data.every((d) => !(d.pm > 0)) ? { domain: [0, 1] } : {}) },
     color: { domain: ["contract", "outside"], range: [c.contract, c.outside] },
     marks: [
       Plot.gridX({ stroke: c.grid, strokeOpacity: 1 }),
@@ -286,15 +339,15 @@ export function workGroupChart({ groups, config, dark = false, width = 640, heig
         shown,
         Plot.pointerY({
           y: "label",
-          x: (g) => personMonths(g.totals.totalHours, std),
+          x: (g) => workValue(g.totals.totalHours, config, unit),
           preferredAnchor: "left",
           dx: scaledPx(6),
           fill: c.surface,
           stroke: c.axis,
           fontSize: scaledPx(12),
           channels: {
-            [T.work.contract]: (g) => pm(g.totals.contractHours, config),
-            [T.work.outside]: (g) => pm(g.totals.outsideHours, config),
+            [T.work.contract]: (g) => workText(g.totals.contractHours, config, unit),
+            [T.work.outside]: (g) => workText(g.totals.outsideHours, config, unit),
             [T.work.colOutsideShare]: (g) => formatPercent(g.totals.outsideShare),
             [T.work.colMembers]: (g) => fmt(T.work.peopleValue, { n: g.totals.memberCount }),
           },
@@ -304,7 +357,7 @@ export function workGroupChart({ groups, config, dark = false, width = 640, heig
     ],
   });
   plot.setAttribute("role", "img");
-  plot.setAttribute("aria-label", ariaLabel ?? T.work.distAria);
+  plot.setAttribute("aria-label", ariaLabel ?? fmt(T.work.distAria, { measure: workUnitName(unit) }));
   return plot;
 }
 
