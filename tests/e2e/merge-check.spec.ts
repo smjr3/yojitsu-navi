@@ -8,6 +8,7 @@ import type { Page, Route } from "@playwright/test";
 import { test, expect, gotoPage } from "./helpers/app.js";
 import { ROOT_DIR } from "./constants.js";
 import { buildMastersPayload } from "../../src/data/_masters.js";
+import { MASTER_FILES, MASTER_FILE_IDS } from "../../src/core/masterEdit.js";
 
 const PAYLOAD = buildMastersPayload(ROOT_DIR);
 
@@ -107,10 +108,11 @@ function contractLine(v: Record<string, string>): string {
 const withRow = (line: string) => BASE.replace(/\n?$/, "\n") + line + "\n";
 
 /** 申請 21（鈴木さん）: 案件 C900 を足す。本体には別の申請で C900 が先に入っている（行は離れているので GitLab では競合にならない） */
-async function openWithDuplicate(page: Page, { latestHasDuplicate }: { latestHasDuplicate: boolean }): Promise<{ merges: string[] }> {
+async function openWithDuplicate(page: Page, { latestHasDuplicate }: { latestHasDuplicate: boolean }): Promise<{ merges: string[]; others: string[] }> {
   const mine = contractLine({ contract_id: "C900", customer_name: "後の顧客", project_name: "後の保守", start_month: "2026-04", end_month: "2027-03", total_amount: "1000000" });
   const theirs = contractLine({ contract_id: latestHasDuplicate ? "C900" : "C901", customer_name: "先の顧客", project_name: "先の保守", start_month: "2026-04", end_month: "2027-03", total_amount: "2000000" });
   const merges: string[] = [];
+  const others: string[] = [];
   await patchMasters(page, CFG);
   await page.route(`${GITLAB}/**`, async (route: Route) => {
     const req = route.request();
@@ -133,13 +135,19 @@ async function openWithDuplicate(page: Page, { latestHasDuplicate }: { latestHas
       if (file[2]) return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "text/plain" }, body: text });
       return json(200, { encoding: "base64", content: b64(text), last_commit_id: "latest" });
     }
+    // 申請で変わらないマスタは本体の今の中身（ファイル間の参照も今の内容で確かめる）
+    const other = file ? MASTER_FILE_IDS.find((id) => (PAYLOAD.files[id].repoPath ?? MASTER_FILES[id].path) === decodeURIComponent(file[1]!)) : undefined;
+    if (file && other && file[2] && PAYLOAD.files[other].exists !== false) {
+      others.push(other);
+      return route.fulfill({ status: 200, headers: { ...CORS, "content-type": "text/plain" }, body: PAYLOAD.files[other].text });
+    }
     if (file) return json(404, { message: "404 File Not Found" });
     return json(404, { message: "404" });
   });
   await page.addInitScript(() => sessionStorage.setItem("yojitsu-navi:gitlab-token", "glpat-x"));
   await gotoPage(page, "/masters?view=contracts");
   await expect(page.locator('.yn-mr[aria-busy="false"]')).toHaveCount(1);
-  return { merges };
+  return { merges, others };
 }
 
 async function approve(page: Page): Promise<void> {
@@ -150,7 +158,7 @@ async function approve(page: Page): Promise<void> {
 
 test.describe("承認の直前に最新の内容と合わせて確かめる", () => {
   test("先に入った変更と同じ案件ID を足す申請は、競合が無くても承認しない。理由を出す", async ({ page }) => {
-    const { merges } = await openWithDuplicate(page, { latestHasDuplicate: true });
+    const { merges, others } = await openWithDuplicate(page, { latestHasDuplicate: true });
     await approve(page);
     const notice = page.locator(".yn-mr .yn-me-outcome.is-error");
     await expect(notice).toContainText("「マスタ更新: 案件」は承認しませんでした");
@@ -158,6 +166,8 @@ test.describe("承認の直前に最新の内容と合わせて確かめる", ()
     await expect(notice).toBeFocused();
     expect(merges).toEqual([]);
     await expect(page.locator(".yn-mr .yn-mr-item")).toHaveCount(1);
+    // 申請で変わらないマスタも本体の今の中身を読んで確かめる
+    expect(others).toContain("members");
   });
 
   test("重複しなければ、これまでどおり承認する", async ({ page }) => {

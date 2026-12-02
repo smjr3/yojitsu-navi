@@ -112,10 +112,10 @@ test("案件一覧: 期間内の案件だけ。列順は案件一覧と同じ。
   expect(d.suggestedFilename()).toBe(`team_S21_contracts_${FY.from}_${FY.to}.xlsx`);
   const wb = XLSX.readFile((await d.path())!);
   const aoa = XLSX.utils.sheet_to_json<Array<string | number | null>>(wb.Sheets[wb.SheetNames[0]!]!, { header: 1, defval: null });
-  const hr = aoa.findIndex((r) => r.some((c) => c === "契約ID"));
+  const hr = aoa.findIndex((r) => r.some((c) => c === "案件ID"));
   const header = aoa[hr]!.map((x) => String(x ?? ""));
   const body = aoa.slice(hr + 1).filter((r) => r.some((c) => c !== null && c !== ""));
-  expect(body.map((r) => r[header.indexOf("契約ID")]).sort()).toEqual(expected.map((r) => r.contract.contractId).sort());
+  expect(body.map((r) => r[header.indexOf("案件ID")]).sort()).toEqual(expected.map((r) => r.contract.contractId).sort());
   // 行クリック → 案件詳細
   const first = expected[0]!.contract.contractId;
   await cell(table.locator(`tbody tr[data-key="${first}"]`), col(h, "残予算率")).click({ position: { x: 2, y: 2 } });

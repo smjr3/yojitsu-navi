@@ -8,7 +8,7 @@
  */
 import { html } from "htl";
 import { T, fmt } from "../i18n/index.js";
-import { closeMergeRequest, fetchCurrentUser, getMergeRequest, gitlabConfigured, listMasterMergeRequests, mergeMergeRequest, mergeRequestChangedPaths, mergeRequestFileChanges } from "../core/gitlab.js";
+import { closeMergeRequest, fetchCurrentUser, fetchFileRaw, getMergeRequest, gitlabConfigured, listMasterMergeRequests, mergeMergeRequest, mergeRequestChangedPaths, mergeRequestFileChanges } from "../core/gitlab.js";
 import { pendingAddedOf, pendingKeysOf } from "../core/mrPending.js";
 import { MASTER_FILES, MASTER_FILE_IDS, diffMasterDoc, parseMasterDoc, timeColumnOf } from "../core/masterEdit.js";
 import { docFromCsvText } from "../core/csvEdit.js";
@@ -149,7 +149,8 @@ export function sortMergeRequests(items, me) {
 }
 
 /**
- * checkMerge(files) → 承認すると新しく起きる問題の文の配列（§160）。files = [{ fileId, latest: 本体の今の中身 | null, merged: 申請を当てた中身 }]。
+ * checkMerge(files, others) → 承認すると新しく起きる問題の文の配列（§160）。files = [{ fileId, latest: 本体の今の中身 | null, merged: 申請を当てた中身 }]、
+ * others = 申請で変わらないマスタの本体の今の中身（fileId → 中身 | null。ファイル間の参照も今の内容で見る）。
  * 渡すと、承認の直前に最新の内容と合わせて確かめ、問題があれば承認しない
  */
 export function mergeRequestsPanel({ cfg, fetchImpl, now = () => new Date(), describe = null, paths = {}, onPending = null, onMerged = null, checkMerge = null }) {
@@ -393,12 +394,17 @@ export function mergeRequestsPanel({ cfg, fetchImpl, now = () => new Date(), des
     if (!checkMerge) return [];
     let r = rebased;
     if (!r) {
-      r = rebaseRemake(await prepareRemake(fetchImpl, cfg, getToken(), d, paths), {});
+      // 元の MR をそのまま承認するので、本体と同じ内容の追加も外さずに確かめる（GitLab は両方の行を残す）
+      r = rebaseRemake(await prepareRemake(fetchImpl, cfg, getToken(), d, paths), {}, { keepAlreadyAdded: true });
       // 当て直せない（同じ行の重なり・ファイルの削除など）ときは GitLab の判定に任せる
       if (r.blocked || r.unresolved > 0) return [];
     }
     const files = r.files.filter((f) => f.text !== null).map((f) => ({ fileId: f.fileId, latest: f.latest, merged: f.text }));
-    return files.length ? checkMerge(files) : [];
+    if (!files.length) return [];
+    // 申請で変わらないファイルも本体の今の中身を読む（この画面を開いたあとに入った変更との参照のずれも見る）
+    const rest = MASTER_FILE_IDS.filter((id) => !files.some((f) => f.fileId === id));
+    const texts = await Promise.all(rest.map((id) => fetchFileRaw(fetchImpl, cfg, getToken(), pathOf(id), cfg.gitlab.targetBranch)));
+    return checkMerge(files, Object.fromEntries(rest.map((id, i) => [id, texts[i]])));
   }
 
   /** 確かめで止めたことを出す。true = 止めた */

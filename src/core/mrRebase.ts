@@ -89,11 +89,11 @@ export async function prepareRemake(
  * MR で足した行のうち、本体でも（別の MR などで）既に足されている行を外す。
  * 本体で土台より増えた同じ内容の行（変更者・変更日の列は比べない）の数だけ外す（同じ行を 2 本足すと人月が二重になるため）
  */
-function withoutAlreadyAdded(fileId: MasterFileId, draft: DraftFile, beforeText: string, latestText: string | null): DraftFile {
+function withoutAlreadyAdded(fileId: MasterFileId, draft: DraftFile, beforeText: string, latestText: string | null, exact = false): DraftFile {
   if (latestText === null || draft.added.length === 0) return draft;
   const latest = parseMasterDoc(fileId, latestText);
   const header = latest.header;
-  const skip = new Set<string>([STAMP_COLUMNS.by, STAMP_COLUMNS.at]);
+  const skip = new Set<string>(exact ? [] : [STAMP_COLUMNS.by, STAMP_COLUMNS.at]);
   const sigBy = (hdr: readonly string[]) => (cells: readonly string[]) => header.filter((h) => !skip.has(h)).map((h) => (cells[hdr.indexOf(h)] ?? "").trim()).join("\u0001");
   const count = new Map<string, number>();
   const sigLatest = sigBy(header);
@@ -118,8 +118,12 @@ function withoutAlreadyAdded(fileId: MasterFileId, draft: DraftFile, beforeText:
   return { ...draft, added, ...(draft.addedAfter ? { addedAfter } : {}) };
 }
 
-/** 1 ファイルの当て直し（純粋）。choices = 衝突 id → mine（この MR）| theirs（本体の今） */
-export function rebaseRemakeFile(f: RemakeFile, choices: Readonly<Record<string, ConflictChoice>> = {}): RemakeFileResult {
+/**
+ * 1 ファイルの当て直し（純粋）。choices = 衝突 id → mine（この MR）| theirs（本体の今）。
+ * keepAlreadyAdded: 元の MR をそのまま承認するときの確かめ用（§160）。変更者・変更日まで同じ行（同じ変更が本体に入っている）だけを外し、
+ *   それ以外は本体に同じ内容の行があっても MR の追加を残す（GitLab の承認は別々に足した行を両方残すため）
+ */
+export function rebaseRemakeFile(f: RemakeFile, choices: Readonly<Record<string, ConflictChoice>> = {}, opts: { keepAlreadyAdded?: boolean } = {}): RemakeFileResult {
   const base = { fileId: f.fileId, path: f.path, create: f.latest === null, lastCommitId: f.latestCommitId, latest: f.latest };
   if (f.after === null) return { ...base, result: null, text: null, changed: false, error: "deleted" };
   const beforeText = f.before ?? emptyMasterText(f.fileId);
@@ -129,15 +133,16 @@ export function rebaseRemakeFile(f: RemakeFile, choices: Readonly<Record<string,
   for (const c of afterHeader) if (!source.header.includes(c)) source = withColumn(source, c);
   const imported = docFromCsvText(source, f.after);
   if (!imported.doc) return { ...base, result: null, text: null, changed: false, error: "unreadable" };
-  const draft = withoutAlreadyAdded(f.fileId, draftFileOf(imported.doc, { text: beforeText, lastCommitId: null }), beforeText, f.latest);
+  const draftAll = draftFileOf(imported.doc, { text: beforeText, lastCommitId: null });
+  const draft = withoutAlreadyAdded(f.fileId, draftAll, beforeText, f.latest, opts.keepAlreadyAdded === true);
   const result = rebaseDraftFile(f.fileId, draft, f.latest ?? emptyMasterText(f.fileId), choices);
   const changed = diffMasterDoc(result.doc).count > 0 || (f.latest === null && result.doc.rows.length > 0);
   return { ...base, result, text: result.unresolved.length === 0 ? serializeMasterDoc(result.doc).text : null, changed };
 }
 
 /** すべてのファイルを当て直す（純粋） */
-export function rebaseRemake(plan: RemakePlan, choices: Readonly<Partial<Record<MasterFileId, Record<string, ConflictChoice>>>> = {}): RemakeRebase {
-  const files = plan.files.map((f) => rebaseRemakeFile(f, choices[f.fileId] ?? {}));
+export function rebaseRemake(plan: RemakePlan, choices: Readonly<Partial<Record<MasterFileId, Record<string, ConflictChoice>>>> = {}, opts: { keepAlreadyAdded?: boolean } = {}): RemakeRebase {
+  const files = plan.files.map((f) => rebaseRemakeFile(f, choices[f.fileId] ?? {}, opts));
   const unresolved = files.reduce((n, f) => n + (f.result?.unresolved.length ?? 0), 0);
   const blocked = files.some((f) => f.error);
   const empty = !blocked && unresolved === 0 && files.every((f) => !f.changed);

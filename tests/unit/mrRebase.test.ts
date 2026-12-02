@@ -165,6 +165,14 @@ describe("最新に載せ直す（rebaseRemake）", () => {
     expect(lines(twice.files[0]!.text!).filter((l) => l.startsWith("M4,C1,2026-10"))).toHaveLength(1);
   });
 
+  it("元の MR をそのまま承認するときの確かめ（keepAlreadyAdded）では、本体と同じ内容の追加も外さない（GitLab の承認は両方の行を残す。§160）", () => {
+    const twice = rebaseRemake({ files: [file(mr(), ASSIGN + "M4,C1,2026-10,2027-03,0.2,sato,2026-11-02\n")] }, {}, { keepAlreadyAdded: true });
+    expect(lines(twice.files[0]!.text!).filter((l) => l.startsWith("M4,C1,2026-10"))).toHaveLength(2);
+    // 変更者・変更日まで同じ（この MR の変更がもう本体に入っている）なら外す（GitLab でも 1 行になる）
+    const same = rebaseRemake({ files: [file(mr(), mr())] }, {}, { keepAlreadyAdded: true });
+    expect(lines(same.files[0]!.text!).filter((l) => l.startsWith("M4,C1,2026-10"))).toHaveLength(1);
+  });
+
   it("MR で作ったファイル（土台に無い）を、本体にもまだ無いなら作る", () => {
     const after = "member_id,type,start_month,end_month,person_months,note,updated_by,updated_at\nM1,提案,2026-11,2026-12,0.2,,suzuki,2026-11-01\n";
     const r = rebaseRemakeFile({ fileId: "outside", path: "data/outside-plans.csv", before: null, after, latest: null, latestCommitId: null });

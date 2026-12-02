@@ -504,14 +504,15 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
 
   /**
    * 承認の直前の確かめ（§160。mr-list から呼ぶ）: 本体の今の内容と、申請の変更を当てた内容を検証して比べ、承認すると新しく起きる error の文を返す。
-   * 申請で変わらないファイルは、この画面が読んだ本体の内容を両方に使う（比べるのは申請の差だけ）
+   * 申請で変わらないファイルは本体の今の中身（others。読めなかったものはこの画面が読んだ内容）を両方に使う
    */
-  function checkMerge(files) {
+  function checkMerge(files, others = {}) {
     const docsWith = (pick) =>
       Object.fromEntries(
         MASTER_FILE_IDS.map((id) => {
           const f = files.find((x) => x.fileId === id);
-          return [id, parseMasterDoc(id, f ? (pick(f) ?? emptyMasterText(id)) : bases[id].text)];
+          const other = id in others ? (others[id] ?? emptyMasterText(id)) : bases[id].text;
+          return [id, parseMasterDoc(id, f ? (pick(f) ?? emptyMasterText(id)) : other)];
         }),
       );
     const before = validateEdited(docsWith((f) => f.latest), data.context, config).issues;
@@ -3568,7 +3569,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       .replace(/メンバー(?:ID)? ([A-Za-z0-9_-]+)/g, (m, id) => names.get(id) || m)
       // 「別の案件 C150 と C180」のような案件 ID の組も案件名に（§115）
       .replace(/案件 ([A-Za-z0-9_-]+) と ([A-Za-z0-9_-]+)/g, (m, a, b) => (cIndex().byId.has(a) && cIndex().byId.has(b) ? `案件${contractLabel(a)}と${contractLabel(b)}` : m))
-      .replace(/(?:契約ID|案件) ([A-Za-z0-9_-]+)/g, (m, id) => (cIndex().byId.has(id) ? contractLabel(id) : m))
+      .replace(/(?:案件ID|契約ID|案件) ([A-Za-z0-9_-]+)/g, (m, id) => (cIndex().byId.has(id) ? contractLabel(id) : m))
       // 「: M025、M202」「メンバー M025、M202 に」のような社員番号の並びも名前に
       .replace(/([A-Za-z0-9_-]+(?:、[A-Za-z0-9_-]+)+|(?<=: )[A-Za-z0-9_-]+$)/g, (m) => {
         const list = m.split("、");
