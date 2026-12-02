@@ -194,7 +194,7 @@ test("作業別の内訳: 作業別には付き、単価の列は値の一覧で
 });
 
 test("木構造の表（チーム一覧・稼働実績のチーム軸）: 一致した行と親を残し、親だけの行は薄く出す", { tag: "@smoke" }, async ({ page }) => {
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   const table = tableByCaption(page, "チーム一覧");
   const all = await dataRows(table).count();
   await filterBtn(table, "name").click();

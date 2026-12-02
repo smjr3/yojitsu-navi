@@ -74,7 +74,7 @@ test("リソース計画: 不在中に残った計画は行に「不在中の計
   await expect(row.locator("td.yn-me-plan-cell.is-left").first()).toBeVisible();
 });
 
-for (const path of ["/contracts", "/customers", "/workload", "/members", "/teams"]) {
+for (const path of ["/contracts", "/customers", "/workload", "/members", "/teams", "/teams?view=table"]) {
   test(`390px: 長い名前でも ${path} が横にはみ出さない`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoPage(page, path);
@@ -83,7 +83,7 @@ for (const path of ["/contracts", "/customers", "/workload", "/members", "/teams
   });
 }
 
-for (const path of ["/teams", "/contracts", "/customer?key=" + encodeURIComponent("青葉物流"), "/members"]) {
+for (const path of ["/teams?view=table", "/contracts", "/customer?key=" + encodeURIComponent("青葉物流"), "/members"]) {
   test(`1280px: 長い組織名・作業種別名でも ${path} の表が横スクロールにならない`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoPage(page, path);

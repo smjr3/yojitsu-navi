@@ -34,7 +34,7 @@ test("マスタ編集: 長い値は折り返し（省略しない）、開いた
   expect(await histCell.evaluate((c) => getComputedStyle(c).whiteSpace)).toBe("normal");
 });
 
-for (const path of ["/contracts", "/teams", "/customers", "/members", "/workload", "/plan", "/masters"]) {
+for (const path of ["/contracts", "/teams", "/teams?view=table", "/customers", "/members", "/workload", "/plan", "/masters"]) {
   test(`2560px・ダーク: ${path} の本文が横いっぱい（最大幅なし）で、横スクロールが出ない`, async ({ page }) => {
     await useDarkTheme(page);
     await page.setViewportSize({ width: 2560, height: 900 });
