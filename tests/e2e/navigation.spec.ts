@@ -3,7 +3,7 @@
  */
 import { createRequire } from "node:module";
 import { test, expect, gotoPage, waitForPage, tableByCaption, dataRows, headerIndex, col, cell, cellText, parseNumber, query, rowKeys, teamValue } from "./helpers/app.js";
-import { DEFAULT_UNIT, contractResult, contractRowExpected, contractsInPeriod, fiscalPeriod, getModel, teamContractIds, treeAt, yen, UNIT_LABEL } from "./helpers/core.js";
+import { DEFAULT_UNIT, contractResult, contractRowExpected, contractsInPeriod, fiscalPeriod, getModel, teamContractIds, treeAt, yen, UNIT_LABEL, cellYen } from "./helpers/core.js";
 
 const require = createRequire(import.meta.url);
 const XLSX = require("xlsx") as typeof import("xlsx");
@@ -148,7 +148,7 @@ test("ブラウザの「戻る」で前の画面に戻っても、選び直し�
   await expect(pressed("data-preset")).toHaveAttribute("data-preset", "lastMonth");
   // ブラウザが残しておいた画面をそのまま出したとき（bfcache）も、保存してある値に合わせる
   await page.evaluate(() => {
-    const key = "yojitsu-navi:state:v2";
+    const key = "yojitsu-navi:state:v3";
     localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), unit: "yen" }));
     dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
   });
@@ -157,7 +157,7 @@ test("ブラウザの「戻る」で前の画面に戻っても、選び直し�
 
   // 再読み込みでも、URL に残る前の値ではなく保存してある値（§133）
   await page.evaluate(() => {
-    const key = "yojitsu-navi:state:v2";
+    const key = "yojitsu-navi:state:v3";
     localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), unit: "k" }));
   });
   await page.reload();
@@ -178,7 +178,7 @@ test("開いたままの別のタブも、選び直した期間・単位に合�
   const href = await page.locator('a[href*="contract?id="]').first().getAttribute("href");
   expect(new URLSearchParams(href!.split("?")[1]).get("unit")).toBe("m");
   // 合わせた側は保存し直さない（チームの違うタブでも、操作したタブの保存が残る）
-  const key = "yojitsu-navi:state:v2";
+  const key = "yojitsu-navi:state:v3";
   const teamPage = await context.newPage();
   await gotoPage(teamPage, "/contracts?team=T111");
   await other.locator('[data-unit="k"]').first().click();
@@ -461,7 +461,7 @@ test("Excel 出力: .xlsx がダウンロードされ、見出しと数値が表
     }
     // 表示は選択単位（core の値を同じ書式で丸めたもの）
     const e0 = contractRowExpected(contractResult((await first.getAttribute("data-key"))!, model), FY, DEFAULT_METHOD, model);
-    expect(await cellText(first, col(h, "予算"))).toBe(yen(e0.totals.budget, unit));
+    expect(await cellText(first, col(h, "予算"))).toBe(cellYen(e0.totals.budget, unit));
   }
 });
 

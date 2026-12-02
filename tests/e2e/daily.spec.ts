@@ -48,7 +48,7 @@ test("今月の進捗: KPI の値が core の計算と一致し、表の最後�
   await section(page).locator("summary", { hasText: "表で見る" }).click();
   const rows = section(page).locator("table").first().locator("tbody tr");
   await expect(rows).toHaveCount(p.points.filter((x) => x.cumulative !== null).length);
-  await expect(rows.last()).toContainText(formatYen(p.actual, "yen"));
+  await expect(rows.last()).toContainText(formatYen(p.actual, "yen").replace(/円$/, ""));
   // 数字を押すと根拠（式）
   await section(page).locator("#yn-daily-projection .yn-kpi-value").click();
   await expect(page.locator("dialog[open]")).toContainText("このペースの月末 =");

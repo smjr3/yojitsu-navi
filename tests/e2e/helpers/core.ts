@@ -88,6 +88,11 @@ export function yen(value: number | null | undefined, unit: Unit = "yen"): strin
   return formatYen(value, CORE_BY_UNIT[unit]);
 }
 
+/** 一覧の表の金額のセル（見出しに単位を書くのでセルは数字だけ。SPEC §169） */
+export function cellYen(value: number | null | undefined, unit: Unit = "yen"): string {
+  return yen(value, unit).replace(/(百万円|千円|円)$/, "");
+}
+
 /** 期間の終了月時点の組織木（analysis.treeAt と同じ） */
 export function treeAt(month: string, model: Model = getModel()): Record<string, TeamNode> {
   return teamTreeForMonth({ teams: model.teams }, month);

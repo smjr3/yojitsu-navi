@@ -229,6 +229,7 @@ export default {
   table: {
     // Excel の列名に付ける単位
     exportYen: "{label}（円）",
+    headUnit: "{label}（{unit}）",
     exportPercent: "{label}（%）",
     exportHours: "{label}（h）",
     exportUnitNote: "単位: 円（金額は選択中の表示単位に関係なく円の整数）・割合は %・時間は h",

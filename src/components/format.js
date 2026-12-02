@@ -1,7 +1,7 @@
 /**
  * 表示用の書式（計算コア money.ts のラッパ ＋ 単位切替 ＋ 日付・月・ラベル）
  *
- * 画面側の単位は "m"（百万円・既定）| "k"（千円）| "yen"。計算コアの MoneyUnit へ変換する。
+ * 画面側の単位は "m"（百万円）| "k"（千円）| "yen"（円）。既定は config.json の currency.defaultUnit（このリポジトリは円。§169）。計算コアの MoneyUnit へ変換する。
  */
 import { EMPTY_VALUE, formatHours, formatPercent, formatPersonMonths, formatYen, roundToUnit } from "../core/index.js";
 import { maxFractionFormat } from "../core/money.js";
@@ -24,9 +24,31 @@ export function fromCoreUnit(coreUnit) {
   return UNITS.find((u) => u.coreUnit === coreUnit)?.id ?? "m";
 }
 
-/** 金額（円の整数）を選択中の単位で表示 */
+/** 単位の文字（"{value}円" の "円" など）。表のセルでは見出しに単位を書くので外す（§169） */
+const MONEY_SUFFIXES = [T.numbers.millionYen, T.numbers.thousandYen, T.numbers.yen].map((t) => t.replace("{value}", ""));
+let bareDepth = 0;
+
+/**
+ * fn の中で作る金額を数字だけにする（単位の文字を付けない）。表の金額列のセルを作るときに使う（見出しに単位を 1 回だけ書く。§169）
+ * @template T
+ * @param {() => T} fn
+ * @returns {T}
+ */
+export function withBareMoney(fn) {
+  bareDepth++;
+  try {
+    return fn();
+  } finally {
+    bareDepth--;
+  }
+}
+
+/** 金額（円の整数）を選択中の単位で表示（withBareMoney の中では数字だけ） */
 export function money(yen, unit = "yen") {
-  return formatYen(yen, toCoreUnit(unit));
+  const s = formatYen(yen, toCoreUnit(unit));
+  if (bareDepth === 0 || s === EMPTY_VALUE) return s;
+  const suffix = MONEY_SUFFIXES.find((x) => s.endsWith(x));
+  return suffix ? s.slice(0, -suffix.length) : s;
 }
 
 /**
