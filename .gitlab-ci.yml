@@ -40,13 +40,13 @@
 #   GIT_PUSH_TOKEN      data/ の取り込み結果を MR で反映するための Project Access Token
 #                       （role: Maintainer = 自動マージに必要、scope: write_repository。Protected + Masked）
 #   YOJITSU_FRESH_INSTALL（任意）"1" にすると残っている node_modules を使わずに npm ci で入れ直す（Run pipeline で入れてもよい）
-#   NPM_CONFIG_REGISTRY （任意）社内ミラーの npm レジストリ URL。例: https://nexus.example.local/repository/npm/
+#   NPM_CONFIG_REGISTRY （任意）npm のミラーの npm レジストリ URL。例: https://nexus.example.local/repository/npm/
 #   YOJITSU_RUN_TESTS   （任意）"1" にすると test ジョブ（型チェック・運用のテスト）も動く。既定は動かさない
 #   YOJITSU_MR_BUILD    （任意）"1" にすると MR でも毎回 build を動かす（データだけの MR でも。既定はデータだけなら validate だけ）
 #   YOJITSU_FULL_BUILD  （任意）"1" にすると build がキャッシュを使わずに全部作り直す（Run pipeline で入れてもよい）
-#   NODE_IMAGE          （任意）Node のイメージ。Docker Hub に出られないときは社内レジストリのものを指定する
-#   NODE_EXTRA_CA_CERTS （任意）社内の証明書（PEM）。種類を File にして中身を貼る（npm・Node がこの証明書も信頼する）
-#   NODE_USE_SYSTEM_CA  （任意）"1" で OS の証明書ストア（Windows の証明書ストアなど）も信頼する。Node 22.19 以降。docs/DEPLOY_GITLAB.md「社内の証明書」
+#   NODE_IMAGE          （任意）Node のイメージ。Docker Hub に出られないときは使えるレジストリのものを指定する
+#   NODE_EXTRA_CA_CERTS （任意）独自の証明書（PEM）。種類を File にして中身を貼る（npm・Node がこの証明書も信頼する）
+#   NODE_USE_SYSTEM_CA  （任意）"1" で OS の証明書ストア（Windows の証明書ストアなど）も信頼する。Node 22.19 以降。docs/DEPLOY_GITLAB.md「独自の証明書」
 #   以下 2 つは YOJITSU_RUN_TESTS=1 のときだけ使う
 #   VITEST_MAX_FORKS    （任意）テストを同時に動かす数（既定 Windows 2・Linux は CPU の数 - 1）。Windows の Runner で安定しないとき 1
 #   YOJITSU_TEST_TIMEOUT_SCALE（任意）テストのタイムアウトの倍率（既定 Windows 3・Linux 1）。手順は docs/OPERATIONS.md
@@ -54,23 +54,23 @@
 # 外部ネットワーク:
 #   - 画面は外部 CDN を一切使わない（ライブラリは dist/ に同梱）
 #   - ビルドも外部に出ない（npm の prebuild で scripts/seed-npm-cache.mjs が Framework のバージョン問い合わせを止める）
-#   - 外に出るのは npm ci（NPM_CONFIG_REGISTRY で社内ミラーに向けられる。依存込みで作ったプロジェクトは vendor/npm-cache から入れるので出ない）とイメージの取得だけ
+#   - 外に出るのは npm ci（NPM_CONFIG_REGISTRY で npm のミラーに向けられる。依存込みで作ったプロジェクトは vendor/npm-cache から入れるので出ない）とイメージの取得だけ
 #   - 手順は docs/DEPLOY_GITLAB.md
 #
 # Runner の OS:
-#   - Windows・Linux のどちらの Runner でも動く（社内の Runner は Windows。Linux に変わってもこのままでよい）。
+#   - Windows・Linux のどちらの Runner でも動く（OS が変わってもこのままでよい）。
 #     そのため script には OS ごとのシェル（sh / PowerShell）で書き方が変わるもの（if・変数の展開・find など）を書かず、
 #     node scripts/ci/*.mjs と npm run だけを並べる。変数は variables: で渡す
 #   - image: は Docker executor のときだけ使われる（shell executor では無視され、Runner のマシンの Node を使う）
 #
 # 注意:
 #   - Pages のジョブ名は必ず `pages`、成果物は `public/` にする（GitLab の仕様）
-#   - 社内 GitLab のイメージレジストリ経由で node:22 を使う場合は CI/CD 変数 NODE_IMAGE で差し替える
+#   - GitLab のイメージレジストリ経由で node:22 を使う場合は CI/CD 変数 NODE_IMAGE で差し替える
 
 image: $NODE_IMAGE
 
-# 社内向けの設定（ランナーのタグ・社内だけのジョブなど）は .gitlab-ci.local.yml に書く。update はそのファイルを上書きしない（SPEC §91.1）。
-# このファイルに書いてしまった社内の設定は yojitsu-navi migrate-ci で移せる。書いたら npm run ci:check で確かめる（SPEC §91.3・§91.4）
+# プロジェクト独自の設定（ランナーのタグ・独自のジョブなど）は .gitlab-ci.local.yml に書く。update はそのファイルを上書きしない（SPEC §91.1）。
+# このファイルに書いてしまった独自の設定は yojitsu-navi migrate-ci で移せる。書いたら npm run ci:check で確かめる（SPEC §91.3・§91.4）
 # レジストリ・証明書・イメージは CI/CD 変数（NPM_CONFIG_REGISTRY・NODE_EXTRA_CA_CERTS・NODE_USE_SYSTEM_CA・NODE_IMAGE）か .npmrc で渡す
 include:
   - local: .gitlab-ci.local.yml
@@ -112,7 +112,7 @@ cache:
 default:
   before_script:
     # npm ci。依存込みのパッケージ（yojitsu-navi-<版>-with-deps.tgz）で作ったプロジェクトは、同梱のキャッシュだけで入れる
-    # （npm ci --offline --cache vendor/npm-cache。外に出ない。SPEC §44）。社内ミラーは NPM_CONFIG_REGISTRY で切り替わる
+    # （npm ci --offline --cache vendor/npm-cache。外に出ない。SPEC §44）。npm のミラーは NPM_CONFIG_REGISTRY で切り替わる
     - node scripts/ci/install.mjs
 
 # ジョブを選ぶためのファイルの分け方（rules: の changes: で使う。GitLab は MR なら対象ブランチとの差分、push なら前回の push との差分で見る。
@@ -182,7 +182,7 @@ ci-check:
 
 # --------------------------------------------------------------------------
 # test: 型チェックとテスト。既定は動かさない（CI/CD 変数 YOJITSU_RUN_TESTS=1、または Run pipeline で入れたときだけ）
-#   アプリ本体の確認はパッケージの公開前に済ませている。社内の Runner で本体を確かめたいとき（版を上げた直後など）に使う
+#   アプリ本体の確認はパッケージの公開前に済ませている。プロジェクトの Runner で本体を確かめたいとき（版を上げた直後など）に使う
 # --------------------------------------------------------------------------
 test:
   stage: test

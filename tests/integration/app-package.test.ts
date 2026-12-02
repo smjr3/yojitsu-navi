@@ -3,7 +3,7 @@
  * - npm run app:build が通り、パッケージに入るのは bin・lib・dist・template・README だけ（依存なし）
  * - template はリポジトリのファイル一式（.github/ を除く）。個人・会社の情報と接続先を含まない
  * - init: フォルダ・.gitignore・記録（.yojitsu-navi.json）・接続先（config.json と git remote）・最初のコミット
- * - update: data/ と config.json を変えない・消えたファイルを消す・社内で変えたファイルがあれば止まる（--dry-run・--overwrite・--keep-local）・
+ * - update: data/ と config.json を変えない・消えたファイルを消す・プロジェクトで変えたファイルがあれば止まる（--dry-run・--overwrite・--keep-local）・
  *   上書き前のファイルをバックアップ・ブランチにコミット
  * - 計算コア（import して使う部分。SPEC §43・§84）: dist/core の公開 API が src/core と同じ・src/core が読むのは src/core と src/i18n だけ・
  *   別プロジェクトから Node で読み込めて NodeNext で型が解決できる
@@ -163,7 +163,7 @@ describe("パッケージの中身", () => {
   }, scaled(180_000));
 
   it("template に個人・会社の情報と接続先が入っていない", () => {
-    // 個人名・アカウント名はここにも書けないので、持ち込む人が環境変数 YOJITSU_PRIVATE_WORDS（カンマ区切り）で渡す
+    // 個人名・アカウント名はここにも書けないので、パッケージを作る人が環境変数 YOJITSU_PRIVATE_WORDS（カンマ区切り）で渡す
     const words = (process.env.YOJITSU_PRIVATE_WORDS ?? "").split(",").map((w) => w.trim()).filter(Boolean);
     // grep は Windows に無いので Node で探す（grep -I と同じく、中身に NUL がある＝バイナリのファイルは見ない）
     const textFiles = (dir: string): string[] =>
@@ -313,7 +313,7 @@ describe("update", () => {
     writeFileSync(join(dir, "data", "worklogs", "2026-02.csv"), "本番\n");
     writeFileSync(join(dir, "data", "holidays.csv"), "h\n");
     git(dir, "add", "-A");
-    git(dir, "commit", "-qm", "社内のデータ");
+    git(dir, "commit", "-qm", "プロジェクトのデータ");
     const sample = { "data/worklogs/2026-01.csv": "w-sample\r\n", "data/worklogs/2026-02.csv": "w2", "data/holidays.csv": "h\n", "data/contracts.csv": "sample1" };
     const pkg = fakePackage("upd-sample-v2", "1.1.0", { ...v2, "data/holidays.csv": "h\n" }, false, sample);
     logs.length = 0;
@@ -330,15 +330,15 @@ describe("update", () => {
     const dir = project("upd");
     writeFileSync(join(dir, "data", "contracts.csv"), "real data");
     writeFileSync(join(dir, "config.json"), CONFIG().replace('"a": 1', '"a": 9'));
-    writeFileSync(join(dir, "src", "local.js"), "社内で足したファイル");
+    writeFileSync(join(dir, "src", "local.js"), "プロジェクトで足したファイル");
     git(dir, "add", "-A");
-    git(dir, "commit", "-qm", "社内の変更");
+    git(dir, "commit", "-qm", "プロジェクトの変更");
     logs.length = 0;
     const r = app.update({ pkgDir: fakePackage("upd-v2", "1.1.0", v2), version: "1.1.0", dir, log, now: new Date(2030, 0, 2, 3, 4, 5) });
     expect(readFileSync(join(dir, "data", "contracts.csv"), "utf-8")).toBe("real data");
     expect(readFileSync(join(dir, "config.json"), "utf-8")).toContain('"a": 9');
     expect(readFileSync(join(dir, "src", "a.js"), "utf-8")).toBe("a2");
-    expect(readFileSync(join(dir, "src", "local.js"), "utf-8")).toBe("社内で足したファイル");
+    expect(readFileSync(join(dir, "src", "local.js"), "utf-8")).toBe("プロジェクトで足したファイル");
     expect(existsSync(join(dir, "src", "old.js"))).toBe(false);
     expect(existsSync(join(dir, "data", "new.csv"))).toBe(false);
     expect(existsSync(join(dir, "data", "worklogs", "2027-01.csv"))).toBe(false);
@@ -348,7 +348,7 @@ describe("update", () => {
     expect(r.added).toEqual(["src/new.js"]);
     expect(r.missing).toEqual(["b"]);
     expect(r.newData).toEqual(["data/new.csv"]);
-    // 社内で足したファイルは触らずに知らせる（SPEC §94）
+    // プロジェクトで足したファイルは触らずに知らせる（SPEC §94）
     expect(r.extras).toEqual(["src/local.js"]);
     expect(logs.join("\n")).toMatch(/パッケージに無いファイル[^\n]*src\/ 1[\s\S]*src\/local\.js/);
     // 上書き・削除する前のファイルを日時のフォルダに写し、git には入れない
@@ -371,14 +371,14 @@ describe("update", () => {
     expect([again.changed, again.added, again.removed, again.branch, again.backup]).toEqual([[], [], [], "", ""]);
   }, scaled(60_000));
 
-  it("上書き・削除するファイルを社内で変えていたら、何も変えずに止まる", () => {
+  it("上書き・削除するファイルをプロジェクトで変えていたら、何も変えずに止まる", () => {
     const dir = project("upd-conflict");
     writeFileSync(join(dir, "src", "keep.js"), "local edit");
     writeFileSync(join(dir, "src", "old.js"), "local old");
     rmSync(join(dir, "src", "a.js"));
     writeFileSync(join(dir, "src", "new.js"), "local new");
     git(dir, "add", "-A");
-    git(dir, "commit", "-qm", "社内の変更");
+    git(dir, "commit", "-qm", "プロジェクトの変更");
     const head = git(dir, "rev-parse", "HEAD");
     const manifest = readFileSync(join(dir, app.MANIFEST), "utf-8");
     let err: any;
@@ -388,7 +388,7 @@ describe("update", () => {
       err = e;
     }
     expect(err).toBeInstanceOf(app.CliError);
-    expect(err.message).toMatch(/社内で変えたファイル/);
+    expect(err.message).toMatch(/プロジェクトで変えたファイル/);
     expect(err.message).toContain("--dry-run");
     expect(err.conflicts).toEqual([
       { path: "src/keep.js", type: "modified" },
@@ -414,10 +414,10 @@ describe("update", () => {
     expect(readFileSync(join(dir, "src", "keep.js"), "utf-8")).toBe("k");
   }, scaled(60_000));
 
-  it("--dry-run は何も変えずに一覧と差分（社内の今 → 新しい版）を出す", () => {
+  it("--dry-run は何も変えずに一覧と差分（プロジェクトの今 → 新しい版）を出す", () => {
     const dir = project("upd-dry");
     writeFileSync(join(dir, "src", "keep.js"), "local edit\n");
-    git(dir, "commit", "-qam", "社内の変更");
+    git(dir, "commit", "-qam", "プロジェクトの変更");
     writeFileSync(join(dir, "src", "dirty.txt"), "コミットしていない変更があっても確かめられる");
     logs.length = 0;
     const r = app.update({ pkgDir: fakePackage("upd-dry-v2", "1.1.0", { ...v2, "src/keep.js": "k2\n" }), version: "1.1.0", dir, log, dryRun: true });
@@ -426,7 +426,7 @@ describe("update", () => {
     expect(r.changed).toEqual(["src/a.js"]);
     const out = logs.join("\n");
     expect(out).toContain("何も変えていません");
-    expect(out).toContain("src/keep.js（社内で変更）");
+    expect(out).toContain("src/keep.js（プロジェクトで変更）");
     expect(out).toContain("--- a/src/keep.js");
     expect(out).toContain("+++ b/src/keep.js");
     expect(out).toContain("-local edit");
@@ -438,11 +438,11 @@ describe("update", () => {
     expect(git(dir, "branch", "--show-current")).toBe("main");
   }, scaled(60_000));
 
-  it("--overwrite は社内の変更も新しい版にし、前のものをバックアップに残す", () => {
+  it("--overwrite はプロジェクトの変更も新しい版にし、前のものをバックアップに残す", () => {
     const dir = project("upd-over");
     writeFileSync(join(dir, "src", "keep.js"), "local edit");
     writeFileSync(join(dir, "src", "old.js"), "local old");
-    git(dir, "commit", "-qam", "社内の変更");
+    git(dir, "commit", "-qam", "プロジェクトの変更");
     const r = app.update({ pkgDir: fakePackage("upd-over-v2", "1.1.0", v2), version: "1.1.0", dir, log, overwrite: true });
     expect(r.overwritten).toEqual(["src/keep.js", "src/old.js"]);
     expect(readFileSync(join(dir, "src", "keep.js"), "utf-8")).toBe("k");
@@ -452,23 +452,23 @@ describe("update", () => {
     expect(r.branch).toBe("update-1.1.0");
   }, scaled(60_000));
 
-  it("--keep-local は社内の版を残し、次の update でも止まらずに残す（--overwrite で新しい版に戻せる）", () => {
+  it("--keep-local はプロジェクトの版を残し、次の update でも止まらずに残す（--overwrite で新しい版に戻せる）", () => {
     const dir = project("upd-keep");
-    writeFileSync(join(dir, ".gitlab-ci.yml"), "社内:\n  script: [a]\n");
+    writeFileSync(join(dir, ".gitlab-ci.yml"), "独自:\n  script: [a]\n");
     git(dir, "add", "-A");
-    git(dir, "commit", "-qm", "社内の変更");
-    // 記録に無いファイルを同じ名前で作っていた → 社内で作成
+    git(dir, "commit", "-qm", "プロジェクトの変更");
+    // 記録に無いファイルを同じ名前で作っていた → プロジェクトで作成
     const r = app.update({ pkgDir: fakePackage("upd-keep-v2", "1.1.0", { ...v2, ".gitlab-ci.yml": "ci2:\n  script: [a]\n" }), version: "1.1.0", dir, log, keepLocal: true });
     expect(r.kept).toEqual([".gitlab-ci.yml"]);
-    expect(readFileSync(join(dir, ".gitlab-ci.yml"), "utf-8")).toBe("社内:\n  script: [a]\n");
+    expect(readFileSync(join(dir, ".gitlab-ci.yml"), "utf-8")).toBe("独自:\n  script: [a]\n");
     expect(JSON.parse(readFileSync(join(dir, app.MANIFEST), "utf-8")).kept).toEqual([".gitlab-ci.yml"]);
     git(dir, "switch", "-q", "main");
     git(dir, "merge", "-q", "update-1.1.0");
     logs.length = 0;
     const r2 = app.update({ pkgDir: fakePackage("upd-keep-v3", "1.2.0", { ...v2, ".gitlab-ci.yml": "ci3:\n  script: [a]\n" }), version: "1.2.0", dir, log });
     expect(r2.kept).toEqual([".gitlab-ci.yml"]);
-    expect(readFileSync(join(dir, ".gitlab-ci.yml"), "utf-8")).toBe("社内:\n  script: [a]\n");
-    expect(logs.join("\n")).toContain("社内の版のまま残したファイル");
+    expect(readFileSync(join(dir, ".gitlab-ci.yml"), "utf-8")).toBe("独自:\n  script: [a]\n");
+    expect(logs.join("\n")).toContain("プロジェクトの版のまま残したファイル");
     git(dir, "switch", "-q", "main");
     git(dir, "merge", "-q", "update-1.2.0");
     const r3 = app.update({ pkgDir: join(work, "upd-keep-v3"), version: "1.2.0", dir, log, overwrite: true });
@@ -480,32 +480,32 @@ describe("update", () => {
 
   it("--keep-local で残したファイルは、新しい版と中身が同じになった版を挟んでも、その次の版で上書きしない", () => {
     const dir = project("upd-keep-same");
-    writeFileSync(join(dir, "src", "keep.js"), "社内版");
-    git(dir, "commit", "-qam", "社内の変更");
+    writeFileSync(join(dir, "src", "keep.js"), "プロジェクトの版");
+    git(dir, "commit", "-qam", "プロジェクトの変更");
     app.update({ pkgDir: fakePackage("upd-keep-same-v2", "1.1.0", { ...v2, "src/keep.js": "k2" }), version: "1.1.0", dir, log, keepLocal: true, git: false });
-    const r2 = app.update({ pkgDir: fakePackage("upd-keep-same-v3", "1.2.0", { ...v2, "src/keep.js": "社内版" }), version: "1.2.0", dir, log, git: false });
+    const r2 = app.update({ pkgDir: fakePackage("upd-keep-same-v3", "1.2.0", { ...v2, "src/keep.js": "プロジェクトの版" }), version: "1.2.0", dir, log, git: false });
     expect(r2.kept).toEqual(["src/keep.js"]);
     const r3 = app.update({ pkgDir: fakePackage("upd-keep-same-v4", "1.3.0", { ...v2, "src/keep.js": "k4" }), version: "1.3.0", dir, log, git: false });
     expect(r3.kept).toEqual(["src/keep.js"]);
-    expect(readFileSync(join(dir, "src", "keep.js"), "utf-8")).toBe("社内版");
+    expect(readFileSync(join(dir, "src", "keep.js"), "utf-8")).toBe("プロジェクトの版");
   }, scaled(60_000));
 
   it.skipIf(process.platform === "win32")("シンボリックリンクは指す先の中身をバックアップし、指す先を書き換えない", () => {
     const dir = project("upd-link");
     const outside = join(work, "upd-link-outside.js");
-    writeFileSync(outside, "社内の中身");
+    writeFileSync(outside, "プロジェクトの中身");
     rmSync(join(dir, "src", "keep.js"));
     symlinkSync(outside, join(dir, "src", "keep.js"));
     git(dir, "add", "-A");
-    git(dir, "commit", "-qm", "社内の変更");
+    git(dir, "commit", "-qm", "プロジェクトの変更");
     const r = app.update({ pkgDir: fakePackage("upd-link-v2", "1.1.0", v2), version: "1.1.0", dir, log, overwrite: true });
     expect(r.overwritten).toEqual(["src/keep.js"]);
-    expect(readFileSync(outside, "utf-8")).toBe("社内の中身");
-    expect(readFileSync(join(dir, r.backup, "src", "keep.js"), "utf-8")).toBe("社内の中身");
+    expect(readFileSync(outside, "utf-8")).toBe("プロジェクトの中身");
+    expect(readFileSync(join(dir, r.backup, "src", "keep.js"), "utf-8")).toBe("プロジェクトの中身");
     expect(readFileSync(join(dir, "src", "keep.js"), "utf-8")).toBe("k");
   }, scaled(60_000));
 
-  it("改行が CRLF になっただけ（Windows の autocrlf）は社内の変更にしない", () => {
+  it("改行が CRLF になっただけ（Windows の autocrlf）はプロジェクトの変更にしない", () => {
     const dir = project("upd-crlf");
     writeFileSync(join(dir, ".gitignore"), "node_modules/\r\n");
     const r = app.update({ pkgDir: fakePackage("upd-crlf-v2", "1.1.0", v2), version: "1.1.0", dir, log, git: false });
@@ -513,36 +513,36 @@ describe("update", () => {
     expect(r.changed).not.toContain(".gitignore");
   }, scaled(60_000));
 
-  it("コマンド: 社内の変更で止まると終了コード 2、知らないオプションも止まる", () => {
-    // 本物のパッケージで作ったプロジェクトの CI 定義を社内で変えた
+  it("コマンド: プロジェクトの変更で止まると終了コード 2、知らないオプションも止まる", () => {
+    // 本物のパッケージで作ったプロジェクトの CI 定義をプロジェクトで変えた
     const dir = join(work, "upd-cli");
     app.init({ pkgDir: PKG, version: pkgJson.version, dir, log });
-    writeFileSync(join(dir, ".gitlab-ci.yml"), "社内で変えた");
-    git(dir, "commit", "-qam", "社内の変更");
+    writeFileSync(join(dir, ".gitlab-ci.yml"), "プロジェクトで変えた");
+    git(dir, "commit", "-qam", "プロジェクトの変更");
     const bin = join(PKG, "bin", "yojitsu-navi.mjs");
     const r = spawnSync(process.execPath, [bin, "update", dir], { encoding: "utf-8" });
     expect(r.status).toBe(2);
-    expect(r.stderr).toContain(".gitlab-ci.yml（社内で変更）");
+    expect(r.stderr).toContain(".gitlab-ci.yml（プロジェクトで変更）");
     const d = spawnSync(process.execPath, [bin, "update", dir, "--dry-run"], { encoding: "utf-8" });
     expect(d.status).toBe(0);
     expect(d.stdout).toContain("何も変えていません");
     const u = spawnSync(process.execPath, [bin, "update", dir, "--dryrun"], { encoding: "utf-8" });
     expect(u.status).toBe(2);
     expect(u.stderr).toContain("知らないオプション");
-    expect(d.stdout).toContain("-社内で変えた");
-    expect(readFileSync(join(dir, ".gitlab-ci.yml"), "utf-8")).toBe("社内で変えた");
-    // CI 定義で止まったときは、社内の設定の置き場を案内する（SPEC §91.1）
+    expect(d.stdout).toContain("-プロジェクトで変えた");
+    expect(readFileSync(join(dir, ".gitlab-ci.yml"), "utf-8")).toBe("プロジェクトで変えた");
+    // CI 定義で止まったときは、独自の設定の置き場を案内する（SPEC §91.1）
     expect(r.stderr).toContain(".gitlab-ci.local.yml");
   }, scaled(60_000));
 
-  it("社内の CI・npm の設定（.gitlab-ci.local.yml・.npmrc）は上書き・削除せず、.gitlab-ci.local.yml が無ければひな形を足す（SPEC §91.1）", () => {
-    // 前の版（.gitlab-ci.local.yml が無い）で作ったプロジェクトに、社内で .npmrc と証明書を足した
+  it("プロジェクト独自の CI・npm の設定（.gitlab-ci.local.yml・.npmrc）は上書き・削除せず、.gitlab-ci.local.yml が無ければひな形を足す（SPEC §91.1）", () => {
+    // 前の版（.gitlab-ci.local.yml が無い）で作ったプロジェクトに、プロジェクトで .npmrc と証明書を足した
     const dir = project("upd-local");
     writeFileSync(join(dir, ".npmrc"), "registry=https://npm.example.local/\n");
     mkdirSync(join(dir, "certs"));
     writeFileSync(join(dir, "certs", "ca.pem"), "pem");
     git(dir, "add", "-A");
-    git(dir, "commit", "-qm", "社内の設定");
+    git(dir, "commit", "-qm", "独自の設定");
     const local = "# ひな形\n.yojitsu-navi-local: {}\n";
     const v2l = { ...v2, ".gitlab-ci.local.yml": local, ".npmrc": "registry=https://registry.npmjs.org/\n" };
     const r = app.update({ pkgDir: fakePackage("upd-local-v2", "1.1.0", v2l), version: "1.1.0", dir, log });
@@ -553,7 +553,7 @@ describe("update", () => {
     expect(readFileSync(join(dir, "certs", "ca.pem"), "utf-8")).toBe("pem");
     expect(git(dir, "ls-files", ".gitlab-ci.local.yml")).toBe(".gitlab-ci.local.yml");
     expect(Object.keys(JSON.parse(readFileSync(join(dir, app.MANIFEST), "utf-8")).files)).not.toContain(".gitlab-ci.local.yml");
-    // 社内で書き足した .gitlab-ci.local.yml は、ひな形が変わった版でも、消えた版でも残す（止まらない）
+    // プロジェクトで書き足した .gitlab-ci.local.yml は、ひな形が変わった版でも、消えた版でも残す（止まらない）
     git(dir, "switch", "-q", "main");
     git(dir, "merge", "-q", "update-1.1.0");
     writeFileSync(join(dir, ".gitlab-ci.local.yml"), "default:\n  tags: [windows]\n");
@@ -575,7 +575,7 @@ describe("update", () => {
     const w = { ...v1, ".gitlab-ci.yml": ci, ".gitlab-ci.local.yml": `# ひな形\n${placeholder}\n` };
     const dir = join(work, "upd-blank");
     app.init({ pkgDir: fakePackage("upd-blank-v1", "1.0.0", w), version: "1.0.0", dir, log });
-    // 前の版のひな形のまま、社内でタグを書き足した
+    // 前の版のひな形のまま、プロジェクトでタグを書き足した
     writeFileSync(join(dir, ".gitlab-ci.local.yml"), "# ひな形\n.yojitsu-navi-local: {}\ndefault:\n  tags: [windows]\n");
     git(dir, "commit", "-qam", "ランナーのタグ");
     expect(() => app.check({ dir, log })).toThrow(/jobs:\.yojitsu-navi-local config can't be blank/);
@@ -586,7 +586,7 @@ describe("update", () => {
     expect(() => app.check({ dir, log })).not.toThrow();
   }, scaled(60_000));
 
-  it("migrate-ci は社内で .gitlab-ci.yml に書いたタグ・変数・ジョブを .gitlab-ci.local.yml に移し、次の update は .gitlab-ci.yml を止めずに新しい版にする（SPEC §91.4）", () => {
+  it("migrate-ci はプロジェクトで .gitlab-ci.yml に書いたタグ・変数・ジョブを .gitlab-ci.local.yml に移し、次の update は .gitlab-ci.yml を止めずに新しい版にする（SPEC §91.4）", () => {
     const placeholder = '.yojitsu-navi-local:\n  variables:\n    YOJITSU_NAVI_LOCAL: "1"';
     const ci1 = 'include:\n  - local: .gitlab-ci.local.yml\nvariables:\n  A: "1"\ndefault:\n  before_script:\n    - echo a\nbuild:\n  script:\n    - echo build\n';
     const ci2 = `${ci1}pages:\n  script:\n    - echo pages\n`;
@@ -594,11 +594,11 @@ describe("update", () => {
     const dir = join(work, "mig");
     const pkg1 = fakePackage("mig-v1", "1.0.0", { ...v1, ".gitlab-ci.yml": ci1, ".gitlab-ci.local.yml": local });
     app.init({ pkgDir: pkg1, version: "1.0.0", dir, log });
-    // 前の版のひな形（中身の無い項目）のまま、.gitlab-ci.yml にタグ・変数・社内だけのジョブを書いた
+    // 前の版のひな形（中身の無い項目）のまま、.gitlab-ci.yml にタグ・変数・独自のジョブを書いた
     writeFileSync(join(dir, ".gitlab-ci.local.yml"), "# ひな形\n.yojitsu-navi-local: {}\n");
     const custom = ci1.replace("default:\n", "default:\n  tags: [windows]\n").replace('  A: "1"\n', '  A: "1"\n  B: "2"\n').concat("internal:\n  script:\n    - echo internal\n");
     writeFileSync(join(dir, ".gitlab-ci.yml"), custom);
-    git(dir, "commit", "-qam", "社内の CI 設定");
+    git(dir, "commit", "-qam", "プロジェクト独自の CI 設定");
     // 新しい版（パッケージが新しくなったあと）: もとの版は git の履歴から探す
     const pkg2 = fakePackage("mig-v2", "1.1.0", { ...v2, ".gitlab-ci.yml": ci2, ".gitlab-ci.local.yml": local });
     expect(() => app.update({ pkgDir: pkg2, version: "1.1.0", dir, log })).toThrow(/migrate-ci/);
@@ -616,12 +616,12 @@ describe("update", () => {
     expect(moved).toContain('variables:\n  B: "2"');
     expect(moved).toContain("internal:\n  script:\n    - echo internal");
     expect(readFileSync(join(dir, ".gitlab-ci.yml"), "utf-8")).toBe(custom);
-    git(dir, "commit", "-qam", "社内の CI 設定を移す");
+    git(dir, "commit", "-qam", "プロジェクト独自の CI 設定を移す");
 
     // 移したあとに .gitlab-ci.yml をまた変えたら、印と合わないので止まる
     writeFileSync(join(dir, ".gitlab-ci.yml"), `${custom}# また変えた\n`);
     git(dir, "commit", "-qam", "また変えた");
-    expect(() => app.update({ pkgDir: pkg2, version: "1.1.0", dir, log })).toThrow(/社内で変えたファイル/);
+    expect(() => app.update({ pkgDir: pkg2, version: "1.1.0", dir, log })).toThrow(/プロジェクトで変えたファイル/);
     git(dir, "revert", "--no-edit", "HEAD");
 
     const u = app.update({ pkgDir: pkg2, version: "1.1.0", dir, log });
@@ -630,7 +630,7 @@ describe("update", () => {
     expect(readFileSync(join(dir, u.backup, ".gitlab-ci.yml"), "utf-8")).toBe(custom);
     expect(readFileSync(join(dir, ".gitlab-ci.local.yml"), "utf-8")).toBe(moved);
     expect(() => app.check({ dir, log })).not.toThrow();
-    // 社内で変えていなければ移すものは無い。古いひな形だけは直す
+    // プロジェクトで変えていなければ移すものは無い。古いひな形だけは直す
     expect(app.migrateCiCommand({ pkgDir: pkg2, dir, log }).moved).toEqual([]);
     git(dir, "switch", "-q", "main");
     git(dir, "merge", "-q", "update-1.1.0");
@@ -644,7 +644,7 @@ describe("update", () => {
   it("更新後に、今の版から新しい版までの変更履歴の「更新後に行うこと」などを今の設定の値つきで出す（SPEC §91.2）", () => {
     const dir = project("upd-notes");
     writeFileSync(join(dir, "config.json"), CONFIG('\n  "p": { "stopWhen": "empty" },'));
-    git(dir, "commit", "-qam", "社内の設定");
+    git(dir, "commit", "-qam", "独自の設定");
     const changelog = [
       "# 変更履歴",
       "## 次の版",
@@ -723,22 +723,22 @@ describe("update", () => {
     expect(readFileSync(join(dir, app.VENDOR_CACHE, "index"), "utf-8")).toBe("1.1.0");
   }, scaled(60_000));
 
-  it(".gitignore に社内で足した行は残して新しい版にする（止めない。次の版でも残る。SPEC §104）", () => {
+  it(".gitignore にプロジェクトで足した行は残して新しい版にする（止めない。次の版でも残る。SPEC §104）", () => {
     const dir = project("upd-gitignore");
     writeFileSync(join(dir, ".gitignore"), "node_modules/\ncerts/*.key\n");
-    git(dir, "commit", "-qam", "社内の除外");
+    git(dir, "commit", "-qam", "プロジェクトの除外");
     const v2i = { ...v2, _gitignore: "node_modules/\ndist/\n" };
     logs.length = 0;
     const r = app.update({ pkgDir: fakePackage("upd-gitignore-v2", "1.1.0", v2i), version: "1.1.0", dir, log });
     expect(r.conflicts).toEqual([]);
     expect(r.mergedIgnore).toBe(1);
     expect(readFileSync(join(dir, ".gitignore"), "utf-8")).toBe(`node_modules/\ndist/\n\n${app.GITIGNORE_MARK}\ncerts/*.key\n`);
-    expect(logs.join("\n")).toContain("社内で足した 1 行");
+    expect(logs.join("\n")).toContain("プロジェクトで足した 1 行");
     // 目印の下に足した行も、次の版で残る。パッケージの行（目印より上）を直していなければ、新しい版で消えた行は戻さない
     git(dir, "switch", "-q", "main");
     git(dir, "merge", "-q", "update-1.1.0");
     writeFileSync(join(dir, ".gitignore"), `${readFileSync(join(dir, ".gitignore"), "utf-8")}*.pem\n`);
-    git(dir, "commit", "-qam", "社内の除外を足す");
+    git(dir, "commit", "-qam", "プロジェクトの除外を足す");
     const v3 = { ...v2, _gitignore: "node_modules/\nbuild/\n" };
     const r3 = app.update({ pkgDir: fakePackage("upd-gitignore-v3", "1.2.0", v3), version: "1.2.0", dir, log });
     expect(r3.conflicts).toEqual([]);
@@ -749,13 +749,21 @@ describe("update", () => {
     expect(app.update({ pkgDir: join(work, "upd-gitignore-v3"), version: "1.2.0", dir, log }).changed).toEqual([]);
   }, scaled(60_000));
 
-  it(".gitignore の社内の行は書いた順・重なりのまま残す（! で外す規則の意味を変えない）", () => {
+  it(".gitignore のプロジェクトの行は書いた順・重なりのまま残す（! で外す規則の意味を変えない）", () => {
     const m = app.mergeGitignore(`*.log\n\n${app.GITIGNORE_MARK}\n!*.log\n*.log\n`, "*.log\n", true);
     expect(m.local).toEqual(["!*.log", "*.log"]);
     expect(m.text).toBe(`*.log\n\n${app.GITIGNORE_MARK}\n!*.log\n*.log\n`);
     // 行の前後の空白は規則の一部なので変えない
     expect(app.mergeGitignore(`*.log\n\n${app.GITIGNORE_MARK}\n private.pem\nsecret\\ \n`, "*.log\n", true).local).toEqual([" private.pem", "secret\\ "]);
     expect(app.mergeGitignore("*.log\n private.pem\n", "*.log\n", false).local).toEqual([" private.pem"]);
+  });
+
+  it(".gitignore の前の版の目印も読み、今の目印に置き換える", () => {
+    const old = app.GITIGNORE_MARKS_OLD[0];
+    const m = app.mergeGitignore(`*.log\n\n${old}\ncerts/*.key\n`, "*.log\n", true);
+    expect(m.local).toEqual(["certs/*.key"]);
+    expect(m.text).toBe(`*.log\n\n${app.GITIGNORE_MARK}\ncerts/*.key\n`);
+    expect(app.gitignoreAbove(`*.log\n\n${old}\ncerts/*.key\n`)).toBe("*.log\n");
   });
 
   it("migrate-config: 無い新しい設定・名前が変わった項目を出す。--apply --add で選んだものだけ書き足し、バックアップする（SPEC §104）", () => {
@@ -834,28 +842,28 @@ describe("upgrade・reset-data・update の出力（SPEC §94）", () => {
 
   it("--summary は画面に件数と要るものだけを出し、一覧と差分はログのファイル（UTF-8・BOM 付き）に書く", () => {
     const dir = project("v94-summary");
-    writeFileSync(join(dir, "src", "a.js"), "社内で変えた");
+    writeFileSync(join(dir, "src", "a.js"), "プロジェクトで変えた");
     mkdirSync(join(dir, "tests", "fixtures"), { recursive: true });
-    writeFileSync(join(dir, "tests", "fixtures", "社内のテスト用.csv"), "x\n");
+    writeFileSync(join(dir, "tests", "fixtures", "プロジェクトのテスト用.csv"), "x\n");
     git(dir, "add", "-A");
-    git(dir, "commit", "-qm", "社内の変更");
+    git(dir, "commit", "-qm", "プロジェクトの変更");
     const screen: string[] = [];
     const file = join(work, "v94-summary.log");
     const o = out.createOutput({ file, summary: true, screen: (s: string) => screen.push(s) });
     const r = app.update({ pkgDir: fakePackage("v94-summary-v2", "1.1.0", v2), version: "1.1.0", dir, dryRun: true, log: o.log, detail: o.detail });
-    expect(r.extras).toEqual(["tests/fixtures/社内のテスト用.csv"]);
+    expect(r.extras).toEqual(["tests/fixtures/プロジェクトのテスト用.csv"]);
     const shown = screen.join("\n");
-    expect(shown).toContain("社内で変えたファイル");
-    expect(shown).toContain("src/a.js（社内で変更）");
+    expect(shown).toContain("プロジェクトで変えたファイル");
+    expect(shown).toContain("src/a.js（プロジェクトで変更）");
     expect(shown).toMatch(/パッケージに無いファイル[^\n]*: 1 ファイル/);
-    expect(shown).not.toContain("tests/fixtures/社内のテスト用.csv");
+    expect(shown).not.toContain("tests/fixtures/プロジェクトのテスト用.csv");
     expect(shown).not.toContain("+a2");
     const buf = readFileSync(file);
     expect([...buf.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = buf.toString("utf-8");
-    expect(text).toContain("  tests/fixtures/社内のテスト用.csv");
+    expect(text).toContain("  tests/fixtures/プロジェクトのテスト用.csv");
     expect(text).toContain("+a2");
-    expect(text).toContain("-社内で変えた");
+    expect(text).toContain("-プロジェクトで変えた");
   }, scaled(60_000));
 
   it("コマンド: update --dry-run --summary --log、check --log、知らないオプション・値の無い --log は止まる", () => {
@@ -1015,7 +1023,7 @@ describe("upgrade・reset-data・update の出力（SPEC §94）", () => {
       expect(again.steps[1].note).toContain("注意 1");
     }, scaled(120_000));
 
-    it("依存は package-lock.json が前と同じなら入れ直さない。テストは社内で手を加えたコードがあるときだけ動かす（SPEC §104）", async () => {
+    it("依存は package-lock.json が前と同じなら入れ直さない。テストはプロジェクトで手を加えたコードがあるときだけ動かす（SPEC §104）", async () => {
       const { dir, up, pkg } = await setup("v100-up-auto");
       // 本物の npm ci と同じく node_modules を作る
       const withModules = fakePackage("v100-up-auto-v2", "1.1.0", { ...files("1.1.0"), "scripts/ci/install.mjs": "(await import('node:fs')).mkdirSync('node_modules', { recursive: true });\nconsole.log('依存を入れた')\n" });
@@ -1023,28 +1031,28 @@ describe("upgrade・reset-data・update の出力（SPEC §94）", () => {
       const env = { ...process.env, YOJITSU_RUN_TESTS: "" };
       const r = await up.upgrade({ pkgDir: withModules, version: "1.1.0", dir, out: o, env });
       expect(r.steps.map((s: { status: string }) => s.status)).toEqual(["ok", "ok", "ok", "ok", "ok", "skipped", "ok"]);
-      expect(r.steps[5].note).toContain("社内で手を加えたコードが無い");
+      expect(r.steps[5].note).toContain("プロジェクトで手を加えたコードが無い");
       expect(existsSync(join(dir, up.INSTALL_STAMP))).toBe(true);
       // 2 回目: lock ファイルが同じなので依存は入れ直さない（--install なら入れる）
       const again = await up.upgrade({ pkgDir: withModules, version: "1.1.0", dir, out: o, env });
       expect(again.steps[2]).toMatchObject({ status: "skipped" });
       expect((await up.upgrade({ pkgDir: withModules, version: "1.1.0", dir, out: o, env, install: true })).steps[2].status).toBe("ok");
-      // 社内で足したスクリプトがあればテストを動かす。--no-test（test: false）なら動かさない
-      writeFileSync(join(dir, "scripts", "local-tool.mjs"), "console.log('社内')\n");
+      // プロジェクトで足したスクリプトがあればテストを動かす。--no-test（test: false）なら動かさない
+      writeFileSync(join(dir, "scripts", "local-tool.mjs"), "console.log('独自')\n");
       git(dir, "add", "-A");
-      git(dir, "commit", "-qm", "社内のスクリプト");
+      git(dir, "commit", "-qm", "プロジェクトのスクリプト");
       const withLocal = await up.upgrade({ pkgDir: withModules, version: "1.1.0", dir, out: o, env });
       expect(withLocal.steps[5]).toMatchObject({ status: "ok" });
-      expect(withLocal.steps[5].note).toContain("社内で手を加えたコード 1 ファイル");
+      expect(withLocal.steps[5].note).toContain("プロジェクトで手を加えたコード 1 ファイル");
       expect((await up.upgrade({ pkgDir: withModules, version: "1.1.0", dir, out: o, env, test: false })).steps[5].status).toBe("skipped");
       expect((await up.upgrade({ pkgDir: withModules, version: "1.1.0", dir, out: o, env: { ...env, YOJITSU_RUN_TESTS: "0" } })).steps[5].status).toBe("skipped");
       expect(up.localCodeChanges(["package.json"], ["docs/memo.md", "certs/ca.pem", "vitest.config.ts", "src/x.md"])).toEqual(["package.json", "src/x.md", "vitest.config.ts"]);
     }, scaled(180_000));
 
-    it("新しい版で無くなるファイルを社内の版のまま残したら、テストを動かす", async () => {
+    it("新しい版で無くなるファイルをプロジェクトの版のまま残したら、テストを動かす", async () => {
       const { dir, up } = await setup("v100-up-keptremoved");
       writeFileSync(join(dir, "src", "a.js"), "社内");
-      git(dir, "commit", "-qam", "社内の変更");
+      git(dir, "commit", "-qam", "プロジェクトの変更");
       const { "src/a.js": _drop, ...rest } = files("1.1.0");
       const pkg = fakePackage("v100-up-keptremoved-v2", "1.1.0", rest);
       const o = out.createOutput({ screen: () => {}, errScreen: () => {}, summary: true });
@@ -1071,7 +1079,7 @@ describe("upgrade・reset-data・update の出力（SPEC §94）", () => {
       expect(screen.join("\n")).toMatch(/止まります[\s\S]*コミットしていない変更[\s\S]*config\.json/);
       git(dir, "checkout", "--", "config.json");
       writeFileSync(join(dir, "src", "a.js"), "社内");
-      git(dir, "commit", "-qam", "社内の変更");
+      git(dir, "commit", "-qam", "プロジェクトの変更");
       screen.length = 0;
       const stop = await up.upgrade({ pkgDir: pkg, version: "1.1.0", dir, out: o, dryRun: true });
       expect(stop.code).toBe(2);
@@ -1080,13 +1088,13 @@ describe("upgrade・reset-data・update の出力（SPEC §94）", () => {
       screen.length = 0;
       const kept = await up.upgrade({ pkgDir: pkg, version: "1.1.0", dir, out: o, dryRun: true, update: { keepLocal: true }, env: { ...process.env, YOJITSU_RUN_TESTS: "" } });
       expect(kept.code).toBe(0);
-      expect(screen.join("\n")).toContain("テスト: 動かす（社内で手を加えたコード 1 ファイル）");
+      expect(screen.join("\n")).toContain("テスト: 動かす（プロジェクトで手を加えたコード 1 ファイル）");
     }, scaled(120_000));
 
-    it("社内で変えたファイルで update が止まれば、終了コード 2 で止まる", async () => {
+    it("プロジェクトで変えたファイルで update が止まれば、終了コード 2 で止まる", async () => {
       const { dir, up, pkg } = await setup("v94-up-conflict");
       writeFileSync(join(dir, "src", "a.js"), "社内");
-      git(dir, "commit", "-qam", "社内の変更");
+      git(dir, "commit", "-qam", "プロジェクトの変更");
       const o = out.createOutput({ screen: () => {}, errScreen: () => {} });
       const r = await up.upgrade({ pkgDir: pkg, version: "1.1.0", dir, out: o });
       expect(r.code).toBe(2);
@@ -1114,7 +1122,7 @@ describe("CI 定義とファイルの整合（SPEC §85）", () => {
     ci = await import(pathToFileURL(join(PKG, "lib", "ci-files.mjs")).href);
   });
 
-  /** 一時的に PC 全体の git 設定（core.excludesFile）を差し替える。社内の PC で *.mjs などを除外していても CI のファイルが入ることの確認用 */
+  /** 一時的に PC 全体の git 設定（core.excludesFile）を差し替える。導入先の PC で *.mjs などを除外していても CI のファイルが入ることの確認用 */
   function withGlobalIgnore<T>(patterns: string, fn: () => T): T {
     const dir = mkdtempSync(join(work, "gitglobal-"));
     writeFileSync(join(dir, "ignore"), patterns);

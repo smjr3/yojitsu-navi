@@ -15,11 +15,11 @@ Settings > CI/CD > Variables に登録します。
 | `PROJECT_FETCH_ENABLED` | 任意。`1` でスケジュール実行時に `fetch-projects` ジョブ（正式な案件の一覧の取り込み。SPEC §98）も動く（既定は無効）。1 回だけ動かすときは Run pipeline で変数 `PROJECT_FETCH=1` |
 | `PROJECT_API_TOKEN` | 任意。案件管理システム API のトークン（`projectSource.adapter = http`）。Protected・Masked にする |
 | `GIT_PUSH_TOKEN` | スケジュール実行の取り込み結果を MR にして自動マージするための Project Access Token（**Maintainer** / `write_repository`。Protected・Masked。`main` は直接プッシュ不可のため MR を通す。SPEC §39.4） |
-| `NPM_CONFIG_REGISTRY` | 任意。社内 npm ミラーの URL（依存込みのパッケージで作ったプロジェクトは不要。[DEPLOY_GITLAB.md](DEPLOY_GITLAB.md) 手順 0） |
-| `NODE_IMAGE` | 任意。Node のイメージ（既定 `node:22`）。Docker Hub に出られないときは社内レジストリのもの |
+| `NPM_CONFIG_REGISTRY` | 任意。npm のミラーの URL（依存込みのパッケージで作ったプロジェクトは不要。[DEPLOY_GITLAB.md](DEPLOY_GITLAB.md) 手順 0） |
+| `NODE_IMAGE` | 任意。Node のイメージ（既定 `node:22`）。Docker Hub に出られないときは使えるレジストリのもの |
 | `YOJITSU_RUN_TESTS` | 任意。`1` で `test` ジョブ（型チェック・運用のテスト）も動く。既定は動かさない（[テストを Windows で動かす](#テストを-windows-で動かすrunnerpc)） |
 | `VITEST_MAX_FORKS` | 任意（テストを動かすときだけ）。テストを同時に動かす数（既定 Windows 2・Linux は CPU の数 - 1）。Windows の Runner では `1` でないと安定しない環境がある。[テストを Windows で動かす](#テストを-windows-で動かすrunnerpc) |
-| `NODE_EXTRA_CA_CERTS`・`NODE_USE_SYSTEM_CA` | 任意。社内の証明書で `npm ci` などが `SELF_SIGNED_CERT_IN_CHAIN` になるとき。どちらを使うかは [DEPLOY_GITLAB.md](DEPLOY_GITLAB.md#社内の証明書) |
+| `NODE_EXTRA_CA_CERTS`・`NODE_USE_SYSTEM_CA` | 任意。独自の証明書で `npm ci` などが `SELF_SIGNED_CERT_IN_CHAIN` になるとき。どちらを使うかは [DEPLOY_GITLAB.md](DEPLOY_GITLAB.md#独自の証明書) |
 | `YOJITSU_TEST_TIMEOUT_SCALE` | 任意（テストを動かすときだけ）。テストのタイムアウトの倍率（既定 Windows 3・Linux 1） |
 
 スケジュール（Settings > CI/CD > Schedules、例: 平日 06:00）を登録すると `fetch-worklogs` ジョブが
@@ -33,7 +33,7 @@ Settings > CI/CD > Variables に登録します。
 |---|---|
 | `csv` | `data/worklogs/*.csv` を手で置く運用（既定） |
 | `dummy` | 開発・デモ用。`scripts/generate-dummy.ts` のシナリオを生成 |
-| `http` | 社内の工数管理 API から JSON / CSV で取得（汎用） |
+| `http` | 工数管理 API から JSON / CSV で取得（汎用） |
 
 本番 API に切り替える手順:
 
@@ -208,8 +208,8 @@ npm run fetch:projects -- --id-from-note "案件ID:(\S+)" --link-exact      # �
 }
 ```
 
-1. 接続先: 社内 GitLab の CI でビルドすると、`apiBaseUrl`・`projectId` が空ならそのプロジェクト（`CI_API_V4_URL`・`CI_PROJECT_PATH`）が自動で入る（SPEC §39.1）。別のプロジェクトに保存したいときだけ値を入れる。ローカルのビルドで両方空なら CSV ダウンロードになる。
-2. 各自が設定画面（右上の歯車）の「トークンを作成 ↗」で GitLab の作成画面を開き（名前と scope `api` は入力済み）、Personal Access Token を作って同じ画面で登録する。開く先が社内の GitLab と合わない（古い版で 404 など）ときは `tokenUrl` に正しいパス（例 `/-/profile/personal_access_tokens`）を入れる。マスタ編集・リソース計画の保存欄には入力欄を置かず、未登録なら「設定へ」のリンクが出る。
+1. 接続先: GitLab の CI でビルドすると、`apiBaseUrl`・`projectId` が空ならそのプロジェクト（`CI_API_V4_URL`・`CI_PROJECT_PATH`）が自動で入る（SPEC §39.1）。別のプロジェクトに保存したいときだけ値を入れる。ローカルのビルドで両方空なら CSV ダウンロードになる。
+2. 各自が設定画面（右上の歯車）の「トークンを作成 ↗」で GitLab の作成画面を開き（名前と scope `api` は入力済み）、Personal Access Token を作って同じ画面で登録する。開く先が GitLab と合わない（古い版で 404 など）ときは `tokenUrl` に正しいパス（例 `/-/profile/personal_access_tokens`）を入れる。マスタ編集・リソース計画の保存欄には入力欄を置かず、未登録なら「設定へ」のリンクが出る。
    既定はそのタブの `sessionStorage` だけ（タブを閉じると消える）。設定画面で「このブラウザに記憶する」を選ぶと `localStorage`。画面に再表示しない・サーバーやリポジトリには保存しない。
 3. 権限: 保存（MR 作成）は Developer 以上、**マージはリーダー層（Maintainer）だけ**。GitLab 側で `main` を保護ブランチにする（[DEPLOY_GITLAB.md](DEPLOY_GITLAB.md)「推奨構成」。`npm run gitlab:setup -- --apply` で設定できる）。
    設定画面の「接続を確認」は、トークンの scope・公開範囲・Pages の閲覧制限・保護ブランチが推奨と違えば「GitLab の設定に N 件の不足があります」と出す（SPEC §39.3）。
@@ -217,7 +217,7 @@ npm run fetch:projects -- --id-from-note "案件ID:(\S+)" --link-exact      # �
 4. 競合検出: ビルド時に各ファイルの最終コミット ID を取り、コミットの `last_commit_id` に付ける。編集中に他の人が同じファイルを更新していると GitLab が拒否し、画面に「他の人が先に更新しました」と出る（編集内容は下書きに残る）。マージ待ちの MR どうしが衝突したとき（一覧に「競合あり」）は、作成者かリーダーが「最新に載せ直す」で作り直す（SPEC §120.2）。画面で足す行は同じ人・同じキーの行のすぐ後ろに入るので、別々の人を直した MR どうしはほとんど衝突しない（§120.1）。
    このため CI の build・pages ジョブは `GIT_DEPTH: "0"`（浅いクローンにしない）にしている。マージは表示中の head（`sha`）を付けて行い、見ていない変更が入らないようにする。
 
-**CORS**: Pages（`*.pages.<社内ドメイン>`）と GitLab 本体はオリジンが違うので、ブラウザから API を呼ぶには GitLab 側が CORS を許可している必要がある。
+**CORS**: Pages（`*.pages.<ドメイン>`）と GitLab 本体はオリジンが違うので、ブラウザから API を呼ぶには GitLab 側が CORS を許可している必要がある。
 GitLab の API は Personal Access Token 付きの CORS リクエストを許可するのが既定だが、リバースプロキシや WAF で `OPTIONS` が止められていると「GitLab に接続できませんでした」になる。
 その場合は画面の「CSV ダウンロードに切り替える」で、変更したファイルをダウンロードして GitLab の画面からアップロードする運用に切り替えられる（編集内容はそのまま）。恒常的に通らないなら `mode` を `"download"` にする。
 
@@ -234,10 +234,10 @@ GitLab の API は Personal Access Token 付きの CORS リクエストを許可
 
 ## テストを Windows で動かす（Runner・PC）
 
-社内のパイプラインでは、テスト（`test` ジョブ）は既定で動きません（SPEC §79.2）。テストはアプリ本体が壊れていないかの確認で、パッケージの公開前に済ませています。社内で変わるのはデータと `config.json` だけで、それは `build`（データ検証とビルド）と取り込みのジョブで確かめます。
-社内の Runner や PC でも確かめたいとき（版を上げた直後など）は、CI/CD 変数 `YOJITSU_RUN_TESTS=1` を登録するか、Run pipeline で入れて実行します。PC では `npm run test` です。
+プロジェクトのパイプラインでは、テスト（`test` ジョブ）は既定で動きません（SPEC §79.2）。テストはアプリ本体が壊れていないかの確認で、パッケージの公開前に済ませています。導入先で変わるのはデータと `config.json` だけで、それは `build`（データ検証とビルド）と取り込みのジョブで確かめます。
+プロジェクトの Runner や PC でも確かめたいとき（版を上げた直後など）は、CI/CD 変数 `YOJITSU_RUN_TESTS=1` を登録するか、Run pipeline で入れて実行します。PC では `npm run test` です。
 
-社内のプロジェクトに入っているテストは、運用に要るもの（作業実績・人事の取り込み、データ検証、CI のスクリプト）だけです（SPEC §93。Linux で数秒）。どれも本番の `config.json`・`data/` を使わず、設定はテストの中、データは `tests/fixtures/` のテスト専用のものを使うので、本番の設定・データに入れ替えても結果は変わりません。計算・画面・パッケージの組み立て・ダミーデータ・ファズ・プロパティ・性能・E2E のテストは開発元のリポジトリだけにあり、公開前に済ませています。
+導入先のプロジェクトに入っているテストは、運用に要るもの（作業実績・人事の取り込み、データ検証、CI のスクリプト）だけです（SPEC §93。Linux で数秒）。どれも本番の `config.json`・`data/` を使わず、設定はテストの中、データは `tests/fixtures/` のテスト専用のものを使うので、本番の設定・データに入れ替えても結果は変わりません。計算・画面・パッケージの組み立て・ダミーデータ・ファズ・プロパティ・性能・E2E のテストは開発元のリポジトリだけにあり、公開前に済ませています。
 
 Windows は Linux よりプロセスの起動とファイルの読み書きが遅く（ウイルス対策の検査も入る）、同じテストでも時間がかかります。次の設定は既定で Windows に合わせてあり、ふつうは何も登録しなくて構いません（SPEC §79.1）。
 
@@ -249,15 +249,15 @@ Windows は Linux よりプロセスの起動とファイルの読み書きが�
 - Windows の Runner では、まず `VITEST_MAX_FORKS=1` で動かすのが確実です。運用のテストは 10 ファイルだけなので、1 つずつ動かしても長くはかかりません。
 - GitLab では Settings > CI/CD > Variables に登録します。PC の Git Bash では `VITEST_MAX_FORKS=1 npm run test` のように前に付けます（`npm run test -- --maxWorkers=1` でも同じ）。
 - ワーカーの方式は `forks` に固定しています（`vitest.config.ts`）。`threads` に変えないでください。
-- テストを CI から外すために `vitest.config.ts` などを社内で変えていたら、新しい版の `update` で止まります。除外は要らなくなったので `--overwrite` で新しい版にしてください（[DEPLOY_GITLAB.md](DEPLOY_GITLAB.md#社内で変えたファイルがあるとき)）。
+- テストを CI から外すために `vitest.config.ts` などをプロジェクトで変えていたら、新しい版の `update` で止まります。除外は要らなくなったので `--overwrite` で新しい版にしてください（[DEPLOY_GITLAB.md](DEPLOY_GITLAB.md#プロジェクトで変えたファイルがあるとき)）。
 
 Git Bash の注意:
 
 - 先頭が `/` の引数は Windows のパスに書き換えられます（例 `--project /grp/proj`）。`grp/proj` のように `/` で始めないか、`MSYS_NO_PATHCONV=1` を前に付けます。
 - 改行は `.gitattributes` で LF に固定しているので、`core.autocrlf` は既定のままで構いません。
-- 社内のルールで許されるなら、作業フォルダと一時フォルダ（`%TEMP%`）をウイルス対策のリアルタイム検査から外すと大きく速くなります（任意）。
+- 組織のルールで許されるなら、作業フォルダと一時フォルダ（`%TEMP%`）をウイルス対策のリアルタイム検査から外すと大きく速くなります（任意）。
 
-開発元のリポジトリの性能テスト（`tests/unit/perf.test.ts`・`members.perf.test.ts` など。社内のプロジェクトには入っていない）は、作業実績 5 万件の計算などに目安の時間（例 2 秒）があり、実行する環境で判定を変えます。
+開発元のリポジトリの性能テスト（`tests/unit/perf.test.ts`・`members.perf.test.ts` など。導入先のプロジェクトには入っていない）は、作業実績 5 万件の計算などに目安の時間（例 2 秒）があり、実行する環境で判定を変えます。
 
 | `YOJITSU_PERF` | 判定 | 使う場面 |
 |---|---|---|

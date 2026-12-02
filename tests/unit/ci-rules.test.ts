@@ -115,7 +115,7 @@ describe("変わったファイルを見て要るジョブだけを選ぶ（SPEC
     ["パッケージの更新", ["src/index.md", "package-lock.json", "data/task-types.csv", "CHANGELOG.md"], ["build"]],
     ["スクリプトだけ", ["scripts/lib/load.ts"], ["build"]],
     ["文書だけ", ["README.md", "docs/OPERATIONS.md"], ["ci-check"]],
-    ["社内の CI の設定", [".gitlab-ci.local.yml"], ["ci-check"]],
+    ["プロジェクト独自の CI の設定", [".gitlab-ci.local.yml"], ["ci-check"]],
   ])("MR: %s → %j", (_label, files, want) => {
     const jobs = pipeline("merge_request_event", { files: files as string[] });
     expect(jobs).toEqual(want);
@@ -130,7 +130,7 @@ describe("変わったファイルを見て要るジョブだけを選ぶ（SPEC
   it.each([
     ["作業実績の自動 MR のマージ", ["data/worklogs/2026-10.csv"], ["pages"]],
     ["パッケージの更新のマージ", ["src/index.md", "package-lock.json"], ["pages"]],
-    ["社内の CI の設定", [".gitlab-ci.local.yml"], ["pages"]],
+    ["プロジェクト独自の CI の設定", [".gitlab-ci.local.yml"], ["pages"]],
     ["文書だけ", ["README.md", "docs/OPERATIONS.md"], null],
   ])("既定ブランチへの push: %s → %j", (_label, files, want) => {
     const jobs = pipeline("push", { files: files as string[] });

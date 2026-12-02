@@ -3,7 +3,7 @@
 // Framework 1.13 は組み込みの client.js をバンドルするとき、推奨ライブラリ（React・Leaflet など、
 // このアプリでは使っていないもの）のバージョンを registry.npmjs.org に問い合わせる。
 // 結果は src/.observablehq/cache/_npm/<name>@<version>/ という空ディレクトリとして覚えるので、
-// 先に作っておけば問い合わせが起きず、社内 CI（外部に出られない Runner）でもビルドできる。
+// 先に作っておけば問い合わせが起きず、外部に出られない Runner の CIでもビルドできる。
 // ここに並べたライブラリの本体は dist/ に含まれず、画面からも読み込まれない（バージョン番号は何でもよい）。
 // Framework を更新してビルドが registry.npmjs.org への接続で失敗したら、エラーに出た名前をここに足す。
 import { mkdirSync } from "node:fs";

@@ -1658,7 +1658,7 @@ export default {
     notMergeable: "今は承認できません（競合している、検証のパイプラインが終わっていない・失敗した、などの理由）。GitLab の画面で状態を確認してください。",
     mergeShaChanged: "表示してからこの申請に新しい変更が加わりました。一覧を更新して内容を確かめてから承認してください。",
     failed: "GitLab で{step}に失敗しました（HTTP {status}）。",
-    network: "GitLab に接続できませんでした。社内ネットワーク（VPN）につながっているか確認してください。GitLab が別ドメインのためブラウザから API を呼べない（CORS）場合もあります。その場合は CSV をダウンロードして GitLab の画面からアップロードしてください。",
+    network: "GitLab に接続できませんでした。ネットワーク（VPN）につながっているか確認してください。GitLab が別ドメインのためブラウザから API を呼べない（CORS）場合もあります。その場合は CSV をダウンロードして GitLab の画面からアップロードしてください。",
     notJson: "GitLab の応答を読めませんでした（JSON ではありません）。apiBaseUrl が API のURL（…/api/v4）になっているか確認してください。",
     notConfigured: "GitLab の保存先（apiBaseUrl・projectId）が設定されていません。",
     noToken: "設定画面で GitLab のトークンを登録してください。",
