@@ -754,6 +754,10 @@ export function generate(opts: GenOptions): Generated {
     out.outsidePlans.push(...x.outsidePlans);
     out.taskTypes.push(...x.taskTypes);
     for (const w of x.worklogs) push(w);
+    // 終了した案件への作業（SPEC §157 のベルの見本）: デモの利用者 M016 が、今年度 10 月 14 日以降の最初の営業日に、更新なしで終わった C107 に 1.5h（乱数は使わない）
+    const endedDay = days.find((d) => ymOf(d) === c.m(0, 10) && d.slice(8) >= "14");
+    const m016 = memberAt(MEMBERS, "M016", c.m(0, 10));
+    if (endedDay && m016) push({ date: endedDay, memberId: m016.member_id, memberName: m016.name, customerName: "南ヶ丘県", projectName: "防災情報システム運用", task: "監視・運用", hours: 1.5 });
   }
 
   // 月内は日付→メンバー→顧客順に並べて安定させる
