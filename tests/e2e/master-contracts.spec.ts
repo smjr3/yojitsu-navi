@@ -11,6 +11,7 @@ import { test, expect, gotoPage, useDarkTheme } from "./helpers/app.js";
 import { ROOT_DIR } from "./constants.js";
 import { buildMastersPayload } from "../../src/data/_masters.js";
 import { parseMasterDoc, rowRecord, serializeMasterDoc, stampChangedRows, updateRow } from "../../src/core/masterEdit.js";
+import { compareContracts } from "../../src/core/order.js";
 
 const PAYLOAD = buildMastersPayload(ROOT_DIR);
 const CONTRACTS_TEXT = PAYLOAD.files.contracts.text;
@@ -30,7 +31,9 @@ test("一覧: 全案件を顧客・案件名・期間・金額・担当チーム
   await expect(rows).toHaveCount(doc.rows.length);
   const head = page.locator("table.yn-me-table thead");
   for (const label of ["顧客", "案件名", "開始月", "終了月", "金額", "担当チーム"]) await expect(head).toContainText(label);
-  const first = rowRecord(doc, doc.rows[0]!);
+  // 並びは案件の基本の順（顧客名 → 案件名 → 開始月 → 案件ID。§168）
+  const asContract = (r: Record<string, string>) => ({ customerName: r.customer_name, projectName: r.project_name, startMonth: r.start_month, contractId: r.contract_id });
+  const first = doc.rows.map((r) => rowRecord(doc, r)).sort((a, b) => compareContracts(asContract(a), asContract(b)))[0]!;
   const teams = parseMasterDoc("teams", PAYLOAD.files.teams.text);
   const teamName = teams.rows.map((r) => rowRecord(teams, r)).filter((t) => t.team_id === first.team_id).at(-1)!.name!;
   const row = rows.first();
