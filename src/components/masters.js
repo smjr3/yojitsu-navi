@@ -1314,7 +1314,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const open = ledgerOpen[fileId].has(g.key) || (nErrors > 0 && !ledgerClosed[fileId].has(g.key));
       const keyText = (isGoal && goalTargetName(g.shown.record.target_type ?? "", g.shown.record.target_id ?? "")) || (nameColumn && g.shown.record[nameColumn]) || displayValue(fileId, keyColumn, g.shown.record[keyColumn] ?? "") || T.masters.emptyValue;
       const histId = `yn-me-hist-${fileId}-${g.shown.rowId}`;
-      const toggle = () => {
+      const toggle = (fk = `grp:${fileId}:${g.key}`) => {
         if (open) {
           ledgerOpen[fileId].delete(g.key);
           ledgerClosed[fileId].add(g.key);
@@ -1323,7 +1323,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           ledgerClosed[fileId].delete(g.key);
         }
         renderPanel();
-        focusKey(`grp:${fileId}:${g.key}`);
+        focusKey(fk);
       };
       const nextEl = (column) => {
         const next = nextChangeOf(g, column);
@@ -1339,9 +1339,14 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         ? html`<th scope="row"><span class="yn-me-val yn-me-lead-name">${keyText}</span><span class="yn-me-hint">${T.targets.kinds[g.shown.record.target_type] ?? `${g.shown.record.target_type ?? ""}${T.masters.invalidValue}`}</span>${stampEl(doc, rowById.get(g.shown.rowId), stampName)}</th>`
         : isList && nameColumn
         ? html`<th scope="row"><span class="yn-me-val yn-me-lead-name">${g.shown.record[nameColumn] || html`<span class="yn-muted">${T.masters.emptyValue}</span>`}</span><span class="yn-me-hint">${rawKey || T.masters.emptyValue}</span>${stampEl(doc, rowById.get(g.shown.rowId), stampName)}</th>`
-        : nameColumn
-        ? html`<th scope="row"><span class="yn-me-val yn-me-lead-name">${g.shown.record[nameColumn] || html`<span class="yn-muted">${T.masters.emptyValue}</span>`}</span><span class="yn-me-hint">${rawKey || T.masters.emptyValue}</span>${nextEl(nameColumn)}</th>`
-        : html`<th scope="row">${valueEl(keyColumn, rawKey, "yn-me-val yn-me-lead-name")}${keyHint ? html`<span class="yn-me-hint">${keyHint}</span>` : null}</th>`;
+        : (() => {
+            // 名前（対象）を押すだけで変更の履歴を開閉する（§161）。履歴の列のボタンと同じ開閉
+            const btn = (inner) => html`<button type="button" class="yn-me-lead-toggle" data-fk=${`lead:${fileId}:${g.key}`} aria-expanded=${open ? "true" : "false"} aria-controls=${histId} aria-label=${fmt(T.ledger.leadAria, { key: keyText, n: g.entries.length })} onclick=${() => toggle(`lead:${fileId}:${g.key}`)}><span class="yn-disc" aria-hidden="true"></span><span class="yn-me-lead-text">${inner}</span></button>`;
+            if (isList) return html`<th scope="row">${valueEl(keyColumn, rawKey, "yn-me-val yn-me-lead-name")}${keyHint ? html`<span class="yn-me-hint">${keyHint}</span>` : null}</th>`;
+            return nameColumn
+              ? html`<th scope="row">${btn([html`<span class="yn-me-val yn-me-lead-name">${g.shown.record[nameColumn] || html`<span class="yn-muted">${T.masters.emptyValue}</span>`}</span>`, html`<span class="yn-me-hint">${rawKey || T.masters.emptyValue}</span>`])}${nextEl(nameColumn)}</th>`
+              : html`<th scope="row">${btn([valueEl(keyColumn, rawKey, "yn-me-val yn-me-lead-name"), keyHint ? html`<span class="yn-me-hint">${keyHint}</span>` : null])}</th>`;
+          })();
       const cells = [
         lead,
         ...columns.map((c) => {
@@ -1377,7 +1382,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const groupRow = html`<tr class=${`yn-me-group${open ? " is-open" : ""}${nErrors ? " is-invalid" : ""}${endedOf(g) ? " is-ended" : ""}`} data-group=${g.key}>
         ${cells}
         <td class="yn-me-hist-cell">
-          <button type="button" class="yn-btn yn-btn-sm yn-me-hist-toggle" data-fk=${`grp:${fileId}:${g.key}`} aria-expanded=${open ? "true" : "false"} aria-controls=${histId} aria-label=${fmt(T.ledger.toggleAria, { key: keyText, n: g.entries.length })} onclick=${toggle}>${histText} ${open ? "▴" : "▾"}</button>
+          <button type="button" class="yn-btn yn-btn-sm yn-me-hist-toggle" data-fk=${`grp:${fileId}:${g.key}`} aria-expanded=${open ? "true" : "false"} aria-controls=${histId} aria-label=${fmt(T.ledger.toggleAria, { key: keyText, n: g.entries.length })} onclick=${() => toggle()}>${histText} ${open ? "▴" : "▾"}</button>
           ${g.upcoming.length ? html`<span class="yn-chip yn-chip-neutral">${fmt(T.ledger.upcoming, { n: integer(g.upcoming.length) })}</span>` : null}
           ${!g.shown.current && g.entries.length ? html`<span class="yn-chip yn-chip-neutral">${fmt(T.ledger.notYet, { month: monthJa(g.shown.from) })}</span>` : null}
         </td>
