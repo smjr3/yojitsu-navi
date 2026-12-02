@@ -17,6 +17,7 @@ import { noticeBell } from "./components/notice-bell.js";
 import { aggregateMembers, myHoursRows, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberMonthlySeries, statusDateOf, memberRecordsOf, memberBaseMonth } from "./core/index.js";
 import { createStore } from "./components/state.js";
 import { teamName, treeAt } from "./components/analysis.js";
+import { contractOrder, keyOrder, textOrder, thenBy } from "./components/order.js";
 import { pageHeader, sectionTitle, emptyState, loadJson, note, withToday } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip } from "./components/kpi.js";
@@ -150,6 +151,7 @@ if (vm) {
         ],
         rows: records.map((r, i) => ({ ...r, key: `${r.effectiveFrom}-${i}` })),
         caption: T.member.historyCaption,
+        order: keyOrder((r) => r.effectiveFrom),
         sort: { key: "effectiveFrom", dir: "asc" },
       })}
     </details>`);
@@ -233,6 +235,7 @@ if (vm) {
       rows,
       unit,
       caption: T.member.monthlyCaption,
+      order: keyOrder((r) => r.month),
       exportName: `member_${memberId}_monthly_${period.from}_${period.to}`,
       sort: { key: "month", dir: "asc" },
       summary: t ? { name: sumLabel, plannedHours: t.plannedHours, actualHours: t.actualHours, utilization: t.utilization, plannedCost: t.plannedCost, actualCost: t.actualCost, variance: t.variance, status: null } : null,
@@ -287,6 +290,7 @@ if (vm) {
         rows,
         unit,
         caption: T.member.byContractCaption,
+        order: thenBy(contractOrder((r) => r), textOrder((r) => r.outsideLabel)),
         exportName: `member_${memberId}_contracts_${period.from}_${period.to}`,
         sort: { key: "actualCost", dir: "desc" },
         rowHref: (r) => (r.outside ? null : contractHref(r.contractId)),
@@ -334,6 +338,7 @@ if (vm) {
         ],
         rows: segs.map((s) => ({ ...s, key: s.from })),
         caption: T.member.rateHistory,
+        order: keyOrder((r) => r.from),
         exportName: `member_${memberId}_rates`,
         sort: { key: "from", dir: "asc" },
       }),

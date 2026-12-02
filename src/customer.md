@@ -15,6 +15,7 @@ import { T, fmt } from "./i18n/index.js";
 import { UNASSIGNED_TEAM_ID, UNASSIGNED_TEAM_LABEL, targetForMonth, contractOwnScopes, originTotals, teamMemberCosts } from "./core/index.js";
 import { createStore, periodFiscalYear } from "./components/state.js";
 import { scopeFor, summarize, seriesWithForecast, priorYearComparison, contractRow, teamName, treeAt, treeMonthFor, memberInfoColumns } from "./components/analysis.js";
+import { contractOrder, peopleOrder, teamOrder } from "./components/order.js";
 import { customerGroups, idsRow, groupBreakdowns, contractListColumns } from "./components/customers.js";
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
@@ -271,7 +272,8 @@ if (vm) {
         unit,
         caption: T.customer.byTeamTitle,
         exportName: `customer_teams_${scope.period.from}_${scope.period.to}`,
-        sort: { key: "status", dir: "asc" },
+        order: (({ tree, rootTeamIds }) => teamOrder(tree, (r) => r.teamId, rootTeamIds))(treeAt(model, treeMonthFor(model, scope.period))),
+        sort: { key: "cost", dir: "desc" },
         rowHref: (r) => store.href("./contracts", { team: r.teamId }, { customer: group.key, direct: 1 }),
       }),
     );
@@ -308,7 +310,8 @@ if (vm) {
         unit,
         caption: T.customer.contractsCaption,
         exportName: `customer_contracts_${scope.period.from}_${scope.period.to}`,
-        sort: { key: "status", dir: "asc" },
+        order: contractOrder(),
+        sort: { key: "cost", dir: "desc" },
         rowHref: (r) => store.href("./contract", {}, { id: r.contractId }),
       }),
     );
@@ -346,7 +349,7 @@ if (vm) {
       { key: "contractCount", label: T.columns.contractCount, type: "int", hideOnPhone: true, get: (r) => r.contractIds.length },
       { key: "monthCount", label: T.team.colWorkMonths, type: "int", hideOnPhone: true, hideNarrow: true },
     ];
-    display(dataTable({ columns, rows, unit, caption: T.team.membersTitle, exportName: `customer_members_${scope.period.from}_${scope.period.to}`, sort: { key: "amount", dir: "desc" }, rowHref: (r) => store.href("./member", {}, { id: r.memberId }) }));
+    display(dataTable({ columns, rows, unit, caption: T.team.membersTitle, exportName: `customer_members_${scope.period.from}_${scope.period.to}`, order: peopleOrder(model, treeMonthFor(model, scope.period)), sort: { key: "amount", dir: "desc" }, rowHref: (r) => store.href("./member", {}, { id: r.memberId }) }));
   }
 }
 ```

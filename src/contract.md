@@ -17,6 +17,7 @@ import { customerKey, targetForMonth, originTotals, ownTeamScope, teamMemberCost
 import { customerHref } from "./components/customers.js";
 import { createStore } from "./components/state.js";
 import { seriesWithForecast, forecastMonthlyCost, contractTeamName, treeAt, treeMonthFor, grossMarginOf, memberInfoColumns, worklogMemberNamer } from "./components/analysis.js";
+import { keyOrder, peopleOrder, thenBy } from "./components/order.js";
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip } from "./components/kpi.js";
@@ -257,6 +258,7 @@ if (vm) {
       unit,
       caption: T.contract.monthlyTableTitle,
       exportName: `contract_${c.contractId}_monthly_${vm.period.from}_${vm.period.to}`,
+      order: keyOrder((r) => r.month),
       sort: { key: "month", dir: "asc" },
       summary: { name: T.contract.totalActualOnly, budget: t.budget, cost: t.cost, grossProfit: t.grossProfit, grossMargin: t.grossMargin, hours: t.hours, members: null, businessDays: null, status: null },
     }),
@@ -282,7 +284,7 @@ if (vm) {
     { key: "months", label: T.team.colWorkMonths, type: "int", hideOnPhone: true },
   ];
   if (rows.length === 0) display(emptyState({ title: T.team.noWorkTitle, text: T.contract.noWorkText, icon: "○" }));
-  else display(dataTable({ columns, rows, unit, caption: T.team.membersTitle, exportName: `contract_${c.contractId}_members_${vm.period.from}_${vm.period.to}`, sort: { key: "amount", dir: "desc" }, rowHref: (r) => store.href("./member", {}, { id: r.memberId }) }));
+  else display(dataTable({ columns, rows, unit, caption: T.team.membersTitle, exportName: `contract_${c.contractId}_members_${vm.period.from}_${vm.period.to}`, order: peopleOrder(model, treeMonthFor(model, vm.period)), sort: { key: "amount", dir: "desc" }, rowHref: (r) => store.href("./member", {}, { id: r.memberId }) }));
 }
 ```
 
@@ -401,7 +403,7 @@ function worklogExplorer(entries, unit, id) {
     const sum = shown.reduce((s, r) => ({ hours: s.hours + r.hours, amount: s.amount + r.amount }), { hours: 0, amount: 0 });
     return { name: fmt(T.contracts.totalRow, { n: integer(shown.length) }), hours: sum.hours, amount: sum.amount, date: null, memberName: null, task: null, hourlyRate: null, status: null };
   };
-  return html`<div class="yn-worklog">${dataTable({ columns, rows, unit, caption: T.contract.worklogCaption, exportName: `contract_${id}_worklogs`, sort: { key: "date", dir: "asc" }, maxHeight: 480, previewRows: PREVIEW_ROWS, summary })}</div>`;
+  return html`<div class="yn-worklog">${dataTable({ columns, rows, unit, caption: T.contract.worklogCaption, exportName: `contract_${id}_worklogs`, order: thenBy(keyOrder((r) => r.date), peopleOrder(model, model.meta.asOfMonth)), sort: { key: "date", dir: "asc" }, maxHeight: 480, previewRows: PREVIEW_ROWS, summary })}</div>`;
 }
 ```
 
