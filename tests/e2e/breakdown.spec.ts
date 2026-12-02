@@ -88,7 +88,7 @@ test("月の実績の内訳から作業ログを遅延読み込みする（C008 
   await expect(foot).toContainText(`${entries.length} 件`);
   const wh = await headerIndex(wl);
   const total = entries.reduce((s, w) => s + w.amount, 0);
-  expect(await cellText(foot, col(wh, "金額"))).toBe(cellYen(total, "yen"));
+  expect(await cellText(foot, col(wh, "金額"))).toBe(yen(total, "yen"));
   expect(total, "作業ログの金額合計 = 月の実績").toBe(cm.cost);
   // 行の金額の合計も一致
   const rows = wl.locator("tbody tr");
