@@ -1,0 +1,31 @@
+/**
+ * 上部ナビゲーション（左サイドバーは使わない。observablehq.config.js の header が使う）。
+ * NAV = 画面の切り替えタブ、TOOLS = 右上の業務リンク、MORE = 右端「その他」（⋯）のメニューに入れる控えめなリンク。
+ * match はタブを選択状態にするパス（詳細画面など）。設定（/settings）は右上の歯車（header が出す）。
+ * 新しい画面はここに足す（docs/EXTENDING.md。どこからも行けない画面は tests/unit/extension-registry.test.ts が見つける）。
+ * href は "/" 始まりで書けば Framework がページごとの相対パスに書き換える。
+ *
+ * @param {typeof import("../i18n/ja.js").default} T 文言（src/i18n/ja.js）
+ */
+export function navItems(T) {
+  const NAV = [
+    { name: T.app.nav.index, path: "/", match: ["/", "/index"] },
+    { name: T.app.nav.teams, path: "/teams", match: ["/teams", "/team"] },
+    { name: T.app.nav.customers, path: "/customers", match: ["/customers", "/customer"] },
+    { name: T.app.nav.contracts, path: "/contracts", match: ["/contracts", "/contract"] },
+    { name: T.app.nav.members, path: "/members", match: ["/members", "/member"] },
+    { name: T.app.nav.workload, path: "/workload", match: ["/workload"] },
+  ];
+  const TOOLS = [{ name: T.app.nav.plan, path: "/plan" }];
+  // マスタ編集・使い方・データ確認・計算ルールは目立つ場所に置かない（§45・§47・§52）。マージ待ちの件数は「⋯」にも出す
+  const MORE = [
+    { name: T.app.nav.masters, path: "/masters", badge: true },
+    { name: T.app.nav.guide, path: "/guide" },
+    { name: T.app.nav.dataCheck, path: "/data-check" },
+    { name: T.app.nav.rules, path: "/rules" },
+  ];
+  return { NAV, TOOLS, MORE };
+}
+
+/** header が別に出す画面（歯車の設定） */
+export const HEADER_PAGES = Object.freeze(["/settings"]);

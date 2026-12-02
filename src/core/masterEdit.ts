@@ -21,7 +21,14 @@ import { T, fmt } from "../i18n/index.js";
 // 対象ファイルの定義
 // ---------------------------------------------------------------------------
 
+/**
+ * 画面で編集するファイル（マスタ）の ID。新しいマスタを足すときは、ここと下の MASTER_FILES に 1 件ずつ足す
+ * （ほかに直す場所は docs/EXTENDING.md。漏れは tests/unit/extension-registry.test.ts が見つける）
+ */
 export type MasterFileId = "members" | "rates" | "teams" | "contracts" | "customerTeams" | "holidays" | "assignments" | "outside" | "targets";
+
+/** parseDataset に渡すファイルの項目名（DatasetFiles のうち CSV の本文を持つもの） */
+export type MasterDatasetKey = Exclude<{ [K in keyof DatasetFiles]-?: DatasetFiles[K] extends string | undefined ? K : never }[keyof DatasetFiles], "worklogFetchedAt">;
 
 export interface MasterColumnDef {
   /** CSV の列名 */
@@ -43,8 +50,20 @@ export interface MasterColumnDef {
 
 export interface MasterFileDef {
   id: MasterFileId;
-  /** リポジトリ内のパス（data/ からの相対ではなくプロジェクトルートから） */
+  /** リポジトリ内のパス（data/ からの相対ではなくプロジェクトルートから）。scripts/lib/load.ts の DATA_FILES と同じ値（テストで確かめる） */
   path: string;
+  /** parseDataset（csv.ts）に渡すときの DatasetFiles の項目名（outside → outsidePlans のように id と違うことがある） */
+  datasetKey: MasterDatasetKey;
+  /**
+   * どの画面で編集するか（SPEC §158）
+   *  - ledger: マスタ編集の台帳のタブ（タブの並びは masters.js の LEDGER_VIEWS）
+   *  - plan:   リソース計画
+   */
+  page: "ledger" | "plan";
+  /** true: 保存するときに変更者・変更日（STAMP_COLUMNS）を書き込む（§56） */
+  stamped?: boolean;
+  /** 列ごとの「変わる内容」（列 → [順位, 文, 原価が変わるか]。確認ダイアログに出す。§19.1）。無い列は「その他」の文 */
+  effects?: Readonly<Record<string, readonly [number, string, boolean]>>;
   /** parseDataset / validateDataset が報告するファイル名 */
   issueFile: string;
   label: string;
@@ -83,6 +102,18 @@ export interface MasterFileDef {
 export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   members: {
     id: "members",
+    datasetKey: "members",
+    page: "ledger",
+    effects: {
+      title: [0, T.masterFiles.effectRate, true],
+      member_id: [1, T.masterFiles.effectMemberId, false],
+      team_id: [2, T.masterFiles.effectTeamId, false],
+      division: [3, T.masterFiles.effectDepartment, false],
+      department: [3, T.masterFiles.effectDepartment, false],
+      section: [3, T.masterFiles.effectDepartment, false],
+      name: [4, T.masterFiles.effectName, false],
+      kind: [5, T.masterFiles.effectKind, false],
+    },
     path: "data/masters/members.csv",
     issueFile: "masters/members.csv",
     label: T.masterFiles.members,
@@ -110,6 +141,13 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   },
   rates: {
     id: "rates",
+    datasetKey: "rates",
+    page: "ledger",
+    effects: {
+      key: [0, T.masterFiles.effectRate, true],
+      hourly_rate: [0, T.masterFiles.effectRate, true],
+      provisional: [1, T.masterFiles.effectProvisional, false],
+    },
     path: "data/masters/rates.csv",
     issueFile: "masters/rates.csv",
     label: T.masterFiles.rates,
@@ -125,6 +163,15 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   },
   teams: {
     id: "teams",
+    datasetKey: "teams",
+    page: "ledger",
+    effects: {
+      team_id: [0, T.masterFiles.effectTeamTree, false],
+      parent_team_id: [1, T.masterFiles.effectParent, false],
+      name: [2, T.masterFiles.effectTeamName, false],
+      level: [3, T.masterFiles.effectLevel, false],
+      leader_member_id: [4, T.masterFiles.effectLeader, false],
+    },
     path: "data/masters/teams.csv",
     issueFile: "masters/teams.csv",
     label: T.masterFiles.teams,
@@ -145,6 +192,18 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   // 正式な案件ID のある行も、正式な案件の一覧があれば結び付け先を選び直せる（§152。masters.js の linkable）
   contracts: {
     id: "contracts",
+    datasetKey: "contracts",
+    page: "ledger",
+    stamped: true,
+    effects: {
+      total_amount: [0, T.masterFiles.effectContractBudget, false],
+      start_month: [0, T.masterFiles.effectContractBudget, false],
+      end_month: [0, T.masterFiles.effectContractBudget, false],
+      contract_id: [0, T.masterFiles.effectContractBudget, false],
+      team_id: [1, T.masterFiles.effectContractTeam, false],
+      customer_name: [2, T.masterFiles.effectContractName, false],
+      project_name: [2, T.masterFiles.effectContractName, false],
+    },
     path: "data/contracts.csv",
     issueFile: "contracts.csv",
     label: T.masterFiles.contracts,
@@ -170,6 +229,13 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   // 顧客の既定の担当チーム（§103）。1 行 = 1 顧客。案件の team_id が空ならこのチーム（案件に書けばそちらが優先）
   customerTeams: {
     id: "customerTeams",
+    datasetKey: "customerTeams",
+    page: "ledger",
+    stamped: true,
+    effects: {
+      customer_name: [0, T.masterFiles.effectContractTeam, false],
+      team_id: [0, T.masterFiles.effectContractTeam, false],
+    },
     path: "data/customer-teams.csv",
     issueFile: "customer-teams.csv",
     label: T.masterFiles.customerTeams,
@@ -185,6 +251,11 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   // 祝日・会社の休日（§80）。1 行 = 1 日。営業日（工数の確定日・今月の進捗の目安）の数え方に使う
   holidays: {
     id: "holidays",
+    datasetKey: "holidays",
+    page: "ledger",
+    effects: {
+      date: [0, T.masterFiles.effectHolidays, false],
+    },
     path: "data/holidays.csv",
     issueFile: "holidays.csv",
     label: T.masterFiles.holidays,
@@ -197,6 +268,12 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   },
   assignments: {
     id: "assignments",
+    datasetKey: "assignments",
+    page: "plan",
+    stamped: true,
+    effects: {
+      allocation: [0, T.masterFiles.effectAllocation, false],
+    },
     path: "data/assignments.csv",
     issueFile: "assignments.csv",
     label: T.masterFiles.assignments,
@@ -216,6 +293,12 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   },
   outside: {
     id: "outside",
+    datasetKey: "outsidePlans",
+    page: "plan",
+    stamped: true,
+    effects: {
+      person_months: [0, T.masterFiles.effectOutside, false],
+    },
     path: "data/outside-plans.csv",
     issueFile: "outside-plans.csv",
     label: T.masterFiles.outside,
@@ -238,6 +321,9 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   },
   targets: {
     id: "targets",
+    datasetKey: "targets",
+    page: "ledger",
+    stamped: true,
     path: "data/targets.csv",
     issueFile: "targets.csv",
     label: T.masterFiles.targets,
@@ -256,7 +342,8 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   },
 };
 
-export const MASTER_FILE_IDS: readonly MasterFileId[] = ["members", "rates", "teams", "contracts", "customerTeams", "holidays", "assignments", "outside", "targets"];
+/** MASTER_FILES の順（保存・検証の順） */
+export const MASTER_FILE_IDS: readonly MasterFileId[] = Object.freeze(Object.keys(MASTER_FILES) as MasterFileId[]);
 
 /** 行の「いつ」の列（履歴 = 適用開始月、期間 = 開始月、一覧 = 終了月） */
 export function timeColumnOf(def: Pick<MasterFileDef, "history">): string {
@@ -473,7 +560,7 @@ export function serializeMasterDoc(doc: MasterDoc): SerializedDoc {
 /** 変更者・変更日の列（リソース計画の変更の履歴・目標の一覧に出す。§56）。保存するときに画面が書き込み、フォームでは編集しない */
 export const STAMP_COLUMNS = { by: "updated_by", at: "updated_at" } as const;
 /** 変更者・変更日を書き込むファイル */
-export const STAMPED_FILES: readonly MasterFileId[] = ["contracts", "customerTeams", "assignments", "outside", "targets"];
+export const STAMPED_FILES: readonly MasterFileId[] = Object.freeze(MASTER_FILE_IDS.filter((id) => MASTER_FILES[id].stamped === true));
 
 /**
  * 追加・変更した行に変更者（GitLab のユーザー名。分からなければ空）と変更日（YYYY-MM-DD）を書き込む（§56）。
@@ -950,59 +1037,15 @@ export interface ImpactEffects {
   note: string | null;
 }
 
-/** 列ごとの「変わる内容」（ファイル → 列 → [順位, 文, 原価が変わるか]）。§19.1 */
-const EFFECTS: Record<MasterFileId, Record<string, [number, string, boolean]>> = {
-  members: {
-    title: [0, T.masterFiles.effectRate, true],
-    member_id: [1, T.masterFiles.effectMemberId, false],
-    team_id: [2, T.masterFiles.effectTeamId, false],
-    division: [3, T.masterFiles.effectDepartment, false],
-    department: [3, T.masterFiles.effectDepartment, false],
-    section: [3, T.masterFiles.effectDepartment, false],
-    name: [4, T.masterFiles.effectName, false],
-    kind: [5, T.masterFiles.effectKind, false],
-  },
-  rates: {
-    key: [0, T.masterFiles.effectRate, true],
-    hourly_rate: [0, T.masterFiles.effectRate, true],
-    provisional: [1, T.masterFiles.effectProvisional, false],
-  },
-  customerTeams: {
-    customer_name: [0, T.masterFiles.effectContractTeam, false],
-    team_id: [0, T.masterFiles.effectContractTeam, false],
-  },
-  teams: {
-    team_id: [0, T.masterFiles.effectTeamTree, false],
-    parent_team_id: [1, T.masterFiles.effectParent, false],
-    name: [2, T.masterFiles.effectTeamName, false],
-    level: [3, T.masterFiles.effectLevel, false],
-    leader_member_id: [4, T.masterFiles.effectLeader, false],
-  },
-  holidays: {
-    date: [0, T.masterFiles.effectHolidays, false],
-  },
-  contracts: {
-    total_amount: [0, T.masterFiles.effectContractBudget, false],
-    start_month: [0, T.masterFiles.effectContractBudget, false],
-    end_month: [0, T.masterFiles.effectContractBudget, false],
-    contract_id: [0, T.masterFiles.effectContractBudget, false],
-    team_id: [1, T.masterFiles.effectContractTeam, false],
-    customer_name: [2, T.masterFiles.effectContractName, false],
-    project_name: [2, T.masterFiles.effectContractName, false],
-  },
-  assignments: {
-    allocation: [0, T.masterFiles.effectAllocation, false],
-  },
-  outside: {
-    person_months: [0, T.masterFiles.effectOutside, false],
-  },
-  targets: {},
-};
+/** 列ごとの「変わる内容」（ファイル → 列 → [順位, 文, 原価が変わるか]）。MASTER_FILES の effects から作る。§19.1 */
+const EFFECTS: Record<MasterFileId, Readonly<Record<string, readonly [number, string, boolean]>>> = Object.fromEntries(
+  Object.values(MASTER_FILES).map((d) => [d.id, d.effects ?? {}]),
+) as Record<MasterFileId, Readonly<Record<string, readonly [number, string, boolean]>>>;
 
 /** Impact.columns から、確認ダイアログに出す「何が変わるか」を作る（§19.1。一律に「原価・粗利など」と書かない） */
 export function describeImpactEffects(fileId: MasterFileId, columns: readonly string[]): ImpactEffects {
   const table = EFFECTS[fileId];
-  const hits = columns.map((c) => table[c]).filter((e): e is [number, string, boolean] => e !== undefined);
+  const hits = columns.map((c) => table[c]).filter((e): e is readonly [number, string, boolean] => e !== undefined);
   hits.sort((a, b) => a[0] - b[0]);
   const effects = [...new Set(hits.map((e) => e[1]))];
   const costChanges = hits.some((e) => e[2]);
@@ -1067,22 +1110,22 @@ export function validateEdited(docs: Omit<Record<MasterFileId, MasterDoc>, "cont
   for (const id of ids) ser[id] = serializeMasterDoc(docs[id] as MasterDoc);
   const files: DatasetFiles = {
     config,
-    contracts: ser.contracts?.text ?? context.contracts,
+    contracts: context.contracts,
     mapping: context.mapping,
-    holidays: ser.holidays?.text ?? context.holidays,
-    assignments: ser.assignments.text,
-    teams: ser.teams.text,
-    members: ser.members.text,
-    rates: ser.rates.text,
-    outsidePlans: ser.outside.text,
-    targets: ser.targets.text,
-    ...(ser.customerTeams ? { customerTeams: ser.customerTeams.text } : context.customerTeams !== undefined ? { customerTeams: context.customerTeams } : {}),
+    holidays: context.holidays,
+    assignments: "",
+    teams: "",
+    members: "",
+    rates: "",
+    ...(context.customerTeams !== undefined ? { customerTeams: context.customerTeams } : {}),
     ...(context.taskTypes !== undefined ? { taskTypes: context.taskTypes } : {}),
     worklogs: [],
   };
+  // 編集中の文書があればそのテキストを、無ければ上のビルド時のテキスト（MASTER_FILES の datasetKey で DatasetFiles の項目に入れる）
+  for (const id of ids) files[MASTER_FILES[id].datasetKey] = ser[id].text;
   const { issues, dataset } = parseDataset(files);
   const byFile = new Map<string, MasterFileId>(ids.map((id) => [MASTER_FILES[id].issueFile, id]));
-  const byRow = { members: {}, rates: {}, teams: {}, contracts: {}, customerTeams: {}, holidays: {}, assignments: {}, outside: {}, targets: {} } as EditValidation["byRow"];
+  const byRow = Object.fromEntries(MASTER_FILE_IDS.map((id) => [id, {}])) as EditValidation["byRow"];
   const general: RowIssue[] = [];
   const seen = new Set<string>();
   const out: RowIssue[] = [];

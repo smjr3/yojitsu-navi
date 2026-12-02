@@ -137,7 +137,7 @@ dataviz スキルの既定パレットで 3 系列: 予算 = 青 `#2a78d6`、実
 1. `src/<name>.md` を作り、先頭に front matter（`title`）と読み込み中スケルトン（`<div id="page-skeleton" class="yn-skeleton">`）を置く。
 2. 最初の `js` セルで `htl` / components / core を import。`const model = await loadJson(FileAttachment("./data/model.json"), {skeleton: "page-skeleton"})`、`const store = model ? createStore(model) : null`、`state = Generators.observe(...)`（既存ページからコピー）。
 3. `pageHeader({...})` → `mountFilterBar(store, model, {show: [...]})` → 本文。セルは `if (vm) {...}` で囲み、`display()` で描く。
-4. `observablehq.config.js` の `pages` に追加し、上部タブに出すなら `NAV`、右上の業務リンクなら `TOOLS`、「⋯」のメニューなら `MORE` にも追加する（詳細画面は親タブの `match` にパスを足すとそのタブが選択状態になる。案件詳細がその例）。
+4. `observablehq.config.js` の `pages` に追加し、`src/components/nav-items.js` の、上部タブに出すなら `NAV`、右上の業務リンクなら `TOOLS`、「⋯」のメニューなら `MORE` にも追加する（詳細画面は親タブの `match` にパスを足すとそのタブが選択状態になる。案件詳細がその例。どこからも行けない画面は `tests/unit/extension-registry.test.ts` が止める。ほかに足す場所は [EXTENDING.md](EXTENDING.md)）。
 5. 新しいデータが必要なら `src/data/<name>.json.ts` を追加（Node で動く。`_shared.ts` の `emitJson` で出力し `_build: buildStamp()` を付ける。[DATA_LOADERS.md](DATA_LOADERS.md)）。
 
 ## 検証の仕方

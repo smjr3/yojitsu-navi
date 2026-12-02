@@ -157,3 +157,5 @@
 ## 月の稼働時間（SPEC §114）— `src/core/monthHours.ts`
 
 `createMonthHours(holidays, hoursPerBusinessDay)` は「月 → 営業日数 × 1 日の時間」の関数を返す（月ごとにキャッシュ）。`holidays` は csv の行（`Holiday[]`）か作成済みの `HolidaySet`（行の無い年を国民の祝日で補う数え方を Model と揃える）。Model は `ForecastContext.monthHours` と `buildMemberMonths(…, monthHours)` に同じ関数を渡す。画面（変更の影響・目標の警告）は `PlanInputs.holidays`（編集中の祝日）があればそれで作り直す（`monthHoursOfInputs`）。リソース計画画面は編集中の `holidays` 文書から作り、文書が変わったときだけ作り直す。
+
+マスタ編集で扱うファイル（§158）は `MASTER_FILES`（`core/masterEdit.ts`）の 1 件が定義のすべて。`MASTER_FILE_IDS`（定義の順 = 保存・検証の順）・`STAMPED_FILES`（`stamped`）・`validateEdited` が `parseDataset` に渡す項目（`datasetKey`）・行ごとの問題の入れ物・確認ダイアログの「変わる内容」（`effects`）はここから作る。`datasetKey` と `path` は `scripts/lib/load.ts` の `DATA_FILES` と同じであること、`csv.ts` の `REQUIRED_COLUMNS` の列を `columns` がすべて持つことは `tests/unit/extension-registry.test.ts` が確かめる。

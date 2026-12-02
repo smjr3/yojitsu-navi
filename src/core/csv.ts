@@ -178,7 +178,8 @@ export interface ParsedDataset {
   issues: ValidationIssue[];
 }
 
-const REQUIRED_COLUMNS: Record<Exclude<keyof DatasetFiles, "config" | "worklogs" | "worklogFetchedAt" | "fetchFailures" | "worklogNames" | "skippedWorklogFiles"> | "worklogs", readonly string[]> = {
+/** ファイルごとの必須の列（無ければ MISSING_COLUMN）。マスタ編集の列（masterEdit.ts の MASTER_FILES）はこれを含む（tests/unit/extension-registry.test.ts） */
+export const REQUIRED_COLUMNS: Record<Exclude<keyof DatasetFiles, "config" | "worklogs" | "worklogFetchedAt" | "fetchFailures" | "worklogNames" | "skippedWorklogFiles"> | "worklogs", readonly string[]> = {
   taskTypes: ["task", "category"],
   outsidePlans: ["member_id", "start_month", "end_month", "person_months"],
   targets: ["target_type", "target_id", "end_month", "remaining_rate"],
