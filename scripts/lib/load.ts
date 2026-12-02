@@ -13,7 +13,10 @@ import type { Config } from "../../src/core/types.js";
 import { readTextAuto } from "./encoding.js";
 import { readFetchFailures } from "./fetch-status.js";
 
-/** data/ 配下のファイル配置（docs/DATA.md） */
+/**
+ * data/ 配下のファイル配置（docs/DATA.md）。キーは parseDataset に渡す DatasetFiles の項目名。
+ * 新しいデータのファイルはここと DatasetFiles（src/core/csv.ts）に足せば、ビルド・検証で読み込まれる（docs/EXTENDING.md）
+ */
 export const DATA_FILES = {
   contracts: "data/contracts.csv",
   mapping: "data/mapping.csv",
@@ -28,7 +31,8 @@ export const DATA_FILES = {
   projectAliases: "data/project-aliases.csv",
   projects: "data/projects.csv",
   customerTeams: "data/customer-teams.csv",
-} as const;
+} as const satisfies Partial<Record<keyof DatasetFiles, string>>;
+export type DataFileKey = keyof typeof DATA_FILES;
 
 export interface WorklogMeta {
   fetchedAt?: string;
@@ -87,27 +91,12 @@ export function readDatasetFiles(rootDir: string): DatasetFiles {
   const listed = listWorklogFiles(dir);
   const worklogs = listed.map((f) => readTextAuto(f.path));
   const meta = readWorklogMeta(dir);
+  // data/ の CSV（DATA_FILES の全部）。無いファイルは空文字: 必須のファイルは parseDataset が列の欠落で知らせ、
+  // 省略可のファイル（task-types §30.1・outside-plans §36・targets §63・project-aliases §97・projects §98・customer-teams §103）は「なし」になる
+  const csvTexts = Object.fromEntries(Object.entries(DATA_FILES).map(([key, path]) => [key, readOrEmpty(join(rootDir, path))])) as Record<DataFileKey, string>;
   const files: DatasetFiles = {
     config,
-    contracts: readOrEmpty(join(rootDir, DATA_FILES.contracts)),
-    mapping: readOrEmpty(join(rootDir, DATA_FILES.mapping)),
-    assignments: readOrEmpty(join(rootDir, DATA_FILES.assignments)),
-    teams: readOrEmpty(join(rootDir, DATA_FILES.teams)),
-    members: readOrEmpty(join(rootDir, DATA_FILES.members)),
-    rates: readOrEmpty(join(rootDir, DATA_FILES.rates)),
-    holidays: readOrEmpty(join(rootDir, DATA_FILES.holidays)),
-    // 省略可（§30.1）。無ければ空 = 分類なし
-    taskTypes: readOrEmpty(join(rootDir, DATA_FILES.taskTypes)),
-    // 省略可（§36）。無ければ空 = 契約外予定なし
-    outsidePlans: readOrEmpty(join(rootDir, DATA_FILES.outsidePlans)),
-    // 省略可（§63）。無ければ空 = 目標なし
-    targets: readOrEmpty(join(rootDir, DATA_FILES.targets)),
-    // 省略可（§97）。無ければ空 = 別名なし
-    projectAliases: readOrEmpty(join(rootDir, DATA_FILES.projectAliases)),
-    // 省略可（§98）。無ければ空 = 正式な案件の一覧を取り込んでいない
-    projects: readOrEmpty(join(rootDir, DATA_FILES.projects)),
-    // 省略可（§103）。無ければ空 = 顧客の既定の担当チームなし
-    customerTeams: readOrEmpty(join(rootDir, DATA_FILES.customerTeams)),
+    ...csvTexts,
     worklogs,
     worklogNames: listed.map((f) => f.name),
     skippedWorklogFiles: skippedWorklogFiles(dir),

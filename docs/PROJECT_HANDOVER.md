@@ -163,7 +163,7 @@
 - 計算コアは純粋な TypeScript（src/core）。npm パッケージ `yojitsu-navi` から import できる（[CORE_NOTES.md](CORE_NOTES.md)）。
 - アプリ一式も npm 化（packages/app）。ひな形は `git ls-files` から .github を除いたもの。
 - テスト: Vitest（ユニット・結合）、Playwright（E2E）。
-- 文書: 仕様 [SPEC.md](SPEC.md)、データ [DATA.md](DATA.md)、ダミーデータ [DUMMY_DATA.md](DUMMY_DATA.md)、運用 [OPERATIONS.md](OPERATIONS.md)、文言 [TEXTS.md](TEXTS.md)、画面のメモ [UI_NOTES.md](UI_NOTES.md)、本番 GitLab [DEPLOY_GITLAB.md](DEPLOY_GITLAB.md)、npmjs.com への公開 [RELEASE.md](RELEASE.md)。
+- 文書: 仕様 [SPEC.md](SPEC.md)、データ [DATA.md](DATA.md)、ダミーデータ [DUMMY_DATA.md](DUMMY_DATA.md)、運用 [OPERATIONS.md](OPERATIONS.md)、文言 [TEXTS.md](TEXTS.md)、画面のメモ [UI_NOTES.md](UI_NOTES.md)、本番 GitLab [DEPLOY_GITLAB.md](DEPLOY_GITLAB.md)、npmjs.com への公開 [RELEASE.md](RELEASE.md)、機能を足すときに直す場所 [EXTENDING.md](EXTENDING.md)（§158）。
 
 ### 2.4 開発方針（CONTRIBUTING とメモリ）
 

@@ -23,6 +23,8 @@ PR を出す前に確認すること:
 - [ ] 文書の中のリンク・ファイル名・コマンドが今も存在する
 - [ ] PR の説明に「ドキュメント: 何を直したか」を書いた（直す必要が無ければ理由）
 
+画面・マスタ・データのファイル・取り込み元などを**足す**ときに直す場所は [docs/EXTENDING.md](docs/EXTENDING.md)（登録の漏れは `tests/unit/extension-registry.test.ts` が止める。SPEC §158）。
+
 ## テスト
 
 - `npm run check`（型・データ検証・unit / property / integration）と `npm run test:e2e`（Playwright 全件）が通ること。GitHub Actions は Pull Request では E2E の縮小版（`npm run test:e2e:smoke`）しか走らせないので、全件はマージ前にローカルで通す（`main` へのマージ後に CI が全件を 3 分割で走らせる）

@@ -47,6 +47,7 @@ import {
   planSourcesFromDocs,
   validateEdited,
 } from "../core/masterEdit.js";
+import { FILE_HELP, LEDGER_VIEWS } from "./master-views.js";
 import {
   allocationFromInput,
   contractSegments,
@@ -93,55 +94,8 @@ const PROJECT_FIELD = "__project";
 const OUTSIDE_OPTION = "\u0002o:";
 
 export { TOKEN_STORAGE_KEY };
+export { FILE_HELP, LEDGER_VIEWS };
 
-/** 各ファイルの説明（何を編集すると何が変わるか） */
-export const FILE_HELP = {
-  members: {
-    what: T.masters.membersWhat,
-    effect: T.masters.membersEffect,
-    howto: T.masters.membersHowto,
-  },
-  rates: {
-    what: T.masters.ratesWhat,
-    effect: T.masters.ratesEffect,
-    howto: T.masters.ratesHowto,
-  },
-  teams: {
-    what: T.masters.teamsWhat,
-    effect: T.masters.teamsEffect,
-    howto: T.masters.teamsHowto,
-  },
-  assignments: {
-    what: T.masters.assignmentsWhat,
-    effect: T.masters.assignmentsEffect,
-    howto: T.masters.assignmentsHowto,
-  },
-  outside: {
-    what: T.masters.outsideWhat,
-    effect: T.masters.outsideEffect,
-    howto: T.masters.outsideHowto,
-  },
-  contracts: {
-    what: T.masters.contractsWhat,
-    effect: T.masters.contractsEffect,
-    howto: T.masters.contractsHowto,
-  },
-  customerTeams: {
-    what: T.masters.customerTeamsWhat,
-    effect: T.masters.customerTeamsEffect,
-    howto: T.masters.customerTeamsHowto,
-  },
-  holidays: {
-    what: T.masters.holidaysWhat,
-    effect: T.masters.holidaysEffect,
-    howto: T.masters.holidaysHowto,
-  },
-  targets: {
-    what: T.masters.targetsWhat,
-    effect: T.masters.targetsEffect,
-    howto: T.masters.targetsHowto,
-  },
-};
 
 /**
  * 画面ごとの見せ方（§36）
@@ -150,16 +104,20 @@ export const FILE_HELP = {
  * 下書き・検証・変更内容・保存は 2 つの画面で共通（どちらで保存しても、両方の変更が 1 つのマージリクエストになる）
  */
 export const PLAN_VIEW_ID = "plan";
-export const LEDGER_VIEWS = Object.freeze(["members", "rates", "teams", "contracts", "customerTeams", "targets", "holidays"]);
 export const PLAN_VIEWS = Object.freeze([PLAN_VIEW_ID]);
 /** 計画の明細（着地見込みの計画値）に効くファイル（§65）。祝日は 1 人月の時間を変える（§114） */
 const IMPACT_FILES = Object.freeze(["assignments", "members", "rates", "holidays"]);
-/** 画面 → その画面で編集するファイル */
-const VIEW_FILES = { members: ["members"], rates: ["rates"], teams: ["teams"], contracts: ["contracts"], customerTeams: ["customerTeams"], holidays: ["holidays"], targets: ["targets"], plan: ["assignments", "outside"] };
+/** 画面 → その画面で編集するファイル（MASTER_FILES の page から作る。台帳はタブ 1 つにファイル 1 つ、リソース計画は page が plan のファイル全部） */
+const VIEW_FILES = Object.fromEntries([
+  ...MASTER_FILE_IDS.filter((id) => MASTER_FILES[id].page === "ledger").map((id) => [id, [id]]),
+  [PLAN_VIEW_ID, MASTER_FILE_IDS.filter((id) => MASTER_FILES[id].page === "plan")],
+]);
 /** 人ごとの検証（案件の行ではなく人の行で見せる） */
 const PERSON_ISSUES = new Set(["ALLOCATION_OVER_1", "ASSIGNMENT_AFTER_LEFT"]);
 /** ファイル → それを編集する画面のパス（他の画面の変更・エラーへの案内） */
-const FILE_PAGE = { members: "./masters", rates: "./masters?view=rates", teams: "./masters?view=teams", contracts: "./masters?view=contracts", customerTeams: "./masters?view=customerTeams", holidays: "./masters?view=holidays", targets: "./masters?view=targets", assignments: "./plan", outside: "./plan" };
+const FILE_PAGE = Object.fromEntries(
+  MASTER_FILE_IDS.map((id) => [id, MASTER_FILES[id].page === "plan" ? "./plan" : id === LEDGER_VIEWS[0] ? "./masters" : `./masters?view=${id}`]),
+);
 /**
  * 未設定・仮の値の絞り込み（§103）: ファイル → キー → 対象の今の行（列名 → 値）を出すか。
  * ctx.inheritedTeam(rec) は顧客の既定の担当チーム（無ければ ""）
@@ -3557,7 +3515,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       case "customerTeams":
         return issueRowCell(i, "customer_name");
       default:
-        return "";
+        // 新しく足したファイル: キー列の値（無ければ空）
+        return i.fileId ? MASTER_FILES[i.fileId].keyColumns.map((c) => issueRowCell(i, c)).filter(Boolean).join(" ・ ") : "";
     }
   }
   /** 文中の ID を名前に（メンバー・案件）。先頭に出した人の名前は文から外す */

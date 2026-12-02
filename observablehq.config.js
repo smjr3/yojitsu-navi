@@ -49,6 +49,7 @@ import { myHoursConfig, myHoursScript } from "./src/components/my-hours.js";
 import { appearanceConfig, appearanceScript } from "./src/components/appearance.js";
 import { withGitLabEnv } from "./src/components/gitlab-env.js";
 import { faviconLink } from "./src/components/favicon.js";
+import { navItems } from "./src/components/nav-items.js";
 
 /** config.json の masterEdit（ヘッダーのマージ待ち件数バッジの接続先。§27・§39.1）。読めなければ空 */
 function masterEditConfig() {
@@ -77,28 +78,8 @@ function contractIds() {
   }
 }
 
-/**
- * 上部ナビゲーション（左サイドバーは使わない）。
- * NAV = 画面の切り替えタブ、TOOLS = 右上の業務リンク、MORE = 右端「その他」（⋯）のメニューに入れる控えめなリンク。
- * match はタブを選択状態にするパス（詳細画面など）。
- * 新しい画面はここに足す。href は "/" 始まりで書けば Framework がページごとの相対パスに書き換える。
- */
-const NAV = [
-  { name: ja.app.nav.index, path: "/", match: ["/", "/index"] },
-  { name: ja.app.nav.teams, path: "/teams", match: ["/teams", "/team"] },
-  { name: ja.app.nav.customers, path: "/customers", match: ["/customers", "/customer"] },
-  { name: ja.app.nav.contracts, path: "/contracts", match: ["/contracts", "/contract"] },
-  { name: ja.app.nav.members, path: "/members", match: ["/members", "/member"] },
-  { name: ja.app.nav.workload, path: "/workload", match: ["/workload"] },
-];
-const TOOLS = [{ name: ja.app.nav.plan, path: "/plan" }];
-// マスタ編集・使い方・データ確認・計算ルールは目立つ場所に置かない（§45・§47・§52）。マージ待ちの件数は「⋯」にも出す
-const MORE = [
-  { name: ja.app.nav.masters, path: "/masters", badge: true },
-  { name: ja.app.nav.guide, path: "/guide" },
-  { name: ja.app.nav.dataCheck, path: "/data-check" },
-  { name: ja.app.nav.rules, path: "/rules" },
-];
+// 上部ナビゲーション（タブ・右上のリンク・「⋯」の中）は src/components/nav-items.js。新しい画面はそこに足す
+const { NAV, TOOLS, MORE } = navItems(ja);
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
