@@ -2427,8 +2427,18 @@ th[aria-sort="descending"] .yn-sort-icon {
 .yn-me-search {
   max-width: 220px;
 }
+/* 表の枠は画面の高さいっぱい（上部の固定ヘッダーの下から画面の下端の少し上まで）。§164
+   --yn-sticky-h は layout.js が測る固定ヘッダーの高さ（スマホ幅は固定しないので 0） */
 .yn-me-table-wrap {
-  max-height: 70vh;
+  max-height: max(320px, calc(100vh - var(--yn-sticky-h, 56px) - 24px));
+  max-height: max(320px, calc(100dvh - var(--yn-sticky-h, 56px) - 24px));
+}
+/* スマホ幅は表の下に指で画面を送れる余白を残す */
+@media (max-width: 639px) {
+  .yn-me-table-wrap {
+    max-height: max(320px, calc(100vh - 56px));
+    max-height: max(320px, calc(100dvh - 56px));
+  }
 }
 .yn-me-table td,
 .yn-me-table th {
@@ -5914,10 +5924,18 @@ a.yn-org-person:hover {
   /* 1 か月の最小の幅。長い期間（5 年など）は表示の中だけ横にスクロール */
   --yn-tl-month: 34px;
   overflow: auto;
-  max-height: max(360px, calc(100vh - 220px));
+  /* 表の枠と同じく画面の高さいっぱい（§164） */
+  max-height: max(360px, calc(100vh - var(--yn-sticky-h, 56px) - 24px));
+  max-height: max(360px, calc(100dvh - var(--yn-sticky-h, 56px) - 24px));
   border: 1px solid var(--yn-hairline-strong);
   border-radius: var(--yn-radius);
   background: var(--yn-card);
+}
+@media (max-width: 639px) {
+  .yn-tl {
+    max-height: max(360px, calc(100vh - 56px));
+    max-height: max(360px, calc(100dvh - 56px));
+  }
 }
 .yn-tl-grid {
   position: relative;

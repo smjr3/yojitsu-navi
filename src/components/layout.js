@@ -15,11 +15,37 @@ export function preliminaryBadge(includes) {
 }
 
 /**
+ * 上部の固定ヘッダーの高さを CSS 変数 --yn-sticky-h に入れる（§164）。
+ * 表の枠（マスタ編集・リソース計画・案件の期間）を「画面の高さ − 固定ヘッダー」まで広げるのに使う。
+ * スマホ幅ではヘッダーが固定されない（position: static）ので 0。高さが変わったときだけ書き換える
+ */
+let stickyHeaderTracked = false;
+function trackStickyHeader() {
+  if (stickyHeaderTracked || typeof document === "undefined") return;
+  const el = document.getElementById("observablehq-header");
+  if (!el) return;
+  stickyHeaderTracked = true;
+  let last = "";
+  const update = () => {
+    const h = getComputedStyle(el).position === "sticky" ? Math.ceil(el.getBoundingClientRect().height) : 0;
+    const v = `${h}px`;
+    if (v === last) return;
+    last = v;
+    document.documentElement.style.setProperty("--yn-sticky-h", v);
+  };
+  update();
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(update).observe(el);
+  // 固定する／しないの切り替わり（幅 640px）では高さが同じこともあるので、幅の変化でも測り直す
+  window.addEventListener("resize", update, { passive: true });
+}
+
+/**
  * ページヘッダ
  *   pageHeader({ model, title, lead, breadcrumbs: [{label, href}], includesPreliminary, extra })
  */
 export function pageHeader({ model, title, lead, breadcrumbs = [], includesPreliminary = false, extra = null }) {
   const meta = model?.meta;
+  trackStickyHeader();
   // 氏名の吹き出し（§148）は全ページ共通。model.json だけで作る
   if (model?.members && model?.contracts) setMemberTipModel(model);
   // 1 段だけのパンくずは上部タブと重複するので出さない
