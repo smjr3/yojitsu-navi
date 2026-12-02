@@ -15,7 +15,7 @@ const box = (loc: Locator) => loc.evaluate((e) => {
 });
 
 const PLACES: [string, string, (page: Page) => Locator][] = [
-  ["組織ツリー", "/teams", (p) => p.locator(".yn-tree-toggle .yn-disc").first()],
+  ["組織ツリー", "/teams?view=table", (p) => p.locator(".yn-tree-toggle .yn-disc").first()],
   ["リソース計画の人の行", "/plan", (p) => p.locator(".yn-me-plan-toggle .yn-disc").first()],
   ["リソース計画のすべて開く", "/plan", (p) => p.locator(".yn-me-plan-expand-all .yn-disc")],
   ["データ確認の節", "/data-check", (p) => p.locator(".yn-fold-toggle .yn-disc").first()],
@@ -34,22 +34,22 @@ test("開閉の印はどの画面も同じ大きさの枠付きの四角で、�
     expect(b.border, name).toBeGreaterThanOrEqual(1);
     await expect(disc, name).toHaveText("");
   }
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   expect(await page.locator("#observablehq-main .yn-tree-toggle").evaluateAll((els) => els.filter((e) => /[▸▾]/.test(e.textContent ?? "")).length)).toBe(0);
 });
 
 test("開閉の印は文字の大きさに追随する", async ({ page }) => {
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   const base = await box(page.locator(".yn-tree-toggle .yn-disc").first());
   await page.evaluate(() => localStorage.setItem("yn-text-size", "xxl"));
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   await expect(page.locator("html")).toHaveAttribute("data-text-size", "xxl");
   const big = await box(page.locator(".yn-tree-toggle .yn-disc").first());
   expect(big.w).toBeCloseTo(base.w * 1.4, 0);
 });
 
 test("組織ツリー: 印の少し外を押しても開閉し、Enter でも開閉する", async ({ page }) => {
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   const table = tableByCaption(page, "チーム一覧");
   const toggle = table.locator('tbody tr[data-key="D1"] .yn-tree-toggle');
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -66,7 +66,7 @@ test("組織ツリー: 印の少し外を押しても開閉し、Enter でも開
 test("組織ツリー: 長いチーム名が折り返しても 2 行目は字下げの位置にそろう（390px・ダーク）", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await useDarkTheme(page);
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   const table = tableByCaption(page, "チーム一覧");
   const misaligned = await table.locator("tbody tr").evaluateAll((rows) =>
     rows.flatMap((tr) => {

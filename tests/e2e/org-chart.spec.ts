@@ -13,20 +13,33 @@ const chart = orgChartAt(model, asOf);
 const std = createMonthHours(model.holidays, model.config.hoursPerBusinessDay)(asOf);
 const chip = (page: import("@playwright/test").Page, teamId: string, memberId: string) => page.locator(`.yn-org-node[data-team="${teamId}"] > .yn-org-people > [data-member="${memberId}"][data-origin="own"]`);
 
-test("表 ⇄ 体制図の切り替え。URL に残り、表示だけ（入力欄・保存は無い） @smoke", async ({ page }) => {
+test("既定は体制図（§166）。表 ⇄ 体制図の切り替えは URL に残り、体制図は表示だけ（入力欄・保存は無い） @smoke", async ({ page }) => {
   await gotoPage(page, "/teams");
-  await expect(page.locator("table").first()).toBeVisible();
-  await page.locator('[data-view="chart"]').click();
   await expect(page.locator(".yn-org-tree")).toBeVisible();
-  expect(new URL(page.url()).searchParams.get("view")).toBe("chart");
+  expect(new URL(page.url()).searchParams.get("view")).toBeNull();
+  // 体制図（既定）が左、表が右
+  await expect(page.locator(".yn-view-toggle .yn-seg-btn")).toHaveText(["体制図", "表"]);
+  await expect(page.locator('[data-view="chart"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".yn-org-tree input, .yn-org-tree textarea, .yn-org-tree [contenteditable]")).toHaveCount(0);
   await expect(page.locator(".yn-org-tree").getByRole("button")).toHaveCount(0);
-  // 再読み込みしても体制図のまま
-  await page.reload();
-  await expect(page.locator(".yn-org-tree")).toBeVisible();
   await page.locator('[data-view="table"]').click();
+  await expect(page.locator("table").first()).toBeVisible();
   await expect(page.locator(".yn-org-tree")).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get("view")).toBe("table");
+  // 再読み込みしても表のまま。表からチーム詳細へ行って戻っても表のまま
+  await page.reload();
+  await expect(page.locator("table").first()).toBeVisible();
+  await page.locator('tbody tr[data-key="T111"] .yn-row-link').click();
+  await expect(page).toHaveURL(/\/team\?/);
+  await page.goBack();
+  await expect(page.locator("table").first()).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("view")).toBe("table");
+  await page.locator('[data-view="chart"]').click();
+  await expect(page.locator(".yn-org-tree")).toBeVisible();
   expect(new URL(page.url()).searchParams.get("view")).toBeNull();
+  // 以前の view=chart のリンク・ブックマークも体制図で開く
+  await gotoPage(page, "/teams?view=chart");
+  await expect(page.locator(".yn-org-tree")).toBeVisible();
 });
 
 test("組織とメンバーが core（orgChartAt）と一致し、色は計画の人月で決まる", async ({ page }) => {

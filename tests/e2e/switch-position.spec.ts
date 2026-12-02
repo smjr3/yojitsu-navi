@@ -6,8 +6,8 @@ import type { Locator, Page } from "@playwright/test";
 import { test, expect, gotoPage, useDarkTheme } from "./helpers/app.js";
 
 const CASES = [
-  { path: "/teams", switches: [".yn-view-toggle"] },
-  { path: "/teams?view=chart", switches: [".yn-view-toggle", ".yn-org-color"] },
+  { path: "/teams", switches: [".yn-view-toggle", ".yn-org-color"] },
+  { path: "/teams?view=table", switches: [".yn-view-toggle"] },
   { path: "/contracts", switches: [".yn-view-toggle"] },
   { path: "/contracts?view=timeline", switches: [".yn-view-toggle"] },
   { path: "/workload", switches: [".yn-work-axis"] },
@@ -57,7 +57,7 @@ test("390px・ダーク: 表示の切り替えは見出しの下の左で、は�
 
 test("「列」・Excel 出力は右のまま（切り替えより右）", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  for (const path of ["/teams", "/contracts"]) {
+  for (const path of ["/teams?view=table", "/contracts"]) {
     await gotoPage(page, path);
     const sw = await box(page.locator(".yn-section-switch .yn-view-toggle"));
     const ex = await box(page.locator(".yn-export").first());
@@ -79,7 +79,7 @@ test("キーボードで切り替えてもフォーカスが押したボタン�
   for (const [path, sel, next] of [
     ["/workload", ".yn-work-axis", '[data-axis="customer"]'],
     ["/contracts", ".yn-view-toggle", '[data-view="timeline"]'],
-    ["/teams", ".yn-view-toggle", '[data-view="chart"]'],
+    ["/teams", ".yn-view-toggle", '[data-view="table"]'],
   ] as const) {
     await gotoPage(page, path);
     const btn = page.locator(`.yn-section-switch ${sel} ${next}`);

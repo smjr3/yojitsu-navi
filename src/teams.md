@@ -41,11 +41,11 @@ const state = Generators.observe((notify) => {
 ```
 
 ```js
-// 表示の切り替え（表 / 体制図。§76）。URL の view・month・color に持つ（ストアの外＝このページだけ）
+// 表示の切り替え（体制図 / 表。§76・§166）。既定は体制図、表は view=table。URL の view・month・color に持つ（ストアの外＝このページだけ）
 const viewEvents = new EventTarget();
 const readView = () => {
   const q = new URLSearchParams(location.search);
-  return { view: q.get("view") === "chart" ? "chart" : "table", month: q.get("month") ?? "", color: ["gap", "kind"].includes(q.get("color")) ? q.get("color") : "plan" };
+  return { view: q.get("view") === "table" ? "table" : "chart", month: q.get("month") ?? "", color: ["gap", "kind"].includes(q.get("color")) ? q.get("color") : "plan" };
 };
 // 描き直した後に、押したボタン・選んだ欄へフォーカスを戻す
 const refocus = { sel: null };
@@ -54,7 +54,7 @@ const setView = (patch) => {
   refocus.sel = a?.dataset?.org ? `[data-org="${a.dataset.org}"]` : a?.dataset?.color ? `[data-color="${a.dataset.color}"]` : a?.dataset?.view ? `[data-view="${a.dataset.view}"]` : a?.id === "yn-org-month" ? "#yn-org-month" : a?.classList?.contains("yn-org-slider") ? ".yn-org-slider" : null;
   const next = { ...readView(), ...patch };
   const url = new URL(location.href);
-  for (const [k, v, def] of [["view", next.view, "table"], ["month", next.month, ""], ["color", next.color, "plan"]]) {
+  for (const [k, v, def] of [["view", next.view, "chart"], ["month", next.month, ""], ["color", next.color, "plan"]]) {
     if (v && v !== def) url.searchParams.set(k, v);
     else url.searchParams.delete(k);
   }
@@ -127,7 +127,7 @@ if (store) mountFilterBar(store, model, { show: ["period", "method", "unit"] });
 ```js
 const viewToggle = (current) => {
   const btn = (id, label) => html`<button type="button" class="yn-seg-btn" data-view=${id} aria-pressed=${String(current === id)} onclick=${() => setView({ view: id })}>${label}</button>`;
-  return html`<div class="yn-seg yn-view-toggle" role="group" aria-label=${T.teams.viewLabel}>${btn("table", T.teams.viewTable)}${btn("chart", T.teams.viewChart)}</div>`;
+  return html`<div class="yn-seg yn-view-toggle" role="group" aria-label=${T.teams.viewLabel}>${btn("chart", T.teams.viewChart)}${btn("table", T.teams.viewTable)}</div>`;
 };
 if (vm && viewState.view === "chart" && memberMonths) {
   // 体制図（表示だけ。§76）

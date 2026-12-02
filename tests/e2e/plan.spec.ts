@@ -162,7 +162,7 @@ for (const dark of [false, true]) {
 }
 
 test("組織の種別とリーダー: チーム一覧の列、チーム詳細の見出し、マスタ編集の組織タブ", async ({ page }) => {
-  await gotoPage(page, "/teams");
+  await gotoPage(page, "/teams?view=table");
   const s11 = page.locator("tr", { hasText: "第1課" }).first();
   await expect(s11).toContainText("課");
   await expect(s11).toContainText("田中 さくら");
