@@ -121,13 +121,16 @@ function readStorage() {
   }
 }
 
+/** v2 から引き継いだ印（このときは URL の単位も前の版が書いた古い値として使わない） */
+const UNIT_RESET = "__unitReset";
 /** v2 の保存値（単位を除く）。v3 が無いときだけ読む */
 function readOldStorage() {
   try {
     const obj = JSON.parse(localStorage.getItem(OLD_STORAGE_KEY) ?? "null");
     if (!obj || typeof obj !== "object") return null;
     const { unit: _unit, ...rest } = obj;
-    return rest;
+    // 前の版は開いた画面の URL にも単位を書いていたので、その URL（unit=m など）で単位が戻らないよう印を付ける（Codex 指摘）
+    return { ...rest, [UNIT_RESET]: true };
   } catch {
     return null;
   }
@@ -206,8 +209,9 @@ function isHistoryNavigation() {
 }
 
 export function createStore(model, options = {}) {
-  const fromQuery = readQuery();
   const fromStorage = readStorage();
+  const fromQuery = readQuery();
+  if (fromQuery && fromStorage?.[UNIT_RESET]) delete fromQuery.unit;
   // 戻る・進む・再読み込みでは、期間・単位など（LATEST_KEYS）は保存してある値を URL より優先する。
   // チームは URL のまま（「このチームの案件一覧へ」などのリンクが行き先だけで切り替えるので、戻ったら元のチームに戻す）
   // 前にこの画面が書いた URL（タブの復元・アプリの開き直しなど、種類が「戻る・再読み込み」にならない開き方を含む）も同じ（§169）
