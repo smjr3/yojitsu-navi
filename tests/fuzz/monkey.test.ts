@@ -310,7 +310,9 @@ function checkInvariants(seed: number, dataset: Dataset, asOf: string, model: Mo
   const unmappedCount = model.unmapped.reduce((a, g) => a + g.count, 0);
   const excludedCount = model.warnings.find((w) => w.code === "EXCLUDED_NO_CUSTOMER")?.count ?? 0;
   const ignored = dataset.worklogs.filter((w) => !(typeof w.hours === "number" && Number.isFinite(w.hours) && w.hours > 0) || !isValidISODate(w.date)).length;
-  expect(placed + unmappedCount + excludedCount + ignored, `${tag} 作業ログの行数が保存される`).toBe(dataset.worklogs.length);
+  // 今日より後の日付の行は数えない（§178）
+  const future = dataset.worklogs.filter((w) => typeof w.hours === "number" && Number.isFinite(w.hours) && w.hours > 0 && isValidISODate(w.date) && w.date > asOf).length;
+  expect(placed + unmappedCount + excludedCount + ignored + future, `${tag} 作業ログの行数が保存される`).toBe(dataset.worklogs.length);
 
   // チーム階層
   for (const [id, node] of Object.entries(model.teamTree)) {
