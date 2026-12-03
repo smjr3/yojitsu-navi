@@ -55,6 +55,8 @@ export interface Config {
   worklogEntryUrl?: string;
   /** ほかのシステムへのリンク（右上「⋯」に並べる。環境の設定 §175 で入れる） */
   links?: Array<{ name: string; url: string }>;
+  /** config.json に書いた金額の単位の既定（環境の設定 §175 で上書きする前。マスタ編集の「config.json のまま」に出す）。読み込みが入れる */
+  configDefaultUnit?: MoneyUnit;
   /** 作業名から案件名を抜き出して紐付ける（§97）。省略 = 使わない */
   projectFromTask?: ProjectFromTaskConfig;
   /** 作業名の括弧内を作業種別（タスク）にする（§101）。省略 = 使わない */

@@ -47,10 +47,20 @@ test("環境の設定: 入力欄に今の値。変えると変更のしるし、
   await expect(page.locator(".yn-me-setting.is-changed")).toHaveCount(1);
   await url.fill("not a url");
   await url.press("Tab");
-  await expect(page.locator(".yn-me-setting-issue")).toHaveText([T.checks.settingInvalidUrl]);
+  await expect(page.locator(".yn-me-setting-issue")).toHaveText([T.checks.settingInvalidUrl.replace(/^settings\.csv: /, "")]);
   // CSV の編集にも切り替えられ、値が入っている
   await page.locator('[data-fk="csvmode:settings:csv"]').click();
   await expect(page.locator("#yn-me-csv-settings")).toHaveValue(/default_unit,thousandYen/);
+});
+
+test("欄を書き換えてすぐ別のタブを押しても、押した操作が効き、書いた値は残る", async ({ page }) => {
+  await gotoPage(page, "/masters?view=settings");
+  await page.locator("#yn-me-setting-worklog_entry_url").fill("https://example.com/changed");
+  await page.getByRole("tab", { name: /祝日/ }).click();
+  await expect(page.getByRole("tab", { name: /祝日/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: T.masterFiles.settings }).click();
+  await expect(page.locator("#yn-me-setting-worklog_entry_url")).toHaveValue("https://example.com/changed");
+  await expect(page.locator(".yn-me-setting.is-changed")).toHaveCount(1);
 });
 
 test("作業時間の登録先: ベルとメンバー詳細にリンク、コピーの文に URL", async ({ page, context }) => {

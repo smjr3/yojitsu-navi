@@ -53,7 +53,7 @@ export function settingsMap(rows: ReadonlyArray<{ key: string; value: string }>)
 /** config に環境の設定を重ねる（空・不正な値は重ねない。不正な値は validateSiteSettings が知らせる） */
 export function applySiteSettings(config: Config, rows: ReadonlyArray<{ key: string; value: string }>): Config {
   const m = settingsMap(rows);
-  const out: Config = { ...config };
+  const out: Config = { ...config, configDefaultUnit: config.configDefaultUnit ?? config.currency.defaultUnit };
   const url = (m.get("worklog_entry_url") ?? "").trim();
   if (isWebUrl(url)) out.worklogEntryUrl = url;
   const links = parseSiteLinks(m.get("links") ?? "").links;
@@ -67,10 +67,14 @@ export function applySiteSettings(config: Config, rows: ReadonlyArray<{ key: str
 export function validateSiteSettings(rows: ReadonlyArray<{ key: string; value: string; row?: number }>): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const file = "settings.csv";
+  const seen = new Set<string>();
   for (const r of rows) {
     const key = r.key.trim();
     const v = r.value.trim();
     const at = r.row !== undefined ? { row: r.row } : {};
+    // 同じ項目が 2 行以上あるときは後の行を使う（settingsMap・ビルド側と同じ）。前の行は使わないと知らせる
+    if (seen.has(key)) issues.push({ severity: "warning", code: "SETTING_DUPLICATE_KEY", file, ...at, message: T.checks.settingDuplicateKey.replace("{key}", key) });
+    seen.add(key);
     if (!(SITE_SETTING_KEYS as readonly string[]).includes(key)) {
       issues.push({ severity: "warning", code: "SETTING_UNKNOWN_KEY", file, ...at, message: T.checks.settingUnknownKey.replace("{key}", key) });
       continue;

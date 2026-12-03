@@ -21,6 +21,13 @@ describe("applySiteSettings", () => {
     ]);
     expect(c.currency.defaultUnit).toBe("yen");
     expect(config.currency.defaultUnit).toBe("millionYen");
+    // マスタ編集の「config.json のまま」に出す単位は、上書きする前の値
+    expect(c.configDefaultUnit).toBe("millionYen");
+  });
+  it("同じ項目が 2 行以上なら後の行（ビルド側も同じ）", () => {
+    const rows = [row("worklog_entry_url", "https://b.example/first"), row("worklog_entry_url", "https://b.example/last", 3)];
+    expect(applySiteSettings(config, rows).worklogEntryUrl).toBe("https://b.example/last");
+    expect(siteSettingsOf(config, rows.map((r) => [r.key, r.value])).entryUrl).toBe("https://b.example/last");
   });
   it("空・読めない値は config.json のまま（javascript: の URL は使わない）", () => {
     const c = applySiteSettings(config, [row("worklog_entry_url", "javascript:alert(1)"), row("default_unit", "dollar"), row("links", "")]);
@@ -38,6 +45,8 @@ describe("validateSiteSettings", () => {
       ["SETTING_INVALID_UNIT", "warning", 3],
       ["SETTING_INVALID_LINKS", "warning", 4],
       ["SETTING_UNKNOWN_KEY", "warning", 5],
+      // 同じ項目の 2 行目（後の行を使う）
+      ["SETTING_DUPLICATE_KEY", "warning", 6],
     ]);
     expect(issues[2]!.message).toContain("1、3 行目");
   });

@@ -96,6 +96,16 @@ const PROJECT_FIELD = "__project";
 /** セルの「作業を追加」で運用保守以外の種別を表す候補の値の頭（案件のキーと重ならない） */
 const OUTSIDE_OPTION = "\u0002o:";
 
+
+/** 環境の設定（§175）の欄を離れたのがマウス・指で押した操作の途中か（押している間 true） */
+const settingsPointer = { down: false };
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", () => (settingsPointer.down = true), true);
+  const up = () => setTimeout(() => (settingsPointer.down = false), 0);
+  document.addEventListener("pointerup", up, true);
+  document.addEventListener("pointercancel", up, true);
+}
+
 export { TOKEN_STORAGE_KEY };
 export { FILE_HELP, LEDGER_VIEWS };
 
@@ -1563,22 +1573,25 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const editable = !(locked || pendingDraft);
     const issues = validation.byRow[fileId];
     const L = T.siteSettings;
-    const rowOf = (key) => doc.rows.find((r) => cellOf(doc, r, "key").trim() === key) ?? null;
+    // 同じ項目が 2 行以上なら後の行（読み込みと同じ）
+    const rowIn = (d, key) => [...d.rows].reverse().find((r) => cellOf(d, r, "key").trim() === key) ?? null;
+    const rowOf = (key) => rowIn(doc, key);
     const valueOf = (key) => {
       const r = rowOf(key);
       return r ? cellOf(doc, r, "value") : "";
     };
-    function setValue(key, value) {
-      const r = rowOf(key);
+    function setValue(key, value, focus = true) {
+      const doc = docs[fileId]; // 後で書くときは、その間に変わった最新の文書に
+      const r = rowIn(doc, key);
       const now = r ? cellOf(doc, r, "value") : "";
       if (now === value) return;
       let next;
       if (r) next = value === "" && rowState(doc, r) === "added" ? deleteRow(doc, r.id) : updateRow(doc, r.id, { value });
       else if (value !== "") next = addRow(doc, { key, value }).doc;
       else return;
-      commit(fileId, next, `setting:${key}`);
+      commit(fileId, next, focus ? `setting:${key}` : null);
     }
-    const unitNow = config.currency?.defaultUnit;
+    const unitNow = config.configDefaultUnit ?? config.currency?.defaultUnit;
     const unitName = (u) => L.units[u] ?? u;
     const field = (key, control) => {
       const r = rowOf(key);
@@ -1587,10 +1600,15 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       return html`<div class=${`yn-me-setting${st !== "unchanged" ? " is-changed" : ""}`}>
         <label class="yn-me-setting-label" for=${`yn-me-setting-${key}`}>${L.fields[key]}</label>${st !== "unchanged" ? html`<span class="yn-me-setting-state">${stateChips(st === "changed" ? 1 : 0, st === "added" ? 1 : 0, 0)}</span>` : null}
         ${control}
-        ${list.map((i) => html`<p class=${`yn-me-setting-issue is-${i.severity}`} role="note">${i.message}</p>`)}
+        ${list.map((i) => html`<p class=${`yn-me-setting-issue is-${i.severity}`} role="note">${i.message.replace(/^settings\.csv: /, "")}</p>`)}
       </div>`;
     };
-    const onChange = (key) => (e) => setValue(key, key === "links" ? e.currentTarget.value.replace(/\r\n/g, "\n").replace(/\s+$/, "") : e.currentTarget.value.trim());
+    // マウスで別の欄・ボタンを押して欄を離れたときは、押した操作が終わってから描き直す（押した先を消さない・フォーカスを戻さない）
+    const onChange = (key) => (e) => {
+      const v = key === "links" ? e.currentTarget.value.replace(/\r\n/g, "\n").replace(/\s+$/, "") : e.currentTarget.value.trim();
+      if (!settingsPointer.down) return setValue(key, v);
+      document.addEventListener("pointerup", () => setTimeout(() => setValue(key, v, false), 0), { once: true, capture: true });
+    };
     const urlInput = html`<input type="url" class="yn-input" id="yn-me-setting-worklog_entry_url" data-fk="setting:worklog_entry_url" inputmode="url" placeholder="https://" value=${valueOf("worklog_entry_url")} disabled=${!editable} onchange=${onChange("worklog_entry_url")}>`;
     const linksInput = html`<textarea class="yn-input" id="yn-me-setting-links" data-fk="setting:links" rows="4" placeholder=${L.linksPlaceholder} disabled=${!editable} onchange=${onChange("links")}></textarea>`;
     linksInput.value = valueOf("links");

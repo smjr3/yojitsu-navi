@@ -341,6 +341,7 @@ export default {
     settingUnknownKey: "settings.csv: 使わない項目 {key} があります",
     settingInvalidUrl: "settings.csv: 作業時間の登録先は http:// か https:// で始まる URL にしてください（今は使っていません）",
     settingInvalidUnit: "settings.csv: 金額の単位の既定は 円・千円・百万円 のどれかにしてください（今は config.json の値です）",
+    settingDuplicateKey: "settings.csv: 項目 {key} が 2 行以上あります（いちばん後の行を使います）",
     settingInvalidLinks: "settings.csv: ほかのシステムへのリンクの {lines} 行目が読めません（1 行に「名前 URL」）",
     duplicateHistoryRow: "{file} {row} 行目: {column} {key}・effective_from {effectiveFrom} の行が {prev} 行目と重複しています（どちらか一方にしてください）",
     unclosedQuote: "{file} {row} 行目: ダブルクォート（\"）が閉じていません。この行以降が正しく読めません",
