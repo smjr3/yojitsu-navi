@@ -259,6 +259,8 @@ export interface Contract {
   /** 契約総額（税抜・円） */
   totalAmount: number;
   note?: string;
+  /** 契約書の置き場所（ファイルサーバーのパスまたは URL。任意の列 document_path。§180）。空なら付けない */
+  documentPath?: string;
   /** 正式な案件の ID（案件管理システム。§98）。空 = 未照合 */
   projectId?: string;
   /** true: contracts.csv の team_id が空で、顧客の既定の担当チーム（customer-teams.csv。§103）を使っている */
