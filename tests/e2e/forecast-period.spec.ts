@@ -48,7 +48,7 @@ test("全体・案件一覧: 期間を変えると着地見込みもその期間
   await expect(kpiValue(page, 4)).toHaveText(yen(fp.forecastGrossProfit, "yen"));
   expect(fp.forecastGrossProfit, "年度末とは違う値になる").not.toBe(forecastFor(DEFAULT_METHOD, undefined, model, FY).forecastGrossProfit);
 
-  await gotoPage(page, `/contracts?from=${period.from}&to=${period.to}&unit=yen`);
+  await gotoPage(page, `/contracts?view=table&from=${period.from}&to=${period.to}&unit=yen`);
   const table = tableByCaption(page, "案件一覧");
   const h = await headerIndex(table);
   for (const r of contractsInPeriod(period, undefined, model).slice(0, 8)) {

@@ -27,7 +27,7 @@ test("前の版で覚えた値は、単位だけ捨てて期間などは引き�
     }
   });
   // 前の版が URL にも書いていた単位（unit=m）で開いても、単位は新しい既定（Codex 指摘）
-  await gotoPage(page, "/contracts?unit=m");
+  await gotoPage(page, "/contracts?view=table&unit=m");
   await expect(pressed(page, "data-unit")).toHaveAttribute("data-unit", "yen");
   await expect(pressed(page, "data-preset")).toHaveAttribute("data-preset", "thisMonth");
   await expect(page.locator("#yn-filter-method")).toHaveValue("recent3");
@@ -39,7 +39,7 @@ test("ブックマーク・共有リンクで開いても単位は最後に選�
   await page.locator('[data-unit="k"]').first().click();
   await page.locator('[data-preset="fy"]').first().click();
   // 前に百万円・直近12か月で開いていたときの URL（ブックマーク）
-  await page.goto("/contracts?from=2025-11&to=2026-10&team=&unit=m&method=assignment");
+  await page.goto("/contracts?view=table&from=2025-11&to=2026-10&team=&unit=m&method=assignment");
   await waitForPage(page);
   await expect(pressed(page, "data-unit")).toHaveAttribute("data-unit", "k");
   await expect(pressed(page, "data-preset")).toHaveAttribute("data-preset", "recent12");
@@ -48,7 +48,7 @@ test("ブックマーク・共有リンクで開いても単位は最後に選�
 });
 
 test("画面の間のリンクは期間・単位を持たず、後から選び直しても古い値に戻らない", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const link = page.locator('a[href*="contract?id="]').first();
   const href = (await link.getAttribute("href"))!;
   const q = new URLSearchParams(href.split("?")[1]);

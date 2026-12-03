@@ -14,7 +14,7 @@ test("先読みの決まりがエラーなく読まれ、マスタ編集・設�
   const sets: RuleSet[] = [];
   cdp.on("Preload.ruleSetUpdated", (e: { ruleSet: RuleSet }) => sets.push(e.ruleSet));
   await cdp.send("Preload.enable");
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   await expect.poll(() => sets.length).toBeGreaterThan(0);
   const last = sets[sets.length - 1]!;
   expect(last.errorType).toBeUndefined();
@@ -26,7 +26,7 @@ test("先読みの決まりがエラーなく読まれ、マスタ編集・設�
 
 
 test("head の埋め込みスクリプト（先読みの調整を含む）に文法の誤りが無い", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const bad = await page.evaluate(() =>
     [...document.querySelectorAll("head script:not([src]):not([type])")].flatMap((s) => {
       try {

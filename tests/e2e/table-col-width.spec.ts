@@ -55,7 +55,7 @@ test("チーム一覧: 名前の列をドラッグで広げると全文が見え
 
 test("案件一覧: 矢印キーで狭くすると「…」で切れ、合計行も同じ幅。並べ替え・絞り込みでも保たれる。境目の操作では並べ替えない", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoPage(page, "/contracts?unit=yen");
+  await gotoPage(page, "/contracts?view=table&unit=yen");
   const table = tableByCaption(page, "案件一覧");
   const h = handle(table, "budget");
   const before = await width(table, "budget");
@@ -90,7 +90,7 @@ test("案件一覧: 矢印キーで狭くすると「…」で切れ、合計行
 test("390px・ダーク: 境目があってもページ幅は崩れず、一覧の表は今までどおり枠の中で横スクロール", async ({ page }) => {
   await useDarkTheme(page);
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const path of ["/teams?view=table", "/contracts", "/members"]) {
+  for (const path of ["/teams?view=table", "/contracts?view=table", "/members"]) {
     await gotoPage(page, path);
     await expect(page.locator("table.yn-table").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);

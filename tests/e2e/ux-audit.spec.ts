@@ -12,7 +12,7 @@ import { test, expect, gotoPage, teamValue } from "./helpers/app.js";
 
 test("案件一覧（1280px）: 案件の列が 250px 以上あり、数値の列に押されて縮まない", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const th = page.locator("#observablehq-main table.yn-table thead th").first();
   expect((await th.boundingBox())!.width).toBeGreaterThanOrEqual(250);
 });
@@ -67,7 +67,7 @@ test("リソース計画（文字 特大・1280px）: 操作の列の「＋ 作�
 });
 
 test("列の設定: 先頭の固定の列と、選べる列の「別の列」の印", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   await page.locator("#observablehq-main .yn-cols-btn").first().click();
   const pop = page.locator(".yn-cols-pop");
   await expect(pop.locator(".yn-cols-item.is-fixed")).toContainText("固定");

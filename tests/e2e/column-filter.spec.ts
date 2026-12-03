@@ -26,7 +26,7 @@ async function columnValues(table: Locator, label: string): Promise<string[]> {
 
 test.describe("案件一覧", () => {
   test("状態で絞ると件数・合計行が絞り込み後になり、解除で戻る。詳細から戻っても残る", { tag: "@smoke" }, async ({ page }) => {
-    await gotoPage(page, "/contracts?unit=yen");
+    await gotoPage(page, "/contracts?view=table&unit=yen");
     const table = tableByCaption(page, "案件一覧");
     const total = await dataRows(table).count();
     await expect(count(table)).toHaveText(`${total} 件`);
@@ -69,7 +69,7 @@ test.describe("案件一覧", () => {
   });
 
   test("数値は表示単位（百万円）で「以上」を入れ、元の値で比べる。検索語は部分一致", async ({ page }) => {
-    await gotoPage(page, "/contracts?unit=m");
+    await gotoPage(page, "/contracts?view=table&unit=m");
     const table = tableByCaption(page, "案件一覧");
     const total = await dataRows(table).count();
     await filterBtn(table, "budget").click();

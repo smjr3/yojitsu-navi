@@ -65,7 +65,7 @@ test("顧客詳細・案件詳細にも目標。目標の無い対象には表�
 
 test("一覧の「目標」列: チーム・顧客・案件。目標の無い行は —。1280 幅で横スクロールしない、1024 幅では列を隠す", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  for (const [path, label] of [["/teams?view=table", "第1事業部"], ["/customers", "こもれび出版"], ["/contracts", "クラウド基盤運用"]] as const) {
+  for (const [path, label] of [["/teams?view=table", "第1事業部"], ["/customers", "こもれび出版"], ["/contracts?view=table", "クラウド基盤運用"]] as const) {
     await gotoPage(page, path);
     const th = page.locator('.yn-table th[data-key="target"]');
     await expect(th).toHaveText(/目標/);

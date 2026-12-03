@@ -283,7 +283,7 @@ test.describe("全体サマリー", () => {
     await expect(hqRow.locator("th, td").nth(col(h, "予算"))).toHaveText(cellYen(totalsFor(period, ids, model).budget, "k"));
     void hq;
     // 案件一覧にも引き継がれる
-    await gotoPage(page, "/contracts");
+    await gotoPage(page, "/contracts?view=table");
     expect(query(page).get("unit")).toBe("k");
     // 新しいコンテキスト相当: localStorage を消すと既定に戻る
     await page.evaluate(() => localStorage.clear());
@@ -340,7 +340,7 @@ test.describe("チーム一覧", () => {
 test.describe("案件一覧", () => {
   for (const unit of uniq<Unit>(["yen", DEFAULT_UNIT])) {
   test(`期間内の案件がすべて並び、各行が core の aggregate / forecast と一致（${UNIT_LABEL[unit]}）`, async ({ page }) => {
-    await gotoPage(page, `/contracts?unit=${unit}`);
+    await gotoPage(page, `/contracts?view=table&unit=${unit}`);
     const table = tableByCaption(page, "案件一覧");
     await expect(table).toBeVisible();
     const h = await headerIndex(table);
@@ -388,7 +388,7 @@ test.describe("案件一覧", () => {
   }
 
   test("千円でも各行が一致", async ({ page }) => {
-    await gotoPage(page, "/contracts?unit=k");
+    await gotoPage(page, "/contracts?view=table&unit=k");
     const table = tableByCaption(page, "案件一覧");
     const h = await headerIndex(table);
     for (const r of contractsInPeriod(FY, undefined, model)) {
