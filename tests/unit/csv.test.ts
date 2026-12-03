@@ -121,7 +121,7 @@ describe("parseDataset", () => {
 
   it("契約書の場所（document_path。§180）: 任意の列。円記号・空白・日本語・カンマ入りのパスをそのまま読む。空・列なしなら付けない", () => {
     const path = "\\\\fileserver\\contracts\\A社\\保守 契約書, 覚書.pdf";
-    const text = `contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount,note,document_path\nC1,A,P,,2026-04,2027-03,100,,${csvCell(path)}\nC2,B,Q,,2026-04,2027-03,100,\n`;
+    const text = `contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note,document_path\nC1,A,P,,2026-04-01,2027-03-31,100,,${csvCell(path)}\nC2,B,Q,,2026-04-01,2027-03-31,100,\n`;
     const { dataset, issues } = parseDataset(files({ contracts: text }));
     expect(issues.filter((i) => i.file === "contracts.csv")).toEqual([]);
     expect(dataset.contracts[0]?.documentPath).toBe(path);

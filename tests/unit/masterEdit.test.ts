@@ -687,10 +687,10 @@ describe("案件（contracts.csv。§80）", () => {
     const after = updateRow(withColumn(before, "document_path"), "o0", { document_path: path });
     expect(impactBetween(before, after, range).months).toEqual([]);
     const text = serializeMasterDoc(after).text;
-    expect(text.split("\n")[0]).toBe("contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount,note,document_path");
+    expect(text.split("\n")[0]).toBe("contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note,document_path");
     expect(rowRecord(parseMasterDoc("contracts", text), parseMasterDoc("contracts", text).rows[0]!).document_path).toBe(path);
     // 触っていない行は元の文字のまま（差分を小さく。足りない列は空として読む）
-    expect(text.split("\n")[2]).toBe("C2,B社,運用,T1,2025-10,2026-09,600000,");
+    expect(text.split("\n")[2]).toBe("C2,B社,運用,T1,2025-10-01,2026-09-30,600000,");
     const back = parseMasterDoc("contracts", text);
     expect(back.rows.map((r) => rowRecord(back, r).document_path ?? "")).toEqual([path, ""]);
   });
