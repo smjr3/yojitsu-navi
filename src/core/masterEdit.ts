@@ -588,6 +588,16 @@ export function withStampColumns(doc: MasterDoc): MasterDoc {
   return { ...doc, header, headerRaw: null, originals, rows: doc.rows.map((r) => ({ id: r.id, cells: padCells(r.cells, width) })) };
 }
 
+/**
+ * 別の版の見出し（MR の後の中身・貼り付けた CSV など）にあって doc に無い列を末尾に足す（§123 の開始日・終了日、§103 の provisional など、
+ * 値を入れたときだけ見出しに足す列）。行の値・状態は変えない
+ */
+export function withColumnsOf(doc: MasterDoc, header: readonly string[]): MasterDoc {
+  let out = doc;
+  for (const c of header) if (c !== "" && !out.header.includes(c)) out = withColumn(out, c);
+  return out;
+}
+
 /** 列が見出しに無ければ末尾に足す（元の行も列数を揃える。行の値・状態は変えない。§103 の provisional） */
 export function withColumn(doc: MasterDoc, column: string): MasterDoc {
   if (doc.header.includes(column)) return doc;

@@ -7,7 +7,7 @@
  *  2. 対応しなかった行は、キー列（と適用開始月／開始月）が同じ元の行と順に対にする（変更）
  *  3. 残りは追加。どの行とも対にならなかった元の行は削除
  */
-import { MASTER_FILES, STAMPED_FILES, STAMP_COLUMNS, alignRows, timeColumnOf, withStampColumns, type MasterDoc, type MasterRow } from "./masterEdit.js";
+import { MASTER_FILES, STAMPED_FILES, STAMP_COLUMNS, alignRows, timeColumnOf, withColumnsOf, withStampColumns, type MasterDoc, type MasterRow } from "./masterEdit.js";
 import { T, fmt } from "../i18n/index.js";
 
 export interface CsvParseError {
@@ -98,11 +98,18 @@ export function docFromCsvText(source: MasterDoc, text: string): CsvImportResult
   const { header, rows, delimiter } = parsed.table;
   // 変更者・変更日の列（§56）が貼り付けた側にだけあれば（このアプリのダウンロードなど）、文書の見出しに足して受け入れる
   const stamped = STAMPED_FILES.includes(source.fileId);
-  const doc = stamped && [STAMP_COLUMNS.by, STAMP_COLUMNS.at].some((c) => header.includes(c) && !source.header.includes(c)) ? withStampColumns(source) : source;
+  const stampedDoc = stamped && [STAMP_COLUMNS.by, STAMP_COLUMNS.at].some((c) => header.includes(c) && !source.header.includes(c)) ? withStampColumns(source) : source;
+  // 定義にあってファイルにまだ無い列（§123 の開始日・終了日など、値を入れたときだけ見出しに足す列）が貼り付けた側にあれば、見出しに足して受け入れる
+  // （全部空ならファイルの見出しは変えず、その列は読み飛ばす）
+  const defined = new Set(MASTER_FILES[source.fileId].columns.map((c) => c.name));
+  const addable = header.filter((h) => defined.has(h) && !stampedDoc.header.includes(h));
+  const filled = (h: string) => rows.some((r) => (r[header.indexOf(h)] ?? "").trim() !== "");
+  const doc = withColumnsOf(stampedDoc, addable.filter(filled));
+  const skipped = new Set(addable.filter((h) => !filled(h)));
   const errors: CsvParseError[] = [];
   const seen = new Set<string>();
   const dup = header.filter((h) => (seen.has(h) ? true : (seen.add(h), false)));
-  const unknown = header.filter((h) => h !== "" && !doc.header.includes(h));
+  const unknown = header.filter((h) => h !== "" && !doc.header.includes(h) && !skipped.has(h));
   // 変更者・変更日の列（§56）は無くてもよい（Excel で列を消して貼っても通す）。元の行の値を引き継ぐ
   const carried = stamped ? [STAMP_COLUMNS.by, STAMP_COLUMNS.at].filter((c) => doc.header.includes(c) && !header.includes(c)) : [];
   const missing = doc.header.filter((h) => !header.includes(h) && !(carried as string[]).includes(h));

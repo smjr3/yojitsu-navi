@@ -8,7 +8,7 @@
  * - 390px・ダークではみ出さない
  */
 import type { Page, Route } from "@playwright/test";
-import { test, expect, gotoPage, useDarkTheme } from "./helpers/app.js";
+import { test, expect, gotoPage, pickCombo, useDarkTheme } from "./helpers/app.js";
 import { ROOT_DIR } from "./constants.js";
 import { buildMastersPayload } from "../../src/data/_masters.js";
 import { MASTER_FILES, MASTER_FILE_IDS } from "../../src/core/masterEdit.js";
@@ -68,6 +68,28 @@ async function saveRateViaCsv(page: Page, line = "部長,14000,2026-11"): Promis
 }
 
 test.describe("デモ: 保存 → 申請中 → 承認", () => {
+  test("リソース計画で月の途中の日付から計画を足した申請も、内容を見ると行の中身が出る（開始日の列が増えても「変更あり」だけにしない）", async ({ page }) => {
+    await useDemo(page);
+    await page.addInitScript(() => localStorage.removeItem("yojitsu-navi:masters-draft:v1"));
+    await gotoPage(page, "/plan?member=M011");
+    await page.locator('tr.yn-me-plan-row[data-member="M011"]').getByRole("button", { name: /計画を追加/ }).click();
+    const d = page.locator("dialog.yn-me-dialog[open]");
+    await pickCombo(d.locator("#yn-me-f-contract_id"), "倉庫管理");
+    await d.locator("#yn-me-f-start_month").fill("2026-11-16");
+    await d.locator("#yn-me-f-end_month").fill("2027-03-31");
+    await d.locator("#yn-me-f-allocation").fill("0.1");
+    await d.locator('[data-role="submit"]').click();
+    await page.getByRole("button", { name: "変更を申請する" }).click();
+    await expect(page.locator(".yn-me-outcome.is-ok")).toContainText("変更を申請しました");
+    const item = page.locator(".yn-mr-item").first();
+    await item.getByRole("button", { name: "内容を見る" }).click();
+    const changes = item.locator(".yn-mr-changes");
+    await expect(changes).toContainText("アサイン: 追加 1・変更 0・削除 0");
+    await expect(changes).toContainText("小林 玲奈 / 青葉物流 / 倉庫管理システム保守");
+    await expect(changes).toContainText("開始日: 2026-11-16");
+    await expect(changes).not.toContainText("変更あり");
+  });
+
   test("内容は ID ではなく氏名で出す（個人単価の行 = 氏名 / 適用開始月）", async ({ page }) => {
     await useDemo(page);
     await saveRateViaCsv(page, "M002,14000,2026-11");
