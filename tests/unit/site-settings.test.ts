@@ -24,6 +24,11 @@ describe("applySiteSettings", () => {
     // マスタ編集の「config.json のまま」に出す単位は、上書きする前の値
     expect(c.configDefaultUnit).toBe("millionYen");
   });
+  it("config.json に currency が無くても読める（URL だけ・単位だけ）", () => {
+    const noCur = { worklogEntryUrl: "" } as unknown as Config;
+    expect(applySiteSettings(noCur, [row("worklog_entry_url", "https://b.example/x")]).worklogEntryUrl).toBe("https://b.example/x");
+    expect(applySiteSettings(noCur, [row("default_unit", "yen")]).currency.defaultUnit).toBe("yen");
+  });
   it("同じ項目が 2 行以上なら後の行（ビルド側も同じ）", () => {
     const rows = [row("worklog_entry_url", "https://b.example/first"), row("worklog_entry_url", "https://b.example/last", 3)];
     expect(applySiteSettings(config, rows).worklogEntryUrl).toBe("https://b.example/last");

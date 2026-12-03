@@ -784,12 +784,12 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   }
 
   /** 文書を差し替え → 検証 → 下書き保存 → 描き直し */
-  function commit(fileId, nextDoc, focus) {
-    commitMany([{ fileId, doc: nextDoc }], focus);
+  function commit(fileId, nextDoc, focus, opts) {
+    commitMany([{ fileId, doc: nextDoc }], focus, opts);
   }
 
   /** 複数のファイルをまとめて差し替える（リソース計画のセルでアサインと契約外予定を一度に直すとき） */
-  function commitMany(changes, focus) {
+  function commitMany(changes, focus, { render = true } = {}) {
     for (const { fileId, doc } of changes) {
       docs = { ...docs, [fileId]: doc };
       // 追加・修正した行が見えるよう、その行を含む台帳の対象・リソース計画のメンバーを開く
@@ -806,6 +806,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     outcome = outcome?.kind === "error" ? outcome : null;
     downloaded = new Set();
     persistDraft();
+    if (!render) return;
     renderAll();
     if (focus) focusKey(focus);
   }
@@ -1586,7 +1587,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const r = rowOf(key);
       return r ? cellOf(doc, r, "value") : "";
     };
-    function setValue(key, value, focus = true) {
+    function setValue(key, value, render = true) {
       const doc = docs[fileId]; // 後で書くときは、その間に変わった最新の文書に
       const r = rowIn(doc, key);
       const now = r ? cellOf(doc, r, "value") : "";
@@ -1595,7 +1596,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       if (r) next = value === "" && rowState(doc, r) === "added" ? deleteRow(doc, r.id) : updateRow(doc, r.id, { value });
       else if (value !== "") next = addRow(doc, { key, value }).doc;
       else return;
-      commit(fileId, next, focus ? `setting:${key}` : null);
+      commit(fileId, next, render ? `setting:${key}` : null, { render });
     }
     const unitNow = config.configDefaultUnit ?? config.currency?.defaultUnit;
     const unitName = (u) => L.units[u] ?? u;
@@ -1609,11 +1610,13 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         ${list.map((i) => html`<p class=${`yn-me-setting-issue is-${i.severity}`} role="note">${i.message.replace(/^settings\.csv: /, "")}</p>`)}
       </div>`;
     };
-    // マウスで別の欄・ボタンを押して欄を離れたときは、押した操作が終わってから描き直す（押した先を消さない・フォーカスを戻さない）
+    // マウスで別の欄・ボタンを押して欄を離れたときは、値はすぐ文書に書き（押した「保存」にも入る）、
+    // 描き直しだけ押した操作が終わってからにする（押した先を消さない・フォーカスを戻さない）
     const onChange = (key) => (e) => {
       const v = key === "links" ? e.currentTarget.value.replace(/\r\n/g, "\n").replace(/\s+$/, "") : e.currentTarget.value.trim();
       if (!settingsPointer.down) return setValue(key, v);
-      document.addEventListener("pointerup", () => setTimeout(() => setValue(key, v, false), 0), { once: true, capture: true });
+      setValue(key, v, false);
+      document.addEventListener("pointerup", () => setTimeout(() => renderAll(), 0), { once: true, capture: true });
     };
     const urlInput = html`<input type="url" class="yn-input" id="yn-me-setting-worklog_entry_url" data-fk="setting:worklog_entry_url" inputmode="url" placeholder="https://" value=${valueOf("worklog_entry_url")} disabled=${!editable} onchange=${onChange("worklog_entry_url")}>`;
     const linksInput = html`<textarea class="yn-input" id="yn-me-setting-links" data-fk="setting:links" rows="4" placeholder=${L.linksPlaceholder} disabled=${!editable} onchange=${onChange("links")}></textarea>`;

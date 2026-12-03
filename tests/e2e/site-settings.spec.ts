@@ -61,6 +61,10 @@ test("欄を書き換えてすぐ別のタブを押しても、押した操作�
   await page.getByRole("tab", { name: T.masterFiles.settings }).click();
   await expect(page.locator("#yn-me-setting-worklog_entry_url")).toHaveValue("https://example.com/changed");
   await expect(page.locator(".yn-me-setting.is-changed")).toHaveCount(1);
+  // 欄を書き換えてすぐ押したボタンの操作にも、書き換えた値が入っている（CSV の編集に切り替えると新しい値）
+  await page.locator("#yn-me-setting-worklog_entry_url").fill("https://example.com/again");
+  await page.locator('[data-fk="csvmode:settings:csv"]').click();
+  await expect(page.locator("#yn-me-csv-settings")).toHaveValue(/worklog_entry_url,https:\/\/example\.com\/again/);
 });
 
 test("作業時間の登録先: ベルとメンバー詳細にリンク、コピーの文に URL", async ({ page, context }) => {

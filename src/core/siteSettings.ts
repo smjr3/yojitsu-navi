@@ -53,13 +53,17 @@ export function settingsMap(rows: ReadonlyArray<{ key: string; value: string }>)
 /** config に環境の設定を重ねる（空・不正な値は重ねない。不正な値は validateSiteSettings が知らせる） */
 export function applySiteSettings(config: Config, rows: ReadonlyArray<{ key: string; value: string }>): Config {
   const m = settingsMap(rows);
-  const out: Config = { ...config, configDefaultUnit: config.configDefaultUnit ?? config.currency.defaultUnit };
+  // currency は config.json で省略できる（型は必須だが読み込みは補わない）ので ?. で読む
+  const base = (config as Partial<Config>).currency;
+  const out: Config = { ...config };
+  const configUnit = config.configDefaultUnit ?? base?.defaultUnit;
+  if (configUnit !== undefined) out.configDefaultUnit = configUnit;
   const url = (m.get("worklog_entry_url") ?? "").trim();
   if (isWebUrl(url)) out.worklogEntryUrl = url;
   const links = parseSiteLinks(m.get("links") ?? "").links;
   if (links.length > 0) out.links = links;
   const unit = (m.get("default_unit") ?? "").trim() as MoneyUnit;
-  if (MONEY_UNITS.includes(unit)) out.currency = { ...config.currency, defaultUnit: unit };
+  if (MONEY_UNITS.includes(unit)) out.currency = { ...(base ?? { code: "JPY" }), defaultUnit: unit };
   return out;
 }
 
