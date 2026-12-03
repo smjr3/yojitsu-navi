@@ -2156,6 +2156,31 @@ th[aria-sort="descending"] .yn-sort-icon {
 .yn-prose code {
   font-family: var(--monospace);
 }
+/* 本文の図（Mermaid。components/diagrams.js が描く。SPEC §170）。描く前は記法を出さず高さだけ取る */
+.yn-prose pre.yn-mermaid {
+  margin: 12px 0 20px;
+  padding: 12px;
+  background: var(--yn-card);
+  border: 1px solid var(--yn-hairline);
+  border-radius: var(--yn-radius);
+  overflow-x: auto;
+  font-family: var(--sans-serif);
+  font-size: calc(14px * var(--yn-fs));
+  white-space: pre;
+  line-height: 1.4;
+}
+.yn-prose pre.yn-mermaid:not([data-state]) {
+  min-height: 120px;
+  color: transparent;
+}
+.yn-prose pre.yn-mermaid[data-state="done"] {
+  white-space: normal;
+  text-align: center;
+}
+.yn-prose pre.yn-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
 .yn-prose li {
   margin: 4px 0;
 }

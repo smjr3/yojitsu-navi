@@ -9,6 +9,26 @@
 
 これを防ぐため、次の決まりで作っています。新しいローダを足すときもこのとおりにしてください。
 
+`npm run build` の流れ（どこで止まり、何を捨てるか）:
+
+```mermaid
+flowchart TD
+  start["npm run build"] --> fp["入力の指紋を取る<br>（データ・プログラム・基準日）"]
+  fp --> q1{"前回とプログラムの指紋が同じ？"}
+  q1 -->|"違う"| clear["ローダのキャッシュを捨てる"]
+  q1 -->|"同じ"| tmp["書きかけ・失敗の印だけ消す"]
+  clear --> pre
+  tmp --> pre["prebuild：全ローダの出力を 1 プロセスで作る<br>変わったファイルだけ書き換える"]
+  pre -->|"例外・NaN・空の出力"| fail["何も書かずに終了コード 1"]
+  pre --> ob["observable build<br>キャッシュの出力を使う"]
+  ob --> v{"verify-dist<br>指紋・sha256・件数が合う？"}
+  v -->|"合う"| ok["dist/ を公開できる"]
+  v -->|"合わない（初回）"| full["キャッシュを捨てて 1 回だけフルビルド"]
+  full --> v2{"もう一度検証"}
+  v2 -->|"合う"| ok
+  v2 -->|"合わない"| del["dist/ を消して失敗"]
+```
+
 ## 1. 入力の指紋で古いキャッシュを捨てる（`scripts/lib/inputs.ts`・`loader-cache.ts`）
 
 - ローダの入力（`data/`・`config.json`・`package-lock.json`・`src/core`・`src/data`・`src/i18n`・`scripts/lib`・`scripts/adapters` など。一覧は `INPUT_PATHS`）と計算基準日（`YOJITSU_AS_OF`、無ければ今日の JST。画面ではさらに開いた人の今日に置き換える。SPEC §75）・固定したか（`YOJITSU_AS_OF_FIXED`）・git の HEAD・GitLab の接続先の環境変数（`YOJITSU_GITLAB_*`。SPEC §39.1）から sha256 の指紋を作る。
@@ -63,6 +83,10 @@
 - キャッシュに出力があるので、`observable build` はローダを動かさずにそれを使う
 
 CI では `build` ジョブの `cache:` で `src/.observablehq/cache/` を使い回します（`.gitlab-ci.yml`）。壊れた・古いキャッシュが戻っても、指紋と記録で確かめて作り直すので古い数字は公開されません。
+
+## 7. 図の部品のローダ（`src/vendor/mermaid-tiny.js.js`。SPEC §170）
+
+使い方・計算ルールの画面の図を描く部品（依存 `@mermaid-js/tiny`）を、ブラウザでモジュールとして読める形にして出します（データではないので `_outputs.ts`・`AGGREGATE_OUTPUTS` には入れない）。配布物の最後の行（`globalThis` に入れる行）を `export default` に置き換えるだけで、中身は変えません。形が想定と違えば何も出さずに失敗し、ビルドも止まります。依存の版を変えると `package-lock.json` が変わるので、入力の指紋でキャッシュが捨てられて作り直されます。
 
 ## テスト
 

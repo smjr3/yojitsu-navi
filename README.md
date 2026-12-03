@@ -10,9 +10,58 @@
 - 利用者向けの使い方はアプリの中（右端「⋯」→「使い方」）にあります。この README は開発・運用する人向けです
 - 画面の文言は `src/i18n/` にまとめてあり、プログラムを触らずに書き換えられます（[docs/TEXTS.md](docs/TEXTS.md)）
 
+全体の流れ（データが画面に出るまでと、画面でマスタを直したときの戻り道）:
+
+```mermaid
+flowchart LR
+  src["取り込み元<br>作業実績 API・人事・案件管理"] -->|"npm run fetch など<br>定期取り込みの MR"| data[("data/ の CSV<br>Git で履歴管理")]
+  data --> ci["GitLab CI<br>データ検証 → ビルド"]
+  ci -->|"エラーなら止める"| stop["公開しない<br>前の画面のまま"]
+  ci -->|"検証に通る"| pages["GitLab Pages<br>静的サイト"]
+  pages --> user(["閲覧する人<br>ブラウザだけ"])
+  user -->|"マスタ編集・リソース計画で<br>変更を申請"| mr["MR（申請中の変更）"]
+  mr -->|"リーダーが承認"| data
+```
+
+数字の求め方の骨組み（詳しくは [docs/SPEC.md](docs/SPEC.md) の §3〜§11）:
+
+```mermaid
+flowchart LR
+  total["契約総額"] -->|"契約期間の営業日で按分"| budget["月の予算"]
+  hours["作業時間"] --> cost["月の実績<br>時間 × その月の単価"]
+  rate["時間単価<br>個人 → 役職の順に探す"] --> cost
+  budget --> remain["残予算<br>予算 − 実績"]
+  cost --> remain
+  budget --> burn["消化率<br>経過月の実績 ÷ 経過月の予算"]
+  cost --> burn
+  cost --> fc["着地見込み<br>実績 ＋ 残り月の見込み"]
+  plan["リソース計画<br>または直近の平均"] --> fc
+  budget --> fc
+```
+
 ## 画面
 
 上部タブ（全体・チーム・顧客・案件・メンバー・稼働実績）と右上のボタン（リソース計画）、右端のアイコン（設定・その他「⋯」）で移動します。表示モード（自動／ライト／ダーク）・テーマカラー・文字の大きさ（5 段階）は設定画面で選びます。「自動」はライト／ダークを PC の設定に、テーマカラーを GitLab のテーマに合わせます。マスタ編集・使い方（利用者向けのマニュアル）・データ確認・計算ルールは「⋯」のメニューにあり、申請中の変更（承認待ち）の件数は「⋯」の右上に出ます。
+
+```mermaid
+flowchart TB
+  subgraph tabs["上部タブ"]
+    direction LR
+    top["全体 /"] ~~~ teams["チーム /teams"] ~~~ customers["顧客 /customers"] ~~~ contracts["案件 /contracts"] ~~~ members["メンバー /members"] ~~~ workload["稼働実績 /workload"]
+  end
+  teams --> team["チーム詳細 /team"]
+  customers --> customer["顧客詳細 /customer"]
+  contracts --> contract["案件詳細 /contract"]
+  members --> member["メンバー詳細 /member"]
+  subgraph right["右上・右端"]
+    direction LR
+    plan["リソース計画 /plan"] ~~~ settings["設定 /settings"] ~~~ more["⋯"]
+  end
+  more --> masters["マスタ編集 /masters"]
+  more --> check["データ確認 /data-check"]
+  more --> guide["使い方 /guide"]
+  more --> rules["計算ルール /rules"]
+```
 
 | パス | 内容 |
 |---|---|
@@ -58,6 +107,26 @@ npm run dev                                           # http://localhost:3000（
 
 ファイルの一覧と列は [docs/DATA.md](docs/DATA.md) を参照。文字コードは UTF-8（BOM 可）。Excel で保存した Shift_JIS も読めます。
 
+履歴のあるマスタは、変わった月から先の行を足していきます（例: 単価の改定）。
+
+```mermaid
+flowchart LR
+  r1["1 行目<br>effective_from = 開始の月<br>単価 A"] -->|"改定の月に行を足す"| r2["2 行目<br>effective_from = 改定の月<br>単価 B"]
+  r1 -.->|"改定より前の月の計算"| old["単価 A のまま"]
+  r2 -.->|"改定の月から後の計算"| new["単価 B"]
+```
+
+更新契約と `mapping.csv` の関係（作業日の月がどちらの契約期間に入るかで振り分ける）:
+
+```mermaid
+flowchart LR
+  w["作業実績<br>顧客・案件名・作業日"] --> m["mapping.csv<br>同じ顧客・案件名の行が 2 つ"]
+  m --> c1["旧契約<br>（旧の期間）"]
+  m --> c2["更新契約<br>（新しい期間）"]
+  w -.->|"作業日の月が旧の期間"| c1
+  w -.->|"作業日の月が新しい期間"| c2
+```
+
 - **履歴は行を追加、上書きしない**
   `teams.csv` / `members.csv` / `rates.csv` は `effective_from`（適用開始月）付きの履歴です。
   `teams.csv` の `level`（種別: 課・チーム・班など自由入力）と `leader_member_id`（リーダー）は省略可（SPEC §21・§22）。
@@ -75,6 +144,16 @@ npm run dev                                           # http://localhost:3000（
 ## 公開（GitLab Pages）
 
 npm パッケージ（`.tgz` 1 つ）で導入します。`npm run app:pack` で作り、導入先で `yojitsu-navi init` するとプロジェクトのフォルダができ、push すれば Pages まで流れます。新しい版は `yojitsu-navi upgrade`（`update` からビルドまでを 1 回で確かめる。依存・テストは要るときだけ動かし、`--dry-run` で先に止まらずに進めるかを確かめられる。SPEC §94・§104）か `yojitsu-navi update` で `data/` と `config.json` を残したまま入れ替えます（プロジェクトで変えたファイルがあれば上書きの前に止まり、`--dry-run` で差分を確かめられます。前のファイルは `.yojitsu-navi-backup/` に残ります）。`init` は `data/` を空（見出しの行だけ）で作ります（試すだけなら `--sample` でサンプル入り）。開発元だけのテスト・スクリプトはパッケージに入れず、導入先のプロジェクトのテストは運用に要るもの（取り込み・データ検証・CI）だけです（SPEC §93）。GitLab の URL はパッケージに入れず、`init` するときに入れます（[docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md)）。
+
+```mermaid
+flowchart LR
+  pack["npm run app:pack<br>.tgz を作る"] --> init["yojitsu-navi init<br>プロジェクトのフォルダ"]
+  init --> push["GitLab に push"]
+  push --> build["build ジョブ<br>データ検証 → ビルド"]
+  build --> pages["pages ジョブ<br>既定ブランチだけ公開"]
+  newver["新しい版"] --> up["yojitsu-navi upgrade<br>data/・config.json は残す"]
+  up --> push
+```
 
 `.gitlab-ci.yml` のパイプラインは `build`（データ検証とビルド）→ `pages` です。既定ブランチでは `pages` ジョブが `dist/` を公開します。テスト（`test` ジョブ）はパッケージの公開前に済ませているので、導入先では既定で動かしません（CI/CD 変数 `YOJITSU_RUN_TESTS=1` で動く）。
 GitLab 側の推奨構成（グループ・プロジェクト・保護ブランチ・権限・トークン）、展開の手順、導入時に確認することのチェックリストは [docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md) にあります。

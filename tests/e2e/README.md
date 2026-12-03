@@ -11,6 +11,13 @@ npm run test:e2e:smoke                # 縮小版 = 上に --grep @smoke
 
 ## 縮小版（`@smoke`）
 
+```mermaid
+flowchart LR
+  pr["Pull Request"] -->|"縮小版 @smoke"| s["約 40 件"]
+  main["main へのマージ"] -->|"全件を 3 分割"| f["全件"]
+  local["マージ前のローカル"] -->|"全件"| f
+```
+
 GitHub Actions の分数を節約するため、CI は Pull Request では縮小版、`main` への push（マージ）では全件を 3 分割（`--shard`）で並べて走らせる（`.github/workflows/ci.yml` の `e2e-full`。1 本だと 60 分を超えるため）。
 縮小版は `{ tag: "@smoke" }` を付けたテストだけ（約 40 件、ローカル 2 workers で 40 秒前後）:
 
@@ -22,6 +29,16 @@ GitHub Actions の分数を節約するため、CI は Pull Request では縮小
 画面幅・ダーク・モンキー・回帰などは全件だけで走る。全件はマージ前にローカルで通す。主要な画面・操作を足したら、その代表のテストに `@smoke` を付ける。
 
 ## 流れ
+
+```mermaid
+flowchart LR
+  gs["global-setup.ts<br>基準日を固定して npm run build"] --> srv["serve.mjs が dist/ を配信"]
+  srv --> spec["各 spec が画面を開く"]
+  core["src/core で data/ から<br>期待値の Model を作る"] --> spec
+  spec --> cmp{"画面の数値 ＝ core の値？<br>エラー 0？"}
+  cmp -->|"はい"| pass["合格"]
+  cmp -->|"いいえ"| fail["失敗（レポート・スクリーンショット）"]
+```
 
 1. `global-setup.ts` が `YOJITSU_AS_OF=2026-10-27 npm run build` を 1 回実行（`E2E_SKIP_BUILD=1` で省略。dist が無ければ結局ビルドする）。入力が変わっていればキャッシュは `npm run build` が捨てる（docs/DATA_LOADERS.md）
 2. `webServer` が `node tests/e2e/serve.mjs dist 4173` を起動（cleanUrls: `/teams` → `teams.html`、無いものは 404、`/__health` は常に 200）
@@ -79,6 +96,7 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium E2E_SKIP_BUILD=1 npx playwright test 
 | `chart-units.spec.ts` | グラフの単位の切り替え（月次推移の四半期・年度・週・日、日ごとの実績は選んだときだけ読む・1 回だけ、ブラウザに覚える、今月の進捗の今四半期・今年度と言葉（週は無い）、日・週は予算を出さない、メンバーごとの今月の時間は今月のまま、メンバー詳細、各画面幅・ダークではみ出さない）。SPEC §130 |
 | `today.spec.ts` | 今日は開いた人の今日（日本時間）（SPEC §75）: 固定しないビルドの `model.json` を時計を進めて開くと、今日・今月の進捗の月・残りの営業日が今日になり、取り込みが止まっていれば取得日時が警告色。固定したビルドは変わらない |
 | `version.spec.ts` | 設定画面のバージョン情報（package.json の version・ビルドしたコミット・ビルド日時、はみ出さない）。SPEC §59 |
+| `diagrams.spec.ts` | 使い方・計算ルールの図（Mermaid）: すべて描ける・図の部品は図のある画面だけで 1 回読む・表示モード・テーマカラー・文字の大きさで描き直す・390px ダークではみ出さない・README と docs の図の記法も確かめる。SPEC §170 |
 | `guide.spec.ts` | 使い方（「⋯」から開く・目次で節へ移動して見出しが固定ヘッダーに隠れない・リンクがすべてアプリ内で開ける・スマホ幅ではみ出さない）。SPEC §47 |
 | `task-codes.spec.ts` | データ確認の「未登録の作業コード」「作業名が変わった作業コード」（SK-900・SK-004 の一致の変化・SK-005）、見出しの位置、390/768/1024/1280px・ダークではみ出しなし。SPEC §92 |
 | `header-nav.spec.ts` | ヘッダーの並び（右上はリソース計画だけで大きめ、マスタ編集・使い方・データ確認・計算ルールは「⋯」のメニュー・開閉・選択状態・スマホ幅で 1 段）。SPEC §45・§52 |
@@ -101,6 +119,6 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium E2E_SKIP_BUILD=1 npx playwright test 
 ## 設計メモ
 
 - セレクタは `docs/UI_NOTES.md` のもの（`.yn-kpi .yn-kpi-value`、`.yn-seg-btn[data-preset|data-unit]`、`#yn-filter-from/to/team/method`、`dialog.yn-dialog[open]`、`table tbody tr[data-key]`、`.yn-row-link`、`.yn-tree-toggle`、`.yn-table-toolbar .yn-export`、`#yn-f-*`、`.yn-forecast-card.is-selected`）。表の列は**見出しの文字**（予算・実績・残予算…）で引くので列の追加・並び替えに強い
-- 単位: 画面の既定は百万円（`DEFAULT_UNIT` は config から導出）。厳密に突き合わせるテストは URL に `unit=yen` を付けて円で比べ、既定単位の画面は `yen(v, DEFAULT_UNIT)` で比べる。計算根拠 dialog と Excel の金額は常に円（`yen(v, "yen")`）
+- 単位: 画面の既定は円（SPEC §169。`DEFAULT_UNIT` は config の `currency.defaultUnit` から導出）。厳密に突き合わせるテストは URL に `unit=yen` を付けて円で比べ、既定単位の画面は `yen(v, DEFAULT_UNIT)` で比べる。計算根拠 dialog と Excel の金額は常に円（`yen(v, "yen")`）
 - `helpers/app.ts` の `test` は auto フィクスチャで console.error / pageerror / 失敗リクエストを集め、テスト終了時に 0 件を要求する
 - `helpers/core.ts` が `src/core` と `scripts/lib/load.ts` を直接 import する（Playwright の TS ローダが `.js` 拡張子の import を `.ts` に解決する）

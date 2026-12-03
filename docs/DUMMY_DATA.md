@@ -13,6 +13,16 @@
 2. **実運用規模の部分**（後半「実運用規模の部分」）: 4 事業部・約 130 人・約 80 契約を足し、全体を元の約 5 倍にする（`scripts/dummy-scale.ts`）。
    乱数列・メンバー・契約は基本シナリオと分けてあるので、基本シナリオの数値は変わらない（`--base-only` で基本シナリオだけを出すと旧データと同一）。
 
+```mermaid
+flowchart LR
+  args["seed・asOf"] --> fy["基準日の年度から<br>年月を相対で決める"]
+  fy --> base["基本シナリオ<br>6 チーム・30 人・21 契約<br>テストの期待値"]
+  fy --> scale["実運用規模の部分<br>dummy-scale.ts<br>乱数列は別"]
+  base --> out[("data/ に書く<br>同じ seed・asOf なら同じ中身")]
+  scale --> out
+  base -.->|"--base-only"| out
+```
+
 規模（seed=42, asOf=2026-10-27）:
 
 | | 基本シナリオだけ | 全体（既定） |

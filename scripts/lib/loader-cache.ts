@@ -22,8 +22,11 @@ export const STAMP_FILE = ".yojitsu-inputs.json";
 export const MANIFEST_FILE = ".yojitsu-outputs.json";
 /** 消さないもの（seed-npm-cache.mjs が作る npm のバージョン記録） */
 const KEEP = new Set(["_npm", STAMP_FILE]);
-/** データだけが変わったときに残すもの（依存ライブラリの束。プログラム＝package-lock.json が同じなら中身も同じ） */
-const KEEP_ON_DATA = new Set([...KEEP, "_node", "_observablehq"]);
+/**
+ * データだけが変わったときに残すもの（依存ライブラリの束。プログラム＝package-lock.json が同じなら中身も同じ）。
+ * vendor は図の部品のローダ（src/vendor/mermaid-tiny.js.js。依存の版だけで決まる。SPEC §170）の出力
+ */
+const KEEP_ON_DATA = new Set([...KEEP, "_node", "_observablehq", "vendor"]);
 /** 上に加えて npm run build が残すもの（ローダの出力。prebuild-data.ts が全部作り直し、変わったファイルだけ書き換える） */
 const KEEP_OUTPUTS = new Set([...KEEP_ON_DATA, "data", MANIFEST_FILE]);
 

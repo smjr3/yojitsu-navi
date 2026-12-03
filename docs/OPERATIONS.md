@@ -25,6 +25,26 @@ Settings > CI/CD > Variables に登録します。
 スケジュール（Settings > CI/CD > Schedules、例: 平日 06:00）を登録すると `fetch-worklogs` ジョブが
 直近 N か月の作業実績を取り直して MR（`data/worklogs-<日時>`）を作り、パイプラインの成功後に自動でマージされて公開まで進みます。
 
+```mermaid
+sequenceDiagram
+  autonumber
+  participant S as スケジュール
+  participant J as fetch-worklogs ジョブ
+  participant A as 作業実績 API
+  participant G as GitLab（MR）
+  participant P as Pages
+  S->>J: 平日の朝などに起動
+  J->>A: 直近 N か月を取り直す（人を分けて・ページごと）
+  alt 全部取れた
+    J->>G: 変わった月のファイルで MR を作る
+    G->>G: パイプライン（検証・ビルド）
+    G->>P: 成功したら自動でマージして公開
+  else どこかで失敗
+    J->>G: 失敗の記録だけを MR に（月ファイルは書き換えない）
+    J-->>S: ジョブは失敗で終わる（GitLab の通知）
+  end
+```
+
 ## 作業実績の取得元（アダプタ）を本番 API に切り替える
 
 作業実績の取得元は `scripts/adapters/` のアダプタで差し替えます。`config.json` の `worklogSource` で選びます。
@@ -74,6 +94,17 @@ Settings > CI/CD > Variables に登録します。
 
 本番の API の列名・日付形式・ページングは本番でしか分からないので、`config.json` だけで合わせられるようにしてあります。設定項目の一覧は [DATA.md](DATA.md)。
 
+```mermaid
+flowchart TD
+  a["config.json の adapter を http、url を API に"] --> b["npm run fetch -- --dry-run --sample=5<br>ファイルは書かない"]
+  b --> q{"列が見つかる？"}
+  q -->|"いいえ：応答の列名が表示される"| c["columns・dateFormat・hoursUnit・<br>pagination などを書く"]
+  c --> b
+  q -->|"はい"| d{"先頭 N 行の日付・時間・名前は<br>想定どおり？"}
+  d -->|"いいえ"| c
+  d -->|"はい"| e["npm run fetch && npm run validate<br>実際に書き込む"]
+```
+
 1. **列名を確認する**（ファイルは書かれません）
 
    ```bash
@@ -102,6 +133,16 @@ Settings > CI/CD > Variables に登録します。
 
 **本番の標準の取り方です**（SPEC §96）: 取得する人をメンバーマスタの在籍者から作り、50 人ずつに分けて取ります。社員番号を指定して取る API では、`worklogSource.http.members` を設定します。社員番号は **メンバーマスタ（`data/masters/members.csv`）だけ** で管理し、API の設定には書きません。
 
+```mermaid
+flowchart LR
+  m[("members.csv")] --> t["取得する期間に<br>1 か月でも在籍した人"]
+  t --> c["chunkSize 人ずつ<br>（既定 50）"]
+  c --> r["1 回のリクエスト<br>ページングは回ごと"]
+  r --> q{"全部の回が<br>成功？"}
+  q -->|"はい"| w["月ファイルを<br>まとめて差し替え"]
+  q -->|"いいえ"| k["1 つも書き換えない<br>データ確認に警告"]
+```
+
 ```json
 "members": { "param": "member_ids", "chunkSize": 50 }
 ```
@@ -125,6 +166,20 @@ Settings > CI/CD > Variables に登録します。
 
 **作業コードの点検（SPEC §92）**: `config.json` の `taskCodeCheck.include` に運用保守の作業名のキーワード（例 `_保守対応`）を書くと、キーワードに合うのに `mapping.csv` に無い作業コードと、作業名の変更をデータ確認画面に出します。`onUnregistered` / `onChange` を `stop` にすると、見つかったときに取り込みを失敗にします（月ファイルは書き換えない）。
 
+```mermaid
+flowchart TD
+  w["取り込んだ作業"] --> k{"作業名がキーワードに合う？"}
+  k -->|"いいえ"| ok["点検しない"]
+  k -->|"はい"| c{"作業コードが mapping.csv にある？"}
+  c -->|"ない"| u["未登録の作業コード"]
+  c -->|"ある"| n{"作業名が前回と同じ？"}
+  n -->|"同じ"| ok2["問題なし"]
+  n -->|"変わった"| ch["作業名の変更"]
+  u & ch --> s{"onUnregistered / onChange"}
+  s -->|"stop"| stop["取り込みを失敗にする<br>月ファイルは書き換えない"]
+  s -->|"それ以外"| show["データ確認に出す"]
+```
+
 | 止まったとき | 直し方 |
 |---|---|
 | 未登録の作業コード | 案件を確かめ、`mapping.csv` に `task_code` の行を足す（契約の更新なら新しい契約IDの行を足し、`start_month`・`end_month` で分ける。旧契約の行は消さない） |
@@ -136,6 +191,15 @@ Settings > CI/CD > Variables に登録します。
 トークンはログにも例外メッセージにも出ません（環境変数のみ）。
 
 ### 取り込む期間の 3 とおり（SPEC §96）
+
+```mermaid
+flowchart TD
+  q{"いつ・何のため？"}
+  q -->|"毎日"| d["npm run fetch<br>直近 refetchMonths か月"]
+  q -->|"初めて導入した"| i["npm run fetch -- --initial<br>年度の初めから今月まで"]
+  q -->|"過去の期間を取り直す"| f["npm run fetch -- --from … --to …"]
+  f -->|"特定の人だけ"| m["＋ --members 社員番号,…<br>ほかの人の行は残す"]
+```
 
 | いつ | 取る期間 | コマンド | GitLab |
 |---|---|---|---|
@@ -153,6 +217,14 @@ Settings > CI/CD > Variables に登録します。
 既定（`memberSource.adapter = "none"`）では `data/masters/members.csv` を手で編集します。
 人事の元データがあるときは `memberSource` を設定すると、`npm run fetch:members` で更新できます。
 
+```mermaid
+flowchart LR
+  hr["人事の元データ<br>CSV / API"] --> cmp{"members.csv の今の値と比べる"}
+  cmp -->|"名前・区分・役職・部・課が変わった"| add["実行月の effective_from で<br>行を足す（team_id は引き継ぐ）"]
+  cmp -->|"同じ"| none["何もしない"]
+  cmp -->|"元データに無い人"| keep["消さない・不在にしない"]
+```
+
 ```bash
 # 人事の CSV を置く運用: data/hr/members.csv に置いて adapter を csv にする
 npm run fetch:members -- --dry-run --sample=5   # 対応表と変更内容だけ表示（書かない）
@@ -167,6 +239,14 @@ npm run fetch:members                           # members.csv を更新
 ### 正式な案件の一覧を取り込む（任意。SPEC §98）
 
 案件の顧客名・案件名を、手で推測して入れる代わりに案件管理システムの正式な値にそろえます。期間・金額（`total_amount`）・担当チームは今までどおり `data/contracts.csv` の手入力が正です。
+
+```mermaid
+flowchart LR
+  api["案件管理システム"] -->|"npm run fetch:projects"| p[("projects.csv<br>正式な案件の一覧")]
+  p -->|"project_id が同じ行だけ"| c[("contracts.csv<br>顧客名・案件名を上書き")]
+  h["人が入れる<br>期間・金額・担当チーム"] --> c
+  p -.->|"project_id の無い案件・<br>マスタに無い正式な案件"| dc["データ確認に出す<br>人がマスタ編集で結び付ける"]
+```
 
 - 設定は `config.json` の `projectSource`（[DATA.md](DATA.md#projectsource正式な案件の一覧の取り込みspec-98)）。ページングに対応しない API は `pagination` を書かない（1 回で全件）。サーバー側で絞れない条件は `filters` で取得後に絞る。API のときは環境変数 `PROJECT_API_TOKEN`
 - `npm run fetch:projects` で `data/projects.csv`（正式な案件の一覧）を置き換え、`contracts.csv` の `project_id` のある行の顧客名・案件名を一覧の値にします。`project_id` の無い行は保留のまま（推測で入れません）
@@ -192,6 +272,24 @@ npm run fetch:projects -- --id-from-note "案件ID:(\S+)" --link-exact      # �
 編集後のデータはブラウザ内で `npm run validate` と同じ検証にかけ、エラーがあれば保存できません。
 
 流れ: 画面で編集 → 保存すると GitLab に **ブランチと MR** ができる → リーダーが画面上部の「申請中の変更」で内容を見て **承認**（＝マージ）→ CI がビルドし直して反映。
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor E as 編集する人（Developer）
+  participant App as 予実ナビの画面
+  participant G as GitLab
+  actor L as リーダー（Maintainer）
+  participant CI as CI・Pages
+  E->>App: マスタ編集・リソース計画で直す
+  App->>App: ブラウザ内で検証（エラーなら申請できない）
+  App->>G: 変更を申請（ブランチ＋MR）
+  L->>App: 「申請中の変更」で内容を見る
+  L->>G: 承認（マージ）
+  G-->>App: リソース計画・マスタ編集にはすぐ出る
+  G->>CI: 既定ブランチのパイプライン
+  CI-->>App: 数分後にほかの画面の数値に反映
+```
 承認した変更は、リソース計画・マスタ編集にはすぐ出る（GitLab の既定ブランチの今の中身を土台にする。変わった対象に「承認済み」の印）。ほかの画面の数値は CI のビルドと公開のあとに変わる。検証の途中で承認すると、通ったら自動で承認する予約になる（SPEC §149）。
 開いている MR の件数はヘッダー右端の「⋯」（その他。開くとマスタ編集の横にも）にバッジで出ます。トークンの登録・表示モード・テーマカラー・文字の大きさは右上の歯車（設定画面 `/settings`）にまとめています。
 
@@ -218,6 +316,14 @@ npm run fetch:projects -- --id-from-note "案件ID:(\S+)" --link-exact      # �
    このため CI の build・pages ジョブは `GIT_DEPTH: "0"`（浅いクローンにしない）にしている。マージは表示中の head（`sha`）を付けて行い、見ていない変更が入らないようにする。
 
 **CORS**: Pages（`*.pages.<ドメイン>`）と GitLab 本体はオリジンが違うので、ブラウザから API を呼ぶには GitLab 側が CORS を許可している必要がある。
+
+```mermaid
+flowchart LR
+  save["保存"] --> q{"GitLab の API に届く？"}
+  q -->|"届く"| mr["MR ができる"]
+  q -->|"CORS・ネットワークで届かない"| dl["CSV ダウンロードに切り替える"]
+  dl --> up["GitLab の画面から<br>アップロード"]
+```
 GitLab の API は Personal Access Token 付きの CORS リクエストを許可するのが既定だが、リバースプロキシや WAF で `OPTIONS` が止められていると「GitLab に接続できませんでした」になる。
 その場合は画面の「CSV ダウンロードに切り替える」で、変更したファイルをダウンロードして GitLab の画面からアップロードする運用に切り替えられる（編集内容はそのまま）。恒常的に通らないなら `mode` を `"download"` にする。
 
@@ -271,12 +377,24 @@ Git Bash の注意:
 
 コード・設定の変更は要らない（年度は計算基準日から求める。SPEC §49）。データだけ足す。
 
+```mermaid
+flowchart LR
+  h["holidays.csv に<br>新しい年の祝日を足す"] --> c["contracts.csv に<br>新年度の契約を別の行で足す"]
+  c --> p["リソース計画で<br>新年度の配分を入れる"]
+```
+
 - `data/holidays.csv` に新しい年の祝日・会社休日を足す。足していない年は国民の祝日だけで計算し、データ確認に「祝日表に無い年」が出る。
 - 新年度の契約を `data/contracts.csv` に別の行（新しい案件ID）として足し（顧客名・案件名は他システムから取り込む予定。それまでは GitLab の画面で編集。期間・金額・担当チーム・メモはマスタ編集の「案件」で直せる）、リソース計画で新年度の配分を入れる（リソース計画の表示する月は、表の上の開始月〜終了月で選ぶ）。
 
 ## 実績の種類を追加する
 
 現在は工数 × 単価（`labor`）だけです。外注費・ライセンス費などを追加する場合:
+
+```mermaid
+flowchart LR
+  cfg["config.json の costTypes に<br>種類を足す"] --> core["src/core/cost.ts で<br>月の金額を求めて costs[id] に"]
+  core --> screen["画面は costs の全キーを表示<br>合計 cost も自動"]
+```
 
 1. `config.json` の `costTypes` に `{ "id": "outsourcing", "label": "外注費" }` を追加
 2. その種類の月次金額を求めるロジックを計算コア（`src/core/cost.ts`）に足し、`ContractMonth.costs[id]` に入れる
