@@ -995,7 +995,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     // 単価: 役職の単価（名前の順）→ 個人の単価（人の基本の順）
     else if (fileId === "rates") cmp = (a, b) => Number(memberIds.has(a.key)) - Number(memberIds.has(b.key)) || (memberIds.has(a.key) ? person(a.key, b.key) : compareText(a.key, b.key));
     else if (fileId === "customerTeams") cmp = (a, b) => compareText(rec(a).customer_name, rec(b).customer_name);
-    // 祝日: 今日（閲覧者の日本時間）以降を近い順に上、過ぎた祝日はその下に新しい順（§172）
+    // 祝日: 今日（閲覧者の日本時間）以降を近い順に上、過ぎた祝日はその下に新しい順（§174）
     else if (fileId === "holidays") {
       const today = todayJst(now());
       const past = (g) => (String(rec(g).date ?? "") < today ? 1 : 0);

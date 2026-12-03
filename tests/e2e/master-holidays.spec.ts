@@ -3,7 +3,7 @@
  * - holidays.csv の全行を日付（曜日つき）・名前で一覧
  * - 追加 → ダウンロードした CSV は元 + 1 行（UTF-8・BOM なし）。過去の月の日付なら営業日が変わる確認
  * - 日付の誤りは検証エラー、削除は元に戻せる
- * - 開いたときは今日以降を近い順に上、過ぎた祝日はその下に新しい順（§172）
+ * - 開いたときは今日以降を近い順に上、過ぎた祝日はその下に新しい順（§174）
  * - 390px・ダークで横スクロールしない
  */
 import { readFileSync } from "node:fs";
@@ -51,7 +51,7 @@ test("一覧と追加: 曜日つきで出し、追加した日はダウンロー
   expect(text.charCodeAt(0)).not.toBe(0xfeff);
 });
 
-test("開いたときの並び: 今日（日本時間）以降を近い順に上、過ぎた祝日はその下に新しい順（§172）", async ({ page }) => {
+test("開いたときの並び: 今日（日本時間）以降を近い順に上、過ぎた祝日はその下に新しい順（§174）", async ({ page }) => {
   await gotoPage(page, "/masters?view=holidays");
   const rows = page.locator("table.yn-me-table tbody tr.yn-me-group");
   await expect(rows.first()).toBeVisible();
