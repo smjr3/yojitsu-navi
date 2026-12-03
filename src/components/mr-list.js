@@ -7,6 +7,7 @@
  * マージボタンは GitLab の user.can_merge が true の人（リーダー = Maintainer）にだけ出す。権限の強制は GitLab 側。
  */
 import { html } from "htl";
+import { onDialogClose } from "./dom.js";
 import { T, fmt } from "../i18n/index.js";
 import { closeMergeRequest, fetchCurrentUser, fetchFileRaw, getMergeRequest, gitlabConfigured, listMasterMergeRequests, mergeMergeRequest, mergeRequestChangedPaths, mergeRequestFileChanges } from "../core/gitlab.js";
 import { pendingAddedOf, pendingKeysOf } from "../core/mrPending.js";
@@ -159,7 +160,7 @@ export function mergeRequestsPanel({ cfg, fetchImpl, now = () => new Date(), des
   const dialog = html`<dialog class="yn-dialog yn-me-dialog" aria-labelledby="yn-mr-dialog-title"></dialog>`;
   dialog.addEventListener("click", (ev) => ev.target === dialog && dialog.close());
   let returnFocus = null;
-  dialog.addEventListener("close", () => {
+  onDialogClose(dialog, () => {
     remake = null;
     dialog.replaceChildren();
     returnFocus?.focus?.();

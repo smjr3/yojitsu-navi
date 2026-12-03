@@ -82,6 +82,36 @@ test("F2 で今の値を選んで開き、Delete で空にして開く（Esc で
   await expect(cell(page, "M010", "2027-01")).toHaveText("1.10");
 });
 
+test("閉じた直後のキーで開き直しても、編集欄が空にならない（Esc・Enter の直後に続けて打つ）", async ({ page }) => {
+  // 閉じたあとの片付け（close イベント）は遅れて届く。負荷が高いと、その前に次のキーで開くことがある（§176）
+  await gotoPage(page, "/plan?team=T111");
+  await cell(page, "M010", "2027-01").focus();
+  await page.keyboard.press("F2");
+  const p = pop(page);
+  await expect(p.locator("#yn-plan-pop-0")).toBeFocused();
+  // Esc で閉じ、close イベントより前に Delete で開き直す
+  await page.evaluate(() => {
+    (document.querySelector("dialog.yn-plan-pop[open]") as HTMLDialogElement).close();
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+  });
+  await expect(p.locator("#yn-plan-pop-0")).toBeFocused();
+  await expect(p.locator("#yn-plan-pop-0")).toHaveValue("");
+  // Enter で反映して次の月へ進み、close イベントより前に数字で開き直す
+  await page.keyboard.type("0.3");
+  await page.evaluate(() => {
+    const input = document.querySelector<HTMLInputElement>("#yn-plan-pop-0")!;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    input.form!.requestSubmit();
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "7", bubbles: true }));
+  });
+  await expect(cell(page, "M010", "2027-01")).toHaveText("0.50");
+  await expect(p.locator("#yn-plan-pop-0")).toBeFocused();
+  await expect(p.locator("#yn-plan-pop-0")).toHaveValue("7");
+  await page.keyboard.press("Escape");
+  await expect(p).toHaveCount(0);
+  await expect(cell(page, "M010", "2027-02")).toBeFocused();
+});
+
 test("Home・End で行の端、← で名前へ、名前から → で月・↑↓ でほかの人", async ({ page }) => {
   await gotoPage(page, "/plan?team=T111");
   await cell(page, "M010", "2026-10").focus();

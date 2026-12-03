@@ -12,7 +12,7 @@
  * spec は関数でもよい（開いたときに初めて計算する）。
  */
 import { html } from "htl";
-import { h } from "./dom.js";
+import { h, onDialogClose } from "./dom.js";
 import { T, fmt } from "../i18n/index.js";
 import { EMPTY_VALUE, STATUS_LABELS, methodLabel, decimal, formatHours, formatPercent, integer, money as moneyInUnit, monthJa, periodJa, profitLabel } from "./format.js";
 import { grossMarginOf, memberNameAt, worklogMemberNamer } from "./analysis.js";
@@ -47,7 +47,7 @@ function ensureDialog() {
     // 背景（dialog 自身）のクリックで閉じる。内側のクリックは無視
     if (ev.target === dialog) close();
   });
-  dialog.addEventListener("close", () => {
+  onDialogClose(dialog, () => {
     if (lastOpener && lastOpener.isConnected) lastOpener.focus();
     lastOpener = null;
   });
