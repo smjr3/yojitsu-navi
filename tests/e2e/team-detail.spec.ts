@@ -93,7 +93,7 @@ test("案件一覧: 期間内の案件だけ。列順は案件一覧と同じ。
   expect(order).toEqual([...order].sort((a, b) => a - b));
   // 案件一覧ページの列順と同じ
   const labelsHere = [...h.keys()];
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const labelsThere = [...(await headerIndex(tableByCaption(page, "案件一覧"))).keys()];
   expect(labelsHere).toEqual(labelsThere);
   await gotoPage(page, "/team?id=S21&unit=yen");
@@ -128,7 +128,10 @@ test("案件一覧: 期間内の案件だけ。列順は案件一覧と同じ。
   await expect(page).toHaveURL(/\/contracts\?/);
   expect(query(page).get("team")).toBe("S21");
   await expect(teamValue(page)).toHaveValue("S21");
-  expect(new Set(await rowKeys(tableByCaption(page, "案件一覧")))).toEqual(new Set(expected.map((r) => r.contract.contractId)));
+  // 開くと期間の表示（§177）。同じ案件が並ぶ
+  const tl = page.locator(".yn-tl-row[data-contract]");
+  await expect(tl).toHaveCount(expected.length);
+  expect(new Set(await tl.evaluateAll((els) => els.map((e) => e.getAttribute("data-contract"))))).toEqual(new Set(expected.map((r) => r.contract.contractId)));
 });
 
 test("メンバー別実績: 作業実績軸（所属が別でも含む）。core と一致し、合計は KPI の実績、根拠ボタンで実績行", async ({ page }) => {

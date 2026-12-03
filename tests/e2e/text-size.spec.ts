@@ -21,7 +21,7 @@ test.describe("文字の大きさ", () => {
     for (const [v, label] of SIZES) await expect(page.locator(`input[name="yn-set-text-size"][value="${v}"]`).locator("xpath=..")).toHaveText(label);
     await expect(page.locator('input[name="yn-set-text-size"][value="m"]')).toBeChecked();
 
-    await gotoPage(page, "/contracts");
+    await gotoPage(page, "/contracts?view=table");
     const cell = page.locator("#observablehq-main table td").first();
     const tab = page.locator(".yn-tab").first();
     const tick = page.locator("#observablehq-main figure svg").first();
@@ -33,7 +33,7 @@ test.describe("文字の大きさ", () => {
     await page.locator('input[name="yn-set-text-size"][value="xxl"]').check();
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "xxl");
 
-    await gotoPage(page, "/contracts");
+    await gotoPage(page, "/contracts?view=table");
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "xxl");
     expect(await px(cell)).toBeCloseTo(base.cell * 1.4, 0);
     expect(await px(tab)).toBe(base.tab);
