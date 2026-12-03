@@ -1135,6 +1135,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       renderPlanPanel();
       return;
     }
+    if (active === "settings" && !csvEdit.settings.on) {
+      drawSettingsPanel();
+      return;
+    }
     const fileId = active;
     const def = MASTER_FILES[fileId];
     const doc = docs[fileId];
@@ -1545,6 +1549,72 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const ws = ledgerWidths(fileId);
       ["__lead", ...columns.map((c) => c.name), ...(isList ? [] : ["__hist"])].forEach((k, i) => ws[k] != null && sizeLedgerColumn(ledger, i, ws[k]));
     }
+  }
+
+  /**
+   * 環境の設定（§175。data/settings.csv）: 表ではなく項目ごとの入力欄。1 行 = 1 項目（key,value）。
+   * 欄を離れたときに文書へ書き、保存（申請 → 承認）はほかのタブと同じ
+   */
+  function drawSettingsPanel() {
+    const fileId = "settings";
+    const def = MASTER_FILES[fileId];
+    const doc = docs[fileId];
+    const help = FILE_HELP[fileId];
+    const editable = !(locked || pendingDraft);
+    const issues = validation.byRow[fileId];
+    const L = T.siteSettings;
+    const rowOf = (key) => doc.rows.find((r) => cellOf(doc, r, "key").trim() === key) ?? null;
+    const valueOf = (key) => {
+      const r = rowOf(key);
+      return r ? cellOf(doc, r, "value") : "";
+    };
+    function setValue(key, value) {
+      const r = rowOf(key);
+      const now = r ? cellOf(doc, r, "value") : "";
+      if (now === value) return;
+      let next;
+      if (r) next = value === "" && rowState(doc, r) === "added" ? deleteRow(doc, r.id) : updateRow(doc, r.id, { value });
+      else if (value !== "") next = addRow(doc, { key, value }).doc;
+      else return;
+      commit(fileId, next, `setting:${key}`);
+    }
+    const unitNow = config.currency?.defaultUnit;
+    const unitName = (u) => L.units[u] ?? u;
+    const field = (key, control) => {
+      const r = rowOf(key);
+      const st = r ? rowState(doc, r) : "unchanged";
+      const list = r ? (issues[r.id] ?? []) : [];
+      return html`<div class=${`yn-me-setting${st !== "unchanged" ? " is-changed" : ""}`}>
+        <label class="yn-me-setting-label" for=${`yn-me-setting-${key}`}>${L.fields[key]}</label>${st !== "unchanged" ? html`<span class="yn-me-setting-state">${stateChips(st === "changed" ? 1 : 0, st === "added" ? 1 : 0, 0)}</span>` : null}
+        ${control}
+        ${list.map((i) => html`<p class=${`yn-me-setting-issue is-${i.severity}`} role="note">${i.message}</p>`)}
+      </div>`;
+    };
+    const onChange = (key) => (e) => setValue(key, key === "links" ? e.currentTarget.value.replace(/\r\n/g, "\n").replace(/\s+$/, "") : e.currentTarget.value.trim());
+    const urlInput = html`<input type="url" class="yn-input" id="yn-me-setting-worklog_entry_url" data-fk="setting:worklog_entry_url" inputmode="url" placeholder="https://" value=${valueOf("worklog_entry_url")} disabled=${!editable} onchange=${onChange("worklog_entry_url")}>`;
+    const linksInput = html`<textarea class="yn-input" id="yn-me-setting-links" data-fk="setting:links" rows="4" placeholder=${L.linksPlaceholder} disabled=${!editable} onchange=${onChange("links")}></textarea>`;
+    linksInput.value = valueOf("links");
+    const unitValue = valueOf("default_unit");
+    const unitSelect = html`<select class="yn-input" id="yn-me-setting-default_unit" data-fk="setting:default_unit" disabled=${!editable} onchange=${onChange("default_unit")}>
+      <option value="" selected=${unitValue === ""}>${fmt(L.unitFromConfig, { unit: unitName(unitNow) })}</option>
+      ${["yen", "thousandYen", "millionYen"].map((u) => html`<option value=${u} selected=${unitValue === u}>${unitName(u)}</option>`)}
+    </select>`;
+    parts.panel.replaceChildren(html`<section id="yn-me-panel" class="yn-me-panel" role="tabpanel" aria-labelledby=${`yn-me-tab-${fileId}`}>
+      <div class="yn-me-panel-head">
+        <div>
+          <div class="yn-title-with-tip"><h2 class="yn-section-title">${def.label}</h2>${infoTip(
+            html`<span class="yn-me-help"><strong>${T.masters.helpWhat}</strong> ${help.what}</span><span class="yn-me-help"><strong>${T.masters.helpEffect}</strong> ${help.effect}</span><span class="yn-me-help"><strong>${T.masters.helpHowto}</strong> ${help.howto}</span>`,
+            { label: fmt(T.layout.aboutSection, { title: def.label }) },
+          )}</div>
+        </div>
+      </div>
+      ${modeSwitch(fileId, () => renderPanel())}
+      <div class="yn-me-settings">
+        ${field("worklog_entry_url", urlInput)}
+        ${field("links", linksInput)}
+        ${field("default_unit", unitSelect)}
+      </div>
+    </section>`);
   }
 
   /** 対象の最新の履歴の行（「＋ 変更」はこれを写して適用開始月を翌月にする） */

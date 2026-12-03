@@ -1,0 +1,87 @@
+/**
+ * 環境の設定（SPEC §175。data/settings.csv、マスタ編集の「環境の設定」タブ）
+ *
+ * 導入先ごとに変わる値を、リポジトリ（config.json）を直さずにマスタ編集から変える。
+ * 1 行 = 1 項目（key,value）。値が空・無い項目は config.json の値を使う。
+ * 読み込み（parseDataset）で config に重ねるので、画面・計算は Config だけを見ればよい。
+ */
+import type { Config, MoneyUnit } from "./types.js";
+import type { ValidationIssue } from "./validate.js";
+import { T } from "../i18n/index.js";
+
+/** 項目（key の値）。並びはタブの入力欄の順 */
+export const SITE_SETTING_KEYS = ["worklog_entry_url", "links", "default_unit"] as const;
+export type SiteSettingKey = (typeof SITE_SETTING_KEYS)[number];
+
+export const MONEY_UNITS: readonly MoneyUnit[] = ["yen", "thousandYen", "millionYen"];
+
+/** 他システムへのリンク（右上「⋯」に並べる） */
+export interface SiteLink {
+  name: string;
+  url: string;
+}
+
+/** http・https の URL か（javascript: などは使わない） */
+export function isWebUrl(v: string): boolean {
+  return /^https?:\/\/[^\s]+$/i.test(v.trim());
+}
+
+/**
+ * 「ほかのシステムへのリンク」の欄（1 行に「名前 URL」。名前と URL の間は空白かタブ）を読む。
+ * 読めない行は bad に行番号（1 から）を入れて飛ばす
+ */
+export function parseSiteLinks(text: string): { links: SiteLink[]; bad: number[] } {
+  const links: SiteLink[] = [];
+  const bad: number[] = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    const s = line.trim();
+    if (s === "") return;
+    const m = /^(.*?)[\s　]+(https?:\/\/\S+)$/i.exec(s);
+    if (!m || m[1]!.trim() === "" || !isWebUrl(m[2]!)) bad.push(i + 1);
+    else links.push({ name: m[1]!.trim(), url: m[2]! });
+  });
+  return { links, bad };
+}
+
+/** settings.csv の行（key → value。同じ key は後の行） */
+export function settingsMap(rows: ReadonlyArray<{ key: string; value: string }>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of rows) out.set(r.key.trim(), r.value);
+  return out;
+}
+
+/** config に環境の設定を重ねる（空・不正な値は重ねない。不正な値は validateSiteSettings が知らせる） */
+export function applySiteSettings(config: Config, rows: ReadonlyArray<{ key: string; value: string }>): Config {
+  const m = settingsMap(rows);
+  const out: Config = { ...config };
+  const url = (m.get("worklog_entry_url") ?? "").trim();
+  if (isWebUrl(url)) out.worklogEntryUrl = url;
+  const links = parseSiteLinks(m.get("links") ?? "").links;
+  if (links.length > 0) out.links = links;
+  const unit = (m.get("default_unit") ?? "").trim() as MoneyUnit;
+  if (MONEY_UNITS.includes(unit)) out.currency = { ...config.currency, defaultUnit: unit };
+  return out;
+}
+
+/** 値の確かめ（読めない値は使わずに config.json の値のまま。公開は止めない） */
+export function validateSiteSettings(rows: ReadonlyArray<{ key: string; value: string; row?: number }>): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const file = "settings.csv";
+  for (const r of rows) {
+    const key = r.key.trim();
+    const v = r.value.trim();
+    const at = r.row !== undefined ? { row: r.row } : {};
+    if (!(SITE_SETTING_KEYS as readonly string[]).includes(key)) {
+      issues.push({ severity: "warning", code: "SETTING_UNKNOWN_KEY", file, ...at, message: T.checks.settingUnknownKey.replace("{key}", key) });
+      continue;
+    }
+    if (v === "") continue;
+    if (key === "worklog_entry_url" && !isWebUrl(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_URL", file, ...at, message: T.checks.settingInvalidUrl });
+    if (key === "default_unit" && !(MONEY_UNITS as readonly string[]).includes(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_UNIT", file, ...at, message: T.checks.settingInvalidUnit });
+    if (key === "links") {
+      const bad = parseSiteLinks(r.value).bad;
+      if (bad.length > 0) issues.push({ severity: "warning", code: "SETTING_INVALID_LINKS", file, ...at, message: T.checks.settingInvalidLinks.replace("{lines}", bad.join("、")) });
+    }
+  }
+  return issues;
+}

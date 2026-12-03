@@ -51,6 +51,10 @@ export interface Config {
   masterEdit?: MasterEditConfig;
   /** 作業コードの点検（§92）。省略 = 点検しない */
   taskCodeCheck?: TaskCodeCheckConfig;
+  /** 作業時間を登録するシステムの URL（http・https。確認が必要な実績のベル・メンバー詳細の入口とコピーの文。§157）。空なら出さない。環境の設定（§175）で上書きできる */
+  worklogEntryUrl?: string;
+  /** ほかのシステムへのリンク（右上「⋯」に並べる。環境の設定 §175 で入れる） */
+  links?: Array<{ name: string; url: string }>;
   /** 作業名から案件名を抜き出して紐付ける（§97）。省略 = 使わない */
   projectFromTask?: ProjectFromTaskConfig;
   /** 作業名の括弧内を作業種別（タスク）にする（§101）。省略 = 使わない */

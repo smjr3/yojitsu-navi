@@ -25,6 +25,6 @@ export function noticeBell(
 export function noticeBell(
   doc: Document,
   notices: NoticeBellData,
-  me: { id: string; name?: string; month: string; months: number; only: true },
+  me: { id: string; name?: string; month: string; months: number; only: true; entryUrl?: string },
   labels: Record<string, string>,
-): { list: HTMLElement; count: number; copy: HTMLButtonElement } | null;
+): { list: HTMLElement; count: number; copy: HTMLButtonElement; entry: HTMLAnchorElement | null } | null;
