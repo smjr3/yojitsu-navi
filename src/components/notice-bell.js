@@ -6,9 +6,9 @@
  *
  * @param {Document} doc
  * @param {{ months?: number, items?: Record<string, Array<{ kind: string, customerName: string, projectName: string, month: string, hours: number, count: number }>>, names?: Record<string, string>, teams?: Record<string, Record<string, string[]>> }} notices
- * @param {{ id: string, name?: string, month: string, months: number, dataCheckHref?: string, only?: boolean }} me  only = メンバー別の画面用（その人の行だけを返す）
+ * @param {{ id: string | null, name?: string, month: string, months: number, dataCheckHref?: string, only?: boolean, token?: { days: number, date: string, href: string } | null }} me  only = メンバー別の画面用（その人の行だけを返す）。token = トークンの期限の知らせ（§167。期限が近いときだけ）。id が null（マスタに無い人）でも token があれば出す
  * @param {Record<string, string>} L 文言（T.notices）
- * @returns {{ button: HTMLButtonElement, pop: HTMLElement, count: number } | { list: HTMLElement, count: number } | null} 通知が無ければ null（ベルを出さない）
+ * @returns {{ button: HTMLButtonElement, pop: HTMLElement, count: number } | { list: HTMLElement, count: number } | null} 通知もトークンの知らせも無ければ null（ベルを出さない）
  */
 export function noticeBell(doc, notices, me, L) {
   function el(tag, cls, text) {
@@ -160,37 +160,55 @@ export function noticeBell(doc, notices, me, L) {
     return own.length > 0 ? { list: rowsOf(own), count: own.length, copy: copyButton(me.name || me.id, own) } : null;
   }
   // その月に在籍していない人（終了・一時不在）は teams に載らない。本人の分も出さない
-  if (!Object.prototype.hasOwnProperty.call(teamsAt, me.id)) return null;
-  var mine = listOf(me.id);
+  // （トークンの期限の知らせ §167 は実績と関係なく出す）
+  var inTeams = !!me.id && Object.prototype.hasOwnProperty.call(teamsAt, me.id);
+  var mine = inTeams ? listOf(me.id) : [];
   var team = [];
-  var others = teamsAt[me.id] || [];
+  var others = inTeams ? teamsAt[me.id] || [] : [];
   for (var t = 0; t < others.length; t++) {
     var l = listOf(others[t]);
     if (l.length > 0) team.push({ id: others[t], name: names[others[t]] || others[t], list: l });
   }
-  var count = mine.length;
-  for (var c = 0; c < team.length; c++) count += team[c].list.length;
+  var nItems = mine.length;
+  for (var c = 0; c < team.length; c++) nItems += team[c].list.length;
+  var tok = me.token || null;
+  var count = nItems + (tok ? 1 : 0);
   if (count === 0) return null;
+  // 「確認が必要な実績 n件」「トークンの期限が近づいています」（どちらかだけのときはその片方）
+  var label = [];
+  if (nItems > 0) label.push(L.button.replace("{n}", String(nItems)));
+  if (tok) label.push(L.tokenTitle);
+  label = label.join("、");
 
   var btn = el("button", "yn-icon-btn yn-notice-btn");
   btn.type = "button";
   btn.setAttribute("aria-haspopup", "dialog");
   btn.setAttribute("aria-expanded", "false");
   btn.setAttribute("aria-controls", "yn-notice-pop");
-  btn.setAttribute("aria-label", L.button.replace("{n}", String(count)));
-  btn.title = L.title;
+  btn.setAttribute("aria-label", label);
+  btn.title = label;
   btn.innerHTML =
     '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-1.7 1.7a1 1 0 0 0 .7 1.7h16a1 1 0 0 0 .7-1.7L19 16z"/></svg>';
-  var badge = el("span", "yn-notice-badge" + (mine.length > 0 ? " is-mine" : ""), count > 99 ? "99+" : String(count));
+  var badge = el("span", "yn-notice-badge" + (mine.length > 0 || tok ? " is-mine" : ""), count > 99 ? "99+" : String(count));
   badge.setAttribute("aria-hidden", "true");
   btn.appendChild(badge);
 
   var pop = el("div", "yn-notice-pop");
   pop.id = "yn-notice-pop";
   pop.setAttribute("role", "dialog");
-  pop.setAttribute("aria-label", L.title);
+  pop.setAttribute("aria-label", label);
   pop.hidden = true;
-  pop.appendChild(el("div", "yn-notice-title", L.title));
+  // トークンの期限（§167）: 1 行と、作り直す設定画面への入口だけ
+  if (tok) {
+    var tk = el("section", "yn-notice-token");
+    var when = dateOf(tok.date);
+    tk.appendChild(el("div", "yn-notice-msg", tok.days > 0 ? L.tokenSoon.replace("{n}", String(tok.days)).replace("{date}", when) : L.tokenToday.replace("{date}", when)));
+    var ta = el("a", "yn-notice-link", L.tokenRenew);
+    ta.href = tok.href;
+    tk.appendChild(ta);
+    pop.appendChild(tk);
+  }
+  if (nItems > 0) pop.appendChild(el("div", "yn-notice-title", L.title));
   if (mine.length > 0) {
     var sec = el("section", "yn-notice-me");
     var head = el("div", "yn-notice-who");
@@ -215,8 +233,10 @@ export function noticeBell(doc, notices, me, L) {
     }
     pop.appendChild(ts);
   }
-  var a = el("a", "yn-notice-link", L.toDataCheck);
-  a.href = me.dataCheckHref;
-  pop.appendChild(a);
+  if (nItems > 0) {
+    var a = el("a", "yn-notice-link", L.toDataCheck);
+    a.href = me.dataCheckHref;
+    pop.appendChild(a);
+  }
   return { button: btn, pop: pop, count: count };
 }

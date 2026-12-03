@@ -380,6 +380,23 @@ export interface ConnectionInfo {
   /** プロジェクトでの権限レベル（プロジェクトとグループの大きいほう。取れなければ null） */
   accessLevel: number | null;
   warnings: ConnectionWarning[];
+  /** トークンの期限（GET /personal_access_tokens/self の expires_at、YYYY-MM-DD）。期限なし・読めなければ null（§167） */
+  expiresAt: string | null;
+}
+
+/** トークンの期限を知らせ始める日数（期限の 2 週間前から。§167）。my-hours.js の runMyHours にも同じ値を渡す */
+export const TOKEN_WARN_DAYS = 14;
+
+/**
+ * トークンの期限まであと何日か（§167）。今日 = 閲覧者の日本時間の日付。期限の日の当日は 0、過ぎたら負
+ * 期限なし・形が違うときは null
+ */
+export function tokenDaysLeft(expiresAt: string | null | undefined, now: number = Date.now()): number | null {
+  if (typeof expiresAt !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(expiresAt)) return null;
+  const end = Date.parse(`${expiresAt}T00:00:00Z`);
+  if (!Number.isFinite(end)) return null;
+  const today = Date.parse(`${new Date(now + 9 * 3600000).toISOString().slice(0, 10)}T00:00:00Z`);
+  return Math.round((end - today) / 86400000);
 }
 
 function token0(token: string): string {
@@ -415,13 +432,14 @@ export async function checkConnection(fetchImpl: FetchLike, cfg: MasterEditConfi
   const levels = [project.permissions?.project_access?.access_level, project.permissions?.group_access?.access_level].filter((v): v is number => typeof v === "number");
   const accessLevel = levels.length ? Math.max(...levels) : null;
   const warnings: ConnectionWarning[] = [];
-  const scopes = await optional(() => request<{ scopes?: unknown }>(fetchImpl, "user", `${cfg.gitlab.apiBaseUrl}/personal_access_tokens/self`, t, "GET"));
+  const scopes = await optional(() => request<{ scopes?: unknown; expires_at?: unknown }>(fetchImpl, "user", `${cfg.gitlab.apiBaseUrl}/personal_access_tokens/self`, t, "GET"));
   if (Array.isArray(scopes?.scopes) && !scopes.scopes.includes("api")) warnings.push("scope");
+  const expiresAt = tokenDaysLeft(scopes?.expires_at as string | undefined) !== null ? (scopes!.expires_at as string) : null;
   if (typeof project.visibility === "string" && project.visibility !== "private") warnings.push("visibility");
   if (project.pages_access_level === "public") warnings.push("pagesPublic");
   // 保護ブランチの設定は Maintainer 以上でないと読めない GitLab があるので、リーダーにだけ確かめる
   if (accessLevel !== null && accessLevel >= 40) warnings.push(...(await protectionWarnings(fetchImpl, cfg, t)));
-  return { user, appearance, accessLevel, warnings };
+  return { user, appearance, accessLevel, warnings, expiresAt };
 }
 
 /** 失敗しても止めない問い合わせ（古い GitLab に無い API・権限で読めない項目）。失敗は null */

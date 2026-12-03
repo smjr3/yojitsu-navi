@@ -2715,6 +2715,21 @@ li.is-jumped,
 .yn-me-message {
   max-width: 560px;
 }
+.yn-settings-token-expiry {
+  color: var(--yn-text-2);
+  font-size: calc(12px * var(--yn-fs));
+  white-space: nowrap;
+}
+/* 期限の 2 週間前から（§167）。確認要求と同じ黄 */
+.yn-settings-token-expiry.is-soon {
+  color: var(--yn-warn-text);
+  font-weight: 600;
+}
+/* 期限を過ぎた（§167） */
+.yn-settings-token-expiry.is-expired {
+  color: var(--yn-danger-text);
+  font-weight: 600;
+}
 .yn-me-token-set {
   display: flex;
   flex-wrap: wrap;
@@ -4480,6 +4495,18 @@ html:has(dialog.yn-dialog[open]) {
   display: inline-block;
   margin-top: 10px;
   white-space: nowrap;
+}
+/* トークンの期限（§167）: 実績の通知より上に 1 行と入口 */
+.yn-notice-token {
+  padding-bottom: 10px;
+}
+.yn-notice-token + .yn-notice-title {
+  padding-top: 10px;
+  border-top: 1px solid var(--yn-hairline);
+}
+.yn-notice-token > .yn-notice-link {
+  margin-top: 4px;
+  padding-left: 11px;
 }
 @media (max-width: 639px) {
   .yn-notice-pop {
