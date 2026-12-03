@@ -10,7 +10,7 @@ import { bindColResizer } from "./col-resize.js";
 import { arrangeColumns, closeColumnPop, columnsButton, loadColumnPrefs } from "./column-prefs.js";
 import { createFilterPopover, matchesFilter, isActiveFilter, parseDateFilterInput, FILTER_ICON } from "./table.js";
 import { html } from "htl";
-import { h } from "./dom.js";
+import { h, onDialogClose } from "./dom.js";
 import { T, fmt, rich } from "../i18n/index.js";
 import { addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, monthRange, planOutsideTypes, parseCsvTable, parseNumberCell, parsePercentCell, parseTaskCategory, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
 import {
@@ -570,7 +570,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   const tooltip = planCellTooltip();
   const cellActions = planCellActions();
   const cellEditor = planCellEditor();
-  dialog.addEventListener("close", () => {
+  onDialogClose(dialog, () => {
     dialog.replaceChildren();
     if (returnFocusKey) focusKey(returnFocusKey);
   });

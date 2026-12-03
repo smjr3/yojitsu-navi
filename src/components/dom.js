@@ -31,3 +31,14 @@ export function appendChildren(el, children) {
   }
   return el;
 }
+
+/**
+ * ダイアログを閉じたあとの片付け（SPEC §176）。close イベントは閉じた後に遅れて届くので、
+ * その間にもう一度開いた（Esc の直後に次のキーで編集欄を開いたなど）ときは片付けない
+ * （開き直した中身を消さない・フォーカスを奪わない）
+ */
+export function onDialogClose(dialog, fn) {
+  dialog.addEventListener("close", () => {
+    if (!dialog.open) fn();
+  });
+}
