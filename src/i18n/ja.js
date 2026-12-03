@@ -67,6 +67,14 @@ export default {
     surplus: "範囲内",
   },
 
+  // ── 契約書の場所（§180）: パスを表示してクリップボードへコピー ───────────
+  docPath: {
+    copy: "コピー",
+    copyLabel: "{name}の契約書の場所をコピー",
+    copied: "コピーしました",
+    copyFailed: "コピーできません",
+  },
+
   // ── ページ上部（基準日・速報バッジ・エラー表示） ───────────────
   layout: {
     breadcrumbsLabel: "パンくず",
@@ -203,6 +211,7 @@ export default {
     level: "種別",
     leader: "リーダー",
     contractPeriod: "契約期間",
+    documentPath: "契約書",
     status: "状態",
     budget: "予算",
     cost: "実績",
@@ -1286,6 +1295,7 @@ export default {
     mainTeam: "主担当{team}",
     periodValue: "{from}〜{to}（{n}か月）",
     note: "備考",
+    documentPath: "契約書",
     membersRateMissing: "（単価なし含む）",
     membersRateMissingTitle: "単価の無いメンバーを含みます",
     selected: "選択中",
@@ -1743,6 +1753,7 @@ export default {
     colContractKey: "案件ID",
     colCustomer: "顧客",
     colProjectName: "案件名",
+    colDocumentPath: "契約書の場所",
     colProjectId: "正式な案件ID",
     colTotalAmount: "金額（円・税抜）",
     colContractTeam: "担当チーム",

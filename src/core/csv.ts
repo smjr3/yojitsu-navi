@@ -313,6 +313,9 @@ export function parseDataset(files: DatasetFiles, options: { asOf?: string } = {
       totalAmount: parseNumberCell(r.get("total_amount")),
     };
     if (note !== "") c.note = note;
+    // 契約書の置き場所（§180）は省略可の列。前後の空白だけ除く（円記号・空白・日本語はそのまま）
+    const documentPath = r.get("document_path").trim();
+    if (documentPath !== "") c.documentPath = documentPath;
     // 正式な案件の ID（§98）は省略可の列
     const projectId = r.get("project_id").trim();
     if (projectId !== "") c.projectId = projectId;

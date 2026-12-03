@@ -832,6 +832,21 @@ export function dummyProjects(contracts: readonly ContractRow[]): { contracts: A
   return { contracts: out, projects };
 }
 
+/**
+ * 契約書の場所（§180。contracts.csv の document_path）の見本。架空のファイルサーバー（円記号・日本語・空白入りのパス）と、
+ * 予約されたドメイン（example.com）の URL。ほかの案件は空（未登録）
+ */
+const DUMMY_DOCUMENT_PATHS: Readonly<Record<string, string>> = {
+  C001: "\\\\fileserver\\contracts\\青葉物流\\倉庫管理システム保守 契約書.pdf",
+  C002: "\\\\fileserver\\contracts\\青葉物流",
+  C011: "https://example.com/contracts/C011",
+};
+
+/** 案件の行に契約書の場所（§180）を足す。見本の無い案件は空 */
+export function withDocumentPaths<T extends ContractRow>(contracts: readonly T[]): Array<T & { document_path: string }> {
+  return contracts.map((c) => ({ ...c, document_path: DUMMY_DOCUMENT_PATHS[c.contract_id] ?? "" }));
+}
+
 /** 担当チームを空にして顧客の既定（§103.6）を使う案件の例。顧客の既定は元の担当チームと同じなので数字は変わらない */
 const DUMMY_TEAM_FROM_CUSTOMER = new Set(["C114"]);
 
@@ -873,7 +888,7 @@ export function writeDummy(opts: WriteOptions): { members: number; contracts: nu
 
   const pj = dummyProjects(g.contracts);
   const ct = dummyCustomerTeams(pj.contracts);
-  writeFileSync(join(out, "contracts.csv"), csv(ct.contracts, ["contract_id", "project_id", "customer_name", "project_name", "team_id", "start_month", "end_month", "total_amount", "note"]));
+  writeFileSync(join(out, "contracts.csv"), csv(withDocumentPaths(ct.contracts), ["contract_id", "project_id", "customer_name", "project_name", "team_id", "start_month", "end_month", "total_amount", "note", "document_path"]));
   writeFileSync(join(out, "projects.csv"), csv(pj.projects, ["project_id", "customer_name", "project_name"]));
   writeFileSync(join(out, "customer-teams.csv"), csv(ct.customerTeams, ["customer_name", "team_id", "note"]));
   // 環境の設定（§175）: 作業時間の登録先と、ほかのシステムへのリンクの見本（予約された example.com）

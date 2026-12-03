@@ -219,7 +219,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     keyColumns: ["contract_id"],
     uniqueColumns: ["contract_id"],
     placeAfter: ["customer_name"],
-    editableColumns: ["start_month", "end_month", "total_amount", "team_id", "note"],
+    editableColumns: ["start_month", "end_month", "total_amount", "team_id", "note", "document_path"],
     addable: true,
     columns: [
       { name: "contract_id", label: T.masterFiles.colContractKey, input: "text", required: true },
@@ -233,6 +233,8 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
       { name: "total_amount", label: T.masterFiles.colTotalAmount, input: "number", required: true },
       { name: "team_id", label: T.masterFiles.colContractTeam, input: "team", required: false },
       { name: "note", label: T.masterFiles.colNote, input: "text", required: false },
+      // 契約書の置き場所（§180）。列が無くても入力欄を出し、入れたときだけ見出しの末尾に足す。計算には使わない
+      { name: "document_path", label: T.masterFiles.colDocumentPath, input: "text", required: false, onlyIfPresent: true, addOnInput: true, listHidden: true },
     ],
   },
   // 顧客の既定の担当チーム（§103）。1 行 = 1 顧客。案件の team_id が空ならこのチーム（案件に書けばそちらが優先）
