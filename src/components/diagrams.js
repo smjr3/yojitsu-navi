@@ -27,9 +27,30 @@ function fitWidth(svg) {
   svg.style.minWidth = `${Math.round(w * 0.75)}px`;
 }
 
+/**
+ * 本文の差し込み（\${contract} など。設定・データを読んでから入る）が埋まるまで待つ。
+ * 埋まる前に記法を読むと、図の文字が欠けたまま残る。10 秒たっても埋まらなければそのまま描く
+ */
+function whenFilled(blocks) {
+  const pending = () => blocks.some((el) => !el.dataset.src && el.querySelector("observablehq-loading"));
+  if (!pending()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      obs.disconnect();
+      clearTimeout(timer);
+      resolve();
+    };
+    const obs = new MutationObserver(() => {
+      if (!pending()) done();
+    });
+    for (const el of blocks) obs.observe(el, { childList: true, subtree: true });
+    const timer = setTimeout(done, 10_000);
+  });
+}
+
 /** 1 回分の描画（テーマが変わったら呼び直す） */
 async function drawAll(blocks) {
-  const mermaid = await loadMermaid();
+  const [mermaid] = await Promise.all([loadMermaid(), whenFilled(blocks)]);
   mermaid.initialize(mermaidConfig(themeOf()));
   for (const el of blocks) {
     const src = el.dataset.src ?? el.textContent ?? "";
@@ -38,7 +59,9 @@ async function drawAll(blocks) {
       const { svg } = await mermaid.render(`yn-mermaid-${++seq}`, src);
       el.innerHTML = svg;
       el.dataset.state = "done";
-      fitWidth(el.querySelector("svg"));
+      const out = el.querySelector("svg");
+      out?.setAttribute("aria-hidden", "true"); // 名前は枠（role=img）に付ける。中の SVG は読み上げない
+      fitWidth(out);
     } catch (e) {
       el.textContent = src; // 描けないときは記法のまま出す（本文は図が無くても読める）
       el.dataset.state = "error";

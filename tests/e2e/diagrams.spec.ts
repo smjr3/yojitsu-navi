@@ -40,6 +40,20 @@ for (const path of ["/guide", "/rules"]) {
   });
 }
 
+test("設定・データが図の部品より遅く届いても、図に設定の言葉が入る", async ({ page }) => {
+  // 図の部品は先に読み終え、model.json だけ遅らせる（差し込みが埋まる前に図にしない）
+  await page.route(/\/_file\/data\/model\.[0-9a-f]+\.json$/, async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await gotoPage(page, "/rules");
+  await waitDiagrams(page);
+  const labels = await page.locator(".yn-prose pre.yn-mermaid svg").first().evaluate((svg) => [...svg.querySelectorAll(".nodeLabel, text")].map((e) => e.textContent ?? ""));
+  const total = labels.find((t) => t.endsWith("の総額"));
+  expect(total).toBeDefined();
+  expect(total!.length).toBeGreaterThan("の総額".length);
+});
+
 test("ほかの画面は図の部品を読まない", async ({ page }) => {
   const loads: string[] = [];
   page.on("request", (r) => {
