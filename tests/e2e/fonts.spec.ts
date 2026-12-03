@@ -28,7 +28,7 @@ test.describe("画面フォント", () => {
   test("数字 0〜9 の幅がすべて同じ（表の桁がそろう）・ライト/ダーク", async ({ page }) => {
     for (const dark of [false, true]) {
       if (dark) await useDarkTheme(page);
-      await gotoPage(page, "/contracts");
+      await gotoPage(page, "/contracts?view=table");
       const widths = await page.evaluate(async () => {
         await document.fonts.ready;
         const out: Record<string, number[]> = {};

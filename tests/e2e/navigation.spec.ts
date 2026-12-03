@@ -31,10 +31,15 @@ test("チーム一覧 → 末端チーム詳細 → 案件一覧（team=）→ �
   expect(query(page).get("team")).toBe(leaf);
   await expect(page.locator("h1")).toHaveText("案件一覧");
   await expect(teamValue(page)).toHaveValue(leaf);
-  const contracts = tableByCaption(page, "案件一覧");
   const ids = teamContractIds(leaf, FY, model)!;
   const expected = contractsInPeriod(FY, ids, model).map((r) => r.contract.contractId);
   expect(expected.length).toBeGreaterThan(0);
+  // 開くと期間の表示（§177）。同じ案件が並び、「表」に切り替えても同じ
+  const tl = page.locator(".yn-tl-row[data-contract]");
+  await expect(tl).toHaveCount(expected.length);
+  expect(new Set(await tl.evaluateAll((els) => els.map((e) => e.getAttribute("data-contract"))))).toEqual(new Set(expected));
+  await page.getByRole("group", { name: "表示の切り替え" }).getByRole("button", { name: "表" }).click();
+  const contracts = tableByCaption(page, "案件一覧");
   expect(new Set(await rowKeys(contracts))).toEqual(new Set(expected));
   await expect(page.locator(".yn-section-head .yn-tip-pop").first()).toContainText(tree[leaf]!.name);
   // 行をクリック（リンク以外のセル）で詳細へ
@@ -95,7 +100,10 @@ test("チーム一覧の木: 折りたたみで配下が隠れ、開くと戻る
   expect(query(page).get("team")).toBe("S21");
   const ids = teamContractIds("S21", FY, model)!;
   const expected = contractsInPeriod(FY, ids, model).map((r) => r.contract.contractId);
-  expect(new Set(await rowKeys(tableByCaption(page, "案件一覧")))).toEqual(new Set(expected));
+  // 開くと期間の表示（§177）
+  const tl = page.locator(".yn-tl-row[data-contract]");
+  await expect(tl).toHaveCount(expected.length);
+  expect(new Set(await tl.evaluateAll((els) => els.map((e) => e.getAttribute("data-contract"))))).toEqual(new Set(expected));
 });
 
 test("上部タブ・右上のリンク・「⋯」のメニューで全ページに行ける（現在のページは aria-current）", { tag: "@smoke" }, async ({ page }) => {
@@ -126,7 +134,7 @@ test("ブラウザの「戻る」で前の画面に戻っても、選び直し�
   // 既定と違う単位を選ぶ
   const other = DEFAULT_UNIT === "m" ? "k" : "m";
   const pressed = (attr: string) => page.locator(`[${attr}][aria-pressed="true"]`).first();
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   await expect(pressed("data-unit")).toHaveAttribute("data-unit", DEFAULT_UNIT);
   // 一覧 → 詳細（リンクには一覧の単位・期間が付く）→ 詳細で選び直す → 戻る
   await page.locator('a[href*="contract?id="]').first().click();
@@ -167,7 +175,7 @@ test("ブラウザの「戻る」で前の画面に戻っても、選び直し�
 });
 
 test("開いたままの別のタブも、選び直した期間・単位に合わせる（古い値のリンクで戻さない。§133）", async ({ page, context }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const other = await context.newPage();
   await gotoPage(other, "/");
   await other.locator('[data-unit="m"]').first().click();
@@ -181,7 +189,7 @@ test("開いたままの別のタブも、選び直した期間・単位に合�
   // 合わせた側は保存し直さない（チームの違うタブでも、操作したタブの保存が残る）
   const key = "yojitsu-navi:state:v3";
   const teamPage = await context.newPage();
-  await gotoPage(teamPage, "/contracts?team=T111");
+  await gotoPage(teamPage, "/contracts?view=table&team=T111");
   await other.locator('[data-unit="k"]').first().click();
   await expect(teamPage.locator('[data-unit="k"][aria-pressed="true"]').first()).toBeVisible();
   await expect.poll(async () => JSON.parse((await other.evaluate((k) => localStorage.getItem(k), key)) ?? "{}").team).toBe("");
@@ -191,7 +199,7 @@ test("開いたままの別のタブも、選び直した期間・単位に合�
 });
 
 test("フィルタはヘッダの固定バーにあり、スクロールしても画面上端に残る", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const bar = page.locator("#yn-filterbar-slot .yn-filters");
   await expect(bar).toBeVisible();
   await page.mouse.wheel(0, 2000);
@@ -201,7 +209,7 @@ test("フィルタはヘッダの固定バーにあり、スクロールして�
 
 test("作業時間の取得日時は上段（単位の左）に常に出し、スクロールしても見える。入らない幅では出さない（§66）", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const fetched = page.locator(".yn-topbar .yn-filter-fetched");
   await expect(fetched).toContainText("作業時間の取得");
   await expect(fetched.locator("time")).toHaveAttribute("datetime", model.meta.worklogFetchedAt!);
@@ -267,7 +275,7 @@ test("見た目の揃え: タブの文字・カレンダーのアイコンが上
 });
 
 test("見出しクリックで並べ替え: aria-sort が切り替わり、数値順（辞書順ではない）に並ぶ", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const table = tableByCaption(page, "案件一覧");
   const h = await headerIndex(table);
   const th = table.locator("thead th").nth(col(h, "予算"));
@@ -307,7 +315,7 @@ test("見出しクリックで並べ替え: aria-sort が切り替わり、数�
 });
 
 test("絞り込み: 超過見込み / 消化率超過 / 速報含む / 期間外も表示 / 検索", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const table = () => tableByCaption(page, "案件一覧");
   const all = contractsInPeriod(FY, undefined, model);
   const ex = new Map(all.map((r) => [r.contract.contractId, contractRowExpected(r, FY, DEFAULT_METHOD, model)]));
@@ -364,7 +372,7 @@ test("絞り込み: 超過見込み / 消化率超過 / 速報含む / 期間外
   await search.fill("");
   await expectRows([...ex.keys()], "検索解除");
   // URL の f= / q= で初期状態を与えられる
-  await gotoPage(page, "/contracts?f=deficit&q=C0");
+  await gotoPage(page, "/contracts?view=table&f=deficit&q=C0");
   await expect(page.locator("#yn-f-deficit")).toBeChecked();
   await expect(search).toHaveValue("C0");
   // q=C0 は契約 ID（C001〜C099）に部分一致する。5 倍データの C1xx は外れる
@@ -373,7 +381,7 @@ test("絞り込み: 超過見込み / 消化率超過 / 速報含む / 期間外
 
 test("Excel 出力: .xlsx がダウンロードされ、見出しと数値が表と一致する", async ({ page }) => {
   // 表を円で出して（URL に unit=yen）、Excel の円の整数と厳密に比べる。表示単位が変わっても Excel は円（下で確認）
-  await gotoPage(page, "/contracts?unit=yen");
+  await gotoPage(page, "/contracts?view=table&unit=yen");
   const table = tableByCaption(page, "案件一覧");
   const h = await headerIndex(table);
   // 表の現在の並び（既定: 状態 → 消化率）で値を控える

@@ -44,7 +44,7 @@ async function expandAll(page: Page, scope: string): Promise<void> {
   await page.waitForTimeout(300);
 }
 
-const PAGES = ["/", "/teams", "/teams?view=table", "/team?id=T221", "/contracts", "/contract?id=C011", "/customers", "/members", "/member?id=M004", "/member?id=M099", "/workload", "/plan?team=S11"];
+const PAGES = ["/", "/teams", "/teams?view=table", "/team?id=T221", "/contracts", "/contracts?view=table", "/contract?id=C011", "/customers", "/members", "/member?id=M004", "/member?id=M099", "/workload", "/plan?team=S11"];
 
 for (const path of PAGES) {
   test(`ID を出さない: ${path}`, async ({ page }) => {

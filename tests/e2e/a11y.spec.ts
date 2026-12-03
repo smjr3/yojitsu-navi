@@ -4,10 +4,10 @@
  */
 import { test, expect, useDarkTheme, gotoPage, kpiValue, dialog } from "./helpers/app.js";
 
-const PAGES = ["/", "/teams", "/teams?view=table", "/contracts", "/contract?id=C008", "/contract?id=NOPE", "/rules", "/guide", "/data-check"];
+const PAGES = ["/", "/teams", "/teams?view=table", "/contracts", "/contracts?view=table", "/contract?id=C008", "/contract?id=NOPE", "/rules", "/guide", "/data-check"];
 
 test("Tab でフィルタ・並べ替え見出し・行リンク・Excel 出力ボタンに到達できる", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   await expect(page.locator("table.yn-table").first()).toBeVisible();
   const targets: Record<string, string> = {
     開始月: "#yn-filter-from",
@@ -36,7 +36,7 @@ test("Tab でフィルタ・並べ替え見出し・行リンク・Excel 出力�
   expect([...reached].sort()).toEqual(Object.keys(targets).sort());
 });
 
-for (const path of ["/", "/teams?view=table", "/contracts", "/contract?id=C008"]) {
+for (const path of ["/", "/teams?view=table", "/contracts?view=table", "/contract?id=C008"]) {
   test(`${path}: 並べ替え可能な見出しはボタンで aria-sort を持つ。行見出しは th scope=row`, async ({ page }) => {
     await gotoPage(page, path);
     const tables = page.locator("table.yn-table").filter({ has: page.locator("tbody tr[data-key]") });

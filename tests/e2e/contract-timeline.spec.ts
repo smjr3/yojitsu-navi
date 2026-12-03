@@ -1,5 +1,5 @@
 /**
- * 案件一覧の「期間」表示（SPEC §132）: 切り替えと URL・戻る、件数が表と同じ、期間外・終わった案件の扱い、
+ * 案件一覧の「期間」表示（SPEC §132・§177）: 既定が期間、切り替えと URL・戻る、件数が表と同じ、期間外・終わった案件の扱い、
  * まとめ方・並べ方をブラウザに覚える、終了が近い、まとまりの開閉、画面幅とダークではみ出さない
  */
 import type { Page } from "@playwright/test";
@@ -16,15 +16,18 @@ const inFy = model.contracts.filter((r) => aggregate(model, { period: FY, contra
 const rows = (page: Page) => page.locator(".yn-tl-row[data-contract]");
 
 async function openTimeline(page: Page, query = "") {
-  await gotoPage(page, `/contracts?view=timeline${query}`);
+  await gotoPage(page, query ? `/contracts?${query.replace(/^&/, "")}` : "/contracts");
   await expect(page.locator(".yn-tl-grid")).toBeVisible();
 }
 
-test("表と期間を切り替える。件数は表と同じで、URL に残り戻るで復元する", { tag: "@smoke" }, async ({ page }) => {
+test("開くと期間の表示。表と切り替えると URL に残り、再読み込み・戻るで復元する", { tag: "@smoke" }, async ({ page }) => {
   await gotoPage(page, "/contracts");
-  await expect(page.locator(".yn-tl-grid")).toHaveCount(0);
-  await page.getByRole("group", { name: "表示の切り替え" }).getByRole("button", { name: "期間" }).click();
-  await expect(page).toHaveURL(/view=timeline/);
+  await expect(page.locator(".yn-tl-grid")).toBeVisible();
+  await expect(page).not.toHaveURL(/view=/);
+  const toggle = page.getByRole("group", { name: "表示の切り替え" });
+  // 既定の期間が左（§166 と同じ）
+  await expect(toggle.locator(".yn-seg-btn")).toHaveText(["期間", "表"]);
+  await expect(toggle.getByRole("button", { name: "期間" })).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page)).toHaveCount(inFy.length);
   await expect(page.locator(".yn-tl-today")).toHaveCount(1);
   await expect(page.locator(".yn-tl-legend")).toContainText("案件の期間（予算）");
@@ -35,9 +38,29 @@ test("表と期間を切り替える。件数は表と同じで、URL に残り�
   await expect(page).toHaveURL(new RegExp(`/contract\\?.*id=${id}`));
   await page.goBack();
   await expect(page.locator(".yn-tl-grid")).toBeVisible();
-  await page.getByRole("group", { name: "表示の切り替え" }).getByRole("button", { name: "表" }).click();
-  await expect(page).not.toHaveURL(/view=timeline/);
+  // 表を選ぶと view=table。再読み込み・詳細から戻るでも表のまま
+  await toggle.getByRole("button", { name: "表" }).click();
+  await expect(page).toHaveURL(/view=table/);
   await expect(page.locator(".yn-tl-grid")).toHaveCount(0);
+  await expect(page.locator(".yn-table tbody tr").first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".yn-table tbody tr").first()).toBeVisible();
+  await expect(page.locator(".yn-tl-grid")).toHaveCount(0);
+  await page.locator(".yn-table tbody a[href]").first().click();
+  await expect(page).toHaveURL(/\/contract\?/);
+  await page.goBack();
+  await expect(page.locator(".yn-table tbody tr").first()).toBeVisible();
+  await expect(page.locator(".yn-tl-grid")).toHaveCount(0);
+  // 期間に戻すと URL から view が消える
+  await page.getByRole("group", { name: "表示の切り替え" }).getByRole("button", { name: "期間" }).click();
+  await expect(page).not.toHaveURL(/view=/);
+  await expect(page.locator(".yn-tl-grid")).toBeVisible();
+});
+
+test("以前の期間の表示のリンク（view=timeline）も期間で開く", async ({ page }) => {
+  await gotoPage(page, "/contracts?view=timeline");
+  await expect(page.locator(".yn-tl-grid")).toBeVisible();
+  await expect(rows(page)).toHaveCount(inFy.length);
 });
 
 test("期間外の案件は既定で出さない。出すと終わった案件は薄く、まとまりの最後に並ぶ", async ({ page }) => {
@@ -78,7 +101,7 @@ test("まとめ方・並べ方をブラウザに覚える。まとまりを畳�
 });
 
 test("終了が近い: 今月から 3 か月以内に終わる案件だけ（表でも同じ絞り込み）", async ({ page }) => {
-  await gotoPage(page, "/contracts?view=timeline&f=ending");
+  await gotoPage(page, "/contracts?f=ending");
   const limit = addMonths(asOfMonth, 3);
   const expected = inFy.filter((r) => r.contract.endMonth >= asOfMonth && r.contract.endMonth <= limit).length;
   if (expected === 0) await expect(page.getByText("該当する案件がありません")).toBeVisible();

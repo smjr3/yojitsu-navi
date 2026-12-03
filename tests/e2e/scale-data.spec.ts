@@ -74,7 +74,7 @@ test("リソース計画: 不在中に残った計画は行に「不在中の計
   await expect(row.locator("td.yn-me-plan-cell.is-left").first()).toBeVisible();
 });
 
-for (const path of ["/contracts", "/customers", "/workload", "/members", "/teams", "/teams?view=table"]) {
+for (const path of ["/contracts", "/contracts?view=table", "/customers", "/workload", "/members", "/teams", "/teams?view=table"]) {
   test(`390px: 長い名前でも ${path} が横にはみ出さない`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoPage(page, path);

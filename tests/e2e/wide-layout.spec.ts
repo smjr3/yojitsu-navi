@@ -51,7 +51,7 @@ for (const path of ["/contracts", "/teams", "/teams?view=table", "/customers", "
 test("案件一覧: 広い画面では名前列の上限が広がり、省略される案件名が減る（極端に長い名前は従来どおり「…」）", async ({ page }) => {
   const clippedAt = async (width: number) => {
     await page.setViewportSize({ width, height: 900 });
-    await gotoPage(page, "/contracts");
+    await gotoPage(page, "/contracts?view=table");
     // PC 幅の案件名は 2 行まで折り返し、それを超えると「…」（§115）。横・縦どちらにはみ出しても省略
     return page.locator(".yn-table tbody .yn-cell-main").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).length);
   };

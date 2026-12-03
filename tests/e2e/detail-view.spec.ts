@@ -199,11 +199,12 @@ test.describe("L2 / L3 顧客詳細", () => {
         expect(query(page).get("customer")).toBe(g.key);
         expect(query(page).get("team")).toBe(k);
         await expect(page.locator(".yn-note", { hasText: "だけを表示しています" })).toBeVisible();
-        const table = tableByCaption(page, "案件一覧");
-        if (count === 0) await expect(table).toHaveCount(0);
-        else await expect(dataRows(table), `${g.key} / ${k}`).toHaveCount(count);
+        // 開くと期間の表示（§177）。帯の行の数・案件が表の絞り込みと同じ
+        const tl = page.locator(".yn-tl-row[data-contract]");
+        if (count === 0) await expect(page.getByText("該当する案件がありません")).toBeVisible();
+        else await expect(tl, `${g.key} / ${k}`).toHaveCount(count);
         // 全行がこの顧客の案件
-        for (const id of await rowKeys(table)) expect(g.contractIds).toContain(id);
+        for (const id of await tl.evaluateAll((els) => els.map((e) => e.getAttribute("data-contract")))) expect(g.contractIds).toContain(id);
         await page.goBack();
         await page.locator("#page-skeleton").waitFor({ state: "detached" }).catch(() => {});
         await expect(tableByCaption(page, "担当チーム別")).toBeVisible();
@@ -224,7 +225,7 @@ test.describe("L2 / L3 顧客詳細", () => {
     }
     expect(pick, "配下にだけ案件がある顧客がいる").toBeTruthy();
     const { team, key, inScope, direct } = pick!;
-    const base = `/contracts?team=${team}&customer=${encodeURIComponent(key)}&unit=yen&from=${FY.from}&to=${FY.to}`;
+    const base = `/contracts?view=table&team=${team}&customer=${encodeURIComponent(key)}&unit=yen&from=${FY.from}&to=${FY.to}`;
 
     await gotoPage(page, base);
     await expect(dataRows(tableByCaption(page, "案件一覧"))).toHaveCount(inScope.length);
@@ -237,11 +238,11 @@ test.describe("L2 / L3 顧客詳細", () => {
   });
 
   test("未知の顧客キー: 警告と解除リンク、0 件。解除で全案件に戻る", async ({ page }) => {
-    await gotoPage(page, "/contracts?customer=__nothing__&unit=yen");
+    await gotoPage(page, "/contracts?view=table&customer=__nothing__&unit=yen");
     await expect(page.locator(".yn-note-warn", { hasText: "見つかりません" })).toBeVisible();
     await expect(page.getByText("該当する案件がありません")).toBeVisible();
     await page.getByRole("link", { name: "絞り込みを解除" }).click();
-    await expect(dataRows(tableByCaption(page, "案件一覧")).first()).toBeVisible();
+    await expect(page.locator(".yn-tl-row[data-contract]").first()).toBeVisible();
     expect(query(page).get("customer")).toBeNull();
   });
 
@@ -288,7 +289,7 @@ test.describe("L6 着地差は選んだ期間の終わりまで", () => {
   const early = "2025-04";
 
   test("案件一覧: 前年度の月だけを選ぶと、着地差は残予算と同じ（残り月が無い）", async ({ page }) => {
-    await gotoPage(page, `/contracts?customer=${encodeURIComponent(g.key)}&from=${early}&to=${early}&unit=yen`);
+    await gotoPage(page, `/contracts?view=table&customer=${encodeURIComponent(g.key)}&from=${early}&to=${early}&unit=yen`);
     const table = tableByCaption(page, "案件一覧");
     const h = await headerIndex(table);
     await expect(dataRows(table)).toHaveCount(1);
@@ -307,7 +308,7 @@ test.describe("L6 着地差は選んだ期間の終わりまで", () => {
   });
 
   test("期間に案件があれば合計行に金額が出る（案件一覧・既定期間）", async ({ page }) => {
-    await gotoPage(page, "/contracts?unit=yen");
+    await gotoPage(page, "/contracts?view=table&unit=yen");
     const table = tableByCaption(page, "案件一覧");
     const h = await headerIndex(table);
     expect(await cellText(table.locator("tfoot tr"), col(h, "着地差"))).not.toBe("—");

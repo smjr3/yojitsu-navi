@@ -60,19 +60,20 @@ function writeListFilter(lf) {
   history.replaceState(history.state, "", url);
 }
 
-// 表示の切り替え（表 / 期間。§132）。URL の view に持つ（詳細から「戻る」で復元するため）
+// 表示の切り替え（期間 / 表。§132・§177）。既定は期間、表は view=table。URL の view に持つ（詳細から「戻る」で復元するため）
 const viewEvents = new EventTarget();
 // 切り替えのボタンは見出しと一緒に描き直すので、キーボードで押したときはフォーカスを戻す（§144）
 const viewRefocus = { view: null };
 function setView(view) {
   viewRefocus.view = document.activeElement?.dataset?.view ? view : null;
   const url = new URL(location.href);
-  if (view === "timeline") url.searchParams.set("view", "timeline");
+  // 既定の期間は URL に書かない（以前の view=timeline のリンクも期間で開く）
+  if (view === "table") url.searchParams.set("view", "table");
   else url.searchParams.delete("view");
   history.replaceState(history.state, "", url);
   viewEvents.dispatchEvent(new Event("change"));
 }
-const readView = () => (new URLSearchParams(location.search).get("view") === "timeline" ? "timeline" : "table");
+const readView = () => (new URLSearchParams(location.search).get("view") === "table" ? "table" : "timeline");
 
 // 顧客キーでの厳密絞り込み（?customer=<key>）。顧客詳細の担当チーム行から来る。
 // direct=1 のときは主担当チームがちょうど team の契約だけ（配下のチームは含めない）。検索語（部分一致）とは別物
@@ -208,7 +209,7 @@ if (vm) {
   const outside = all.filter((r) => !r.inPeriod).length;
   const isTimeline = listView === "timeline";
   const viewBtn = (id, label) => html`<button type="button" class="yn-seg-btn" data-view=${id} aria-pressed=${String(listView === id)} onclick=${() => setView(id)}>${label}</button>`;
-  const viewToggle = html`<div class="yn-seg yn-view-toggle" role="group" aria-label=${T.contracts.viewLabel}>${viewBtn("table", T.contracts.viewTable)}${viewBtn("timeline", T.contracts.viewTimeline)}</div>`;
+  const viewToggle = html`<div class="yn-seg yn-view-toggle" role="group" aria-label=${T.contracts.viewLabel}>${viewBtn("timeline", T.contracts.viewTimeline)}${viewBtn("table", T.contracts.viewTable)}</div>`;
   display(
     sectionTitle(
       T.contracts.sectionTitle,

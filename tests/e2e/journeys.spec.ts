@@ -34,8 +34,8 @@ test("単位・期間を変えてから、上のタブと詳細を行き来し�
   for (const [list, detail] of [["/contracts", /\/contract\?/], ["/members", /\/member\?/], ["/customers", /\/customer\?/], ["/teams", /\/team\?/]] as const) {
     await page.locator(`.yn-tabs a[href="./${list.slice(1)}"]`).click();
     await keep(list);
-    // チーム一覧は体制図が既定（§166）。組織の見出しからチーム詳細へ
-    await page.locator(list === "/teams" ? ".yn-org-head" : "table tbody a[href]").first().click();
+    // チーム一覧は体制図（§166）、案件一覧は期間の表示（§177）が既定。組織の見出し・案件の名前から詳細へ
+    await page.locator(list === "/teams" ? ".yn-org-head" : list === "/contracts" ? ".yn-tl-name" : "table tbody a[href]").first().click();
     await expect(page).toHaveURL(detail);
     await keep(`${list} の詳細`);
   }
@@ -60,7 +60,7 @@ test("チーム詳細から上のタブ・リソース計画へ移ると、そ�
 
 test("一覧で並べ替え・検索してから詳細を開いて戻ると、並び・検索・位置が戻る", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const table = tableByCaption(page, "案件一覧");
   const h = await headerIndex(table);
   // 既定は実績の大きい順（§168）なので、別の列（予算）で並べ替える
