@@ -1,5 +1,5 @@
 /**
- * 契約ごとの作業ログ明細（遅延読み込み用）。observablehq.config.js の dynamicPaths で列挙する。
+ * 契約ごとの作業時間の明細（遅延読み込み用）。observablehq.config.js の dynamicPaths で列挙する。
  *
  *   node 'src/data/worklogs/[contractId].json.js' --contractId=C001
  *
@@ -33,7 +33,7 @@ if (dir && file && existsSync(join(dir, ".complete")) && existsSync(file)) {
   // 作り置きが無い（初回・単体実行）: 計算コアで作る。結果は標準出力にそのまま流す
   const r = spawnSync(process.execPath, ["--import", "tsx", join(root, "src", "data", "_worklog-memo.ts"), contractId], { cwd: root, stdio: ["ignore", "inherit", "inherit"], env: process.env });
   if (r.error) {
-    console.error(`[loader] 作業ログ明細を作れませんでした: ${r.error.message}`);
+    console.error(`[loader] 作業時間の明細を作れませんでした: ${r.error.message}`);
     process.exit(1);
   }
   process.exit(r.status ?? 1);

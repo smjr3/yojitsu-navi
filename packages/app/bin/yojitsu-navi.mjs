@@ -18,7 +18,7 @@ const HELP = `予実ナビ ${VERSION}
   yojitsu-navi init [フォルダ] [--gitlab <GitLabのURL> --project <グループ/プロジェクト>] [--sample] [--no-git]
       新しいプロジェクトのフォルダを作る（既定 yojitsu-navi）。接続先を config.json と git remote に入れる
       data/ は空（見出しの行だけ）で作る
-        --sample      試す用のサンプルのデータ（架空の会社。作業実績 約 13MB）を data/ に入れる（本番には使わない）
+        --sample      試す用のサンプルのデータ（架空の会社。作業時間 約 13MB）を data/ に入れる（本番には使わない）
   yojitsu-navi upgrade [フォルダ] [--dry-run] [--overwrite | --keep-local] [--no-commit] [--force] [--test | --no-test] [--install] [--log <ファイル>]
       版を上げる作業を 1 回で行う: update → 設定の互換確認（config.json）→ 依存を入れる（npm ci）→ check → データ検証 → テスト → ビルド
       本番固有のもの（config.json・data/・.gitlab-ci.local.yml・.npmrc・プロジェクトで足したファイル・.gitignore に足した行）は変えない
@@ -41,7 +41,7 @@ const HELP = `予実ナビ ${VERSION}
         --summary     画面には件数と要るものだけを出す（ファイルの一覧・差分・変更履歴は --log のファイルに）
         --log <ファイル>  出力をファイルにも書く（UTF-8。PowerShell で日本語が化けるときはこのファイルを開く）
   yojitsu-navi reset-data [フォルダ] [--dry-run] [--log <ファイル>]
-      data/ にサンプルのまま残っているファイルを空にする（作業実績の月のファイルは消し、ほかの CSV は見出しの行だけにする）
+      data/ にサンプルのまま残っているファイルを空にする（作業時間の月のファイルは消し、ほかの CSV は見出しの行だけにする）
       サンプルと中身が同じファイルだけを変える。前のものは .yojitsu-navi-backup/<日時>/ に写す。コミットはしない
   yojitsu-navi check [フォルダ] [--log <ファイル>]
       CI（.gitlab-ci.yml）が使うファイルがフォルダにあり、git にコミットされているか、GitLab が受け付けない書き方（中身の無いジョブなど）が無いか確かめる

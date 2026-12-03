@@ -12,7 +12,7 @@ import { baseConfig, budgetIn, contract } from "./fixtures.js";
 const A_HEADER = "member_id,contract_id,start_month,end_month,allocation\n";
 const T_HEADER = "target_type,target_id,end_month,remaining_rate,start_month,note\n";
 
-/** C1（T1）・C2（T2）は 2026-04〜2027-09（1,800 万円を営業日で按分 §118）。M1 = SE 5,000 円、M2 = PM 8,000 円。基準日 2026-10-15、作業実績なし */
+/** C1（T1）・C2（T2）は 2026-04〜2027-09（1,800 万円を営業日で按分 §118）。M1 = SE 5,000 円、M2 = PM 8,000 円。基準日 2026-10-15、作業時間なし */
 function files(assignments: string, targets?: string): DatasetFiles {
   return {
     config: baseConfig,
@@ -57,7 +57,7 @@ describe("planTargetAlerts", () => {
     expect(r[0]!.overMonths).toEqual(FY_REST);
   });
 
-  it("画面の着地見込みの方式に関係なく計画値で判定する（作業実績が無いと他の方式は着地 0 で達成見込みになる）", () => {
+  it("画面の着地見込みの方式に関係なく計画値で判定する（作業時間が無いと他の方式は着地 0 で達成見込みになる）", () => {
     const m = modelOf("project,C1,2027-03,90,,\n");
     expect(m.contracts[0]!.forecasts.recent3.forecastCost).toBe(0);
     expect(planTargetAlerts(m, null, all)).toHaveLength(1);

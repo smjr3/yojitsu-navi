@@ -1,13 +1,13 @@
 /**
  * 計算基準日の置き換え（SPEC §75）
  *
- * 作業実績の取り込みは毎日成功するとは限らないので、画面の「今日」は取り込んだ日（＝ビルドした日）ではなく、
- * 開いている人の今日（日本時間）にする。ビルド済みの Model（作業ログ明細なし）だけで、asOf に依る値を計算し直す:
+ * 作業時間の取り込みは毎日成功するとは限らないので、画面の「今日」は取り込んだ日（＝ビルドした日）ではなく、
+ * 開いている人の今日（日本時間）にする。ビルド済みの Model（作業時間の明細なし）だけで、asOf に依る値を計算し直す:
  *   - meta: asOf・asOfMonth・確定済みの最新月・年度・年度の月・前年同期比の可否
  *   - 契約の月の状態（確定・速報・未来）と着地見込み（既定の対象 = 新しい asOf の年度）
  *   - リソース計画の明細（新しい asOf 月より前を落とす）
  *   - 組織の木（asOf 月の組織）
- * 実績・予算そのもの（作業ログから作る値）は変わらない。取り込んだ時点は meta.worklogFetchedAt のまま。
+ * 実績・予算そのもの（作業時間から作る値）は変わらない。取り込んだ時点は meta.worklogFetchedAt のまま。
  */
 import { addMonths, fiscalYearMonths, fiscalYearOf, isValidISODate, monthOfDate, todayJst } from "./calendar.js";
 import { forecastAllMethodsForMonths } from "./forecast.js";
@@ -28,7 +28,7 @@ export function viewerAsOf(meta: Pick<ModelMeta, "asOf" | "asOfFixed">, now: Dat
 }
 
 /**
- * 作業実績の取り込みが止まっているか: 最後に取り込んだ日（日本時間）が今日の前日より前（§75）。
+ * 作業時間の取り込みが止まっているか: 最後に取り込んだ日（日本時間）が今日の前日より前（§75）。
  * 毎日の取り込みが朝でも夜でも、1 回抜けたら true になる。取り込んだことが無ければ false（「未取得」と出す）
  */
 export function isWorklogStale(meta: Pick<ModelMeta, "asOf" | "worklogFetchedAt">): boolean {

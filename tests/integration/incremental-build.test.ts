@@ -2,7 +2,7 @@
  * 増分ビルド（SPEC §102、scripts/lib/prebuild.ts）
  *   - 全ローダの出力を 1 回の計算で作り、キャッシュ（src/.observablehq/cache/data/）に置く。記録（.yojitsu-outputs.json）に各出力のハッシュを書く
  *   - 2 回目は中身が変わったファイルだけを書き換える（同じ中身のファイルは更新時刻も変えない）
- *   - データの一部（1 件の作業実績・1 つの契約の金額）だけを変えると、作業ログ明細は影響のある契約の分だけ書き換わる
+ *   - データの一部（1 件の作業時間・1 つの契約の金額）だけを変えると、作業時間の明細は影響のある契約の分だけ書き換わる
  *   - 作るべき出力に無いもの（消えた契約の明細・失敗の記録）は消す
  *   - 集計の出力の一覧（AGGREGATE_OUTPUTS）は src/data のローダと過不足なく対応する
  */
@@ -58,7 +58,7 @@ describe("増分ビルド: ローダの出力をまとめて作り、変わっ�
     expect(touched.every((k) => !k.startsWith("data/worklogs/"))).toBe(true);
   }, scaled(60_000));
 
-  it("契約の金額だけを変えると、作業ログ明細は 1 件も書き換えない（明細は入力の指紋を持たないので）", () => {
+  it("契約の金額だけを変えると、作業時間の明細は 1 件も書き換えない（明細は入力の指紋を持たないので）", () => {
     dir = createTestProject("yn-incr-");
     prebuildOutputs(dir, FP("a"));
     age();
@@ -73,7 +73,7 @@ describe("増分ビルド: ローダの出力をまとめて作り、変わっ�
     expect(JSON.parse(readFileSync(cacheFile("data/model.json"), "utf-8"))._build.inputHash).toBe("b".repeat(64));
   }, scaled(60_000));
 
-  it("作業実績を 1 行だけ変えると、その契約の明細だけが書き換わる", () => {
+  it("作業時間を 1 行だけ変えると、その契約の明細だけが書き換わる", () => {
     dir = createTestProject("yn-incr-");
     const first = prebuildOutputs(dir, FP("a"));
     age();

@@ -149,7 +149,7 @@ describe("buildMemberMonths（§18.1）", () => {
     expect(mmOf(model, "M1", "2026-05")).toMatchObject({ kind: "partner", hourlyRate: 7000, rateSource: { key: "M1" }, plannedCost: 588_000, actualCost: 490_000 });
   });
 
-  it("未登録メンバー: 工数があれば行を作り、名前は作業ログの名前。個人単価が無ければ 0・rateMissing", () => {
+  it("未登録メンバー: 工数があれば行を作り、名前は作業時間の名前。個人単価が無ければ 0・rateMissing", () => {
     const model = build(basic({ worklogs: [worklog({ date: "2026-06-03", memberId: "M99", memberName: "臨時 太郎", hours: 4 })] }));
     const mm = mmOf(model, "M99", "2026-06");
     expect(mm).toMatchObject({ memberName: "臨時 太郎", memberUnknown: true, kind: null, title: null, teamId: null, hourlyRate: 0, rateMissing: true, actualHours: 4, actualCost: 0, plannedHours: 0, unplannedHours: 4 });

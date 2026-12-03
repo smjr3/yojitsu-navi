@@ -54,7 +54,7 @@ const records = model ? memberRecordsOf(model, memberId) : [];
 // グラフの日・週（§130）。日ごとの時間は日・週を選んだときに初めて読む
 const memberDays = lazyJson(FileAttachment("./data/member-days.json"));
 const allMonths = model ? model.memberMonths.filter((mm) => mm.memberId === memberId) : [];
-// マスタにあるか、作業実績・アサインのどちらかに出てくれば「存在する」
+// マスタにあるか、作業時間・アサインのどちらかに出てくれば「存在する」
 const exists = records.length > 0 || allMonths.length > 0;
 const store = model ? createStore(model) : null;
 ```
@@ -88,7 +88,7 @@ const vm = (() => {
   const series = memberMonthlySeries(model, memberId, fullPeriod, undefined, { includeOutside });
   const baseMonth = memberBaseMonth(model, period);
   const { tree } = treeAt(model, baseMonth);
-  // 見出しの名前: 基準月のマスタ → 最新のマスタ → 作業ログの名前
+  // 見出しの名前: 基準月のマスタ → 最新のマスタ → 作業時間の名前
   const rec = [...records].reverse().find((r) => r.effectiveFrom <= baseMonth) ?? records[records.length - 1] ?? null;
   const name = totals?.memberName ?? rec?.name ?? allMonths[allMonths.length - 1]?.memberName ?? memberId;
   return { period, fullPeriod, allFuture, fullTotals, fullMonths, totals, months, series, baseMonth, tree, rec, name, unit: state.unit, includeOutside, member: { memberId, memberName: name } };

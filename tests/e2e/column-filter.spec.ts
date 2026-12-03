@@ -3,7 +3,7 @@
  *   - 見出しの漏斗ボタン → 値の一覧（検索つき）／数値は以上〜以下（表示単位で入力、元の値で比較）、日付は以降〜以前・年のボタン（§109）
  *   - 件数「n 件 / 全 m 件」と「絞り込みを解除」、合計行は絞り込み後の行で作り直す
  *   - 並べ替えと同じくタブ単位で覚える（詳細から戻っても残る）。木構造の表は一致行＋親を残す
- *   - 作業ログ・作業別の内訳にも付く。狭い画面・ダークでも吹き出しが画面内
+ *   - 作業時間・作業別の内訳にも付く。狭い画面・ダークでも吹き出しが画面内
  */
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, gotoPage, tableByCaption, dataRows, headerIndex, col, cellText, parseNumber, useDarkTheme, showAllRows } from "./helpers/app.js";
@@ -98,12 +98,12 @@ test.describe("案件一覧", () => {
   });
 });
 
-test("案件詳細の作業ログ: 作業内容で絞ると合計行が絞り込み後の時間になる（スマホ幅・ダーク）", async ({ page }) => {
+test("案件詳細の作業時間: 作業内容で絞ると合計行が絞り込み後の時間になる（スマホ幅・ダーク）", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await useDarkTheme(page);
   await gotoPage(page, "/contract?id=C008");
-  await page.getByRole("button", { name: "作業ログを読み込む" }).click();
-  const table = tableByCaption(page, "作業ログ");
+  await page.getByRole("button", { name: "作業時間を読み込む" }).click();
+  const table = tableByCaption(page, "作業時間");
   await expect(dataRows(table).first()).toBeVisible();
   await showAllRows(table);
   const total = await dataRows(table).count();
@@ -146,8 +146,8 @@ test("案件詳細の作業ログ: 作業内容で絞ると合計行が絞り込
 
 test("日付の列: 年のボタンでその年だけ、もう一度押すと解除。日付で絞っても再読み込みで残る", async ({ page }) => {
   await gotoPage(page, "/contract?id=C008");
-  await page.getByRole("button", { name: "作業ログを読み込む" }).click();
-  const table = tableByCaption(page, "作業ログ");
+  await page.getByRole("button", { name: "作業時間を読み込む" }).click();
+  const table = tableByCaption(page, "作業時間");
   await expect(dataRows(table).first()).toBeVisible();
   await showAllRows(table);
   const all = await columnValues(table, "日付");
@@ -172,10 +172,10 @@ test("日付の列: 年のボタンでその年だけ、もう一度押すと解
   await expect(dataRows(table)).toHaveCount(expected);
   await page.keyboard.press("Escape");
   await page.reload();
-  await page.getByRole("button", { name: "作業ログを読み込む" }).click();
-  await expect(dataRows(tableByCaption(page, "作業ログ")).first()).toBeVisible();
-  await showAllRows(tableByCaption(page, "作業ログ"));
-  await expect(dataRows(tableByCaption(page, "作業ログ"))).toHaveCount(expected);
+  await page.getByRole("button", { name: "作業時間を読み込む" }).click();
+  await expect(dataRows(tableByCaption(page, "作業時間")).first()).toBeVisible();
+  await showAllRows(tableByCaption(page, "作業時間"));
+  await expect(dataRows(tableByCaption(page, "作業時間"))).toHaveCount(expected);
 });
 
 test("作業別の内訳: 作業別には付き、単価の列は値の一覧で絞る", async ({ page }) => {
@@ -193,7 +193,7 @@ test("作業別の内訳: 作業別には付き、単価の列は値の一覧で
   await expect(dataRows(members)).toHaveCount(n);
 });
 
-test("木構造の表（チーム一覧・稼働実績のチーム軸）: 一致した行と親を残し、親だけの行は薄く出す", { tag: "@smoke" }, async ({ page }) => {
+test("木構造の表（チーム一覧・作業時間のチーム軸）: 一致した行と親を残し、親だけの行は薄く出す", { tag: "@smoke" }, async ({ page }) => {
   await gotoPage(page, "/teams?view=table");
   const table = tableByCaption(page, "チーム一覧");
   const all = await dataRows(table).count();
@@ -221,7 +221,7 @@ test("木構造の表（チーム一覧・稼働実績のチーム軸）: 一致
   await expect(dataRows(tableByCaption(page, "チーム一覧"))).toHaveCount(all);
 
   await gotoPage(page, "/workload?axis=team");
-  const work = tableByCaption(page, "所属チームごとの稼働実績");
+  const work = tableByCaption(page, "所属チームごとの作業時間");
   await expect(filterBtn(work, "name")).toBeVisible();
 });
 

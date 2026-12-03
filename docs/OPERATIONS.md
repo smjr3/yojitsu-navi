@@ -9,7 +9,7 @@ Settings > CI/CD > Variables に登録します。
 
 | 変数 | 用途 |
 |---|---|
-| `WORKLOG_API_TOKEN` | 作業実績 API のトークン（http アダプタ）。Protected・Masked にする |
+| `WORKLOG_API_TOKEN` | 作業時間 API のトークン（http アダプタ）。Protected・Masked にする |
 | `MEMBER_FETCH_ENABLED` | 任意。`1` でスケジュール実行時に `fetch-members` ジョブも動く（既定は無効） |
 | `MEMBER_API_TOKEN` | 任意。人事 API のトークン（`memberSource.adapter = http`）。Protected・Masked にする |
 | `PROJECT_FETCH_ENABLED` | 任意。`1` でスケジュール実行時に `fetch-projects` ジョブ（正式な案件の一覧の取り込み。SPEC §98）も動く（既定は無効）。1 回だけ動かすときは Run pipeline で変数 `PROJECT_FETCH=1` |
@@ -23,14 +23,14 @@ Settings > CI/CD > Variables に登録します。
 | `YOJITSU_TEST_TIMEOUT_SCALE` | 任意（テストを動かすときだけ）。テストのタイムアウトの倍率（既定 Windows 3・Linux 1） |
 
 スケジュール（Settings > CI/CD > Schedules、例: 平日 06:00）を登録すると `fetch-worklogs` ジョブが
-直近 N か月の作業実績を取り直して MR（`data/worklogs-<日時>`）を作り、パイプラインの成功後に自動でマージされて公開まで進みます。
+直近 N か月の作業時間を取り直して MR（`data/worklogs-<日時>`）を作り、パイプラインの成功後に自動でマージされて公開まで進みます。
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant S as スケジュール
   participant J as fetch-worklogs ジョブ
-  participant A as 作業実績 API
+  participant A as 作業時間 API
   participant G as GitLab（MR）
   participant P as Pages
   S->>J: 平日の朝などに起動
@@ -45,9 +45,9 @@ sequenceDiagram
   end
 ```
 
-## 作業実績の取得元（アダプタ）を本番 API に切り替える
+## 作業時間の取得元（アダプタ）を本番 API に切り替える
 
-作業実績の取得元は `scripts/adapters/` のアダプタで差し替えます。`config.json` の `worklogSource` で選びます。
+作業時間の取得元は `scripts/adapters/` のアダプタで差し替えます。`config.json` の `worklogSource` で選びます。
 
 | adapter | 用途 |
 |---|---|
@@ -86,7 +86,7 @@ sequenceDiagram
 4. スケジュールを登録（取り込み結果は `data/worklogs-<日時>` の MR になり、パイプラインの成功後に自動でマージされます）
 
 `refetchMonths` か月分を毎回取り直すので、締め後の修正入力も反映されます。それより前の月は触りません。
-取り込みが失敗した日も、画面の「今日」（月の状態・今月・残り営業日など）は開いた人の今日（日本時間）で進みます。実績は「作業実績の取得」の日時までで、前日より前のままなら警告色になります（SPEC §75）。本番のビルドでは `YOJITSU_AS_OF` を指定しないでください。
+取り込みが失敗した日も、画面の「今日」（月の状態・今月・残り営業日など）は開いた人の今日（日本時間）で進みます。実績は「作業時間の取得」の日時までで、前日より前のままなら警告色になります（SPEC §75）。本番のビルドでは `YOJITSU_AS_OF` を指定しないでください。
 一時的に切り替えたいときは環境変数 `WORKLOG_ADAPTER=dummy npm run fetch` のように上書きできます。
 新しいアダプタの追加手順は [scripts/adapters/index.ts](../scripts/adapters/index.ts) の冒頭コメントを参照。
 
@@ -160,7 +160,7 @@ flowchart LR
 
 年月は例です。GitLab では Build > Pipelines > Run pipeline で対象ブランチ `main`、変数に `FETCH_FROM` などを入れて実行すると、`fetch-worklogs` ジョブが取り直して MR にします。これらの変数は CI/CD 変数（Settings）には登録しないでください（毎日の取り込みが同じ期間になります）。
 
-**作業名から案件名を抜き出して紐付ける（SPEC §97）**: `config.json` の `projectFromTask.marker` に運用保守の目印を書くと、作業名の最初の目印より前を案件名とし、`contracts.csv` の `project_name` と完全一致する案件へ紐付けます（`mapping.csv` に作業コードを書かなくてよい）。案件名が無いものはデータ確認の「未紐付けの作業実績」に理由「未登録の案件」で出ます。案件を足すか、表記の違いだけなら `data/project-aliases.csv`（`alias,project_name`）に別名を足してください。似た名前に自動で割り当てることはしません。
+**作業名から案件名を抜き出して紐付ける（SPEC §97）**: `config.json` の `projectFromTask.marker` に運用保守の目印を書くと、作業名の最初の目印より前を案件名とし、`contracts.csv` の `project_name` と完全一致する案件へ紐付けます（`mapping.csv` に作業コードを書かなくてよい）。案件名が無いものはデータ確認の「未紐付けの作業時間」に理由「未登録の案件」で出ます。案件を足すか、表記の違いだけなら `data/project-aliases.csv`（`alias,project_name`）に別名を足してください。似た名前に自動で割り当てることはしません。
 
 **作業名の括弧内をタスクにする（SPEC §101）**: `config.json` に `"taskFromName": { "markers": ["<目印>", …] }` を書くと、作業名の目印の直後の括弧内（`(…)`・`（…）` など）を作業種別の内訳のタスクにします。括弧が無い・期間の表記だけ（例「年月〜年月」）の作業は「タスク分類なし」として時間を数え、未分類の警告は出しません。`markers` を省くと `projectFromTask.marker` を使います。運用保守以外にしたいタスクだけ `task-types.csv` に書きます。
 
@@ -185,7 +185,7 @@ flowchart TD
 | 未登録の作業コード | 案件を確かめ、`mapping.csv` に `task_code` の行を足す（契約の更新なら新しい契約IDの行を足し、`start_month`・`end_month` で分ける。旧契約の行は消さない） |
 | 作業名の変更 | 運用保守かどうかを確かめ、`npm run fetch -- --accept-task-changes`（GitLab では Run pipeline の変数 `FETCH_ACCEPT_TASK_CHANGES=1`）で 1 回取り込む。CI/CD 変数（Settings）には登録しない（毎回素通りになる） |
 
-**途中で失敗したとき**: どこか 1 回でも失敗すると、月ファイル（人事の取り込みなら members.csv）は 1 つも書き換えません。失敗の日時と理由はデータ確認画面の「データの検証」に警告で出ます（作業実績の取得日時は前回成功のまま）。次に成功すると消えます。
+**途中で失敗したとき**: どこか 1 回でも失敗すると、月ファイル（人事の取り込みなら members.csv）は 1 つも書き換えません。失敗の日時と理由はデータ確認画面の「データの検証」に警告で出ます（作業時間の取得日時は前回成功のまま）。次に成功すると消えます。
 
 ページングは、上限ページ数（`maxPages`、既定 5000）と、同じカーソル・同じページの繰り返しの検出で無限ループしません。上限を超えたらエラーで止め、ファイルは書き換えません（データ確認画面の「データの検証」に警告が出ます。SPEC §87）。
 トークンはログにも例外メッセージにも出ません（環境変数のみ）。
@@ -343,7 +343,7 @@ GitLab の API は Personal Access Token 付きの CORS リクエストを許可
 プロジェクトのパイプラインでは、テスト（`test` ジョブ）は既定で動きません（SPEC §79.2）。テストはアプリ本体が壊れていないかの確認で、パッケージの公開前に済ませています。導入先で変わるのはデータと `config.json` だけで、それは `build`（データ検証とビルド）と取り込みのジョブで確かめます。
 プロジェクトの Runner や PC でも確かめたいとき（版を上げた直後など）は、CI/CD 変数 `YOJITSU_RUN_TESTS=1` を登録するか、Run pipeline で入れて実行します。PC では `npm run test` です。
 
-導入先のプロジェクトに入っているテストは、運用に要るもの（作業実績・人事の取り込み、データ検証、CI のスクリプト）だけです（SPEC §93。Linux で数秒）。どれも本番の `config.json`・`data/` を使わず、設定はテストの中、データは `tests/fixtures/` のテスト専用のものを使うので、本番の設定・データに入れ替えても結果は変わりません。計算・画面・パッケージの組み立て・ダミーデータ・ファズ・プロパティ・性能・E2E のテストは開発元のリポジトリだけにあり、公開前に済ませています。
+導入先のプロジェクトに入っているテストは、運用に要るもの（作業時間・人事の取り込み、データ検証、CI のスクリプト）だけです（SPEC §93。Linux で数秒）。どれも本番の `config.json`・`data/` を使わず、設定はテストの中、データは `tests/fixtures/` のテスト専用のものを使うので、本番の設定・データに入れ替えても結果は変わりません。計算・画面・パッケージの組み立て・ダミーデータ・ファズ・プロパティ・性能・E2E のテストは開発元のリポジトリだけにあり、公開前に済ませています。
 
 Windows は Linux よりプロセスの起動とファイルの読み書きが遅く（ウイルス対策の検査も入る）、同じテストでも時間がかかります。次の設定は既定で Windows に合わせてあり、ふつうは何も登録しなくて構いません（SPEC §79.1）。
 
@@ -363,7 +363,7 @@ Git Bash の注意:
 - 改行は `.gitattributes` で LF に固定しているので、`core.autocrlf` は既定のままで構いません。
 - 組織のルールで許されるなら、作業フォルダと一時フォルダ（`%TEMP%`）をウイルス対策のリアルタイム検査から外すと大きく速くなります（任意）。
 
-開発元のリポジトリの性能テスト（`tests/unit/perf.test.ts`・`members.perf.test.ts` など。導入先のプロジェクトには入っていない）は、作業実績 5 万件の計算などに目安の時間（例 2 秒）があり、実行する環境で判定を変えます。
+開発元のリポジトリの性能テスト（`tests/unit/perf.test.ts`・`members.perf.test.ts` など。導入先のプロジェクトには入っていない）は、作業時間 5 万件の計算などに目安の時間（例 2 秒）があり、実行する環境で判定を変えます。
 
 | `YOJITSU_PERF` | 判定 | 使う場面 |
 |---|---|---|

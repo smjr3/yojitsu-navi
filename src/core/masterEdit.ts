@@ -1112,7 +1112,7 @@ export interface EditValidation {
 
 /**
  * 編集後の 4 ファイル ＋ 編集しないファイルで parseDataset（validateDataset を含む）を実行し、
- * 問題を行に結び付ける。作業実績は読み込まない（作業実績に関する警告はビルド後の「データ確認」で見る）
+ * 問題を行に結び付ける。作業時間は読み込まない（作業時間に関する警告はビルド後の「データ確認」で見る）
  */
 export function validateEdited(docs: Omit<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams"> & Partial<Pick<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams">>, context: ContextFiles, config: Config): EditValidation {
   const ser = {} as Record<MasterFileId, SerializedDoc>;
@@ -1608,7 +1608,7 @@ export function rebaseDraftFile(fileId: MasterFileId, f: DraftFile, latestText: 
 
 /**
  * 編集中（保存前）の組織・メンバー・アサイン（・運用保守以外の予定）と、契約の担当組織からリソース計画の計算の入力を作る。
- * worklogMonths は作業実績のある「メンバー|月」（§35 の不在した月の稼働判定。model.json の worklogMonths）
+ * worklogMonths は作業時間のある「メンバー|月」（§35 の不在した月の稼働判定。model.json の worklogMonths）
  */
 export function planSourcesFromDocs(
   docs: Pick<Record<MasterFileId, MasterDoc>, "teams" | "members" | "assignments"> & Partial<Pick<Record<MasterFileId, MasterDoc>, "outside" | "customerTeams">>,

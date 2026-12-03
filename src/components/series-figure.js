@@ -93,7 +93,7 @@ export function memberHoursFigure({ model, series, memberId, memberName = member
   const asOfMonth = model.meta.asOfMonth;
   const figure = (u, controls, data, sub, file = null) => {
     const isMonth = u === "month";
-    // 棒を押すとその期間の内訳（§130。日・週は作業ログ明細から案件 × 作業）
+    // 棒を押すとその期間の内訳（§130。日・週は作業時間の明細から案件 × 作業）
     const onPick = (d, opener) =>
       openBreakdown(
         () =>

@@ -236,7 +236,7 @@ test("メンバー×日の表: 日の数字を押すと、その日の案件ご�
   await expect(dialog.locator(".yn-bd-rows .is-emphasis")).toContainText(`${Number(first.hours[i]!.toFixed(2))}h`);
   const byContract = dialog.locator(".yn-bd-section").filter({ hasText: "案件ごとの内訳" });
   await expect(byContract.locator("tbody tr")).toHaveCount(lines.length);
-  // 作業ごとの内訳は開いたらすぐ作業ログ明細を読む。合計はその日の時間
+  // 作業ごとの内訳は開いたらすぐ作業時間の明細を読む。合計はその日の時間
   const byTask = dialog.locator(".yn-bd-section").filter({ hasText: "作業ごとの内訳" });
   await expect(byTask.locator("tfoot")).toContainText(`${Number(first.hours[i]!.toFixed(2))}h`);
   await page.keyboard.press("Escape");

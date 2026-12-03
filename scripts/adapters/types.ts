@@ -1,7 +1,7 @@
 /**
- * 作業実績アダプタの共通インターフェース
+ * 作業時間のアダプタの共通インターフェース
  *
- * アダプタは「期間（年月 from〜to）の作業実績を Worklog[] で返す」だけを担当する。
+ * アダプタは「期間（年月 from〜to）の作業時間を Worklog[] で返す」だけを担当する。
  * ファイルへの書き出しや _meta.json の更新は scripts/fetch-worklogs.ts が行う。
  */
 import type { Config, Worklog, YearMonth } from "../../src/core/types.js";

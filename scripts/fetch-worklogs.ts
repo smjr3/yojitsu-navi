@@ -1,5 +1,5 @@
 /**
- * 作業実績の取得: 直近 N か月分を取り直して data/worklogs/YYYY-MM.csv を書き換える
+ * 作業時間の取得: 直近 N か月分を取り直して data/worklogs/YYYY-MM.csv を書き換える
  *
  *   npm run fetch                       # config.worklogSource.adapter で取得
  *   npm run fetch -- --dry-run --sample=5   # ファイルを書かず、列の対応表と変換結果の先頭 N 行を表示（本番での初回設定用）
@@ -339,7 +339,7 @@ if (isMain) {
         console.log(formatDryRun(r).join("\n"));
         return;
       }
-      console.log(`作業実績を取り込みました: ${r.months.join(", ")}（変わった月: ${r.changedMonths && r.changedMonths.length > 0 ? r.changedMonths.join(", ") : "なし"}）${r.targetCount !== undefined ? `（対象 ${r.targetCount} 人${r.partial ? "。指定した人の行だけ差し替え" : ""}）` : ""} (adapter=${r.adapter}, fetchedAt=${r.fetchedAt})`);
+      console.log(`作業時間を取り込みました: ${r.months.join(", ")}（変わった月: ${r.changedMonths && r.changedMonths.length > 0 ? r.changedMonths.join(", ") : "なし"}）${r.targetCount !== undefined ? `（対象 ${r.targetCount} 人${r.partial ? "。指定した人の行だけ差し替え" : ""}）` : ""} (adapter=${r.adapter}, fetchedAt=${r.fetchedAt})`);
     })
     .catch((e: unknown) => {
       console.error(`取得に失敗しました: ${e instanceof Error ? e.message : String(e)}`);

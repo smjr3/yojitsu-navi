@@ -171,12 +171,12 @@ export function numberButton(text, spec, { className = "", ariaLabel = null, tit
 }
 
 // ---------------------------------------------------------------------------
-// 作業ログ明細の遅延取得（data/worklogs/[contractId].json）
+// 作業時間の明細の遅延取得（data/worklogs/[contractId].json）
 // ---------------------------------------------------------------------------
 
 const worklogCache = new Map();
 
-/** 契約の作業ログ明細を取得する（結果はキャッシュ） */
+/** 契約の作業時間の明細を取得する（結果はキャッシュ） */
 export function fetchWorklogs(contractId) {
   if (!worklogCache.has(contractId)) {
     const file = `data/worklogs/${worklogKey(contractId)}.json`;
@@ -200,7 +200,7 @@ export function fetchWorklogs(contractId) {
   return worklogCache.get(contractId);
 }
 
-/** 作業ログ明細の表 */
+/** 作業時間の明細の表 */
 export function worklogTable(entries, { unit = "yen", limit = 500, model = null } = {}) {
   const nameOf = worklogMemberNamer(model);
   const rows = entries.slice(0, limit).map((w) => [w.date, nameOf(w), w.task, formatHours(w.hours), money(w.hourlyRate, "yen"), money(w.amount, unit)]);
@@ -278,7 +278,7 @@ export function budgetAggregateSpec({ model, contractIds, period, unit, label = 
   };
 }
 
-/** 契約×月の原価（CostLine → 作業ログ） */
+/** 契約×月の原価（CostLine → 作業時間） */
 export function costMonthSpec({ contract, cm, unit, model }) {
   const lines = cm.costLines.map((l) => [
     l.memberName,
@@ -601,7 +601,7 @@ export function memberPlanSpec({ model, member, months, contractIds = null, incl
   };
 }
 
-/** 実績（時間・原価）の根拠: 契約×月ごとの原価行 → 元の作業ログ */
+/** 実績（時間・原価）の根拠: 契約×月ごとの原価行 → 元の作業時間 */
 export function memberActualSpec({ model, member, months, contractIds = null, includeOutside = false, unit, measure = "cost", subtitle = null, contractHref = null }) {
   unit = memberUnit(unit);
   const rows = memberRows(months, contractIds, includeOutside).filter(({ row }) => row.actualHours > 0 || row.actualCost !== 0);
@@ -609,7 +609,7 @@ export function memberActualSpec({ model, member, months, contractIds = null, in
   const cost = rows.reduce((s, { row }) => s + row.actualCost, 0);
   const unplannedHours = rows.filter(({ row }) => row.assignmentCount === 0).reduce((s, { row }) => s + row.actualHours, 0);
   const label = measure === "hours" ? T.breakdown.actualHours : T.breakdown.actualCost;
-  // 作業ログの明細は契約ごとのファイル（契約外の作業ログは配っていない）
+  // 作業時間の明細は契約ごとのファイル（契約外の作業時間は配っていない）
   const ids = [...new Set(rows.filter(({ row }) => typeof row.outsideType !== "string").map(({ row }) => row.contractId))];
   const monthSet = new Set(rows.map(({ mm }) => mm.month));
   const sections = [
@@ -727,8 +727,8 @@ export function memberTotalsSpec({ members, total, measure, unit, period }) {
 const hoursOrOver = (left) => (left < 0 ? fmt(T.breakdown.overBy, { hours: formatHours(-left) }) : formatHours(left));
 
 /**
- * 作業ログ明細（案件ごとのファイル。キャッシュあり）から、その人の from〜to の作業を 案件 × 作業 で足した表。
- * extra は作業ログに無い行（運用保守以外など）を [ラベル, 時間] で足す
+ * 作業時間の明細（案件ごとのファイル。キャッシュあり）から、その人の from〜to の作業を 案件 × 作業 で足した表。
+ * extra は作業時間に無い行（運用保守以外など）を [ラベル, 時間] で足す
  */
 async function workByTaskNode({ model, memberId, contractIds, from, to, contractHref = null, extra = [] }) {
   const acc = new Map();
@@ -762,7 +762,7 @@ async function workByTaskNode({ model, memberId, contractIds, from, to, contract
 
 /**
  * チーム詳細の「メンバーごとの今月の時間」の日の数字。lines は core の dayHoursLines（その人・その日の案件ごと）。
- * 作業ごとの内訳は作業ログ明細を開いたときに読む
+ * 作業ごとの内訳は作業時間の明細を開いたときに読む
  */
 export function memberDaySpec({ model, memberId, name, date, dateLabel, hours, total, plan, lines, contractHref = null }) {
   const rows = [
@@ -814,7 +814,7 @@ const signedHours = (v) => (v > 0 ? `+${formatHours(v)}` : formatHours(v));
 /**
  * メンバー詳細の時間グラフの棒（§130）。bucket はグラフの 1 本（日・週は from〜to、月・四半期・年度は months）。
  * memberMonths はそのメンバーの MemberMonth、days は data/member-days.json のその人の分（日・週の運用保守以外の時間）。
- * 日・週は作業ログ明細から 案件 × 作業 を開いたときに読む。月以上は案件ごとの計画・実績を出し、作業は押して読む
+ * 日・週は作業時間の明細から 案件 × 作業 を開いたときに読む。月以上は案件ごとの計画・実績を出し、作業は押して読む
  */
 export function memberHoursBucketSpec({ model, member, bucket, label, memberMonths, includeOutside = false, days = null, contractHref = null }) {
   const months = new Set(bucket.months ?? [bucket.month]);
@@ -824,7 +824,7 @@ export function memberHoursBucketSpec({ model, member, bucket, label, memberMont
   const mine = memberMonths.filter((mm) => mm.memberId === member.memberId && months.has(mm.month));
   const lines = mine.flatMap((mm) => mm.byContract.filter((r) => includeOutside || typeof r.outsideType !== "string"));
   const ids = [...new Set(lines.filter((r) => typeof r.outsideType !== "string" && r.actualHours > 0).map((r) => r.contractId))];
-  // 運用保守以外の実績（作業ログ明細には無い）。日・週は日ごとの値、月以上は月の値
+  // 運用保守以外の実績（作業時間の明細には無い）。日・週は日ごとの値、月以上は月の値
   let outside = 0;
   if (includeOutside) {
     if (daily) {

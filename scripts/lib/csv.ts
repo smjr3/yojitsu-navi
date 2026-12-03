@@ -9,7 +9,7 @@ import { csvFormat, csvParse } from "d3-dsv";
 import type { Worklog } from "../../src/core/types.js";
 import { normalizeWorklogDate, parseNumberCell } from "../../src/core/csv.js";
 
-/** 作業実績CSVの列順（docs/DATA.md の定義どおり） */
+/** 作業時間の CSVの列順（docs/DATA.md の定義どおり） */
 export const WORKLOG_COLUMNS = [
   "date",
   "member_id",

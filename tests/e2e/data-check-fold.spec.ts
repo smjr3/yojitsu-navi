@@ -22,7 +22,7 @@ const UNKNOWN = "不明なメンバー";
 test("目次に項目と件数が並び、押すとその項目へ移る", { tag: "@smoke" }, async ({ page }) => {
   await gotoPage(page, "/data-check");
   const toc = page.getByRole("navigation", { name: "このページの項目" });
-  await expect(toc.getByRole("link", { name: /未紐付けの作業実績/ })).toBeVisible();
+  await expect(toc.getByRole("link", { name: /未紐付けの作業時間/ })).toBeVisible();
   await expect(toc.getByRole("link", { name: /データ検証の結果/ })).toContainText("件");
   await toc.getByRole("link", { name: /データ検証の結果/ }).click();
   await expect(page.locator("#dc-issues .yn-fold-toggle")).toBeInViewport();

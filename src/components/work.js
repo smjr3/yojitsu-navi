@@ -23,7 +23,7 @@ export function pm(hours, config) {
 }
 
 /**
- * 稼働実績の表し方（時間｜人月。SPEC §163）。既定は時間。選んだ方はこのブラウザ（localStorage）に覚える。
+ * 作業時間の表し方（時間｜人月。SPEC §163）。既定は時間。選んだ方はこのブラウザ（localStorage）に覚える。
  * 表・グラフは見出し・軸に単位を 1 回だけ書き、セルは数字だけ（workNum）。KPI・吹き出しは単位つき（workText）
  */
 export const WORK_UNITS = ["hours", "pm"];
@@ -140,7 +140,7 @@ export function workTaskSection({ rows, months, unit, config, title = T.work.sec
       sortValue: (r) => r.task,
       exportValue: (r) => taskLabel(r),
     },
-    // 時間は見出しに単位があるのでセルは数字だけ（§165。稼働実績の表 §163 と同じ）
+    // 時間は見出しに単位があるのでセルは数字だけ（§165。作業時間の表 §163 と同じ）
     { key: "hours", label: T.work.colHours, type: "hours", render: (r) => workNum(r.hours, config, "hours") },
     { key: "pm", label: T.work.colPm, type: "custom", align: "num", get: (r) => personMonths(r.hours, config.standardHoursPerMonth), render: (r) => decimal(personMonths(r.hours, config.standardHoursPerMonth), 2), exportLabel: T.work.colPm },
     { key: "share", label: T.work.colShare, sublabel: T.work.colShareSub, type: "percent", hideOnPhone: true },
@@ -173,7 +173,7 @@ export function workTaskSection({ rows, months, unit, config, title = T.work.sec
 }
 
 /**
- * 稼働実績・リソース計画のグラフの色（§131・§150）。kind = "actual"（稼働実績＝実績の側: 運用保守は橙、運用保守以外は茶）、
+ * 作業時間・リソース計画のグラフの色（§131・§150）。kind = "actual"（作業時間＝実績の側: 運用保守は橙、運用保守以外は茶）、
  * "plan"（リソース計画＝予定の側: 運用保守は青、運用保守以外は薄い青）。紫は目標の上限（§140）なので使わない
  */
 export function workColors(dark, kind = "actual") {
@@ -183,7 +183,7 @@ export function workColors(dark, kind = "actual") {
     : { ...c, contract: c.cost, outside: dark ? "#b8936f" : "#8a6446", plan: c.budget };
 }
 
-/** 稼働実績の凡例。plan = 計画の線を出すか、prelim = 速報（斜線）の棒があるか */
+/** 作業時間の凡例。plan = 計画の線を出すか、prelim = 速報（斜線）の棒があるか */
 export function workHoursLegend(dark, { plan = false, prelim = false } = {}) {
   const c = workColors(dark);
   return chartLegend([

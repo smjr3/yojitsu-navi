@@ -73,7 +73,7 @@ describe("scripts/ci/push-data-mr.mjs（取り込み結果を MR で反映。Win
     return { remote, work };
   }
   const run = (work: string, remote: string) =>
-    execFileSync(process.execPath, [SCRIPT, "worklogs", "chore(data): 作業実績を更新", "data/worklogs"], {
+    execFileSync(process.execPath, [SCRIPT, "worklogs", "chore(data): 作業時間を更新", "data/worklogs"], {
       cwd: work,
       encoding: "utf-8",
       env: { ...process.env, DATA_PUSH_REMOTE: remote, CI_COMMIT_BRANCH: "main", GIT_PUSH_TOKEN: "" },
@@ -92,13 +92,13 @@ describe("scripts/ci/push-data-mr.mjs（取り込み結果を MR で反映。Win
     const branch = git(remote, "for-each-ref", "--format=%(refname:short)", "refs/heads/data/");
     expect(branch).toMatch(/^data\/worklogs-\d{8}-\d{6}$/);
     expect(git(remote, "rev-parse", "main")).not.toBe(git(remote, "rev-parse", branch));
-    expect(git(remote, "show", "--name-only", "--format=%s", branch).split("\n").filter(Boolean)).toEqual(["chore(data): 作業実績を更新", "data/worklogs/2026-10.csv"]);
+    expect(git(remote, "show", "--name-only", "--format=%s", branch).split("\n").filter(Boolean)).toEqual(["chore(data): 作業時間を更新", "data/worklogs/2026-10.csv"]);
     expect(readFileSync(join(dir, "options.txt"), "utf-8").trim().split("\n")).toEqual([
       "merge_request.create",
       "merge_request.target=main",
       "merge_request.merge_when_pipeline_succeeds",
       "merge_request.remove_source_branch",
-      "merge_request.title=chore(data): 作業実績を更新",
+      "merge_request.title=chore(data): 作業時間を更新",
     ]);
   });
   it("GitLab CI ではトークン付きの URL を組み立てる（トークンが無ければ止める）", () => {

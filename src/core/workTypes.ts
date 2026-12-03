@@ -2,7 +2,7 @@
  * 作業種別と契約外の工数（SPEC §30）
  *
  * - 分類表（task-types.csv）で作業種別を契約内／契約外に分ける（createTaskClassifier）
- * - 契約外の作業ログは契約の実績に入れず、時間だけを工数の明細（WorkRow）に残す
+ * - 契約外の作業時間は契約の実績に入れず、時間だけを工数の明細（WorkRow）に残す
  * - 契約内の実績額は、契約・月・メンバーの実績行を作業種別の時間で最大剰余法により按分する（合計が実績と一致）
  * - 画面は workRows（data/work-hours.json）を期間・軸で合算する（aggregateWork / workByTask / workMonthlySeries）
  */
@@ -51,7 +51,7 @@ export interface TaskClassifier {
   readonly enabled: boolean;
   /** 作業種別（作業名）だけで分類する（分類表のみ） */
   classify(task: string): TaskClassification;
-  /** 作業ログを分類する。紐付けルールのキーワード（§62.1）があればそれを優先する */
+  /** 作業時間を分類する。紐付けルールのキーワード（§62.1）があればそれを優先する */
   classifyWorklog(w: Pick<Worklog, "customerName" | "projectName" | "task" | "taskCode"> & { date?: string }): TaskClassification;
 }
 
@@ -117,7 +117,7 @@ export function createTaskClassifier(rules: readonly TaskTypeRule[] | undefined,
 }
 
 /**
- * 契約外として契約の紐付けから外す作業ログか（hours・日付が正しく、分類が契約外）。
+ * 契約外として契約の紐付けから外す作業時間か（hours・日付が正しく、分類が契約外）。
  * 顧客名の無い作業（会社業務など）も契約外なら残す（§50.2。契約内の顧客名なしは従来どおり除外）
  */
 export function isOutsideWorklog(w: Worklog, classifier: TaskClassifier): boolean {
@@ -267,7 +267,7 @@ interface OutsideInput {
 /**
  * 工数の明細を作る。
  * @param results 契約の計算結果（months[].worklogs・costLines を使う。stripWorklogs する前のもの）
- * @param outside 契約外の作業ログ（関連契約付き）
+ * @param outside 契約外の作業時間（関連契約付き）
  */
 export function buildWorkRows(results: readonly ContractResult[], outside: readonly OutsideInput[], classifier: TaskClassifier, masters: MasterIndex): WorkRow[] {
   const rows: WorkRow[] = [];
@@ -278,7 +278,7 @@ export function buildWorkRows(results: readonly ContractResult[], outside: reado
     const cKey = customerKey(r.contract.customerName);
     for (const cm of r.months) {
       if (cm.worklogs.length === 0) continue;
-      // 作業種別の表記（§62.2 の含むなら分類表の task）ごとの時間。未分類はその表記の作業ログのどれかが未分類なら立てる
+      // 作業種別の表記（§62.2 の含むなら分類表の task）ごとの時間。未分類はその表記の作業時間のどれかが未分類なら立てる
       const byMember = new Map<string, Map<string, number>>();
       const unclassified = new Set<string>();
       for (const w of cm.worklogs) {
@@ -369,7 +369,7 @@ function compareWorkRows(a: WorkRow, b: WorkRow): number {
 // 集計（画面側。WorkRow[] に対して実行する）
 // ---------------------------------------------------------------------------
 
-/** 稼働実績の まとめ方（contract = 案件。§150） */
+/** 作業時間の まとめ方（contract = 案件。§150） */
 export type WorkAxis = "team" | "customer" | "contract" | "member";
 
 /** 工数の合計（時間）。人月は personMonths で換算する */
@@ -664,7 +664,7 @@ export function aggregateWork(model: Pick<Model, "meta" | "members">, rows: read
   return out;
 }
 
-/** 契約外の作業ログを月・関連契約付きにする（buildModel 用） */
+/** 契約外の作業時間を月・関連契約付きにする（buildModel 用） */
 export function outsideInputs(mappings: ReadonlyArray<{ kind: string; worklog: Worklog; month?: YearMonth; contractId?: string }>): OutsideInput[] {
   const out: OutsideInput[] = [];
   for (const m of mappings) {
@@ -750,7 +750,7 @@ export function decodeWorkRows(data: EncodedWorkRows): WorkRow[] {
 }
 
 // ---------------------------------------------------------------------------
-// 稼働実績の計画との比較・応援／ヘルプ（SPEC §150）
+// 作業時間の計画との比較・応援／ヘルプ（SPEC §150）
 // ---------------------------------------------------------------------------
 
 /** 運用保守の計画の 1 行（メンバー × 案件 × 月。リソース計画の時間） */
@@ -779,12 +779,12 @@ function teamAtBase(model: Pick<Model, "members">, memberId: string, baseMonth: 
   return rec?.teamId ? rec.teamId : null;
 }
 
-/** 基準月のメンバーの所属チーム（作業実績の行が無い・計画だけの人にも使う。§150） */
+/** 基準月のメンバーの所属チーム（作業時間の行が無い・計画だけの人にも使う。§150） */
 export function workTeamOf(model: Pick<Model, "members">, memberId: string, baseMonth: YearMonth): string | null {
   return teamAtBase(model, memberId, baseMonth);
 }
 
-/** メンバーのマスタに無い人（作業実績だけの人。§72 のヘルプ・データ確認の「マスタに無いメンバー」） */
+/** メンバーのマスタに無い人（作業時間だけの人。§72 のヘルプ・データ確認の「マスタに無いメンバー」） */
 export function isUnknownMember(model: Pick<Model, "members">, memberId: string): boolean {
   return !memberIndexOf(model.members).has(memberId);
 }
@@ -874,7 +874,7 @@ export function compareWorkPlan(plans: readonly WorkPlanRow[], rows: readonly Wo
 
 
 /**
- * チームで絞ったときの応援・ヘルプ（§134 と同じ考え方を作業実績から）。チームの案件（contractIds）に、チームの人（ownIds）以外で
+ * チームで絞ったときの応援・ヘルプ（§134 と同じ考え方を作業時間から）。チームの案件（contractIds）に、チームの人（ownIds）以外で
  * 運用保守の実績か計画がある人。所属（基準月）が無い・マスタに無い人はヘルプ、担当組織（ownScope: 自分・配下・上位）の外の所属の人は応援。
  * 応援は今の所属のまま作業した人だけ（異動前の作業では付けない）。上位の組織（課長・部長）の人は応援にしない
  */

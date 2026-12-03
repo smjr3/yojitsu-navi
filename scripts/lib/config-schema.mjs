@@ -44,7 +44,7 @@ const PAGINATION = {
   },
 };
 const ENCODING = oneOf(["auto", "utf-8", "shift_jis"]);
-/** http の取得元の共通の項目（作業実績・人事。url は adapter が http のときだけ必須。authHeader は省略で Authorization） */
+/** http の取得元の共通の項目（作業時間・人事。url は adapter が http のときだけ必須。authHeader は省略で Authorization） */
 function httpOptions(isHttp, extra = {}) {
   const when = { required: isHttp, requiredWhen: "adapter が http のとき" };
   return obj({

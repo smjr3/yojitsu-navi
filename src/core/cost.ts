@@ -2,14 +2,14 @@
  * 月次原価（SPEC §7）
  *
  * 原価の種類ごとに「プロバイダ」を用意し、契約・月ごとに CostLine[] を返す。
- * 当面は labor（作業実績 × 単価）のみ。将来の外注費などは CostProvider を追加する。
+ * 当面は labor（作業時間 × 単価）のみ。将来の外注費などは CostProvider を追加する。
  */
 import { memberAt, rateFor, type MasterIndex } from "./masters.js";
 import type { CostLine, CostTypeId, Worklog, WorklogEntry, YearMonth } from "./types.js";
 
 export interface CostProviderResult {
   lines: CostLine[];
-  /** この原価に対応する元の作業ログ（labor 以外は空でよい） */
+  /** この原価に対応する元の作業時間（labor 以外は空でよい） */
   worklogs: WorklogEntry[];
 }
 
@@ -27,14 +27,14 @@ export interface MonthCost {
   worklogs: WorklogEntry[];
 }
 
-/** 契約・月をキーにした作業ログの索引 */
+/** 契約・月をキーにした作業時間の索引 */
 export type WorklogIndex = ReadonlyMap<string, readonly Worklog[]>;
 
 export function worklogIndexKey(contractId: string, month: YearMonth): string {
   return `${contractId}\u0000${month}`;
 }
 
-/** 紐付け済み作業ログを (契約, 月) で索引化する（入力順を保つ） */
+/** 紐付け済み作業時間を (契約, 月) で索引化する（入力順を保つ） */
 export function indexWorklogs(
   assigned: ReadonlyArray<{ worklog: Worklog; month: YearMonth; contractId: string }>,
 ): WorklogIndex {
@@ -54,8 +54,8 @@ export function roundYen(amount: number): number {
 }
 
 /**
- * labor 原価: 作業ログをメンバーでまとめ、hours × 当月単価 を円に丸める。
- * メンバー名は当月のマスタ名を優先し、無ければ作業ログの名前。
+ * labor 原価: 作業時間をメンバーでまとめ、hours × 当月単価 を円に丸める。
+ * メンバー名は当月のマスタ名を優先し、無ければ作業時間の名前。
  */
 export function createLaborProvider(
   masters: MasterIndex,

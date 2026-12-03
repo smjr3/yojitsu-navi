@@ -136,7 +136,7 @@ export type PaginationConfig =
   | { type: "cursor"; cursorPath: string; cursorParam: string; maxPages?: number };
 
 /**
- * 作業実績 API に渡す取得対象の社員番号（§87）。設定すると、メンバーマスタから対象者を作り chunkSize 人ずつ取得する。
+ * 作業時間 API に渡す取得対象の社員番号（§87）。設定すると、メンバーマスタから対象者を作り chunkSize 人ずつ取得する。
  * 社員番号は API 設定に書かない（メンバーマスタだけで管理する）
  */
 export interface MemberTargetConfig {
@@ -152,7 +152,7 @@ export interface MemberTargetConfig {
 
 /** 取り込みの失敗の記録（§87。_meta.json の lastFailure。データ確認画面に出す） */
 export interface FetchFailure {
-  /** worklogs = 作業実績、members = 人事（所属・役職）、projects = 正式な案件の一覧（§98） */
+  /** worklogs = 作業時間、members = 人事（所属・役職）、projects = 正式な案件の一覧（§98） */
   source: "worklogs" | "members" | "projects";
   /** 失敗した日時（ISO 8601） */
   at: string;
@@ -167,7 +167,7 @@ export interface SourceFilter {
   in?: Array<string | number | boolean>;
 }
 
-/** http 取得元の共通設定（作業実績・メンバーで共有） */
+/** http 取得元の共通設定（作業時間・メンバーで共有） */
 export interface HttpSourceOptions {
   url: string;
   authHeader: string;
@@ -187,7 +187,7 @@ export interface HttpSourceOptions {
   encoding?: "auto" | "utf-8" | "shift_jis";
 }
 
-/** 作業実績の列の対応。作業コード（§92）は省略可 */
+/** 作業時間の列の対応。作業コード（§92）は省略可 */
 export type WorklogColumns = Record<Exclude<keyof Worklog, "taskCode">, ColumnSpec> & { taskCode?: ColumnSpec };
 
 export interface WorklogSourceConfig {
@@ -285,7 +285,7 @@ export interface MappingRule {
   taskExclude?: string[];
   /** 作業コード（§92）。指定した行は顧客名・案件名でなく作業コードで紐付ける（作業名のキーワードは使わない） */
   taskCode?: string;
-  /** この行を使う期間（§92。省略 = 期限なし）。作業実績の日付の月で判定する */
+  /** この行を使う期間（§92。省略 = 期限なし）。作業時間の日付の月で判定する */
   startMonth?: YearMonth;
   endMonth?: YearMonth;
 }
@@ -447,7 +447,7 @@ export interface Dataset {
   projects?: Project[];
   /** 顧客の既定の担当チーム（§103）。省略・空 = なし */
   customerTeams?: CustomerTeam[];
-  /** 作業実績の最終取得日時（ISO 8601）。無ければ undefined */
+  /** 作業時間の最終取得日時（ISO 8601）。無ければ undefined */
   worklogFetchedAt?: string;
 }
 
@@ -505,7 +505,7 @@ export interface ContractMonth {
   grossProfit: number;
   hours: number;
   costLines: CostLine[];
-  /** 元の作業ログ（誰が・いつ・何を・何時間） */
+  /** 元の作業時間（誰が・いつ・何を・何時間） */
   worklogs: WorklogEntry[];
   /** この月に有効な営業日数（カレンダー基準の人月換算用） */
   businessDays: number;
@@ -615,10 +615,10 @@ export interface Warning {
   count?: number;
 }
 
-/** 作業実績のまとまりに作業を付けた人（データ確認で「誰の作業か」を出す。時間の多い順） */
+/** 作業時間のまとまりに作業を付けた人（データ確認で「誰の作業か」を出す。時間の多い順） */
 export interface WorklogMemberHours {
   memberId: string;
-  /** 作業実績の氏名（最初の行の表記） */
+  /** 作業時間の氏名（最初の行の表記） */
   memberName: string;
   hours: number;
   count: number;
@@ -638,7 +638,7 @@ export interface UnmappedWorklogGroup {
   reason: "NO_RULE" | "OUT_OF_PERIOD" | "RULE_OUT_OF_PERIOD" | "UNKNOWN_CONTRACT" | "EXCLUDED_CONTRACT" | "UNREGISTERED_PROJECT";
   /** 作業コードの行（§92）で探した未紐付け。顧客名・案件名ではなくこのコードでまとめる */
   taskCode?: string;
-  /** 作業名から抜き出した案件名（§97）で探した未紐付け。projectName はこの名前（作業実績の案件名ではない） */
+  /** 作業名から抜き出した案件名（§97）で探した未紐付け。projectName はこの名前（作業時間の案件名ではない） */
   fromTask?: true;
   /** 契約期間外（OUT_OF_PERIOD）のとき: 名前が合った案件の契約（契約ID 昇順。§103） */
   contracts?: Array<{ contractId: string; projectName: string; startMonth: YearMonth; endMonth: YearMonth }>;
@@ -646,7 +646,7 @@ export interface UnmappedWorklogGroup {
   months?: Array<{ month: YearMonth; hours: number }>;
 }
 
-/** 未紐付けの作業実績を人・月に分けたもの（§157 確認が必要な実績の通知）。group は Model.unmapped の添字 */
+/** 未紐付けの作業時間を人・月に分けたもの（§157 確認が必要な実績の通知）。group は Model.unmapped の添字 */
 export interface UnmappedMemberMonth {
   group: number;
   memberId: string;
@@ -654,7 +654,7 @@ export interface UnmappedMemberMonth {
   hours: number;
   count: number;
   lastDate: ISODate;
-  /** 作業コードでまとめたまとまり（taskCode あり）だけ: その人が作業実績に書いた顧客名・案件名（まとまりの名前は最初の行のもの） */
+  /** 作業コードでまとめたまとまり（taskCode あり）だけ: その人が作業時間に書いた顧客名・案件名（まとまりの名前は最初の行のもの） */
   customerName?: string;
   projectName?: string;
   /** 日・作業名ごとの時間（日付の昇順。§157 の通知でどの日のどの作業かを出す） */
@@ -696,7 +696,7 @@ export interface UnregisteredTaskCode {
 /** メンバーマスタに無い社員番号の作業（データ確認）。時間は集計に含め、単価が無ければ 0 円 */
 export interface UnknownMemberWork {
   memberId: string;
-  /** 作業実績の氏名（最初の行の表記） */
+  /** 作業時間の氏名（最初の行の表記） */
   memberName: string;
   /** すべての作業時間 */
   hours: number;
@@ -705,7 +705,7 @@ export interface UnknownMemberWork {
   count: number;
   firstDate: ISODate;
   lastDate: ISODate;
-  /** 作業した顧客（案件に紐付けばその顧客名、他は作業実績の顧客名。時間の多い順） */
+  /** 作業した顧客（案件に紐付けばその顧客名、他は作業時間の顧客名。時間の多い順） */
   customers: { name: string; hours: number }[];
 }
 
@@ -753,7 +753,7 @@ export interface Model {
   /** 木構造の最上位チームID一覧（表示順） */
   rootTeamIds: string[];
   members: MemberRecord[];
-  /** 作業実績のある「メンバー|月」（"memberId|YYYY-MM"。§35。リソース計画で不在になった月を稼働とみなすかの判定に使う） */
+  /** 作業時間のある「メンバー|月」（"memberId|YYYY-MM"。§35。リソース計画で不在になった月を稼働とみなすかの判定に使う） */
   worklogMonths: string[];
   /** 運用保守以外の実績がある「メンバー|月|種別」（"memberId|YYYY-MM|種別"。§50.3。リソース計画で、その人に出す種別の行を決める） */
   outsideWorkMonths: string[];
@@ -803,7 +803,7 @@ export interface Model {
 export interface WorkRow {
   month: YearMonth;
   memberId: string;
-  /** その月のマスタの名前（無ければ作業ログの名前） */
+  /** その月のマスタの名前（無ければ作業時間の名前） */
   memberName: string;
   /** その月の所属チーム（null = 非所属・不明） */
   teamId: string | null;
@@ -811,9 +811,9 @@ export interface WorkRow {
   contractId: string | null;
   /** customerKey（§17） */
   customerKey: string;
-  /** 顧客の表示名（契約に紐付けば契約の顧客名、無ければ作業ログの顧客名） */
+  /** 顧客の表示名（契約に紐付けば契約の顧客名、無ければ作業時間の顧客名） */
   customerName: string;
-  /** 作業種別（作業ログの表記のまま。空 = 空文字） */
+  /** 作業種別（作業時間の表記のまま。空 = 空文字） */
   task: string;
   category: TaskCategory;
   /** 分類表に無い作業種別（契約内として数えた） */
@@ -851,7 +851,7 @@ export interface MemberContractMonth {
 export interface MemberMonth {
   memberId: string;
   month: YearMonth;
-  /** 当月のメンバーマスタの名前。無ければ作業ログの名前、それも無ければ ID */
+  /** 当月のメンバーマスタの名前。無ければ作業時間の名前、それも無ければ ID */
   memberName: string;
   /** members.csv に（どの月にも）存在しない */
   memberUnknown: boolean;

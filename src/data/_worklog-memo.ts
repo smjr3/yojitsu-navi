@@ -1,5 +1,5 @@
 /**
- * 作業ログ明細の作り置き（src/data/worklogs/[contractId].json.js から呼ぶ。単体でも動く）
+ * 作業時間の明細の作り置き（src/data/worklogs/[contractId].json.js から呼ぶ。単体でも動く）
  *
  *   npx tsx src/data/_worklog-memo.ts C001     # 全契約分を作り置きし、C001 の明細を標準出力に出す
  */

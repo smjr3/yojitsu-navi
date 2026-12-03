@@ -199,11 +199,11 @@ test("フィルタはヘッダの固定バーにあり、スクロールして�
   await expect(page.locator("#yn-filter-from")).toBeInViewport();
 });
 
-test("作業実績の取得日時は上段（単位の左）に常に出し、スクロールしても見える。入らない幅では出さない（§66）", async ({ page }) => {
+test("作業時間の取得日時は上段（単位の左）に常に出し、スクロールしても見える。入らない幅では出さない（§66）", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await gotoPage(page, "/contracts");
   const fetched = page.locator(".yn-topbar .yn-filter-fetched");
-  await expect(fetched).toContainText("作業実績の取得");
+  await expect(fetched).toContainText("作業時間の取得");
   await expect(fetched.locator("time")).toHaveAttribute("datetime", model.meta.worklogFetchedAt!);
   await page.mouse.wheel(0, 2000);
   await expect(fetched).toBeInViewport();

@@ -1,5 +1,5 @@
 ---
-title: 稼働実績
+title: 作業時間
 ---
 
 <div id="page-skeleton" class="yn-skeleton" aria-busy="true" aria-label="読み込み中">
@@ -175,7 +175,7 @@ const vm = (() => {
   const baseMonth = period.to < asOfMonth ? period.to : asOfMonth;
   const inPeriod = model.workRows.filter((r) => r.month >= period.from && r.month <= period.to);
   const plansIn = model.workPlans.filter((p) => p.month >= period.from && p.month <= period.to);
-  // メンバーの所属（基準月。作業実績の無い・計画だけの人もマスタから）
+  // メンバーの所属（基準月。作業時間の無い・計画だけの人もマスタから）
   const teams = memberTeamsAt(model, inPeriod, baseMonth);
   const teamOf = (id) => (teams.has(id) ? teams.get(id) : workTeamOf(model, id, baseMonth));
   const ids = new Set([...inPeriod.map((r) => r.memberId), ...plansIn.map((p) => p.memberId)]);

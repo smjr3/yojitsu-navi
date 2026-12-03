@@ -94,7 +94,7 @@ describe("teamPath", () => {
   });
 });
 
-describe("teamMemberCosts (作業実績軸)", () => {
+describe("teamMemberCosts (作業時間の軸)", () => {
   const ds = dataset({
     contracts: [
       contract({ contractId: "A", customerName: "A社", teamId: "T1", startMonth: "2026-04", endMonth: "2027-03", totalAmount: 1_200_000 }),

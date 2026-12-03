@@ -367,7 +367,7 @@ function validateAssignmentsAfterLeft(dataset: Dataset, push: IssueSink): void {
   }
 }
 
-/** 不在した月より後に付いた作業実績（§35。不在した月の実績は稼働として扱う）。実績には数える（単価は不在の行の役職）が、入力の誤りの可能性が高いので警告。メンバーごとにまとめる */
+/** 不在した月より後に付いた作業時間（§35。不在した月の実績は稼働として扱う）。実績には数える（単価は不在の行の役職）が、入力の誤りの可能性が高いので警告。メンバーごとにまとめる */
 function validateWorkAfterLeft(dataset: Dataset, push: IssueSink): void {
   const file = "worklogs";
   const masters = createMasterIndex(dataset);
@@ -463,7 +463,7 @@ function validateHolidays(dataset: Dataset, push: IssueSink): void {
   });
 }
 
-/** 作業実績の警告: 日付不正（警告）、未紐付け、単価なし、未知メンバー */
+/** 作業時間の警告: 日付不正（警告）、未紐付け、単価なし、未知メンバー */
 function validateWorklogs(dataset: Dataset, push: IssueSink): void {
   const file = "worklogs";
   let invalidDates = 0;

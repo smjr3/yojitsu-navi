@@ -65,7 +65,7 @@ test("「列」・Excel 出力は右のまま（切り替えより右）", async
   }
 });
 
-test("稼働実績: まとめ方を切り替えても見出しの下に残り、見出しが変わる", async ({ page }) => {
+test("作業時間: まとめ方を切り替えても見出しの下に残り、見出しが変わる", async ({ page }) => {
   await gotoPage(page, "/workload");
   const axis = page.locator(".yn-section-switch .yn-work-axis");
   await axis.locator('button[data-axis="customer"]').click();
@@ -75,7 +75,7 @@ test("稼働実績: まとめ方を切り替えても見出しの下に残り、
   await expect(axis.locator('button[data-axis="customer"]')).toHaveAttribute("aria-pressed", "true");
 });
 
-test("キーボードで切り替えてもフォーカスが押したボタンに残る（稼働実績・案件一覧・チーム一覧）", async ({ page }) => {
+test("キーボードで切り替えてもフォーカスが押したボタンに残る（作業時間・案件一覧・チーム一覧）", async ({ page }) => {
   for (const [path, sel, next] of [
     ["/workload", ".yn-work-axis", '[data-axis="customer"]'],
     ["/contracts", ".yn-view-toggle", '[data-view="timeline"]'],

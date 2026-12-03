@@ -14,7 +14,7 @@ import { assignment, contract, dataset, member, rate, rule, team, worklog } from
  * メンバー:
  *   M1 社員 役職 SE、単価 SE = 5,000 円/h
  *   M2 パートナー 個人単価 M2 = 4,000 円/h（役職 PG = 3,000 は使われない）
- * 作業実績（契約に紐付くもの）:
+ * 作業時間（契約に紐付くもの）:
  *   2026-04: M1 10h → 50,000 / M2 20h → 80,000    → 原価 130,000  粗利  70,000
  *   2026-05: M1 30h → 150,000 / M2 20h → 80,000   → 原価 230,000  粗利 -30,000
  *   2026-06: M2 10.5h → 42,000                     → 原価  42,000  粗利 158,000
@@ -111,7 +111,7 @@ describe("buildModel — 手計算の例", () => {
     ]);
   });
 
-  it("原価行と作業ログまで辿れる", () => {
+  it("原価行と作業時間まで辿れる", () => {
     const apr = c1.months[0];
     expect(apr?.costLines).toEqual([
       { costType: "labor", memberId: "M1", memberName: "山田", hours: 10, hourlyRate: 5000, rateSource: { key: "SE", effectiveFrom: "2000-01" }, rateMissing: false, amount: 50_000, memberTeamId: "T1" },

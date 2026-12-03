@@ -4,7 +4,7 @@ import { contract, rule, worklog } from "./fixtures.js";
 
 const C1 = contract({ contractId: "C1", startMonth: "2026-04", endMonth: "2027-03" });
 
-describe("作業実績の紐付け (SPEC §4.2)", () => {
+describe("作業時間の紐付け (SPEC §4.2)", () => {
   it("(顧客, 案件) の完全一致ルールで紐付く（表記ゆれは正規化で吸収）", () => {
     const r = mapWorklogs([worklog({ date: "2026-05-10", memberId: "M1", hours: 1, customerName: "（株）ＡＢＣ", projectName: "保守" })], [rule("ABC株式会社", "保守", "C1")], [C1]);
     expect(r.assigned).toHaveLength(1);

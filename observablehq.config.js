@@ -61,7 +61,7 @@ function masterEditConfig() {
   }
 }
 
-/** data/contracts.csv の契約ID（作業ログ明細の動的パス用）。読めなければ空 */
+/** data/contracts.csv の契約ID（作業時間の明細の動的パス用）。読めなければ空 */
 function contractIds() {
   try {
     const rows = parseCsv(decode(readFileSync(new URL("./data/contracts.csv", import.meta.url))));
@@ -287,7 +287,7 @@ export default {
     { name: ja.app.pages.masters, path: "/masters" },
     { name: ja.app.pages.settings, path: "/settings" },
   ],
-  // 契約ごとの作業ログ明細（src/data/worklogs/[contractId].json.js）を dist/data/worklogs/<id>.json に出力する
+  // 契約ごとの作業時間の明細（src/data/worklogs/[contractId].json.js）を dist/data/worklogs/<id>.json に出力する
   // ファイル名は worklogKey(id)（英数字以外の ID は "~"＋16進。ローダ・画面の fetchWorklogs も同じ関数を使う）
   // ヘッダー右上の「今月の残り」（§113）は全ページの head のスクリプトが読むので、固定のパス dist/data/my-month.json に出す
   dynamicPaths: [...contractIds().map((id) => `/data/worklogs/${worklogKey(id)}.json`), "/data/my-month.json"],

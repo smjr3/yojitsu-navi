@@ -255,7 +255,7 @@ const contractsOf = (c: FyCalendar): ContractRow[] => [
   { contract_id: "C009", customer_name: "しらかば医療", project_name: "電子カルテ連携保守", team_id: "", start_month: c.m(0, 4), end_month: c.m(0, 3), total_amount: 6000000, note: "主担当チーム未設定" },
   { contract_id: "C010", customer_name: "やまびこ通信", project_name: "ネットワーク監視", team_id: "T112", start_month: c.m(0, 1), end_month: c.m(1, 12), total_amount: 8000000, note: "将来開始" },
   { contract_id: "C011", customer_name: "あかつき商事", project_name: "データ分析基盤運用", team_id: "T221", start_month: c.m(0, 4), end_month: c.m(0, 3), total_amount: 66000000, note: c.label() },
-  { contract_id: "C012", customer_name: "つばめ運輸", project_name: "配車システム保守", team_id: "T221", start_month: c.m(0, 7), end_month: c.m(1, 6), total_amount: 5400000, note: "作業実績がまだ無い" },
+  { contract_id: "C012", customer_name: "つばめ運輸", project_name: "配車システム保守", team_id: "T221", start_month: c.m(0, 7), end_month: c.m(1, 6), total_amount: 5400000, note: "作業時間がまだ無い" },
   { contract_id: "C013", customer_name: "かえで学園", project_name: "学習管理システム保守", team_id: "T121", start_month: c.m(0, 4), end_month: c.m(0, 3), total_amount: 120000, note: "少額契約（月1万円）" },
   { contract_id: "C014", customer_name: "さくら製菓", project_name: "ECサイト保守", team_id: "T211", start_month: c.m(-1, 4), end_month: c.m(-1, 3), total_amount: 33600000, note: c.label(-1) },
   { contract_id: "C015", customer_name: "こもれび出版", project_name: "会員サイト保守", team_id: "T211", start_month: c.m(-1, 4), end_month: c.m(-1, 3), total_amount: 9000000, note: c.label(-1) },
@@ -470,7 +470,7 @@ const TASKS: ReadonlyArray<readonly [string, number]> = [
 /**
  * 作業種別の分類表（SPEC §30.1）。「勉強会」はわざと載せない（未分類の警告 TASK_UNCLASSIFIED の例）。
  * 契約外の行の group は計画の種別（§50.1）。「社内会議」（顧客名が空）は契約外の会社業務として数える（§50.2）。
- * 「構築」は作業実績の無い種別の例（計画だけ入れられる）。
+ * 「構築」は作業時間の無い種別の例（計画だけ入れられる）。
  * match「含む」の行は作業名に含めば該当（§62.2。作業名に識別子の付いた「定例_保守対応」なども「定例」にまとまる）。
  */
 const TASK_TYPES: Array<{ task: string; category: string; group?: string; match?: string; note: string }> = [
@@ -507,7 +507,7 @@ const outsideWorkOf = (c: FyCalendar): Array<{ memberIds: string[]; contractId: 
 ];
 
 // ---------------------------------------------------------------------------
-// 作業実績の生成
+// 作業時間の生成
 // ---------------------------------------------------------------------------
 
 /** 月 m に有効なメンバーレコード（同じキーで effective_from <= m の最大。同値なら後の行） */
@@ -555,7 +555,7 @@ interface Generated {
   targets: TargetRow[];
   holidays: Array<{ date: string; name: string }>;
   taskTypes: Array<{ task: string; category: string; group?: string; match?: string; note: string }>;
-  /** 月ごとの作業実績 */
+  /** 月ごとの作業時間 */
   worklogsByMonth: Map<YearMonth, Worklog[]>;
 }
 
@@ -904,7 +904,7 @@ export function writeDummy(opts: WriteOptions): { members: number; contracts: nu
   return { members: new Set(g.members.map((m) => m.member_id)).size, contracts: g.contracts.length, worklogRows: rows, months: months.length };
 }
 
-/** 月範囲の作業実績だけ返す（dummy アダプタ用） */
+/** 月範囲の作業時間だけ返す（dummy アダプタ用） */
 export function generateWorklogs(opts: GenOptions & { from: YearMonth; to: YearMonth }): Worklog[] {
   const g = generate(opts);
   const out: Worklog[] = [];
@@ -949,5 +949,5 @@ if (isMain) {
   const opts = parseArgs(process.argv.slice(2));
   const summary = writeDummy(opts);
   console.log(`ダミーデータを ${opts.outDir}/ に生成しました (seed=${opts.seed}, asOf=${opts.asOf})`);
-  console.log(`  メンバー ${summary.members} 人 / 契約 ${summary.contracts} 件 / 作業実績 ${summary.worklogRows} 行 (${summary.months} か月)`);
+  console.log(`  メンバー ${summary.members} 人 / 契約 ${summary.contracts} 件 / 作業時間 ${summary.worklogRows} 行 (${summary.months} か月)`);
 }

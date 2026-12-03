@@ -1,5 +1,5 @@
 /**
- * 契約ID → 作業ログ明細のファイル名（data/worklogs/<key>.json）
+ * 契約ID → 作業時間の明細のファイル名（data/worklogs/<key>.json）
  *
  * 静的サーバは URL をデコードしてからファイルを探すため、encodeURIComponent した名前（%E5… や %2F）は 404 になる。
  * 英数字・_・- だけの ID はそのまま、それ以外（日本語・空白・記号）は "~" ＋ UTF-8 の 16 進にする。
