@@ -56,6 +56,14 @@ export interface DemoOptions {
 /** theme_id 1 = GitLab の既定テーマ（Indigo）。カラーモードは返さない（本物の GitLab と同じ。PC の設定に合わせる） */
 export const DEMO_USER = { username: "demo-user", name: "デモ利用者", theme_id: 1 };
 
+/** デモのトークンの期限（今日から何日後か）。期限の知らせ（§167）の見え方をデモで確かめられるよう、知らせ始める 14 日より内側にする。my-hours.js の DEMO_TOKEN_DAYS と同じ */
+export const DEMO_TOKEN_DAYS = 10;
+
+/** デモのトークンの期限（閲覧者の日本時間の今日 + DEMO_TOKEN_DAYS 日、YYYY-MM-DD） */
+export function demoTokenExpiresAt(now: Date = new Date()): string {
+  return new Date(now.getTime() + 9 * 3600000 + DEMO_TOKEN_DAYS * 86400000).toISOString().slice(0, 10);
+}
+
 export function emptyDemoStore(): DemoStore {
   return { seq: 0, branches: {}, mrs: [] };
 }
@@ -115,7 +123,7 @@ export function createGitLabMock(opts: DemoOptions): FetchLike {
     if (!init.headers["PRIVATE-TOKEN"]) return reply(401, { message: "401 Unauthorized" });
 
     if (method === "GET" && path === "/user") return reply(200, DEMO_USER);
-    if (method === "GET" && path === "/personal_access_tokens/self") return reply(200, { scopes: ["api"] });
+    if (method === "GET" && path === "/personal_access_tokens/self") return reply(200, { scopes: ["api"], expires_at: demoTokenExpiresAt(now()) });
     if (!path.startsWith(projectPrefix)) return reply(404, { message: "404 Project Not Found" });
     const rest = path.slice(projectPrefix.length);
 

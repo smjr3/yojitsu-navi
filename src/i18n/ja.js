@@ -1442,6 +1442,11 @@ export default {
     noTask: "（作業名なし）",
     moreDays: "ほか{n}日",
     toDataCheck: "データ確認へ ›",
+    // トークンの期限（§167。期限の 2 週間前から）
+    tokenTitle: "トークンの期限が近づいています",
+    tokenSoon: "トークンの期限まであと{n}日（{date}）",
+    tokenToday: "トークンの期限は今日です（{date}）",
+    tokenRenew: "設定で作り直す ›",
     // 人ごとにまとめてコピー（チャットにそのまま貼る文）
     copy: "コピー",
     copyLabel: "{name}さんの分を、チャットに貼る文としてコピー",
@@ -2488,6 +2493,12 @@ export default {
     demoRoleTipLabel: "デモの立場の説明",
     tokenSave: "登録",
     tokenSet: "登録済み",
+    // トークンの期限（§167）。2 週間前からは日数も添えて黄
+    tokenExpires: "期限 {date}",
+    tokenExpiresSoon: "期限 {date}（あと{n}日）",
+    tokenExpiresToday: "期限 {date}（今日まで）",
+    tokenExpired: "期限 {date}（切れています。作り直してください）",
+    tokenExpiresDate: "{y}年{m}月{d}日",
     tokenWhereSession: "このタブを閉じると消えます",
     tokenWhereLocal: "このブラウザに記憶しています",
     tokenClear: "削除",
