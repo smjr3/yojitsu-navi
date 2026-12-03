@@ -4,6 +4,7 @@
  * RFC 4180 準拠のパーサ（引用符内のカンマ・改行・二重引用符、CRLF、BOM 除去、空行スキップ）と、
  * 各 CSV を Dataset に変換する parseDataset。文字コード変換（Shift_JIS）は scripts 側の責務。
  */
+import { CONTRACT_DATE_COLUMNS, CONTRACT_MONTH_COLUMNS, contractPeriodOfCells } from "./periodDates.js";
 import { applySiteSettings, validateSiteSettings } from "./siteSettings.js";
 import { isValidISODate } from "./calendar.js";
 import { normalizeName, splitKeywords } from "./normalize.js";
@@ -190,7 +191,8 @@ export const REQUIRED_COLUMNS: Record<Exclude<keyof DatasetFiles, "config" | "wo
   projects: ["project_id", "customer_name", "project_name"],
   customerTeams: ["customer_name", "team_id"],
   settings: ["key", "value"],
-  contracts: ["contract_id", "customer_name", "project_name", "team_id", "start_month", "end_month", "total_amount"],
+  // 期間は start_date / end_date（§181）。前の形式の start_month / end_month のファイルも読む（checkContractPeriodColumns）
+  contracts: ["contract_id", "customer_name", "project_name", "team_id", "total_amount"],
   mapping: ["worklog_customer_name", "worklog_project_name", "contract_id"],
   assignments: ["member_id", "contract_id", "start_month", "end_month", "allocation"],
   teams: ["team_id", "name", "parent_team_id", "effective_from"],
@@ -207,6 +209,22 @@ function checkColumns(file: string, table: CsvTable, required: readonly string[]
       issues.push({ severity: "error", code: "MISSING_COLUMN", message: fmt(T.checks.missingColumn, { file, column: col }), file, row: 1, ref: { column: col } });
     }
   }
+}
+
+/**
+ * contracts.csv の期間の列（§181）: 開始日・終了日（start_date / end_date）。無ければ前の形式の開始月・終了月（start_month / end_month）で読み、
+ * 移行（yojitsu-navi migrate-contracts）を促す警告を出す。どちらも無ければ列の欠落
+ */
+function checkContractPeriodColumns(table: CsvTable, issues: ValidationIssue[]): void {
+  if (table.header.length === 0) return;
+  const file = "contracts.csv";
+  const present = new Set(table.header);
+  const legacy = CONTRACT_DATE_COLUMNS.some((c) => !present.has(c)) && CONTRACT_MONTH_COLUMNS.every((c) => present.has(c));
+  if (legacy) {
+    issues.push({ severity: "warning", code: "CONTRACT_MONTH_COLUMNS", message: fmt(T.checks.contractMonthColumns, { file }), file, row: 1 });
+    return;
+  }
+  checkColumns(file, table, CONTRACT_DATE_COLUMNS, issues);
 }
 
 /** 引用符が閉じないまま終わる CSV なら、その引用符が始まった物理行（1 始まり）。閉じていれば null */
@@ -301,15 +319,17 @@ function periodDateCells(r: { get(name: string): string }): { startDate?: string
 export function parseDataset(files: DatasetFiles, options: { asOf?: string } = {}): ParsedDataset {
   const issues: ValidationIssue[] = [];
 
-  const contracts: Contract[] = parseTable("contracts.csv", files.contracts, REQUIRED_COLUMNS.contracts, issues).rows.map((r) => {
+  const contractTable = parseTable("contracts.csv", files.contracts, REQUIRED_COLUMNS.contracts, issues);
+  checkContractPeriodColumns(contractTable, issues);
+  const contracts: Contract[] = contractTable.rows.map((r) => {
     const note = r.get("note");
     const c: Contract = {
       contractId: r.get("contract_id"),
       customerName: r.get("customer_name"),
       projectName: r.get("project_name"),
       teamId: nullable(r.get("team_id")),
-      startMonth: r.get("start_month"),
-      endMonth: r.get("end_month"),
+      // 開始日・終了日（§181）。前の形式（開始月・終了月）も読む
+      ...contractPeriodOfCells((c) => r.get(c)),
       totalAmount: parseNumberCell(r.get("total_amount")),
     };
     if (note !== "") c.note = note;

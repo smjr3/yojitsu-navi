@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join, relative, sep } from "node:path";
 import { cwd } from "node:process";
 import { CHANGELOG, updateNotes } from "./changelog.mjs";
+import { migrateContractsText } from "./contracts-migrate.mjs";
 import { CI_FILE, checkCiFiles, describeCiProblems } from "./ci-files.mjs";
 import { ciHash, migrateCi, migratedHash, repairLocalPlaceholder } from "./ci-local.mjs";
 import { checkConfig, formatConfigIssues, parseConfigText } from "./config-schema.mjs";
@@ -433,6 +434,33 @@ export function migrateConfigCommand(o) {
   log(`config.json を直しました（前のものは ${backup}/。コミットはしていません。値を確かめて MR に入れてください）`);
   reportConfig(log, log, configCompat(dir), o.version ?? "この版");
   return { ...diff, ...r, changed: true, backup };
+}
+
+/**
+ * data/contracts.csv の契約期間を開始月・終了月から開始日・終了日の列に変える（SPEC §181）。dryRun なら何も変えずに出す。
+ * 前のものは .yojitsu-navi-backup/<日時>/ に写す。コミットはしない
+ */
+export function migrateContractsCommand(o) {
+  const { dir, log } = o;
+  const rel = "data/contracts.csv";
+  const path = join(dir, rel);
+  if (!existsSync(path)) throw new CliError(`${dir} に ${rel} がありません`);
+  const text = readFileSync(path, "utf-8");
+  const r = migrateContractsText(text);
+  if (r.status === "already") {
+    log(`${rel} はもう開始日・終了日（start_date・end_date）の列です。直すところはありません`);
+    return { ...r, changed: false, backup: "" };
+  }
+  if (r.status === "no-columns") throw new CliError(`${rel} に開始月・終了月（start_month・end_month）の列がありません。見出しの行を確かめてください`);
+  for (const x of r.invalid) log(`  年月（YYYY-MM）でない値はそのまま残します: ${x.row} 行目 ${x.column} = "${x.value}"`);
+  if (o.dryRun) {
+    log(`${rel} を開始日・終了日の列に変えられます（${r.rows} 行。何も変えていません。--dry-run を外すと変えます）`);
+    return { ...r, changed: false, backup: "" };
+  }
+  const backup = backupFiles(dir, [rel], o.now, join(dir, MANIFEST));
+  writeFileSync(path, r.text);
+  log(`${rel} を開始日・終了日（start_date・end_date）の列に変えました（${r.rows} 行。開始月 → その月の 1 日、終了月 → その月の末日。前のものは ${backup}/。コミットはしていません。MR に入れてください）`);
+  return { ...r, changed: true, backup };
 }
 
 /** 互換確認の結果を出す。エラーは画面に、注意の中身は詳しい行に */

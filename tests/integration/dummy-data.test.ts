@@ -81,6 +81,8 @@ describe("検証（DUMMY_DATA.md「検証結果の期待値」）", () => {
       TASK_CODE_MATCH_CHANGED: 1,
       // 将来開始の C180 が同じ名前の C150 と 2026-12〜2027-03 で重なる（§92。実績が出る前に分かる）
       MAPPING_PERIOD_OVERLAP: 1,
+      // C012 は 7 月 16 日から（§181）。M024 のアサインは 7 月の初めから
+      ASSIGNMENT_OUTSIDE_CONTRACT: 1,
     });
     // 分類表に無い作業種別は「勉強会」だけ（わざと載せていない）
     expect(issues.find((i) => i.code === "TASK_UNCLASSIFIED")?.ref?.task).toBe("勉強会");

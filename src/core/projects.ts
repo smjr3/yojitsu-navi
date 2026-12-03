@@ -8,6 +8,7 @@
  *
  * 一覧が無い・空のときは照合しない（取り込みを使わない導入先ではこれまでどおり）。
  */
+import { periodDatesOf } from "./periodDates.js";
 import { normalizeName } from "./normalize.js";
 import type { Contract, Dataset, Project } from "./types.js";
 import { T, fmt } from "../i18n/index.js";
@@ -19,6 +20,9 @@ export interface UnlinkedContract {
   projectName: string;
   startMonth: string;
   endMonth: string;
+  /** 契約の開始日・終了日（§181。月の途中のときだけ） */
+  startDate?: string;
+  endDate?: string;
   /** 案件名（§4.1 の正規化）が同じ正式な案件の ID。候補として出すだけ（自動では入れない） */
   candidates: string[];
 }
@@ -82,7 +86,7 @@ export function checkProjects(contracts: readonly Contract[], projects: readonly
   for (const c of contracts) {
     if (c.projectId === undefined || c.projectId === "") {
       const candidates = [...(names.get(normalizeName(c.projectName)) ?? [])].sort(byId);
-      out.unlinked.push({ contractId: c.contractId, customerName: c.customerName, projectName: c.projectName, startMonth: c.startMonth, endMonth: c.endMonth, candidates });
+      out.unlinked.push({ contractId: c.contractId, customerName: c.customerName, projectName: c.projectName, startMonth: c.startMonth, endMonth: c.endMonth, ...periodDatesOf(c), candidates });
       continue;
     }
     out.linked++;

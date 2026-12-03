@@ -8,6 +8,7 @@
  *
  * DOM にも fetch にも依存しない（GitLab API は gitlab.ts）。
  */
+import { contractPeriodOfCells } from "./periodDates.js";
 import { addMonths, isValidYearMonth } from "./calendar.js";
 import { HolidaySet } from "./holidays.js";
 import { customerTeamIndex, memberStatus, parseCsvTable, parseDataset, parseNumberCell, type DatasetFiles } from "./csv.js";
@@ -62,6 +63,8 @@ export interface MasterFileDef {
   page: "ledger" | "plan";
   /** true: 保存するときに変更者・変更日（STAMP_COLUMNS）を書き込む（§56） */
   stamped?: boolean;
+  /** 行の「いつ」の列（timeColumnOf。省略 = 履歴の種類で決まる列） */
+  timeColumn?: string;
   /** 列ごとの「変わる内容」（列 → [順位, 文, 原価が変わるか]。確認ダイアログに出す。§19.1）。無い列は「その他」の文 */
   effects?: Readonly<Record<string, readonly [number, string, boolean]>>;
   /** parseDataset / validateDataset が報告するファイル名 */
@@ -205,8 +208,8 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     stamped: true,
     effects: {
       total_amount: [0, T.masterFiles.effectContractBudget, false],
-      start_month: [0, T.masterFiles.effectContractBudget, false],
-      end_month: [0, T.masterFiles.effectContractBudget, false],
+      start_date: [0, T.masterFiles.effectContractBudget, false],
+      end_date: [0, T.masterFiles.effectContractBudget, false],
       contract_id: [0, T.masterFiles.effectContractBudget, false],
       team_id: [1, T.masterFiles.effectContractTeam, false],
       customer_name: [2, T.masterFiles.effectContractName, false],
@@ -219,7 +222,8 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     keyColumns: ["contract_id"],
     uniqueColumns: ["contract_id"],
     placeAfter: ["customer_name"],
-    editableColumns: ["start_month", "end_month", "total_amount", "team_id", "note"],
+    editableColumns: ["start_date", "end_date", "total_amount", "team_id", "note"],
+    timeColumn: "end_date",
     addable: true,
     columns: [
       { name: "contract_id", label: T.masterFiles.colContractKey, input: "text", required: true },
@@ -228,8 +232,9 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
       // 正式な案件ID（§98）。列があるときだけ一覧に出す。入っている行では変えない。列が無くても新しい案件の登録（§103.3）・結び付け（§137）で入れたら見出しに足す。
       // 正式な案件の一覧（projects.csv）があれば、案件名で選ぶ欄にする
       { name: "project_id", label: T.masterFiles.colProjectId, input: "officialProject", required: false, onlyIfPresent: true, addOnInput: true, listHidden: true },
-      { name: "start_month", label: T.masterFiles.colStartMonth, input: "month", required: true },
-      { name: "end_month", label: T.masterFiles.colEndMonth, input: "month", required: true },
+      // 契約期間は日付（§181）。前の形式（開始月・終了月）のファイルは読み込むときに日付の列へ変える（parseMasterDoc）
+      { name: "start_date", label: T.masterFiles.colStartDate, input: "date", required: true },
+      { name: "end_date", label: T.masterFiles.colEndDate, input: "date", required: true },
       { name: "total_amount", label: T.masterFiles.colTotalAmount, input: "number", required: true },
       { name: "team_id", label: T.masterFiles.colContractTeam, input: "team", required: false },
       { name: "note", label: T.masterFiles.colNote, input: "text", required: false },
@@ -374,8 +379,8 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
 export const MASTER_FILE_IDS: readonly MasterFileId[] = Object.freeze(Object.keys(MASTER_FILES) as MasterFileId[]);
 
 /** 行の「いつ」の列（履歴 = 適用開始月、期間 = 開始月、一覧 = 終了月） */
-export function timeColumnOf(def: Pick<MasterFileDef, "history">): string {
-  return def.history === "effective" ? "effective_from" : def.history === "list" ? "end_month" : "start_month";
+export function timeColumnOf(def: Pick<MasterFileDef, "history" | "timeColumn">): string {
+  return def.timeColumn ?? (def.history === "effective" ? "effective_from" : def.history === "list" ? "end_month" : "start_month");
 }
 
 /** 省略可のファイルが無いときの中身（見出しだけ） */
@@ -509,6 +514,44 @@ export function parseMasterDoc(fileId: MasterFileId, text: string): MasterDoc {
   const first = records[0];
   const header = first ? first.cells.map((h) => h.trim()) : [];
   let headerRaw: string | null = first ? first.raw : null;
+  // 前の形式の案件（開始月・終了月。§181）は日付の列に変えて読む。保存すると日付の列で書く（移行）
+  if (fileId === "contracts") {
+    const converted = contractsWithDateColumns(header, records.slice(1));
+    if (converted) return finishParse(fileId, def, converted.header, null, converted.records);
+  }
+  return finishParse(fileId, def, header, headerRaw, records.slice(1));
+}
+
+/** 前の形式の contracts.csv（start_month / end_month があり start_date / end_date が無い）の見出しと行を日付の列に変える。前の形式でなければ null */
+function contractsWithDateColumns(header: readonly string[], records: ReadonlyArray<{ cells: string[]; raw: string }>): { header: string[]; records: Array<{ cells: string[]; raw: string }> } | null {
+  const si = header.indexOf("start_month");
+  const ei = header.indexOf("end_month");
+  if (si < 0 || ei < 0 || header.includes("start_date") || header.includes("end_date")) return null;
+  const next = header.slice();
+  next[si] = "start_date";
+  next[ei] = "end_date";
+  const toDate = (v: string, edge: "start" | "end") => {
+    const m = v.trim();
+    return isValidYearMonth(m) ? (edge === "start" ? `${m}-01` : lastDayOfMonth(m)) : v;
+  };
+  return {
+    header: next,
+    records: records.map((r) => {
+      const cells = r.cells.slice();
+      if (si < cells.length) cells[si] = toDate(cells[si] ?? "", "start");
+      if (ei < cells.length) cells[ei] = toDate(cells[ei] ?? "", "end");
+      return { cells, raw: formatCsvRecord(cells) };
+    }),
+  };
+}
+
+function lastDayOfMonth(m: YearMonth): string {
+  const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+  return `${m}-${String(d).padStart(2, "0")}`;
+}
+
+function finishParse(fileId: MasterFileId, def: MasterFileDef, header: string[], headerRawIn: string | null, body: ReadonlyArray<{ cells: string[]; raw: string }>): MasterDoc {
+  let headerRaw = headerRawIn;
   for (const c of def.columns) {
     if (!header.includes(c.name) && !c.onlyIfPresent) {
       header.push(c.name);
@@ -516,7 +559,7 @@ export function parseMasterDoc(fileId: MasterFileId, text: string): MasterDoc {
     }
   }
   const originals: MasterDoc["originals"] = {};
-  const rows: MasterRow[] = records.slice(1).map((r, i) => {
+  const rows: MasterRow[] = body.map((r, i) => {
     const id = `o${i}`;
     const cells = padCells(r.cells, header.length);
     originals[id] = { raw: r.raw, cells, index: i };
@@ -924,22 +967,22 @@ function holidayImpact(header: readonly string[], before: readonly CellRow[], af
   return inRange.length ? { months: inRange, keys: edited, columns: ["date"] } : { months: [], keys: [], columns: [] };
 }
 
-/** 案件の文書から期間を取り出す（影響の計算用） */
-export function contractPeriodsOf(doc: MasterDoc | null | undefined): Array<{ startMonth: YearMonth; endMonth: YearMonth }> {
+/** 案件の文書から期間を取り出す（影響の計算用。§181 の日付の列・前の形式の月の列のどちらも） */
+export function contractPeriodsOf(doc: MasterDoc | null | undefined): Array<{ startMonth: YearMonth; endMonth: YearMonth; startDate?: string; endDate?: string }> {
   if (!doc) return [];
-  const si = doc.header.indexOf("start_month");
-  const ei = doc.header.indexOf("end_month");
-  if (si < 0 || ei < 0) return [];
-  return doc.rows.map((r) => ({ startMonth: (r.cells[si] ?? "").trim(), endMonth: (r.cells[ei] ?? "").trim() }));
+  return doc.rows.map((r) => contractPeriodOfCells((c) => cellOf(doc, r, c)));
 }
 
 /** 案件（§80）の月 m の中身: その月に期間が掛かる行の「予算の月割り・担当チーム・顧客・案件名」 */
-const CONTRACT_COLUMNS = ["contract_id", "customer_name", "project_name", "team_id", "start_month", "end_month", "total_amount"] as const;
+const CONTRACT_COLUMNS = ["contract_id", "customer_name", "project_name", "team_id", "start_date", "end_date", "total_amount"] as const;
 function contractMonthSignature(header: readonly string[], rows: readonly CellRow[], m: YearMonth): string {
   const at = (r: CellRow, c: string) => (r[header.indexOf(c)] ?? "").trim();
   return rows
-    .filter((r) => isValidYearMonth(at(r, "start_month")) && isValidYearMonth(at(r, "end_month")) && at(r, "start_month") <= m && m <= at(r, "end_month"))
-    .map((r) => [at(r, "contract_id"), at(r, "customer_name"), at(r, "project_name"), at(r, "team_id"), at(r, "start_month"), at(r, "end_month"), at(r, "total_amount")].join("\u0001"))
+    .filter((r) => {
+      const p = contractPeriodOfCells((c) => at(r, c));
+      return isValidYearMonth(p.startMonth) && isValidYearMonth(p.endMonth) && p.startMonth <= m && m <= p.endMonth;
+    })
+    .map((r) => CONTRACT_COLUMNS.map((c) => at(r, c)).join("\u0001"))
     .sort()
     .join("\u0002");
 }

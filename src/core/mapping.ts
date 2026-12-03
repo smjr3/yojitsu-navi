@@ -3,6 +3,7 @@
  * 作業名から抜き出した案件名での紐付け（§97）
  */
 import { isValidISODate, monthOfDate } from "./calendar.js";
+import { contractCoversDate, periodDatesOf } from "./periodDates.js";
 import { includesAnyKeyword, normalizeCode, normalizeKeyword, normalizeName } from "./normalize.js";
 import type { ProjectMatcher } from "./projectFromTask.js";
 import type { Contract, ISODate, MappingRule, UnmappedMemberMonth, UnmappedWorklogGroup, Warning, Worklog, YearMonth } from "./types.js";
@@ -333,7 +334,7 @@ export function mapWorklogs(
       // 作業ごとに候補の契約が違うこともある（キーワード・期間つきの行）。全部を並べる
       if (periodOf && g.contracts) {
         for (const c of periodOf) {
-          if (!g.contracts.some((x) => x.contractId === c.contractId)) g.contracts.push({ contractId: c.contractId, projectName: c.projectName, startMonth: c.startMonth, endMonth: c.endMonth });
+          if (!g.contracts.some((x) => x.contractId === c.contractId)) g.contracts.push({ contractId: c.contractId, projectName: c.projectName, startMonth: c.startMonth, endMonth: c.endMonth, ...periodDatesOf(c) });
         }
       }
     } else {
@@ -355,7 +356,7 @@ export function mapWorklogs(
       if (by && "taskProject" in by) group.fromTask = true;
       // 契約期間外（§103）: 名前が合った案件の契約期間と、月ごとの時間を持たせる（期間を延ばすのか、作業時間の誤りかを人が決める）
       if (periodOf) {
-        group.contracts = periodOf.map((c) => ({ contractId: c.contractId, projectName: c.projectName, startMonth: c.startMonth, endMonth: c.endMonth }));
+        group.contracts = periodOf.map((c) => ({ contractId: c.contractId, projectName: c.projectName, startMonth: c.startMonth, endMonth: c.endMonth, ...periodDatesOf(c) }));
         unmappedMonths.set(group, new Map([[monthOfDate(w.date), w.hours]]));
       }
       unmappedGroups.set(key, group);
@@ -417,7 +418,8 @@ export function mapWorklogs(
       addUnmapped(w, candidates.reason, groupBy);
       continue;
     }
-    const inPeriod = candidates.contracts.filter((c) => c.startMonth <= month && month <= c.endMonth);
+    // 契約の開始日・終了日（§181）のある端の月は日付で比べる（開始日より前・終了日より後は契約期間外）
+    const inPeriod = candidates.contracts.filter((c) => c.startMonth <= month && month <= c.endMonth && (!c.startDate && !c.endDate ? true : contractCoversDate(c, w.date)));
     if (inPeriod.length === 0) {
       mappings.push({ kind: "unmapped", worklog: w, month, reason: "OUT_OF_PERIOD" });
       addUnmapped(w, "OUT_OF_PERIOD", groupBy, candidates.contracts);

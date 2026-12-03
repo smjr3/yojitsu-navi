@@ -218,6 +218,9 @@ export interface RangeSegment {
   contractId: string;
   startMonth: YearMonth;
   endMonth: YearMonth;
+  /** 契約が月の途中で切り替わる所などの開始日・終了日（§181）。あれば引き継ぎ・指定より優先 */
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface RangeEdit {
@@ -258,7 +261,7 @@ export function replaceRange(
   from: string,
   to: string,
   value: string,
-  segments: (from: YearMonth, to: YearMonth) => RangeSegment[],
+  segments: (from: YearMonth, to: YearMonth, dates?: { startDate?: string; endDate?: string }) => RangeSegment[],
   dates?: { startDate?: string; endDate?: string },
 ): RangeEditResult {
   if (!isValidYearMonth(from) || !isValidYearMonth(to) || from > to) return { ok: false, reason: "invalid-range" };
@@ -312,7 +315,7 @@ export function replaceRange(
 
   const dropped = new Set<string>();
   if (!isZeroText(value)) {
-    for (const sg of segments(from, to)) {
+    for (const sg of segments(from, to, dates)) {
       // 期間の端が元の行の端と同じ月なら、その開始日・終了日を引き継ぐ（§123。月の値だけ変えたとき日付が消えないように）
       // ほかの行がその月のもっと前（後）を受け持っていれば引き継がない（別々の期間の内側の端どうしを 1 行にまとめない）
       const sameMonthRows = (m: YearMonth) => inRange.filter((r) => r.contractId === sg.contractId && r.startMonth <= m && m <= r.endMonth);
@@ -321,7 +324,7 @@ export function replaceRange(
       // 開始日・終了日を指定したとき（§123）は、期間の最初・最後の月にそれを付ける
       const givenStart = dates && sg.startMonth === from ? (dates.startDate ?? "").trim() : null;
       const givenEnd = dates && sg.endMonth === to ? (dates.endDate ?? "").trim() : null;
-      const n: Piece = { id: null, contractId: sg.contractId, startMonth: sg.startMonth, endMonth: sg.endMonth, startDate: givenStart ?? (startDate ? sd(startDate) : ""), endDate: givenEnd ?? (endDate ? ed(endDate) : ""), value: value.trim() };
+      const n: Piece = { id: null, contractId: sg.contractId, startMonth: sg.startMonth, endMonth: sg.endMonth, startDate: sg.startDate ?? givenStart ?? (startDate ? sd(startDate) : ""), endDate: sg.endDate ?? givenEnd ?? (endDate ? ed(endDate) : ""), value: value.trim() };
       // 月の途中で終わる・始まる所ではまとめない（まとめると日割りの月が丸 1 か月になる）
       const left = n.startDate === "" ? pieces.find((p) => p.contractId === n.contractId && addMonths(p.endMonth, 1) === n.startMonth && p.endDate === "" && sameText(p.value, n.value)) : undefined;
       const right = n.endDate === "" ? pieces.find((p) => p.contractId === n.contractId && addMonths(n.endMonth, 1) === p.startMonth && p.startDate === "" && sameText(p.value, n.value)) : undefined;

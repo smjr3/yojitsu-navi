@@ -784,6 +784,22 @@ describe("update", () => {
     expect(app.migrateConfigCommand({ pkgDir: pkg, dir, log, apply: true, add: ["b"] }).changed).toBe(false);
   }, scaled(60_000));
 
+  it("migrate-contracts: data/contracts.csv の開始月・終了月を開始日・終了日の列に変え、前のものはバックアップに残す。--dry-run は変えない（SPEC §181）", () => {
+    const dir = mkdtempSync(join(tmpdir(), "yn-mc-"));
+    mkdirSync(join(dir, "data"));
+    const before = "contract_id,start_month,end_month\nC1,2025-04,2026-03\n";
+    writeFileSync(join(dir, "data", "contracts.csv"), before);
+    logs.length = 0;
+    expect(app.migrateContractsCommand({ dir, dryRun: true, log }).changed).toBe(false);
+    expect(readFileSync(join(dir, "data", "contracts.csv"), "utf-8")).toBe(before);
+    const done = app.migrateContractsCommand({ dir, log, now: new Date(2030, 0, 2, 3, 4, 5) });
+    expect(done.changed).toBe(true);
+    expect(readFileSync(join(dir, "data", "contracts.csv"), "utf-8")).toBe("contract_id,start_date,end_date\nC1,2025-04-01,2026-03-31\n");
+    expect(readFileSync(join(dir, done.backup, "data", "contracts.csv"), "utf-8")).toBe(before);
+    expect(app.migrateContractsCommand({ dir, log }).changed).toBe(false);
+    expect(readdirSync(join(dir, ".yojitsu-navi-backup"))).toHaveLength(1);
+  });
+
   it("版の比較", () => {
     expect(app.compareVersion("1.10.0", "1.9.9")).toBeGreaterThan(0);
     expect(app.compareVersion("1.0.0", "1.0.0")).toBe(0);

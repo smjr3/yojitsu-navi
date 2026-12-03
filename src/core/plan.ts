@@ -9,7 +9,7 @@ import { personComparator } from "./order.js";
 import { addMonths, isValidYearMonth, monthRange } from "./calendar.js";
 import { parseNumberCell } from "./csv.js";
 import type { HolidayLookup } from "./calendar.js";
-import { periodShareAt } from "./periodDates.js";
+import { endDateOf, firstDayOf, lastDayOf, periodBounds, periodShareAt, startDateOf } from "./periodDates.js";
 import { createEffectiveIndex, isLeftRecord, isWorkingAt, leaveKindOf, memberMonthKey, monthPresenceAt, statusDateOf, teamTreeAt, workedMonthKeys, type MonthPresence } from "./masters.js";
 import type { LeaveKind, MemberRecord, OutsidePlan, TeamNode, TeamRecord, YearMonth } from "./types.js";
 
@@ -274,23 +274,39 @@ export interface ContractPeriod {
   contractId: string;
   startMonth: YearMonth;
   endMonth: YearMonth;
+  /** 契約の開始日・終了日（§181。月の途中から・途中までのときだけ） */
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface MonthSegment {
   contractId: string;
   startMonth: YearMonth;
   endMonth: YearMonth;
+  /** 月の途中で始まる・終わる区間の開始日・終了日（§181。契約が月の途中で切り替わる所と、dates で渡した端。月の初め・終わりなら付けない） */
+  startDate?: string;
+  endDate?: string;
+}
+
+/** 翌日・前日（YYYY-MM-DD） */
+function shiftDay(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
 /**
  * 期間 [from, to] の各月を、案件の契約（contracts）へ割り当てて、同じ契約が続く月をまとめる（§31.3）
  * - 月 m を含む契約（複数なら開始月が最も遅いもの）
  * - どれにも入らない月は、m より前に終わった最後の契約、無ければ m より後に始まる最初の契約
+ * 契約に開始日・終了日（§181）があるときは日で割り当て、月の途中で契約が切り替わる所で区間を分ける（区間に日付を付ける）。
+ * dates（期間の開始日・終了日。§123）もそのときだけ区間の端に付ける（日付の無い契約だけなら付けない。呼び出し側が付ける）。
  * 契約が 0 件・月が不正・from > to なら []
  */
-export function contractSegments(contracts: readonly ContractPeriod[], from: YearMonth, to: YearMonth): MonthSegment[] {
+export function contractSegments(contracts: readonly ContractPeriod[], from: YearMonth, to: YearMonth, dates?: { startDate?: string; endDate?: string }): MonthSegment[] {
   const list = contracts.filter((c) => isValidYearMonth(c.startMonth) && isValidYearMonth(c.endMonth) && c.startMonth <= c.endMonth);
   if (list.length === 0 || !isValidYearMonth(from) || !isValidYearMonth(to) || from > to) return [];
+  if (list.some((c) => startDateOf(c) || endDateOf(c))) return contractDaySegments(list, from, to, dates);
   const byStart = list.slice().sort((a, b) => (a.startMonth < b.startMonth ? -1 : a.startMonth > b.startMonth ? 1 : a.contractId < b.contractId ? -1 : 1));
   const pick = (m: YearMonth): string => {
     let hit: ContractPeriod | null = null;
@@ -309,6 +325,54 @@ export function contractSegments(contracts: readonly ContractPeriod[], from: Yea
     else out.push({ contractId: id, startMonth: m, endMonth: m });
   }
   return out;
+}
+
+/** contractSegments の日の版（開始日・終了日のある契約があるとき。§181）。決め方は月の版と同じで、月の代わりに日で比べる */
+function contractDaySegments(list: readonly ContractPeriod[], from: YearMonth, to: YearMonth, dates?: { startDate?: string; endDate?: string }): MonthSegment[] {
+  const sd = (dates?.startDate ?? "").trim();
+  const ed = (dates?.endDate ?? "").trim();
+  const rangeFrom = startDateOf({ startMonth: from, startDate: sd }) ?? firstDayOf(from);
+  const rangeTo = endDateOf({ endMonth: to, endDate: ed }) ?? lastDayOf(to);
+  if (rangeFrom > rangeTo) return [];
+  const spans = list
+    .map((c) => ({ id: c.contractId, ...periodBounds(c) }))
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.id < b.id ? -1 : 1));
+  // 区切りの日（契約の最初の日・最後の日の翌日）
+  const cuts = new Set<string>([rangeFrom]);
+  for (const c of spans) {
+    if (c.from > rangeFrom && c.from <= rangeTo) cuts.add(c.from);
+    const next = shiftDay(c.to, 1);
+    if (next > rangeFrom && next <= rangeTo) cuts.add(next);
+  }
+  const starts = [...cuts].sort();
+  const pick = (d: string): string => {
+    let hit: (typeof spans)[number] | null = null;
+    for (const c of spans) if (c.from <= d && d <= c.to) hit = c;
+    if (hit) return hit.id;
+    let before: (typeof spans)[number] | null = null;
+    for (const c of spans) if (c.to < d && (!before || c.to >= before.to)) before = c;
+    if (before) return before.id;
+    return (spans.find((c) => c.from > d) ?? (spans[0] as (typeof spans)[number])).id;
+  };
+  const pieces: Array<{ id: string; from: string; to: string }> = [];
+  starts.forEach((d, i) => {
+    const end = i + 1 < starts.length ? shiftDay(starts[i + 1] as string, -1) : rangeTo;
+    const id = pick(d);
+    const last = pieces[pieces.length - 1];
+    if (last && last.id === id) last.to = end;
+    else pieces.push({ id, from: d, to: end });
+  });
+  return pieces.map((p) => {
+    const startMonth = p.from.slice(0, 7);
+    const endMonth = p.to.slice(0, 7);
+    return {
+      contractId: p.id,
+      startMonth,
+      endMonth,
+      ...(p.from !== firstDayOf(startMonth) ? { startDate: p.from } : {}),
+      ...(p.to !== lastDayOf(endMonth) ? { endDate: p.to } : {}),
+    };
+  });
 }
 
 /**

@@ -3355,6 +3355,10 @@ html:has(dialog.yn-dialog[open]) {
   min-width: 4em;
   max-width: 14em;
 }
+/* 日付・年月の列（案件の開始日・終了日など。§181）は 1 行で（「2026-04-」で折り返さない） */
+.yn-me-ledger td.is-val.is-date:not(.is-col-sized) {
+  white-space: nowrap;
+}
 .yn-me-ledger tbody th[scope="row"]:not(.is-col-sized) {
   white-space: normal;
   min-width: 8em;

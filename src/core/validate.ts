@@ -14,7 +14,7 @@ import { findTaskCodeIssues, taskCodeWarnings, validateMappingPeriods } from "./
 import { createMasterIndex, isLeftRecord, isWorkingAt, memberAt, statusDateOf, memberMonthKey, rateFor, teamTreeAt, workedMonthKeys } from "./masters.js";
 import type { Dataset, YearMonth } from "./types.js";
 import { HolidaySet } from "./holidays.js";
-import { periodBounds, periodDateErrors, periodShareAt } from "./periodDates.js";
+import { periodBounds, periodDateErrors, periodShareAt, periodText } from "./periodDates.js";
 import { createTaskClassifier, isOutsideWorklog, planOutsideTypes, unclassifiedTaskWarnings } from "./workTypes.js";
 import { normalizeName } from "./normalize.js";
 import { withoutFutureWorklogs } from "./model.js";
@@ -84,10 +84,13 @@ function validateContracts(dataset: Dataset, teamIds: ReadonlySet<string>, push:
       push({ severity: "error", code: "DUPLICATE_CONTRACT_ID", message: fmt(T.checks.duplicateContractId, { file, row, contractId: c.contractId }), file, row, ref: { contractId: c.contractId } });
     }
     seen.add(c.contractId);
-    if (!isValidYearMonth(c.startMonth)) push({ severity: "error", code: "INVALID_MONTH", message: fmt(T.checks.contractStartMonthInvalid, { file, row, value: c.startMonth }), file, row, ref: { contractId: c.contractId } });
-    if (!isValidYearMonth(c.endMonth)) push({ severity: "error", code: "INVALID_MONTH", message: fmt(T.checks.contractEndMonthInvalid, { file, row, value: c.endMonth }), file, row, ref: { contractId: c.contractId } });
+    if (!isValidYearMonth(c.startMonth)) push({ severity: "error", code: "INVALID_MONTH", message: fmt(T.checks.contractStartMonthInvalid, { file, row, value: c.invalidDates?.start ?? c.startMonth }), file, row, ref: { contractId: c.contractId } });
+    if (!isValidYearMonth(c.endMonth)) push({ severity: "error", code: "INVALID_MONTH", message: fmt(T.checks.contractEndMonthInvalid, { file, row, value: c.invalidDates?.end ?? c.endMonth }), file, row, ref: { contractId: c.contractId } });
     if (isValidYearMonth(c.startMonth) && isValidYearMonth(c.endMonth) && c.startMonth > c.endMonth) {
       push({ severity: "error", code: "CONTRACT_PERIOD_INVERTED", message: fmt(T.checks.contractPeriodInverted, { file, row, contractId: names.contract(c.contractId), from: c.startMonth, to: c.endMonth }), file, row, ref: { contractId: c.contractId } });
+    } else if (isValidYearMonth(c.startMonth) && isValidYearMonth(c.endMonth)) {
+      // 開始日・終了日（§181。アサインと同じ §123 の決まり）
+      pushPeriodDateErrors(c, file, row, { contractId: c.contractId }, push);
     }
     if (typeof c.totalAmount !== "number" || !Number.isFinite(c.totalAmount)) {
       push({ severity: "error", code: "CONTRACT_AMOUNT_INVALID", message: fmt(T.checks.contractAmountNotNumber, { file, row, contractId: names.contract(c.contractId) }), file, row, ref: { contractId: c.contractId } });
@@ -171,6 +174,13 @@ function validateAssignments(dataset: Dataset, contractIds: ReadonlySet<string>,
     const c = contractById.get(a.contractId);
     if (c && isValidYearMonth(c.startMonth) && isValidYearMonth(c.endMonth) && a.startMonth <= a.endMonth && (a.startMonth < c.startMonth || a.endMonth > c.endMonth)) {
       push({ severity: "warning", code: "ASSIGNMENT_OUTSIDE_CONTRACT", message: fmt(T.checks.assignmentOutsideContract, { file, row, contractId: names.contract(a.contractId), from: a.startMonth, to: a.endMonth, cFrom: c.startMonth, cTo: c.endMonth }), file, row, ref: { memberId: a.memberId, contractId: a.contractId } });
+    } else if (c && isValidYearMonth(c.startMonth) && isValidYearMonth(c.endMonth) && a.startMonth <= a.endMonth && (c.startDate || c.endDate) && periodDateErrors(c).length === 0 && periodDateErrors(a).length === 0) {
+      // 契約の開始日・終了日（§181）: 月は契約期間の中でも、端の月で契約の前・後の日を含む
+      const ab = periodBounds(a);
+      const cb = periodBounds(c);
+      if (ab.from < cb.from || ab.to > cb.to) {
+        push({ severity: "warning", code: "ASSIGNMENT_OUTSIDE_CONTRACT", message: fmt(T.checks.assignmentOutsideContractDays, { file, row, contractId: names.contract(a.contractId), period: periodText(a), cPeriod: periodText(c) }), file, row, ref: { memberId: a.memberId, contractId: a.contractId } });
+      }
     }
     for (const month of monthRange(a.startMonth, a.endMonth)) {
       const key = `${a.memberId}\u0000${month}`;

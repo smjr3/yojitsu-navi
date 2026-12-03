@@ -256,6 +256,11 @@ export interface Contract {
   teamId: string | null;
   startMonth: YearMonth;
   endMonth: YearMonth;
+  /** 契約の開始日・終了日（任意の列 start_date / end_date。§181）。月の途中から・途中までのときだけ。省略 = 月の初めから・終わりまで */
+  startDate?: string;
+  endDate?: string;
+  /** contracts.csv の開始日・終了日の列にあった日付でない値（§181。検証で知らせる。そのときの startMonth / endMonth は空） */
+  invalidDates?: { start?: string; end?: string };
   /** 契約総額（税抜・円） */
   totalAmount: number;
   note?: string;
@@ -475,6 +480,8 @@ export interface BudgetBreakdown {
   /** 最終月に乗せる端数 = 契約総額 − 各月の baseAmount の合計 */
   remainder: number;
   isLastMonth: boolean;
+  /** true: 契約が月の途中から・途中まで（§181）で、businessDays はこの月の営業日のうち契約期間に入る日 */
+  partial?: true;
 }
 
 export interface CostLine {
@@ -647,7 +654,7 @@ export interface UnmappedWorklogGroup {
   /** 作業名から抜き出した案件名（§97）で探した未紐付け。projectName はこの名前（作業時間の案件名ではない） */
   fromTask?: true;
   /** 契約期間外（OUT_OF_PERIOD）のとき: 名前が合った案件の契約（契約ID 昇順。§103） */
-  contracts?: Array<{ contractId: string; projectName: string; startMonth: YearMonth; endMonth: YearMonth }>;
+  contracts?: Array<{ contractId: string; projectName: string; startMonth: YearMonth; endMonth: YearMonth; startDate?: ISODate; endDate?: ISODate }>;
   /** 契約期間外（OUT_OF_PERIOD）のとき: 実績のあった月ごとの時間（月の昇順。§103） */
   months?: Array<{ month: YearMonth; hours: number }>;
 }

@@ -9,15 +9,15 @@ describe("register-links", () => {
     expect(mastersHref("contracts", { q: "C001", unset: "", x: null, y: undefined })).toBe("./masters?view=contracts&q=C001");
   });
 
-  it("未紐付けの行: 顧客名・案件名と、作業時間の最初の月を開始月に入れる（終了月・金額は入れない）", () => {
+  it("未紐付けの行: 顧客名・案件名と、作業時間の最初の月の初日を開始日に入れる（終了日・金額は入れない。§181）", () => {
     const p = params(registerContractHref({ customerName: "顧客A", projectName: "案件X", firstDate: "2026-08-17" }));
-    expect(p).toEqual({ view: "contracts", new: "1", customer_name: "顧客A", project_name: "案件X", start_month: "2026-08" });
+    expect(p).toEqual({ view: "contracts", new: "1", customer_name: "顧客A", project_name: "案件X", start_date: "2026-08-01" });
   });
 
   it("未紐付けの行: 正式な案件が案件名で 1 件に決まればその ID・顧客名・案件名", () => {
     const lookup = officialProjectLookup([{ projectId: "PJ-1", customerName: "正式顧客", projectName: "案件Ｘ" }]);
     const p = params(registerContractHref({ customerName: "作業時間の顧客", projectName: "案件X", firstDate: "2026-08-01" }, lookup));
-    expect(p).toMatchObject({ customer_name: "正式顧客", project_name: "案件Ｘ", project_id: "PJ-1", start_month: "2026-08" });
+    expect(p).toMatchObject({ customer_name: "正式顧客", project_name: "案件Ｘ", project_id: "PJ-1", start_date: "2026-08-01" });
   });
 
   it("同じ案件名の正式な案件が 2 件以上なら決めない（推測しない）", () => {

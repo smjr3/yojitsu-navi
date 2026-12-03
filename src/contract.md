@@ -30,7 +30,7 @@ import { dataTable, PREVIEW_ROWS } from "./components/table.js";
 import * as bd from "./components/breakdown.js";
 import { targetSection } from "./components/targets.js";
 import { originChips, originOrgText, withOrigin } from "./components/team-detail.js";
-import { EMPTY_VALUE, money, formatPercent, formatHours, monthJa, monthSpanJa, periodJa, methodLabel, methodDescription, STATUS_LABELS, fiscalYearLabel, profitLabel, integer } from "./components/format.js";
+import { EMPTY_VALUE, contractPeriodJa, money, formatPercent, formatHours, monthJa, monthSpanJa, periodJa, methodLabel, methodDescription, STATUS_LABELS, fiscalYearLabel, profitLabel, integer } from "./components/format.js";
 ```
 
 ```js
@@ -115,7 +115,7 @@ if (vm) {
     <div><dt>${model.config.labels?.customer ?? T.customers.colCustomer}</dt><dd><a href=${customerHref(store, customerKey(c.customerName))}>${c.customerName}</a></dd></div>
     <div><dt>${model.config.labels?.project ?? T.contracts.colProject}</dt><dd>${c.projectName}</dd></div>
     <div><dt>${fmt(T.contract.mainTeam, { team: model.config.labels?.team ?? T.columns.team })}</dt><dd>${c.teamId ? html`<a href=${store.href("./contracts", { team: c.teamId })}>${vm.teamLabel}</a>` : html`<span class="yn-chip yn-chip-neutral">${T.numbers.unassignedTeam}</span>`}</dd></div>
-    <div><dt>${T.columns.contractPeriod}</dt><dd>${fmt(T.contract.periodValue, { from: monthJa(c.startMonth), to: monthJa(c.endMonth), n: result.months.length })}</dd></div>
+    <div><dt>${T.columns.contractPeriod}</dt><dd>${fmt(T.contract.periodValue, { period: contractPeriodJa(c), n: result.months.length })}</dd></div>
     <div><dt>${T.breakdown.totalAmount}</dt><dd class="num">${money(c.totalAmount, vm.unit)}</dd></div>
     ${c.note ? html`<div><dt>${T.contract.note}</dt><dd>${c.note}</dd></div>` : null}
   </dl>`);

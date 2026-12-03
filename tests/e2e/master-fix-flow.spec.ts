@@ -70,9 +70,9 @@ test("マスタに無い正式な案件の「案件に登録」: 正式な案件
   await expect(dialog.locator("#yn-me-f-contract_id")).toHaveValue(/^C\d{3}$/);
   // 期間・金額は人が入れる（入れないと追加できない）
   await dialog.locator("[data-role=submit]").click();
-  await expect(dialog.locator(".yn-me-form-msg")).toContainText("開始月");
-  await dialog.locator("#yn-me-f-start_month").fill("2026-11");
-  await dialog.locator("#yn-me-f-end_month").fill("2027-10");
+  await expect(dialog.locator(".yn-me-form-msg")).toContainText("開始日");
+  await dialog.locator("#yn-me-f-start_date").fill("2026-11-01");
+  await dialog.locator("#yn-me-f-end_date").fill("2027-10-31");
   await dialog.locator("#yn-me-f-total_amount").fill("1200000");
   await submitDialog(page, dialog);
   await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -101,14 +101,16 @@ test("マスタに無い正式な案件: 正式な案件IDの無い案件の候�
   expect(await cellText(other, col(head, "同じ案件名の案件"))).toBe("");
 });
 
-test("「案件に登録」の開始月: URL の start_month がダイアログに入る（未紐付けの未登録の案件から来たとき）", async ({ page }) => {
+test("「案件に登録」の開始日: URL の start_date がダイアログに入る（未紐付けの未登録の案件から来たとき）。以前のリンクの start_month はその月の初日", async ({ page }) => {
   await gotoPage(page, "/masters?view=contracts&new=1&customer_name=" + encodeURIComponent("新しい顧客") + "&project_name=" + encodeURIComponent("新しい保守") + "&start_month=2026-08");
   const dialog = page.locator("dialog[open]");
   await expect(dialog.getByRole("heading", { name: /新しい案件/ })).toBeVisible();
   await expect(dialog.locator("#yn-me-f-customer_name")).toHaveValue("新しい顧客");
   await expect(dialog.locator("#yn-me-f-project_name")).toHaveValue("新しい保守");
-  await expect(dialog.locator("#yn-me-f-start_month")).toHaveValue("2026-08");
-  await expect(dialog.locator("#yn-me-f-end_month")).toHaveValue("");
+  await expect(dialog.locator("#yn-me-f-start_date")).toHaveValue("2026-08-01");
+  await expect(dialog.locator("#yn-me-f-end_date")).toHaveValue("");
+  await gotoPage(page, "/masters?view=contracts&new=1&customer_name=" + encodeURIComponent("新しい顧客") + "&start_date=2026-08-16");
+  await expect(page.locator("dialog[open] #yn-me-f-start_date")).toHaveValue("2026-08-16");
 });
 
 test("未設定・仮の値: データ確認の「マスタで直す」で担当チーム未設定の案件だけに絞って開く。顧客の既定を入れると未設定から外れる", async ({ page }) => {

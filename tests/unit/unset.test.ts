@@ -176,9 +176,9 @@ describe("下書きと見出しに足した列（Codex の指摘）", () => {
     expect(draftFileOf(updateRow(parseMasterDoc("rates", text), "o0", { hourly_rate: "1100" }), { text, lastCommitId: null }).columns).toBeUndefined();
   });
   it("正式な案件ID の列が無い contracts.csv でも、値を入れた新しい案件は列を足して残す", () => {
-    const c = "contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount,note\n";
-    const doc = addRow(withColumn(parseMasterDoc("contracts", c), "project_id"), { contract_id: "C1", customer_name: "A社", project_name: "保守", project_id: "PJ-1", start_month: "2026-04", end_month: "2027-03", total_amount: "1" }).doc;
-    expect(serializeMasterDoc(doc).text).toBe(c.replace("note\n", "note,project_id\n") + "C1,A社,保守,,2026-04,2027-03,1,,PJ-1\n");
+    const c = "contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note\n";
+    const doc = addRow(withColumn(parseMasterDoc("contracts", c), "project_id"), { contract_id: "C1", customer_name: "A社", project_name: "保守", project_id: "PJ-1", start_date: "2026-04-01", end_date: "2027-03-31", total_amount: "1" }).doc;
+    expect(serializeMasterDoc(doc).text).toBe(c.replace("note\n", "note,project_id\n") + "C1,A社,保守,,2026-04-01,2027-03-31,1,,PJ-1\n");
   });
 });
 

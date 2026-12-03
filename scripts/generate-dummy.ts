@@ -20,6 +20,7 @@
  *   data/customer-teams.csv（顧客の既定の担当チーム。SPEC §103.6）
  *   data/settings.csv（環境の設定。見本の URL は example.com。SPEC §175）
  */
+import { contractDateCells } from "../src/core/periodDates.js";
 import { mkdirSync, writeFileSync, readdirSync, unlinkSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,6 +81,9 @@ export interface ContractRow {
   team_id: string;
   start_month: YearMonth;
   end_month: YearMonth;
+  /** 契約の開始日・終了日（§181。月の途中のときだけ。書き出すときは全行 start_date / end_date の列にする） */
+  start_date?: string;
+  end_date?: string;
   total_amount: number;
   note: string;
 }
@@ -256,7 +260,7 @@ const contractsOf = (c: FyCalendar): ContractRow[] => [
   { contract_id: "C009", customer_name: "しらかば医療", project_name: "電子カルテ連携保守", team_id: "", start_month: c.m(0, 4), end_month: c.m(0, 3), total_amount: 6000000, note: "主担当チーム未設定" },
   { contract_id: "C010", customer_name: "やまびこ通信", project_name: "ネットワーク監視", team_id: "T112", start_month: c.m(0, 1), end_month: c.m(1, 12), total_amount: 8000000, note: "将来開始" },
   { contract_id: "C011", customer_name: "あかつき商事", project_name: "データ分析基盤運用", team_id: "T221", start_month: c.m(0, 4), end_month: c.m(0, 3), total_amount: 66000000, note: c.label() },
-  { contract_id: "C012", customer_name: "つばめ運輸", project_name: "配車システム保守", team_id: "T221", start_month: c.m(0, 7), end_month: c.m(1, 6), total_amount: 5400000, note: "作業時間がまだ無い" },
+  { contract_id: "C012", customer_name: "つばめ運輸", project_name: "配車システム保守", team_id: "T221", start_month: c.m(0, 7), end_month: c.m(1, 6), start_date: `${c.m(0, 7)}-16`, end_date: `${c.m(1, 6)}-15`, total_amount: 5400000, note: "作業時間がまだ無い・月の途中から月の途中まで" },
   { contract_id: "C013", customer_name: "かえで学園", project_name: "学習管理システム保守", team_id: "T121", start_month: c.m(0, 4), end_month: c.m(0, 3), total_amount: 120000, note: "少額契約（月1万円）" },
   { contract_id: "C014", customer_name: "さくら製菓", project_name: "ECサイト保守", team_id: "T211", start_month: c.m(-1, 4), end_month: c.m(-1, 3), total_amount: 33600000, note: c.label(-1) },
   { contract_id: "C015", customer_name: "こもれび出版", project_name: "会員サイト保守", team_id: "T211", start_month: c.m(-1, 4), end_month: c.m(-1, 3), total_amount: 9000000, note: c.label(-1) },
@@ -873,7 +877,11 @@ export function writeDummy(opts: WriteOptions): { members: number; contracts: nu
 
   const pj = dummyProjects(g.contracts);
   const ct = dummyCustomerTeams(pj.contracts);
-  writeFileSync(join(out, "contracts.csv"), csv(ct.contracts, ["contract_id", "project_id", "customer_name", "project_name", "team_id", "start_month", "end_month", "total_amount", "note"]));
+  writeFileSync(join(out, "contracts.csv"), csv(
+      ct.contracts.map((r) => ({ ...r, ...contractDateCells({ startMonth: r.start_month, endMonth: r.end_month, ...(r.start_date ? { startDate: r.start_date } : {}), ...(r.end_date ? { endDate: r.end_date } : {}) }) })),
+      // 契約期間は開始日・終了日（§181）
+      ["contract_id", "project_id", "customer_name", "project_name", "team_id", "start_date", "end_date", "total_amount", "note"],
+    ));
   writeFileSync(join(out, "projects.csv"), csv(pj.projects, ["project_id", "customer_name", "project_name"]));
   writeFileSync(join(out, "customer-teams.csv"), csv(ct.customerTeams, ["customer_name", "team_id", "note"]));
   // 環境の設定（§175）: 作業時間の登録先と、ほかのシステムへのリンクの見本（予約された example.com）

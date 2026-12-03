@@ -65,12 +65,12 @@ test.describe("デモ: 保存の前に止める", () => {
 
   test("新しい案件の案件ID は、申請中の変更で使っている ID を飛ばす", async ({ page }) => {
     await useDemo(page);
-    const url = "/masters?view=contracts&new=1&customer_name=" + encodeURIComponent("新しい顧客") + "&project_name=" + encodeURIComponent("新しい保守") + "&start_month=2026-08";
+    const url = "/masters?view=contracts&new=1&customer_name=" + encodeURIComponent("新しい顧客") + "&project_name=" + encodeURIComponent("新しい保守") + "&start_date=2026-08-01";
     await gotoPage(page, url);
     let dialog = page.locator("dialog[open]");
     const first = await dialog.locator("#yn-me-f-contract_id").inputValue();
     expect(first).toMatch(/^C\d+$/);
-    await dialog.locator("#yn-me-f-end_month").fill("2027-03");
+    await dialog.locator("#yn-me-f-end_date").fill("2027-03-31");
     await dialog.locator("#yn-me-f-total_amount").fill("1200000");
     await dialog.locator("[data-role=submit]").click();
     const confirm = dialog.locator(".yn-me-confirm:not([hidden])");
@@ -109,8 +109,8 @@ const withRow = (line: string) => BASE.replace(/\n?$/, "\n") + line + "\n";
 
 /** 申請 21（鈴木さん）: 案件 C900 を足す。本体には別の申請で C900 が先に入っている（行は離れているので GitLab では競合にならない） */
 async function openWithDuplicate(page: Page, { latestHasDuplicate }: { latestHasDuplicate: boolean }): Promise<{ merges: string[]; others: string[] }> {
-  const mine = contractLine({ contract_id: "C900", customer_name: "後の顧客", project_name: "後の保守", start_month: "2026-04", end_month: "2027-03", total_amount: "1000000" });
-  const theirs = contractLine({ contract_id: latestHasDuplicate ? "C900" : "C901", customer_name: "先の顧客", project_name: "先の保守", start_month: "2026-04", end_month: "2027-03", total_amount: "2000000" });
+  const mine = contractLine({ contract_id: "C900", customer_name: "後の顧客", project_name: "後の保守", start_date: "2026-04-01", end_date: "2027-03-31", total_amount: "1000000" });
+  const theirs = contractLine({ contract_id: latestHasDuplicate ? "C900" : "C901", customer_name: "先の顧客", project_name: "先の保守", start_date: "2026-04-01", end_date: "2027-03-31", total_amount: "2000000" });
   const merges: string[] = [];
   const others: string[] = [];
   await patchMasters(page, CFG);

@@ -105,7 +105,7 @@ test("390px・ダーク: 見出しの漏斗から絞り込め、吹き出しが�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("案件: 金額は以上〜以下（円）、開始月は以降〜以前で絞る（§109）", async ({ page }) => {
+test("案件: 金額は以上〜以下（円）、開始日は以降〜以前で絞る（§109）", async ({ page }) => {
   await gotoPage(page, "/masters?view=contracts");
   const total = await groups(page).count();
   const amounts = (await columnTexts(page, "total_amount")).map((t) => Number(t.replace(/[^\d.-]/g, "")));
@@ -124,12 +124,12 @@ test("案件: 金額は以上〜以下（円）、開始月は以降〜以前で
   await expect(groups(page)).toHaveCount(total);
   await page.keyboard.press("Escape");
 
-  const starts = await columnTexts(page, "start_month");
+  const starts = await columnTexts(page, "start_date");
   const ym = [...starts].sort()[Math.floor(starts.length / 2)]!;
-  await panel(page).locator('thead .yn-filter-btn[data-fcol="start_month"]').click();
-  await pop(page).getByLabel("開始月 以前").fill(ym);
+  await panel(page).locator('thead .yn-filter-btn[data-fcol="start_date"]').click();
+  await pop(page).getByLabel("開始日 以前").fill(ym);
   await expect(async () => {
-    const shown = await columnTexts(page, "start_month");
+    const shown = await columnTexts(page, "start_date");
     expect(shown.length).toBe(starts.filter((s) => s <= ym).length);
   }).toPass();
 });
