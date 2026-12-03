@@ -82,7 +82,7 @@ describe("parseNumberCell", () => {
 function files(overrides: Partial<DatasetFiles> = {}): DatasetFiles {
   return {
     config: baseConfig,
-    contracts: "contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount,note\nC1,ABC株式会社,保守,T1,2026-04,2027-03,\"2,400,000\",\"メモ, 改行\nあり\"\n",
+    contracts: "contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note\nC1,ABC株式会社,保守,T1,2026-04-01,2027-03-31,\"2,400,000\",\"メモ, 改行\nあり\"\n",
     mapping: "worklog_customer_name,worklog_project_name,contract_id\n（株）ABC,,C1\n",
     assignments: "member_id,contract_id,start_month,end_month,allocation\nM1,C1,2026-04,2027-03,0.5\n",
     teams: "﻿team_id,name,parent_team_id,effective_from\r\nROOT,全社,,2000-01\r\nT1,開発,ROOT,2000-01\r\n",
@@ -121,7 +121,7 @@ describe("parseDataset", () => {
 
   it("契約書の場所（document_path。§180）: 任意の列。円記号・空白・日本語・カンマ入りのパスをそのまま読む。空・列なしなら付けない", () => {
     const path = "\\\\fileserver\\contracts\\A社\\保守 契約書, 覚書.pdf";
-    const text = `contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount,note,document_path\nC1,A,P,,2026-04,2027-03,100,,${csvCell(path)}\nC2,B,Q,,2026-04,2027-03,100,\n`;
+    const text = `contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note,document_path\nC1,A,P,,2026-04-01,2027-03-31,100,,${csvCell(path)}\nC2,B,Q,,2026-04-01,2027-03-31,100,\n`;
     const { dataset, issues } = parseDataset(files({ contracts: text }));
     expect(issues.filter((i) => i.file === "contracts.csv")).toEqual([]);
     expect(dataset.contracts[0]?.documentPath).toBe(path);

@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CliError, LOG_DIR, backupStamp, check, gitlabFromRemote, init, migrateCiCommand, migrateConfigCommand, normalizeGitlab, readGitlabTarget, resetData, update } from "../lib/project.mjs";
+import { CliError, LOG_DIR, backupStamp, check, gitlabFromRemote, init, migrateCiCommand, migrateConfigCommand, migrateContractsCommand, normalizeGitlab, readGitlabTarget, resetData, update } from "../lib/project.mjs";
 import { createOutput } from "../lib/output.mjs";
 import { upgrade } from "../lib/upgrade.mjs";
 
@@ -56,6 +56,10 @@ const HELP = `予実ナビ ${VERSION}
         --apply       名前が変わった項目の値を新しい名前に移す（動きは変わらない）。--add の項目をひな形の値で書き足す
         --add         書き足す項目（例 projectFromTask・worklogSource.http.members）。今ある値・ほかの行の書式は変えない
       前のものは .yojitsu-navi-backup/<日時>/ に写す。コミットはしない
+  yojitsu-navi migrate-contracts [フォルダ] [--dry-run] [--log <ファイル>]
+      data/contracts.csv の契約期間を開始月・終了月（start_month・end_month）の列から開始日・終了日（start_date・end_date）の列に変える
+      （開始月 → その月の 1 日、終了月 → その月の末日。ほかの列・行はそのまま）。前のものは .yojitsu-navi-backup/<日時>/ に写す。コミットはしない
+        --dry-run     何も変えずに、変えられるか（年月でない値が無いか）を出す
   yojitsu-navi gitlab-setup [--apply] [--api <URL> --project <グループ/プロジェクト>]
       GitLab プロジェクトの設定を確認（--apply で直す）。トークンは環境変数 GITLAB_TOKEN（無ければ聞く）。接続先は config.json から読む
   yojitsu-navi --version
@@ -182,6 +186,12 @@ async function main(argv) {
     const add = opt(rest, "add").split(",").map((x) => x.trim()).filter(Boolean);
     if (add.length && !rest.includes("--apply")) throw new CliError("--add は --apply と一緒に指定してください（--apply が無ければ何も変えません）");
     migrateConfigCommand({ pkgDir: PKG_DIR, version: VERSION, dir: resolve(positional(rest, ["--log", "--add"])[0] ?? "."), add, apply: rest.includes("--apply"), log: out.log });
+    return 0;
+  }
+  if (cmd === "migrate-contracts") {
+    assertKnown(rest, ["--dry-run"], ["--log"]);
+    out = createOutput({ file: opt(rest, "log") && resolve(opt(rest, "log")) });
+    migrateContractsCommand({ dir: resolve(positional(rest, ["--log"])[0] ?? "."), dryRun: rest.includes("--dry-run"), log: out.log });
     return 0;
   }
   if (cmd === "reset-data") {

@@ -11,12 +11,13 @@ title: データ確認
 
 ```js
 import { html } from "htl";
+import { periodText } from "./core/index.js";
 import { T, fmt } from "./i18n/index.js";
 import { pageHeader, emptyState, loadJson, note, loadModel } from "./components/layout.js";
 import { foldSection, sectionToc } from "./components/fold-section.js";
 import { statTile, kpiRow, statusChip } from "./components/kpi.js";
 import { dataTable, PREVIEW_ROWS } from "./components/table.js";
-import { formatHours, integer, dateTimeJst, monthJa, WARNING_LABELS, UNMAPPED_REASON_LABELS } from "./components/format.js";
+import { contractPeriodJa, formatHours, integer, dateTimeJst, monthJa, WARNING_LABELS, UNMAPPED_REASON_LABELS } from "./components/format.js";
 import { groupedWorklogTable, peopleColumn } from "./components/worklog-people.js";
 import { contractOrder, keyOrder, peopleOrder, textOrder, thenBy } from "./components/order.js";
 import { mastersHref, officialProjectLookup, registerContractHref, unlinkedByCandidate, contractListText } from "./components/register-links.js";
@@ -180,7 +181,7 @@ if (model) {
   const sec = openSection("outOfPeriod");
   display(sec.el);
   const groups = model.unmapped.filter((g) => g.reason === "OUT_OF_PERIOD");
-  const periodText = (g) => (g.contracts ?? []).map((c) => `${monthJa(c.startMonth)}〜${monthJa(c.endMonth)}`).join("、");
+  const periodText = (g) => (g.contracts ?? []).map((c) => contractPeriodJa(c)).join("、");
   const rows = groups.map((g) => ({ ...g, contractText: (g.contracts ?? []).map((c) => c.contractId).join("、"), contractPeriod: periodText(g), workPeriod: g.firstDate === g.lastDate ? g.firstDate : `${g.firstDate}〜${g.lastDate}` }));
   if (rows.length === 0) sec.body.append(emptyState({ title: T.dataCheck.outOfPeriodEmpty, icon: "✓" }));
   else
@@ -324,7 +325,7 @@ if (model && projectCheck?.enabled && projectCheck.unlinked.length > 0) {
         { key: "customerName", label: T.dataCheck.colCustomer, type: "text" },
         { key: "projectName", label: T.dataCheck.colProject, type: "text" },
         { key: "contractId", label: T.dataCheck.colContractId, type: "text", optional: true, exportAlways: true },
-        { key: "period", label: T.dataCheck.colPeriod, type: "text", hideOnPhone: true, dateValue: (r) => [r.startMonth, r.endMonth] },
+        { key: "period", label: T.dataCheck.colPeriod, type: "text", hideOnPhone: true, dateValue: (r) => [r.startDate ?? r.startMonth, r.endDate ?? r.endMonth] },
         { key: "candidateText", label: T.dataCheck.colCandidates, type: "text", empty: T.dataCheck.noCandidate },
         // マスタ編集の案件で正式な案件を選んで結び付ける（§137）
         {
@@ -336,7 +337,7 @@ if (model && projectCheck?.enabled && projectCheck.unlinked.length > 0) {
           exportValue: () => "",
         },
       ],
-      rows: projectCheck.unlinked.map((c, i) => ({ key: i, ...c, period: `${c.startMonth}〜${c.endMonth}`, candidateText: c.candidates.map(officialLabel).join("、") })),
+      rows: projectCheck.unlinked.map((c, i) => ({ key: i, ...c, period: periodText(c), candidateText: c.candidates.map(officialLabel).join("、") })),
       caption: T.dataCheck.unlinkedContractsTitle,
       order: contractOrder((r) => r),
       previewRows: PREVIEW_ROWS,

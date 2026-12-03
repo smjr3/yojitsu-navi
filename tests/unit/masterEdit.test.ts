@@ -651,7 +651,7 @@ describe("stampChangedRows（変更者・変更日、§56）", () => {
 });
 
 describe("案件（contracts.csv。§80）", () => {
-  const CONTRACTS = "contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount,note\nC1,A社,保守,T1,2025-04,2026-03,1200000,\nC2,B社,運用,T1,2025-10,2026-09,600000,\n";
+  const CONTRACTS = "contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note\nC1,A社,保守,T1,2025-04-01,2026-03-31,1200000,\nC2,B社,運用,T1,2025-10-01,2026-09-30,600000,\n";
   const range = { fromMonth: "2025-04", toMonth: "2025-12" };
 
   it("金額を変えると、表示期間のうち案件の期間の月すべてに影響（予算は均等割り）", () => {
@@ -671,7 +671,7 @@ describe("案件（contracts.csv。§80）", () => {
     const team = impactBetween(before, updateRow(before, "o0", { team_id: "T2" }), range);
     expect(team.months).toHaveLength(9);
     expect(describeImpactEffects("contracts", team.columns).effects.join("")).toContain("担当チーム");
-    const future = addRow(before, { contract_id: "C3", customer_name: "C社", project_name: "保守", team_id: "T1", start_month: "2026-04", end_month: "2027-03", total_amount: "100", note: "" }).doc;
+    const future = addRow(before, { contract_id: "C3", customer_name: "C社", project_name: "保守", team_id: "T1", start_date: "2026-04-01", end_date: "2027-03-31", total_amount: "100", note: "" }).doc;
     expect(impactBetween(before, future, range).months).toEqual([]);
     // メモだけの変更は数値に効かない
     expect(impactBetween(before, updateRow(before, "o0", { note: "メモ" }), range).months).toEqual([]);
@@ -687,17 +687,17 @@ describe("案件（contracts.csv。§80）", () => {
     const after = updateRow(withColumn(before, "document_path"), "o0", { document_path: path });
     expect(impactBetween(before, after, range).months).toEqual([]);
     const text = serializeMasterDoc(after).text;
-    expect(text.split("\n")[0]).toBe("contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount,note,document_path");
+    expect(text.split("\n")[0]).toBe("contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note,document_path");
     expect(rowRecord(parseMasterDoc("contracts", text), parseMasterDoc("contracts", text).rows[0]!).document_path).toBe(path);
     // 触っていない行は元の文字のまま（差分を小さく。足りない列は空として読む）
-    expect(text.split("\n")[2]).toBe("C2,B社,運用,T1,2025-10,2026-09,600000,");
+    expect(text.split("\n")[2]).toBe("C2,B社,運用,T1,2025-10-01,2026-09-30,600000,");
     const back = parseMasterDoc("contracts", text);
     expect(back.rows.map((r) => rowRecord(back, r).document_path ?? "")).toEqual([path, ""]);
   });
 
   it("変更者・変更日を書く", () => {
     const doc = updateRow(parseMasterDoc("contracts", CONTRACTS), "o0", { total_amount: "1300000" });
-    expect(serializeMasterDoc(stampChangedRows(doc, "taro", "2025-10-01")).text.split("\n")[1]).toBe("C1,A社,保守,T1,2025-04,2026-03,1300000,,taro,2025-10-01");
+    expect(serializeMasterDoc(stampChangedRows(doc, "taro", "2025-10-01")).text.split("\n")[1]).toBe("C1,A社,保守,T1,2025-04-01,2026-03-31,1300000,,taro,2025-10-01");
   });
 
   it("validateEdited は編集中の案件で検証する（重複 ID・存在しないチームを行に結び付ける）", () => {
@@ -710,7 +710,7 @@ describe("案件（contracts.csv。§80）", () => {
       outside: parseMasterDoc("outside", OUTSIDE_EMPTY),
       targets: parseMasterDoc("targets", TARGETS_EMPTY),
     };
-    const { doc, rowId } = addRow(docs.contracts, { contract_id: "C1", customer_name: "C社", project_name: "新規", team_id: "T9", start_month: "2026-04", end_month: "2027-03", total_amount: "100", note: "" });
+    const { doc, rowId } = addRow(docs.contracts, { contract_id: "C1", customer_name: "C社", project_name: "新規", team_id: "T9", start_date: "2026-04-01", end_date: "2027-03-31", total_amount: "100", note: "" });
     const context = { contracts: "contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount\n", mapping: "worklog_customer_name,worklog_project_name,contract_id\n", holidays: "date,name\n" };
     const v = validateEdited({ ...docs, contracts: doc }, context, baseConfig);
     expect(v.byRow.contracts[rowId]?.map((i) => i.code).sort()).toEqual(["CONTRACT_UNKNOWN_TEAM", "DUPLICATE_CONTRACT_ID"]);

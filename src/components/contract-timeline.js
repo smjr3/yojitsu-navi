@@ -6,13 +6,22 @@
 import { h } from "./dom.js";
 import { T, fmt } from "../i18n/index.js";
 import { addMonths, monthRange, monthsBetween, formatPercent } from "../core/index.js";
-import { money, monthJa, periodCompact } from "./format.js";
+import { dateJa, money, monthJa, periodCompact } from "./format.js";
 
 /** 「終了が近い」: 今月から何か月先までに終わる案件か（今月に終わる案件を含む） */
 export const END_SOON_MONTHS = 3;
 export const TIMELINE_GROUPS = ["customer", "team", "none"];
 export const TIMELINE_SORTS = ["end", "start", "amount", "burn"];
 const PREFS_KEY = "yojitsu-navi:contract-timeline";
+
+/** 月の中の位置（0〜1）: 開始日はその日の前まで、終了日はその日の後ろから月末まで（§181） */
+function dayFrac(date, side) {
+  const y = Number(date.slice(0, 4));
+  const m = Number(date.slice(5, 7));
+  const d = Number(date.slice(8, 10));
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return side === "start" ? (d - 1) / days : (days - d) / days;
+}
 
 /** 終わった案件（終了月が今月より前） */
 export function isEnded(row, asOfMonth) {
@@ -152,37 +161,43 @@ export function contractTimeline({ rows, period, asOf, unit, href }) {
     const ended = isEnded(r, asOfMonth);
     const soon = isEndingSoon(r, asOfMonth);
     const name = `${r.customerName} / ${r.projectName}`;
+    // 契約の開始日・終了日（§181。月の途中のときだけ）は日付で出す
+    const compact = periodCompact(r.startDate ?? r.startMonth, r.endDate ?? r.endMonth);
+    const fromJa = r.startDate ? dateJa(r.startDate) : monthJa(r.startMonth);
+    const toJa = r.endDate ? dateJa(r.endDate) : monthJa(r.endMonth);
     const label = h(
       "div",
       { class: "yn-tl-label" },
       h("a", { class: "yn-tl-name", href: href(r), title: name }, name),
-      h("span", { class: "yn-tl-sub" }, `${r.teamName} ・ ${periodCompact(r.startMonth, r.endMonth)}`, ended ? h("span", { class: "yn-tl-ended" }, ` ・ ${L.ended}`) : null),
+      h("span", { class: "yn-tl-sub" }, `${r.teamName} ・ ${compact}`, ended ? h("span", { class: "yn-tl-ended" }, ` ・ ${L.ended}`) : null),
     );
     const rowClass = ended ? "yn-tl-row is-ended" : "yn-tl-row";
     // 期間に 1 か月も掛からない案件（「期間外の案件も表示」）は帯を描かず、どちら側にあるかを端に出す（横軸を延ばさない）
     if (r.endMonth < period.from || r.startMonth > period.to) {
       const before = r.endMonth < period.from;
-      const text = before ? `◀ ${periodCompact(r.startMonth, r.endMonth)}` : `${periodCompact(r.startMonth, r.endMonth)} ▶`;
-      return h("div", { class: rowClass, "data-contract": r.contractId }, label, h("div", { class: "yn-tl-track" }, h("span", { class: before ? "yn-tl-outside" : "yn-tl-outside is-after", title: fmt(L.outsideTitle, { from: monthJa(r.startMonth), to: monthJa(r.endMonth) }) }, text)));
+      const text = before ? `◀ ${compact}` : `${compact} ▶`;
+      return h("div", { class: rowClass, "data-contract": r.contractId }, label, h("div", { class: "yn-tl-track" }, h("span", { class: before ? "yn-tl-outside" : "yn-tl-outside is-after", title: fmt(L.outsideTitle, { from: fromJa, to: toJa }) }, text)));
     }
-    const L0 = left(r.startMonth);
-    const R0 = right(r.endMonth);
+    // 月の途中から・途中までの契約（§181）は帯の端を日の位置に
+    const L0 = r.startDate && r.startMonth >= period.from ? left(r.startMonth) + dayFrac(r.startDate, "start") / n : left(r.startMonth);
+    const R0 = r.endDate && r.endMonth <= period.to ? right(r.endMonth) - dayFrac(r.endDate, "end") / n : right(r.endMonth);
     const span = Math.max(R0 - L0, 0.001);
     const visFrom = r.startMonth < period.from ? period.from : r.startMonth;
     const visTo = r.endMonth > period.to ? period.to : r.endMonth;
-    const visN = monthsBetween(visFrom, visTo);
     const bars = monthBars(r.months, { from: visFrom, to: visTo }).map((b) => {
-      const i = monthsBetween(visFrom, b.month) - 1;
+      // 月の棒は月の目盛りに合わせる（帯の端が月の途中でも、帯の中の月の幅のまま）
+      const lx = Math.max(left(b.month), L0);
+      const rx = Math.min(right(b.month), R0);
       return h("span", {
         class: b.over ? "yn-tl-bar is-over" : "yn-tl-bar",
-        style: `left:${pct(i / visN)};width:${pct(1 / visN)};height:${pct(Math.min(1, b.ratio))}`,
+        style: `left:${pct((lx - L0) / span)};width:${pct(Math.max(rx - lx, 0) / span)};height:${pct(Math.min(1, b.ratio))}`,
         title: fmt(L.barTitle, { month: monthJa(b.month), cost: money(b.cost, unit), budget: money(b.budget, unit), rate: formatPercent(b.ratio) }),
       });
     });
     const cls = ["yn-tl-band"];
     if (r.startMonth < period.from) cls.push("is-cut-l");
     if (r.endMonth > period.to) cls.push("is-cut-r");
-    const title = fmt(L.bandTitle, { customer: r.customerName, project: r.projectName, from: monthJa(r.startMonth), to: monthJa(r.endMonth), amount: money(r.totalAmount, unit), rate: r.burnRate === null || r.burnRate === undefined ? "—" : formatPercent(r.burnRate) });
+    const title = fmt(L.bandTitle, { customer: r.customerName, project: r.projectName, from: fromJa, to: toJa, amount: money(r.totalAmount, unit), rate: r.burnRate === null || r.burnRate === undefined ? "—" : formatPercent(r.burnRate) });
     const band = h("span", { class: cls.join(" "), style: `left:${pct(L0)};width:${pct(span)}`, title }, bars);
     const over = r.isOverBudget;
     const rate = typeof r.burnRate === "number" && Number.isFinite(r.burnRate) ? formatPercent(r.burnRate) : null;

@@ -35,7 +35,8 @@ export function registerContractHref(row, lookup = () => null) {
     customer_name: official?.customerName ?? row.customerName,
     project_name: official?.projectName ?? row.projectName,
     project_id: official?.projectId,
-    start_month: monthOf(row.firstDate),
+    // 契約期間は日付（§181）。最初の作業の月の初日から
+    start_date: monthOf(row.firstDate) ? `${monthOf(row.firstDate)}-01` : "",
   });
 }
 

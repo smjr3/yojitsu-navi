@@ -7,6 +7,7 @@
  *  - 期間は今月を含む直近 NOTICE_MONTHS か月（古い分は通知しない。データ確認には残る）
  */
 import { addMonths } from "./calendar.js";
+import { periodBounds } from "./periodDates.js";
 import { teamTreeAt } from "./masters.js";
 import type { MemberRecord, TeamRecord, UnmappedMemberMonth, UnmappedWorklogGroup, YearMonth } from "./types.js";
 
@@ -35,6 +36,9 @@ export interface NoticeItem {
   endMonth?: YearMonth;
   /** 始まる前の月（outOfPeriod で契約がすべてその月より後に始まる）: 契約が始まる月 */
   startMonth?: YearMonth;
+  /** 契約の終了日・開始日（§181。月の途中で終わる・始まる契約のとき、endMonth・startMonth と一緒に付ける） */
+  endDate?: string;
+  startDate?: string;
   /** 日・作業名ごとの時間（日付の昇順） */
   days: Array<{ date: string; task: string; hours: number }>;
 }
@@ -50,14 +54,27 @@ export interface NoticesPayload {
   teams: Record<YearMonth, Record<string, string[]>>;
 }
 
-function kindOf(g: UnmappedWorklogGroup, month: YearMonth): NoticeKind | null {
+/** その人・その月の作業の最初の日・最後の日（日ごとの時間が無ければ月の初日・末日） */
+function workedSpan(month: YearMonth, days: ReadonlyArray<{ date: string }>): { first: string; last: string } {
+  if (days.length === 0) return { first: `${month}-01`, last: `${month}-31` };
+  let first = days[0]!.date;
+  let last = first;
+  for (const d of days) {
+    if (d.date < first) first = d.date;
+    if (d.date > last) last = d.date;
+  }
+  return { first, last };
+}
+
+function kindOf(g: UnmappedWorklogGroup, month: YearMonth, worked: { first: string; last: string }): NoticeKind | null {
   switch (g.reason) {
     case "NO_RULE":
     case "UNREGISTERED_PROJECT":
       return "notFound";
     case "OUT_OF_PERIOD": {
-      const ends = (g.contracts ?? []).map((c) => c.endMonth);
-      return ends.length > 0 && ends.every((e) => e < month) ? "ended" : "outOfPeriod";
+      // 契約の終了日（§181）があれば日で比べる（月の途中で終わった案件に、その月の後半に付けた作業も「終了」）
+      const ends = (g.contracts ?? []).map((c) => periodBounds(c).to);
+      return ends.length > 0 && ends.every((e) => e < worked.first) ? "ended" : "outOfPeriod";
     }
     case "RULE_OUT_OF_PERIOD":
       return "ruleOutOfPeriod";
@@ -92,12 +109,18 @@ export function noticeItemsByMember(input: {
     if (r.month < input.from || r.month > input.to) continue;
     const g = input.unmapped[r.group];
     if (!g) continue;
-    const kind = kindOf(g, r.month);
+    const worked = workedSpan(r.month, r.days ?? []);
+    const kind = kindOf(g, r.month, worked);
     if (!kind) continue;
     const cs = g.reason === "OUT_OF_PERIOD" ? (g.contracts ?? []) : [];
-    const endMonth = kind === "ended" ? cs.map((c) => c.endMonth).reduce((a, b) => (b > a ? b : a)) : undefined;
-    const starts = cs.map((c) => c.startMonth);
-    const startMonth = kind === "outOfPeriod" && starts.length > 0 && starts.every((s) => s > r.month) ? starts.reduce((a, b) => (b < a ? b : a)) : undefined;
+    // 終わり・始まりは日で比べ、月の途中（§181）なら日付も添える
+    const end = kind === "ended" ? cs.map((c) => periodBounds(c)).reduce((a, b) => (b.to > a.to ? b : a)) : undefined;
+    const endMonth = end ? end.to.slice(0, 7) : undefined;
+    const endDate = end && cs.some((c) => c.endDate === end.to) ? end.to : undefined;
+    const starts = cs.map((c) => periodBounds(c).from);
+    const start = kind === "outOfPeriod" && starts.length > 0 && starts.every((s) => s > worked.last) ? starts.reduce((a, b) => (b < a ? b : a)) : undefined;
+    const startMonth = start ? start.slice(0, 7) : undefined;
+    const startDate = start && cs.some((c) => c.startDate === start) ? start : undefined;
     (items[r.memberId] ??= []).push({
       kind,
       customerName: r.customerName ?? g.customerName,
@@ -107,6 +130,8 @@ export function noticeItemsByMember(input: {
       count: r.count,
       ...(endMonth ? { endMonth } : {}),
       ...(startMonth ? { startMonth } : {}),
+      ...(endDate ? { endDate } : {}),
+      ...(startDate ? { startDate } : {}),
       days: r.days ?? [],
     });
   }

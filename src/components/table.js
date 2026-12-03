@@ -960,8 +960,8 @@ function dangerText(t) {
 
 /** 契約名のセル: 1 行目 顧客 / 案件、2 行目 チーム・期間（幅を節約し、title に正式表記。ID は出さない §31.1） */
 export function contractNameCell(r) {
-  const full = fmt(T.table.contractTitle, { id: r.contractId, customer: r.customerName, project: r.projectName, team: r.teamName, from: r.startMonth, to: r.endMonth });
-  return h("span", { class: "yn-cell-2line", title: full }, h("span", { class: "yn-cell-main" }, `${r.customerName} / ${r.projectName}`), h("span", { class: "yn-cell-sub" }, `${r.teamName} ・ ${periodCompact(r.startMonth, r.endMonth)}`));
+  const full = fmt(T.table.contractTitle, { id: r.contractId, customer: r.customerName, project: r.projectName, team: r.teamName, from: r.startDate ?? r.startMonth, to: r.endDate ?? r.endMonth });
+  return h("span", { class: "yn-cell-2line", title: full }, h("span", { class: "yn-cell-main" }, `${r.customerName} / ${r.projectName}`), h("span", { class: "yn-cell-sub" }, `${r.teamName} ・ ${periodCompact(r.startDate ?? r.startMonth, r.endDate ?? r.endMonth)}`));
 }
 
 /**
@@ -1029,7 +1029,7 @@ export function contractInfoColumns({ team = true } = {}) {
     { key: "customerName", label: T.customers.colCustomer, type: "text", optional: true, exportAlways: true },
     { key: "projectName", label: T.contracts.colProject, type: "text", optional: true, exportAlways: true },
     ...(team ? [{ key: "teamName", label: T.columns.team, type: "text", optional: true, exportAlways: true }] : []),
-    { key: "period", label: T.columns.contractPeriod, type: "text", optional: true, exportAlways: true, get: (r) => `${r.startMonth}〜${r.endMonth}`, dateValue: (r) => [r.startMonth, r.endMonth] },
+    { key: "period", label: T.columns.contractPeriod, type: "text", optional: true, exportAlways: true, get: (r) => `${r.startDate ?? r.startMonth}〜${r.endDate ?? r.endMonth}`, dateValue: (r) => [r.startDate ?? r.startMonth, r.endDate ?? r.endMonth] },
     { key: "totalAmount", label: T.columns.totalAmount, type: "money", optional: true },
     // 契約書の場所（§180）。選べる列。セルは 1 行に省略してコピーのボタン（行を開かない）
     { key: "documentPath", label: T.columns.documentPath, type: "text", optional: true, get: (r) => r.contract?.documentPath ?? "", exportValue: (r) => r.contract?.documentPath ?? "", render: (r) => docPathView(r.contract?.documentPath, r.projectName || r.customerName || "", { compact: true }) ?? "" },

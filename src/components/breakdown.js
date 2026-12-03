@@ -17,7 +17,7 @@ import { T, fmt } from "../i18n/index.js";
 import { EMPTY_VALUE, STATUS_LABELS, methodLabel, decimal, formatHours, formatPercent, integer, money as moneyInUnit, monthJa, periodJa, profitLabel } from "./format.js";
 import { grossMarginOf, memberNameAt, worklogMemberNamer } from "./analysis.js";
 import { worklogKey } from "./worklog-key.js";
-import { RECENT12_MONTHS } from "../core/index.js";
+import { periodText, RECENT12_MONTHS } from "../core/index.js";
 
 /**
  * 計算根拠は丸めずに見せる（SPEC §12）: 画面の表示単位（百万円など）に関係なく、内訳の金額は常に円で出す。
@@ -226,9 +226,9 @@ export function budgetMonthSpec({ contract, cm, unit }) {
     formula: b.byBusinessDays ? [T.breakdown.budgetFormulaBase, T.breakdown.budgetFormulaRemainder, T.breakdown.budgetFormulaMonth] : [T.breakdown.budgetFormulaEqual, T.breakdown.budgetFormulaMonth],
     rows: [
       { label: T.breakdown.totalAmount, value: money(b.totalAmount, unit) },
-      { label: T.breakdown.monthCount, value: fmt(T.breakdown.months, { n: b.monthCount }), note: `${contract.startMonth}〜${contract.endMonth}` },
+      { label: T.breakdown.monthCount, value: fmt(T.breakdown.months, { n: b.monthCount }), note: periodText(contract) },
       { label: T.breakdown.contractBusinessDays, value: fmt(T.breakdown.daysValue, { n: integer(b.totalBusinessDays) }) },
-      { label: T.breakdown.monthBusinessDays, value: fmt(T.breakdown.daysValue, { n: integer(b.businessDays) }) },
+      { label: b.partial ? T.breakdown.monthBusinessDaysInContract : T.breakdown.monthBusinessDays, value: fmt(T.breakdown.daysValue, { n: integer(b.businessDays) }) },
       { label: T.breakdown.baseMonthly, value: money(b.baseAmount, unit) },
       { label: T.breakdown.remainder, value: money(b.remainder, unit) },
       { label: T.breakdown.isLastMonth, value: b.isLastMonth ? T.breakdown.yes : T.breakdown.no },
@@ -251,7 +251,7 @@ export function budgetAggregateSpec({ model, contractIds, period, unit, label = 
     const b = months[0].budgetBreakdown;
     rows.push([
       `${r.contract.customerName} / ${r.contract.projectName}`,
-      `${r.contract.startMonth}〜${r.contract.endMonth}`,
+      periodText(r.contract),
       money(r.contract.totalAmount, unit),
       `${b.monthCount}`,
       fmt(T.breakdown.daysValue, { n: integer(b.totalBusinessDays) }),
@@ -337,7 +337,7 @@ export function costAggregateSpec({ model, contractIds, period, unit, label = T.
     hours += h;
     rows.push([
       detailHref ? html`<a href=${detailHref(r.contract.contractId)}>${r.contract.customerName} / ${r.contract.projectName}</a>` : `${r.contract.customerName} / ${r.contract.projectName}`,
-      `${r.contract.startMonth}〜${r.contract.endMonth}`,
+      periodText(r.contract),
       `${months.length}`,
       formatHours(h),
       money(sum, unit),
@@ -474,7 +474,7 @@ export function forecastTotalsSpec({ model, totals, unit, contractIds, detailHre
     if (f.breakdown.contractMonthsInTarget.length === 0) continue;
     rows.push([
       detailHref ? html`<a href=${detailHref(r.contract.contractId)}>${r.contract.customerName} / ${r.contract.projectName}</a>` : `${r.contract.customerName} / ${r.contract.projectName}`,
-      `${r.contract.startMonth}〜${r.contract.endMonth}`,
+      periodText(r.contract),
       money(f.targetBudget, unit),
       money(f.breakdown.actualCost, unit),
       money(f.breakdown.remainingCost, unit),

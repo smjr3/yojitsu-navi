@@ -97,7 +97,7 @@ test("マスタ編集: 案件に契約書の場所を入れて保存できる。
   expect(rec.document_path).toBe(path);
   // 他の列は変わらない
   const orig = rowRecord(DOC, target);
-  for (const k of ["start_month", "end_month", "total_amount", "team_id", "note"]) expect(rec[k]).toBe(orig[k]);
+  for (const k of ["start_date", "end_date", "total_amount", "team_id", "note"]) expect(rec[k]).toBe(orig[k]);
 });
 
 for (const [w, dark] of [

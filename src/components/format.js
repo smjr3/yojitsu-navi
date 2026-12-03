@@ -3,7 +3,7 @@
  *
  * 画面側の単位は "m"（百万円）| "k"（千円）| "yen"（円）。既定は config.json の currency.defaultUnit（このリポジトリは円。§169）。計算コアの MoneyUnit へ変換する。
  */
-import { EMPTY_VALUE, formatHours, formatPercent, formatPersonMonths, formatYen, roundToUnit } from "../core/index.js";
+import { EMPTY_VALUE, formatHours, formatPercent, formatPersonMonths, formatYen, periodDatesOf, roundToUnit } from "../core/index.js";
 import { maxFractionFormat } from "../core/money.js";
 import { T, fmt } from "../i18n/index.js";
 
@@ -116,6 +116,18 @@ export function monthDayJa(d) {
   return fmt(T.format.monthDay, { month: Number(d.slice(5, 7)), day: Number(d.slice(8, 10)) });
 }
 
+/** 案件の契約期間 "2026年4月〜2027年3月"。月の途中の開始日・終了日（§181）は日付まで "2026年4月16日〜2027年3月" */
+export function contractPeriodJa(c) {
+  const d = periodDatesOf(c);
+  return `${d.startDate ? dateJa(d.startDate) : monthJa(c.startMonth)}〜${d.endDate ? dateJa(d.endDate) : monthJa(c.endMonth)}`;
+}
+
+/** 案件の契約期間の短い表記（periodCompact。開始日・終了日があれば日付まで。§181） */
+export function contractPeriodCompact(c) {
+  const d = periodDatesOf(c);
+  return periodCompact(d.startDate ?? c.startMonth, d.endDate ?? c.endMonth);
+}
+
 /** "2026-10" → "10月"（軸などの短い表示。1月と最初の点には年を付ける） */
 export function monthShort(ym, withYear = false) {
   if (typeof ym !== "string" || !/^\d{4}-\d{2}$/.test(ym)) return "";
@@ -125,7 +137,8 @@ export function monthShort(ym, withYear = false) {
 
 /** 契約期間の短い表記 "26/04–27/03"（title に正式表記を入れて使う） */
 export function periodCompact(from, to) {
-  const f = (ym) => (typeof ym === "string" && ym.length >= 7 ? `${ym.slice(2, 4)}/${ym.slice(5, 7)}` : "");
+  // 日付（契約の開始日・終了日。§181）は「26/04/16」
+  const f = (ym) => (typeof ym === "string" && ym.length >= 7 ? `${ym.slice(2, 4)}/${ym.slice(5, 7)}${ym.length >= 10 ? `/${ym.slice(8, 10)}` : ""}` : "");
   return `${f(from)}–${f(to)}`;
 }
 

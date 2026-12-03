@@ -14,6 +14,7 @@
  *
  * 環境変数: PROJECT_API_TOKEN（http アダプタ）、PROJECT_ADAPTER（アダプタ名の上書き）
  */
+import { contractPeriodOfCells } from "../src/core/periodDates.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -144,8 +145,8 @@ async function inner(opts: FetchProjectsOptions, env: NodeJS.ProcessEnv): Promis
     customerName: r.customer_name ?? "",
     projectName: r.project_name ?? "",
     teamId: null,
-    startMonth: r.start_month ?? "",
-    endMonth: r.end_month ?? "",
+    // 契約期間（§181。前の形式の開始月・終了月も）
+    ...contractPeriodOfCells((c) => r[c] ?? ""),
     totalAmount: 0,
     ...((r.project_id ?? "").trim() !== "" ? { projectId: (r.project_id ?? "").trim() } : {}),
   }));

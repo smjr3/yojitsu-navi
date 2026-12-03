@@ -91,8 +91,8 @@ describe("契約の妥当性 (SPEC §2)", () => {
   });
 
   it("年月の形式不正", () => {
-    expect(contractInvalidReason(contract({ contractId: "C1", startMonth: "2026-4" }))).toMatch(/開始月/);
-    expect(contractInvalidReason(contract({ contractId: "C1", endMonth: "2027-13" }))).toMatch(/終了月/);
+    expect(contractInvalidReason(contract({ contractId: "C1", startMonth: "2026-4" }))).toMatch(/開始日/);
+    expect(contractInvalidReason(contract({ contractId: "C1", endMonth: "2027-13" }))).toMatch(/終了日/);
     expect(contractMonthCount(contract({ contractId: "C1", startMonth: "bad" }))).toBe(0);
   });
 

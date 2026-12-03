@@ -14,7 +14,7 @@ import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import { myHoursCard } from "./components/my-hours.js";
 import { noticeBell } from "./components/notice-bell.js";
-import { aggregateMembers, myHoursRows, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberMonthlySeries, statusDateOf, memberRecordsOf, memberBaseMonth } from "./core/index.js";
+import { periodDatesOf, aggregateMembers, myHoursRows, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberMonthlySeries, statusDateOf, memberRecordsOf, memberBaseMonth } from "./core/index.js";
 import { createStore } from "./components/state.js";
 import { teamName, treeAt } from "./components/analysis.js";
 import { contractOrder, keyOrder, textOrder, thenBy } from "./components/order.js";
@@ -263,6 +263,8 @@ if (vm) {
       teamName: k?.teamId ? teamName(model, k.teamId, vm.tree) : T.numbers.unassignedTeam,
       startMonth: k?.startMonth ?? "",
       endMonth: k?.endMonth ?? "",
+      // 契約の開始日・終了日（§181）
+      ...(k ? periodDatesOf(k) : {}),
     };
   });
   const chips = (r) =>

@@ -112,3 +112,60 @@ export function periodShareAt(p: DatedPeriod, month: YearMonth, holidays: Holida
   const pr = periodPresenceAt(p, month, holidays);
   return pr ? (pr.total > 0 ? pr.present / pr.total : 0) : 1;
 }
+
+/** 日付 date（YYYY-MM-DD）が期間に入るか（開始日・終了日のある端の月は日付で比べる。§181） */
+export function contractCoversDate(p: DatedPeriod, date: string): boolean {
+  const month = date.slice(0, 7);
+  if (month < p.startMonth || month > p.endMonth) return false;
+  if (month === p.startMonth) {
+    const s = startDateOf(p);
+    if (s && date < s) return false;
+  }
+  if (month === p.endMonth) {
+    const e = endDateOf(p);
+    if (e && date > e) return false;
+  }
+  return true;
+}
+
+/** 使える開始日・終了日だけを持つ部分（表示用に写すとき。§181） */
+export function periodDatesOf(p: DatedPeriod): { startDate?: ISODate; endDate?: ISODate } {
+  const s = startDateOf(p);
+  const e = endDateOf(p);
+  return { ...(s ? { startDate: s } : {}), ...(e ? { endDate: e } : {}) };
+}
+
+/** 期間の表示（「2026-04〜2027-03」、日付のある端は「2026-04-16〜2027-03」。§123・§181） */
+export function periodText(p: DatedPeriod): string {
+  return `${startDateOf(p) ?? p.startMonth}〜${endDateOf(p) ?? p.endMonth}`;
+}
+
+/** contracts.csv の期間の列（§181）。新しい形式は開始日・終了日、前の形式は開始月・終了月 */
+export const CONTRACT_DATE_COLUMNS = ["start_date", "end_date"] as const;
+export const CONTRACT_MONTH_COLUMNS = ["start_month", "end_month"] as const;
+
+/**
+ * contracts.csv の 1 行の契約期間（§181）。start_date / end_date（YYYY-MM-DD）を読み、月の初日・末日でないときだけ startDate / endDate を持つ。
+ * 前の形式（start_month / end_month。移行前のファイル）の行は月の初めから終わりまで。
+ * 日付の形式が違うときは startMonth / endMonth を空にし、元の値を invalidDates に入れる（検証で「形式が不正」と出す）
+ */
+export function contractPeriodOfCells(get: (column: string) => string): { startMonth: YearMonth; endMonth: YearMonth; startDate?: ISODate; endDate?: ISODate; invalidDates?: { start?: string; end?: string } } {
+  const side = (dateCol: string, monthCol: string, edge: "start" | "end"): { month: string; date?: ISODate; invalid?: string } => {
+    const d = get(dateCol).trim();
+    if (d === "") return { month: get(monthCol).trim() };
+    // 日付の列に日付でない値（年月だけ・区切りが違うなど）: 月は空（計算から外す）にして、検証で元の値を出す
+    if (!isValidISODate(d)) return { month: "", invalid: d };
+    const month = d.slice(0, 7);
+    return d === (edge === "start" ? firstDayOf(month) : lastDayOf(month)) ? { month } : { month, date: d };
+  };
+  const s = side("start_date", "start_month", "start");
+  const e = side("end_date", "end_month", "end");
+  const invalid = { ...(s.invalid !== undefined ? { start: s.invalid } : {}), ...(e.invalid !== undefined ? { end: e.invalid } : {}) };
+  return { startMonth: s.month, endMonth: e.month, ...(s.date ? { startDate: s.date } : {}), ...(e.date ? { endDate: e.date } : {}), ...(Object.keys(invalid).length ? { invalidDates: invalid } : {}) };
+}
+
+/** 契約期間の CSV の値（§181。月だけの期間は月の初日・末日） */
+export function contractDateCells(p: DatedPeriod): { start_date: string; end_date: string } {
+  const b = periodBounds(p);
+  return { start_date: b.from, end_date: b.to };
+}

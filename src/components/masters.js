@@ -90,7 +90,7 @@ import { planCellActions, planCellEditor, planCellTooltip } from "./plan-cell.js
 import { chartFigure } from "./chart-zoom.js";
 import { planAmountChart, planAmountLegend, planLoadChart, planLoadLegend } from "./work.js";
 import { ledgerGroups, nextChangeOf, periodHistory, replaceRange, valueAt } from "../core/ledger.js";
-import { endDateOf, firstDayOf, lastDayOf, periodPresenceAt, periodShareAt, splitPeriodDate, startDateOf } from "../core/periodDates.js";
+import { contractPeriodOfCells, endDateOf, firstDayOf, lastDayOf, periodPresenceAt, periodShareAt, periodText, splitPeriodDate, startDateOf } from "../core/periodDates.js";
 
 /** アサインの案件欄の name（値は案件のキー。保存時に contract_id へ割り当てる） */
 const PROJECT_FIELD = "__project";
@@ -358,15 +358,16 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     if (contractCache.doc === docs.contracts) return contractCache;
     const text = serializeMasterDoc(docs.contracts).text;
     const list = parseCsvTable(text)
-      .rows.map((r) => ({ id: r.get("contract_id"), customer: r.get("customer_name"), project: r.get("project_name"), startMonth: r.get("start_month"), endMonth: r.get("end_month") }))
+      .rows.map((r) => ({ id: r.get("contract_id"), customer: r.get("customer_name"), project: r.get("project_name"), ...contractPeriodOfCells((c) => r.get(c)) }))
       .filter((c) => c.id !== "");
     const byId = new Map(list.map((c) => [c.id, c]));
     const projects = new Map();
     for (const c of list) {
       const key = projectKey(c.customer, c.project);
       const p = projects.get(key);
-      if (p) p.contracts.push({ contractId: c.id, startMonth: c.startMonth, endMonth: c.endMonth });
-      else projects.set(key, { key, customer: c.customer, project: c.project, contracts: [{ contractId: c.id, startMonth: c.startMonth, endMonth: c.endMonth }] });
+      const period = { contractId: c.id, startMonth: c.startMonth, endMonth: c.endMonth, startDate: c.startDate, endDate: c.endDate };
+      if (p) p.contracts.push(period);
+      else projects.set(key, { key, customer: c.customer, project: c.project, contracts: [period] });
     }
     contractCache = { doc: docs.contracts, list, byId, projects, text };
     return contractCache;
@@ -749,7 +750,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     }
     if (column === "contract_id" && fileId !== "contracts") {
       const c = cIndex().byId.get(value);
-      return c ? `${c.startMonth}〜${c.endMonth}` : null;
+      return c ? periodText(c) : null;
     }
     if (fileId === "rates" && column === "key" && memberNames().has(value)) return T.masters.personalRateHint;
     return null;
@@ -995,7 +996,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     };
     const memberIds = new Set(src.members.map((m) => m.memberId));
     const person = personComparator(src, asOfMonth);
-    const contractOf = (r) => ({ customerName: r.customer_name, projectName: r.project_name, startMonth: r.start_month, contractId: r.contract_id });
+    const contractOf = (r) => ({ customerName: r.customer_name, projectName: r.project_name, startMonth: r.start_date, contractId: r.contract_id });
     const kinds = Object.keys(T.targets.kinds);
     const kindRank = (k) => (kinds.includes(k) ? kinds.indexOf(k) : kinds.length);
     let cmp;
@@ -1422,7 +1423,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           // 案件の担当チームが空で顧客の既定があれば、そのチームを薄く出す（§103）
           const inherited = fileId === "contracts" && c.name === "team_id" && raw.trim() === "" ? inheritedTeam(g.shown.record) : "";
           if (inherited) return html`<td class="is-val"><span class="yn-me-val is-same">${displayValue(fileId, "team_id", inherited)}</span><span class="yn-me-hint">${T.masters.customerDefaultHint}</span></td>`;
-          return h("td", { class: c.input === "number" || c.input === "percent" ? "num" : c.input === "text" || c.input === "customer" ? "is-text" : "is-val" }, valueEl(c.name, raw), hint ? h("span", { class: fileId === "members" && c.name === "status" ? "yn-me-hint is-nowrap" : "yn-me-hint" }, hint) : null, nextEl(c.name));
+          return h("td", { class: c.input === "number" || c.input === "percent" ? "num" : c.input === "text" || c.input === "customer" ? "is-text" : c.input === "date" || c.input === "month" ? "is-val is-date" : "is-val" }, valueEl(c.name, raw), hint ? h("span", { class: fileId === "members" && c.name === "status" ? "yn-me-hint is-nowrap" : "yn-me-hint" }, hint) : null, nextEl(c.name));
         }),
       ];
       if (isList) {
@@ -1817,7 +1818,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     if (target.kind === "outside") return (from, to) => [{ contractId: "", startMonth: from, endMonth: to }];
     if (target.key.startsWith("c:")) return (from, to) => [{ contractId: target.key.slice(2), startMonth: from, endMonth: to }];
     const p = cIndex().projects.get(target.key);
-    return (from, to) => (p ? contractSegments(p.contracts, from, to) : []);
+    return (from, to, dates) => (p ? contractSegments(p.contracts, from, to, dates) : []);
   }
   /** 対象の名前（案件名、または「契約外予定」） */
   function targetLabel(target) {
@@ -2909,7 +2910,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const picked = proj.getValue();
       if (!picked || picked.startsWith(OUTSIDE_OPTION)) return null;
       const p = cIndex().projects.get(picked);
-      return p ? (contractSegments(p.contracts, month, month)[0]?.contractId ?? null) : null;
+      // 月の途中で契約が切り替わる月（§181）は後の契約
+      return p ? (contractSegments(p.contracts, month, month).at(-1)?.contractId ?? null) : null;
     };
     const showRoom = (el, yen) => {
       const over = yen < -0.5;
@@ -3093,8 +3095,11 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       if (pKey && !newZero) {
         const p = cIndex().projects.get(pKey);
         const to = scope === "after" ? (fyLast >= month ? fyLast : month) : month;
-        for (const sg of p ? contractSegments(p.contracts, month, to) : []) {
-          doc = addRow(doc, { member_id: r.memberId, contract_id: sg.contractId, start_month: sg.startMonth, end_month: sg.endMonth, allocation: newVal }).doc;
+        const segs = p ? contractSegments(p.contracts, month, to) : [];
+        // 月の途中で契約が切り替わる所（§181）は区間に日付が付く
+        if (segs.some((sg) => sg.startDate || sg.endDate)) doc = withDateColumns(doc, segs);
+        for (const sg of segs) {
+          doc = addRow(doc, { member_id: r.memberId, contract_id: sg.contractId, start_month: sg.startMonth, end_month: sg.endMonth, ...(sg.startDate || sg.endDate ? { start_date: sg.startDate ?? "", end_date: sg.endDate ?? "" } : {}), allocation: newVal }).doc;
           touched.add(sg.contractId);
         }
       }
@@ -3359,7 +3364,9 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   const CONTRACT_HINTS = {
     contract_id: T.masters.hintContractId,
     total_amount: T.masters.hintTotalAmount,
-    end_month: T.masters.hintMonth,
+    // 契約期間は日付（§181）。月の途中は予算を営業日で日割り
+    start_date: T.masters.hintContractStartDate,
+    end_date: T.masters.hintContractEndDate,
   };
   const FIELD_HINTS = {
     effective_from: T.masters.hintEffectiveFrom,
@@ -3413,14 +3420,15 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     if (v.startsWith("c:")) return [{ ...values, contract_id: v.slice(2) }];
     const p = cIndex().projects.get(v);
     if (!p) return [values];
-    const segs = contractSegments(p.contracts, values.start_month, values.end_month);
+    const segs = contractSegments(p.contracts, values.start_month, values.end_month, { startDate: values.start_date ?? "", endDate: values.end_date ?? "" });
     if (segs.length === 0) {
       // 月が未入力・逆順など。開始月に最も近い契約を入れておき、期間の誤りは検証で知らせる
       const latest = p.contracts.reduce((a, b) => (b.startMonth > a.startMonth ? b : a));
       return [{ ...values, contract_id: latest.contractId }];
     }
     // 開始日・終了日（§123）は、入れた期間の端の月を持つ行にだけ付ける
-    return segs.map((sg) => ({ ...values, contract_id: sg.contractId, start_month: sg.startMonth, end_month: sg.endMonth, start_date: sg.startMonth === values.start_month ? (values.start_date ?? "") : "", end_date: sg.endMonth === values.end_month ? (values.end_date ?? "") : "" }));
+    // 契約が月の途中で切り替わる所（§181）は区間の日付
+    return segs.map((sg) => ({ ...values, contract_id: sg.contractId, start_month: sg.startMonth, end_month: sg.endMonth, start_date: sg.startDate ?? (sg.startMonth === values.start_month ? (values.start_date ?? "") : ""), end_date: sg.endDate ?? (sg.endMonth === values.end_month ? (values.end_date ?? "") : "") }));
   }
 
   /**
@@ -3689,6 +3697,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       let focusAfter;
       // アサインは案件 → 期間の月ごとに契約へ割り当て、切り替わりで行を分ける（§31.3）
       const pieces = resolveProjectRows(fileId, values);
+      // 契約が月の途中で切り替わって日付の付いた行は、日付の列が無いファイルでも列を足してから書く（§181。足さないと丸 1 か月の行が 2 つになる）
+      for (const col of ["start_date", "end_date"]) if (pieces.some((pc) => (pc[col] ?? "") !== "")) before = withColumn(before, col);
       if (mode === "edit") {
         next = updateRow(before, rowId, pieces[0]);
         focusAfter = `edit:${rowId}`;
@@ -4626,7 +4636,9 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const def = MASTER_FILES[active];
     if (!def.editableColumns || def.addable) {
       const names = new Set(def.columns.map((c) => c.name));
-      const preset = Object.fromEntries(Object.entries(initialAdd).filter(([k, v]) => names.has(k) && typeof v === "string" && v !== ""));
+      // 以前のリンクの案件の start_month（YYYY-MM）は、その月の初日の start_date として入れる（§181）
+      const given = active === "contracts" && !initialAdd.start_date && /^\d{4}-\d{2}$/.test(initialAdd.start_month ?? "") ? { ...initialAdd, start_date: `${initialAdd.start_month}-01` } : initialAdd;
+      const preset = Object.fromEntries(Object.entries(given).filter(([k, v]) => names.has(k) && typeof v === "string" && v !== ""));
       requestAnimationFrame(() => openRowDialog({ fileId: active, mode: "add", preset, focus: `add:${active}` }));
     }
   }

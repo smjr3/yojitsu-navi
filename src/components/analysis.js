@@ -18,6 +18,7 @@ import {
   teamTreeAt,
 } from "../core/index.js";
 import { memberRecordAt } from "../core/members.js";
+import { periodDatesOf } from "../core/periodDates.js";
 import { leaveLabel } from "./format.js";
 
 
@@ -228,6 +229,8 @@ export function contractRow(model, r, period, method, tree) {
     teamName: contractTeamName(model, r.contract, tree),
     startMonth: r.contract.startMonth,
     endMonth: r.contract.endMonth,
+    // 契約の開始日・終了日（§181。月の途中のときだけ）
+    ...periodDatesOf(r.contract),
     totalAmount: r.contract.totalAmount,
     inPeriod: totals.contractCount > 0,
     totals,

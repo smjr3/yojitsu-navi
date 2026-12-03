@@ -320,6 +320,16 @@ yojitsu-navi migrate-config --apply --add projectFromTask     # 選んだ項目�
 
 - 今ある値・ほかの行の書式・メモ（`_` の項目）は変えません。前の `config.json` は `.yojitsu-navi-backup/<日時>/` に写し、コミットはしません（値を確かめて MR に入れる）。
 - 無い項目は既定値で動くので、選ばなければ足しません。ひな形の値は既定値と同じとは限らないので、足したら値を本番に合わせて直します（推奨値は CHANGELOG.md「新しい設定と推奨値」）。
+
+### 案件の契約期間を日付の列にする
+
+```sh
+yojitsu-navi migrate-contracts --dry-run   # 何も変えずに、変わる行数と年月でない値を出す
+yojitsu-navi migrate-contracts             # data/contracts.csv の start_month・end_month を start_date・end_date にする
+```
+
+- 開始月はその月の 1 日、終了月はその月の末日になります（予算の数字は変わりません）。他の列・行の順・引用符・改行コードは変えず、前のファイルは `.yojitsu-navi-backup/<日時>/` に写します。コミットはしません（MR に入れる）。
+- 年月でない値は変えずに残して件数を出します。画面のデータ確認で直します。もう日付の列なら何もしません（SPEC §181）。
 - 名前が変わった項目は、`--apply` で値を新しい名前へ移します（動きは変わりません）。新しい名前もあれば移さずに知らせます。
 
 ### 手を加えたプロジェクトの版を上げる順番

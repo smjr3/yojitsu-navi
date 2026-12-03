@@ -1,6 +1,6 @@
 /**
  * マスタ編集「案件」タブ（SPEC §80）
- * - contracts.csv の全行を、顧客・案件名・開始月・終了月・金額・担当チームで一覧（担当チームは名前、金額は円）
+ * - contracts.csv の全行を、顧客・案件名・開始日・終了日・金額・担当チームで一覧（担当チームは名前、金額は円。契約期間は日付。§181）
  * - 変えられるのは期間・金額・担当チーム・メモ（顧客名・案件名は正式な案件の値。結び付け先は選び直せる §152）。追加・削除・CSV で編集は無い
  * - 期間の修正 → ダウンロードした CSV は期間だけ変わり変更日付き
  * - 金額の修正は、過去の月の予算が変わることを確認で知らせる
@@ -23,10 +23,10 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-/** 表の先頭の案件（案件の基本の順: 顧客名 → 案件名 → 開始月 → 案件ID。§168） */
+/** 表の先頭の案件（案件の基本の順: 顧客名 → 案件名 → 開始日 → 案件ID。§168） */
 function firstContract(): Record<string, string> {
   const doc = parseMasterDoc("contracts", CONTRACTS_TEXT);
-  const asContract = (r: Record<string, string>) => ({ customerName: r.customer_name, projectName: r.project_name, startMonth: r.start_month, contractId: r.contract_id });
+  const asContract = (r: Record<string, string>) => ({ customerName: r.customer_name, projectName: r.project_name, startMonth: r.start_date, contractId: r.contract_id });
   return doc.rows.map((r) => rowRecord(doc, r)).sort((a, b) => compareContracts(asContract(a), asContract(b)))[0]!;
 }
 
@@ -37,7 +37,7 @@ test("一覧: 全案件を顧客・案件名・期間・金額・担当チーム
   const rows = page.locator("table.yn-me-table tbody tr.yn-me-group");
   await expect(rows).toHaveCount(doc.rows.length);
   const head = page.locator("table.yn-me-table thead");
-  for (const label of ["顧客", "案件名", "開始月", "終了月", "金額", "担当チーム"]) await expect(head).toContainText(label);
+  for (const label of ["顧客", "案件名", "開始日", "終了日", "金額", "担当チーム"]) await expect(head).toContainText(label);
   const first = firstContract();
   const teams = parseMasterDoc("teams", PAYLOAD.files.teams.text);
   const teamName = teams.rows.map((r) => rowRecord(teams, r)).filter((t) => t.team_id === first.team_id).at(-1)!.name!;
@@ -70,7 +70,7 @@ test("登録済みの案件の顧客名・案件名は直接変えられない�
   await expect(d.locator("#yn-me-f-customer_name")).toHaveValue(rec.customer_name!);
   await expect(d.locator("#yn-me-f-project_name")).toBeDisabled();
   await expect(d.locator("#yn-me-f-project_name")).toHaveValue(rec.project_name!);
-  for (const name of ["start_month", "end_month", "total_amount", "team_id", "note"]) await expect(d.locator(`#yn-me-f-${name}`)).toBeEnabled();
+  for (const name of ["start_date", "end_date", "total_amount", "team_id", "note"]) await expect(d.locator(`#yn-me-f-${name}`)).toBeEnabled();
   await expect(d.locator("#yn-me-f-note")).toHaveValue(rec.note!);
   // 担当チームを変えると、始まっている月のチーム別の集計が変わる確認 → 一覧に新しいチーム名
   const other = rec.team_id === "T121" ? "T111" : "T121";
@@ -86,14 +86,14 @@ test("登録済みの案件の顧客名・案件名は直接変えられない�
 test("期間の修正: 予算の月割りが変わるので過去の月にかかれば確認。ダウンロードした CSV は期間だけ変わり変更日付き", async ({ page }) => {
   await gotoPage(page, "/masters?view=contracts");
   const doc = parseMasterDoc("contracts", CONTRACTS_TEXT);
-  // 計算基準月をまたぐ案件の終了月を 1 年延ばす（月割りが変わるので、始まっている月の予算も変わる）
-  const target = doc.rows.find((r) => (rowRecord(doc, r).start_month ?? "") < "2026-10" && (rowRecord(doc, r).end_month ?? "") > "2027-01")!;
+  // 計算基準月をまたぐ案件の終了日を 1 年延ばす（月割りが変わるので、始まっている月の予算も変わる）
+  const target = doc.rows.find((r) => (rowRecord(doc, r).start_date ?? "") < "2026-10" && (rowRecord(doc, r).end_date ?? "") > "2027-01-31")!;
   const rec = rowRecord(doc, target);
-  const newEnd = `${Number(rec.end_month!.slice(0, 4)) + 1}${rec.end_month!.slice(4)}`;
+  const newEnd = `${Number(rec.end_date!.slice(0, 4)) + 1}${rec.end_date!.slice(4)}`;
   const row = page.locator(`table.yn-me-table tbody tr[data-key="${target.id}"]`);
   await row.getByRole("button", { name: "修正" }).click();
   const d = page.locator("dialog.yn-me-dialog[open]");
-  await d.locator("#yn-me-f-end_month").fill(newEnd);
+  await d.locator("#yn-me-f-end_date").fill(newEnd);
   await d.locator('[data-role="submit"]').click();
   await expect(d.locator(".yn-me-impact")).toContainText("予算");
   await d.locator('[data-role="submit"]').click();
@@ -103,7 +103,7 @@ test("期間の修正: 予算の月割りが変わるので過去の月にかか
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /contracts\.csv をダウンロード/ }).click()]);
   const text = readFileSync((await dl.path())!, "utf-8");
   const today = await page.evaluate(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date()));
-  expect(text).toBe(serializeMasterDoc(stampChangedRows(updateRow(doc, target.id, { end_month: newEnd }), "", today)).text);
+  expect(text).toBe(serializeMasterDoc(stampChangedRows(updateRow(doc, target.id, { end_date: newEnd }), "", today)).text);
 });
 
 test("メモの修正（§152）: 登録済みの案件のメモを後から直せる。予算・集計は変わらないので確認は出ず、CSV はメモだけ変わる。長いメモ・カンマ・引用符もそのまま", async ({ page }) => {
@@ -180,9 +180,9 @@ test("金額の修正は過去の月の予算が変わることを知らせる�
   await expect(first).toContainText("9,999,999,999円");
   await page.locator('[data-fk="sort:contracts:total_amount"]').click();
   await expect(rows.first()).toContainText("9,999,999,999円");
-  // 終了月を開始月より前にすると検証エラー
+  // 終了日を開始日より前にすると検証エラー
   await rows.first().getByRole("button", { name: "修正" }).click();
-  await d.locator("#yn-me-f-end_month").fill("2000-01");
+  await d.locator("#yn-me-f-end_date").fill("2000-01-31");
   await d.locator('[data-role="submit"]').click();
   await d.locator('[data-role="submit"]').click();
   await expect(page.locator(".yn-me-check")).toContainText("エラー");

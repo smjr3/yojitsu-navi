@@ -8,6 +8,7 @@
  * - 作業名から案件名を抜き出す設定（§97）があれば、案件名で契約が見つかる作業は未登録に数えない。
  *   取り込む前に無かった作業コードは「新しい作業コード」として表示だけする（止めない）
  */
+import { contractPeriodOfCells } from "../../src/core/periodDates.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isValidISODate } from "../../src/core/calendar.js";
@@ -49,7 +50,7 @@ export function readProjectMatcher(rootDir: string, config: Config): ProjectMatc
     return body.trim() === "" ? [] : parseCsvTable(body).rows;
   };
   if (!config.projectFromTask) return createProjectMatcher(undefined, []);
-  const contracts: Contract[] = read("contracts.csv").map((r) => ({ contractId: r.get("contract_id"), customerName: r.get("customer_name"), projectName: r.get("project_name"), teamId: null, startMonth: r.get("start_month"), endMonth: r.get("end_month"), totalAmount: 0 }));
+  const contracts: Contract[] = read("contracts.csv").map((r) => ({ contractId: r.get("contract_id"), customerName: r.get("customer_name"), projectName: r.get("project_name"), teamId: null, ...contractPeriodOfCells((c) => r.get(c)), totalAmount: 0 }));
   const aliases: ProjectAlias[] = read("project-aliases.csv").map((r) => ({ alias: r.get("alias"), projectName: r.get("project_name") }));
   return createProjectMatcher(config.projectFromTask, contracts, aliases);
 }

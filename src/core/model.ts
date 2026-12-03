@@ -104,7 +104,7 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
 
   const results: ContractResult[] = contracts.map((contract) => {
     // 予算は契約期間の営業日で按分する（§118）
-    const schedule = budgetSchedule(contract, businessDaysOf);
+    const schedule = budgetSchedule(contract, businessDaysOf, holidays);
     const months: ContractMonth[] = schedule.map(({ month, budget, breakdown }) => {
       const mc = computeMonthCost(providers, costTypeIds, contract.contractId, month);
       return {
