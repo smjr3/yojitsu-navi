@@ -34,9 +34,11 @@ export interface BuildModelOptions {
 }
 
 /** Dataset から Model を組み立てる */
-export function buildModel(dataset: Dataset, options: BuildModelOptions): Model {
+export function buildModel(input: Dataset, options: BuildModelOptions): Model {
   if (!isValidISODate(options.asOf)) throw new RangeError(`asOf が不正な日付です: ${options.asOf}`);
   const asOf = options.asOf;
+  // 今日より後の日付の作業時間は数えない（§178）。元のデータは変えず、計算に使う行だけを選ぶ（警告も出さない）
+  const dataset = withoutFutureWorklogs(input, asOf);
   const asOfMonth = monthOfDate(asOf);
   const config = dataset.config;
   // holidays.csv に行の無い年は国民の祝日で補う（§49）
@@ -296,4 +298,18 @@ function collectRateWarnings(results: readonly ContractResult[], masters: Master
     });
   }
   return warnings;
+}
+
+/**
+ * 今日（asOf）より後の日付の作業時間を除いた Dataset（§178）。別のシステムの都合で先の日付まで登録された分を、
+ * その日が来るまで実績・速報・時間に入れない。該当が無ければ元の Dataset をそのまま返す（作り直さない）
+ */
+export function withoutFutureWorklogs<D extends Pick<Dataset, "worklogs">>(dataset: D, asOf: ISODate): D {
+  const logs = dataset.worklogs;
+  let i = 0;
+  while (i < logs.length && !(logs[i]!.date > asOf)) i++;
+  if (i === logs.length) return dataset;
+  const kept = logs.slice(0, i);
+  for (; i < logs.length; i++) if (!(logs[i]!.date > asOf)) kept.push(logs[i]!);
+  return { ...dataset, worklogs: kept };
 }

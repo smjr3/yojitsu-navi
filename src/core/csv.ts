@@ -294,7 +294,11 @@ function periodDateCells(r: { get(name: string): string }): { startDate?: string
 }
 
 /** 各 CSV テキストから Dataset を組み立てる。検証結果（§14）も issues に含める */
-export function parseDataset(files: DatasetFiles): ParsedDataset {
+/**
+ * @param options.asOf 計算基準日。指定すると、日付がこれより後の作業時間を中身の点検（未紐付け・作業コード・単価なしなど）に数えない（§178。buildModel と同じ）。
+ *   日付・時間の不正と行数は全行で見る
+ */
+export function parseDataset(files: DatasetFiles, options: { asOf?: string } = {}): ParsedDataset {
   const issues: ValidationIssue[] = [];
 
   const contracts: Contract[] = parseTable("contracts.csv", files.contracts, REQUIRED_COLUMNS.contracts, issues).rows.map((r) => {
@@ -497,7 +501,7 @@ export function parseDataset(files: DatasetFiles): ParsedDataset {
   const broken = new Set(issues.filter((i) => i.severity === "error" && (i.code === "MISSING_COLUMN" || i.code === "UNCLOSED_QUOTE")).map((i) => i.file));
   const worklogNames = new Set(files.worklogs.map((_, i) => files.worklogNames?.[i] ?? `worklogs[${i}]`));
   if ([...broken].some((f) => f !== undefined && worklogNames.has(f))) broken.add("worklogs");
-  for (const issue of validateDataset(dataset)) {
+  for (const issue of validateDataset(dataset, options)) {
     if (issue.file !== undefined && broken.has(issue.file)) continue;
     const examples = issue.code === "WORKLOG_INVALID_DATE" ? badDates : issue.code === "WORKLOG_INVALID_HOURS" ? badHours : [];
     issues.push(examples.length > 0 ? { ...issue, message: `${issue.message}${fmt(T.checks.worklogExamples, { examples: examples.join("、") })}` } : issue);
