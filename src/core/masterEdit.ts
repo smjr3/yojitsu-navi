@@ -25,7 +25,7 @@ import { T, fmt } from "../i18n/index.js";
  * 画面で編集するファイル（マスタ）の ID。新しいマスタを足すときは、ここと下の MASTER_FILES に 1 件ずつ足す
  * （ほかに直す場所は docs/EXTENDING.md。漏れは tests/unit/extension-registry.test.ts が見つける）
  */
-export type MasterFileId = "members" | "rates" | "teams" | "contracts" | "customerTeams" | "holidays" | "assignments" | "outside" | "targets";
+export type MasterFileId = "members" | "rates" | "teams" | "contracts" | "customerTeams" | "holidays" | "assignments" | "outside" | "targets" | "settings";
 
 /** parseDataset に渡すファイルの項目名（DatasetFiles のうち CSV の本文を持つもの） */
 export type MasterDatasetKey = Exclude<{ [K in keyof DatasetFiles]-?: DatasetFiles[K] extends string | undefined ? K : never }[keyof DatasetFiles], "worklogFetchedAt">;
@@ -349,6 +349,23 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
       { name: "remaining_rate", label: T.masterFiles.colRemainingRate, input: "percent", required: true },
       { name: "start_month", label: T.masterFiles.colTargetStart, input: "month", required: false },
       { name: "note", label: T.masterFiles.colNote, input: "text", required: false },
+    ],
+  },
+  // 環境の設定（§175）。1 行 = 1 項目（key,value）。表ではなく入力欄のフォームで編集する（masters.js の settingsPanel）
+  settings: {
+    id: "settings",
+    datasetKey: "settings",
+    page: "ledger",
+    path: "data/settings.csv",
+    issueFile: "settings.csv",
+    label: T.masterFiles.settings,
+    history: "list",
+    keyColumns: ["key"],
+    uniqueColumns: ["key"],
+    optional: true,
+    columns: [
+      { name: "key", label: T.masterFiles.colSettingKey, input: "text", required: true },
+      { name: "value", label: T.masterFiles.colSettingValue, input: "text", required: false },
     ],
   },
 };
@@ -1124,7 +1141,7 @@ export interface EditValidation {
  * 編集後の 4 ファイル ＋ 編集しないファイルで parseDataset（validateDataset を含む）を実行し、
  * 問題を行に結び付ける。作業実績は読み込まない（作業実績に関する警告はビルド後の「データ確認」で見る）
  */
-export function validateEdited(docs: Omit<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams"> & Partial<Pick<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams">>, context: ContextFiles, config: Config): EditValidation {
+export function validateEdited(docs: Omit<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams" | "settings"> & Partial<Pick<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams" | "settings">>, context: ContextFiles, config: Config): EditValidation {
   const ser = {} as Record<MasterFileId, SerializedDoc>;
   // 案件・祝日（§80）の文書が無い呼び出し（以前の形）は、ビルド時の contracts.csv・holidays.csv をそのまま使う
   const ids = MASTER_FILE_IDS.filter((id) => docs[id] !== undefined);

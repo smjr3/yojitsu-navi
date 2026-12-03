@@ -1,0 +1,98 @@
+/**
+ * マスタ編集「環境の設定」タブ（SPEC §175）
+ * - 3 つの入力欄（作業時間の登録先 URL・ほかのシステムへのリンク・金額の単位の既定）に settings.csv の値が入る
+ * - 変えると「変更」のしるし、読めない値は欄の下に知らせる。CSV の編集にも切り替えられる
+ * - 登録先 URL があれば、ベルとメンバー詳細に「作業時間の登録へ」、コピーの文の最後に URL
+ * - 390px・ダークで横スクロールしない
+ */
+import type { Page } from "@playwright/test";
+import { test, expect, gotoPage, useDarkTheme } from "./helpers/app.js";
+import { getModel } from "./helpers/core.js";
+import { ROOT_DIR } from "./constants.js";
+import { loadDataset } from "../../scripts/lib/load.js";
+import { gitlabUsernameIndex } from "../../src/core/index.js";
+import { T } from "../../src/i18n/index.js";
+
+const ENTRY = "https://example.com/worktime";
+const model = getModel();
+const demoMember = gitlabUsernameIndex(loadDataset(ROOT_DIR).dataset.members, model.meta.asOfMonth).get("demo-user")!;
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("e2e-draft-cleared")) return;
+    sessionStorage.setItem("e2e-draft-cleared", "1");
+    localStorage.removeItem("yojitsu-navi:masters-draft:v1");
+    sessionStorage.removeItem("yojitsu-navi:masters-draft-session");
+  });
+});
+
+async function useDemoGitLab(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as { __YN_MY_HOURS_CONFIG__: unknown }).__YN_MY_HOURS_CONFIG__ = { enabled: true, demo: true, api: "" };
+    try {
+      sessionStorage.setItem("yojitsu-navi:gitlab-token", "demo");
+    } catch {}
+  });
+}
+
+test("環境の設定: 入力欄に今の値。変えると変更のしるし、読めない URL は知らせる", { tag: "@smoke" }, async ({ page }) => {
+  await gotoPage(page, "/masters?view=settings");
+  await expect(page.getByRole("tab", { name: T.masterFiles.settings })).toHaveAttribute("aria-selected", "true");
+  const url = page.locator("#yn-me-setting-worklog_entry_url");
+  await expect(url).toHaveValue(ENTRY);
+  await expect(page.locator("#yn-me-setting-links")).toHaveValue("勤怠 https://example.com/attendance\n案件管理 https://example.com/projects");
+  const unit = page.locator("#yn-me-setting-default_unit");
+  await expect(unit).toHaveValue("");
+  await unit.selectOption("thousandYen");
+  await expect(page.locator(".yn-me-setting.is-changed")).toHaveCount(1);
+  await url.fill("not a url");
+  await url.press("Tab");
+  await expect(page.locator(".yn-me-setting-issue")).toHaveText([T.checks.settingInvalidUrl.replace(/^settings\.csv: /, "")]);
+  // CSV の編集にも切り替えられ、値が入っている
+  await page.locator('[data-fk="csvmode:settings:csv"]').click();
+  await expect(page.locator("#yn-me-csv-settings")).toHaveValue(/default_unit,thousandYen/);
+});
+
+test("欄を書き換えてすぐ別のタブを押しても、押した操作が効き、書いた値は残る", async ({ page }) => {
+  await gotoPage(page, "/masters?view=settings");
+  await page.locator("#yn-me-setting-worklog_entry_url").fill("https://example.com/changed");
+  await page.getByRole("tab", { name: /祝日/ }).click();
+  await expect(page.getByRole("tab", { name: /祝日/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: T.masterFiles.settings }).click();
+  await expect(page.locator("#yn-me-setting-worklog_entry_url")).toHaveValue("https://example.com/changed");
+  await expect(page.locator(".yn-me-setting.is-changed")).toHaveCount(1);
+  // 欄を書き換えてすぐ押したボタンの操作にも、書き換えた値が入っている（CSV の編集に切り替えると新しい値）
+  await page.locator("#yn-me-setting-worklog_entry_url").fill("https://example.com/again");
+  await page.locator('[data-fk="csvmode:settings:csv"]').click();
+  await expect(page.locator("#yn-me-csv-settings")).toHaveValue(/worklog_entry_url,https:\/\/example\.com\/again/);
+});
+
+test("作業時間の登録先: ベルとメンバー詳細にリンク、コピーの文に URL", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await useDemoGitLab(page);
+  await gotoPage(page, "/");
+  await page.locator(".yn-notice-btn").click();
+  const link = page.locator(".yn-notice-pop .yn-notice-entry");
+  await expect(link).toHaveText(T.notices.toEntry);
+  await expect(link).toHaveAttribute("href", ENTRY);
+  await expect(link).toHaveAttribute("target", "_blank");
+
+  await gotoPage(page, `/member?id=${demoMember}`);
+  const sec = page.locator("#yn-member-notices");
+  await expect(sec.locator(".yn-notice-entry")).toHaveAttribute("href", ENTRY);
+  await sec.locator(".yn-notice-copy").click();
+  await expect(sec.locator(".yn-notice-copy")).toHaveText(T.notices.copied);
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text.split("\n").at(-1)).toBe(T.notices.copyEntry.replace("{url}", ENTRY));
+});
+
+test("390px・ダーク: 環境の設定が収まり、横スクロールしない", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await useDarkTheme(page);
+  await gotoPage(page, "/masters?view=settings");
+  await expect(page.locator("#yn-me-setting-links")).toBeVisible();
+  const box = (await page.locator("#yn-me-setting-links").boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  const { sw, cw } = await page.evaluate(() => ({ sw: document.scrollingElement!.scrollWidth, cw: document.scrollingElement!.clientWidth }));
+  expect(sw).toBeLessThanOrEqual(cw + 1);
+});

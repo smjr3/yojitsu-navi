@@ -134,6 +134,8 @@ describe("ダミーデータのマスタで往復", () => {
       docs.outside = addRow(docs.outside, { member_id: memberId, start_month: "2026-11", end_month: "2027-01", person_months: "0.2", note: "提案, 準備" }).doc;
       // 目標（§63）: 1 行追加
       docs.targets = addRow(docs.targets, { target_type: "team", target_id: anyTeam, end_month: "2027-06", remaining_rate: "18", start_month: "", note: "通期, 目標" }).doc;
+      // 環境の設定（§175）: 単位の既定を 1 行追加（改行を含む links はダミーデータのまま往復する）
+      docs.settings = addRow(docs.settings, { key: "default_unit", value: "thousandYen" }).doc;
 
       const v = validateEdited(docs, p.context, loadDataset(dir).dataset.config);
       expect(v.issues.filter((i) => i.severity === "error")).toEqual([]);
@@ -151,6 +153,8 @@ describe("ダミーデータのマスタで往復", () => {
       expect(dataset.assignments).toHaveLength(docs.assignments.rows.length);
       expect(dataset.outsidePlans?.some((o) => o.memberId === memberId && o.personMonths === 0.2 && o.note === "提案, 準備")).toBe(true);
       expect(dataset.targets?.some((t) => t.kind === "team" && t.targetId === anyTeam && t.endMonth === "2027-06" && Math.abs(t.remainingRate - 0.18) < 1e-9 && t.note === "通期, 目標")).toBe(true);
+      expect(dataset.config.currency.defaultUnit).toBe("thousandYen");
+      expect(dataset.config.links?.map((l) => l.name)).toEqual(["勤怠", "案件管理"]);
       expect(runValidation(dir).errors).toEqual([]);
 
       // 書き戻したファイルをもう一度ローダで読むと、書き出しと同じテキスト（往復で安定）

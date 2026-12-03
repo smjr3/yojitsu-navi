@@ -7,7 +7,7 @@
 import { T } from "../i18n/index.js";
 
 /** マスタ編集の台帳のタブの並び（先頭は /masters を開いたときのタブ） */
-export const LEDGER_VIEWS = Object.freeze(["members", "rates", "teams", "contracts", "customerTeams", "targets", "holidays"]);
+export const LEDGER_VIEWS = Object.freeze(["members", "rates", "teams", "contracts", "customerTeams", "targets", "holidays", "settings"]);
 
 /** 各ファイルの説明（何を編集すると何が変わるか） */
 export const FILE_HELP = {
@@ -50,6 +50,11 @@ export const FILE_HELP = {
     what: T.masters.holidaysWhat,
     effect: T.masters.holidaysEffect,
     howto: T.masters.holidaysHowto,
+  },
+  settings: {
+    what: T.masters.settingsWhat,
+    effect: T.masters.settingsEffect,
+    howto: T.masters.settingsHowto,
   },
   targets: {
     what: T.masters.targetsWhat,
