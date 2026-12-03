@@ -240,7 +240,7 @@ test("ID を前面に出さない: メンバー一覧・案件一覧・案件詳
   // メンバー別には「計画とのずれ」（§64）とメンバー一覧の 2 つの表がある。どちらにも ID を出さない
   await expect(page.getByRole("table", { name: "メンバー別の計画と実績" }).locator("tbody")).toContainText("小林 玲奈");
   for (const body of await page.locator("table.yn-table tbody").all()) await expect(body).not.toContainText("M011");
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   await expect(page.locator("table.yn-table tbody")).not.toContainText(/C0\d\d/);
   await gotoPage(page, "/contract?id=C002");
   await expect(page.locator("h1")).toHaveText("青葉物流 / 倉庫管理システム保守");
@@ -404,7 +404,7 @@ test("開いた内訳は人の行の配下と分かる: 左端の帯、控えめ
 
 test("広い画面（1920px）では本文も横いっぱい。ヘッダーの帯と下線はブラウザの端まで（横スクロールなし。§88）", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 600 });
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   // 帯の外（左右の余白）でもヘッダーの面の色になっている
   const colors = await page.evaluate(() => {
     const h = document.querySelector("#observablehq-header")!.getBoundingClientRect();

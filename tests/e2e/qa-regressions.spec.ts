@@ -18,7 +18,7 @@ for (const team of ["constructor", "__proto__", "toString"]) {
     await gotoPage(page, `/?team=${team}`);
     await expect(kpiValue(page, 0)).not.toHaveText(/^0\.0/);
     expect(new URL(page.url()).searchParams.get("team")).toBe("");
-    await gotoPage(page, "/contracts");
+    await gotoPage(page, "/contracts?view=table");
     expect(await page.locator("table tbody tr[data-key]").count()).toBeGreaterThan(0);
   });
 }
@@ -26,7 +26,7 @@ for (const team of ["constructor", "__proto__", "toString"]) {
 for (const width of [768, 900, 1000]) {
   test(`${width}px 幅で上部タブがすべて見える`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await gotoPage(page, "/contracts");
+    await gotoPage(page, "/contracts?view=table");
     const visible = await page.evaluate(() => {
       const nav = document.querySelector(".yn-tabs")!.getBoundingClientRect();
       return [...document.querySelectorAll(".yn-tab")].every((t) => {
@@ -53,7 +53,7 @@ test("1024px 幅ではヘッダーが 1 段（タブ・単位・右上のリン�
 });
 
 test("案件一覧: 並べ替え・絞り込み・検索が、絞り込み変更と詳細からの「戻る」で保たれる", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const sortTh = page.locator('th[data-key="grossMargin"]');
   await sortTh.locator("button.yn-sort").click();
   const dir = await sortTh.getAttribute("aria-sort");
@@ -80,7 +80,7 @@ test("案件詳細: ID の前後の空白と大文字小文字の違いを許す
 
 test("スマホ幅ではヘッダを固定しない（画面の 1/4 を占めない）。PC 幅では固定する", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   await page.mouse.wheel(0, 1500);
   await expect.poll(() => page.evaluate(() => document.querySelector("#observablehq-header")!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -89,7 +89,7 @@ test("スマホ幅ではヘッダを固定しない（画面の 1/4 を占めな
 });
 
 test("「速報含む」のアイコンはフォントに頼らず円で描く", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const icon = page.locator(".yn-icon-prelim").first();
   await expect(icon).toBeVisible();
   const box = (await icon.boundingBox())!;
@@ -161,7 +161,7 @@ test("リソース計画のセルの編集欄を開いたまま画面の高さ�
 
 test("一覧を下までスクロールして詳細を開き「戻る」と、元のスクロール位置に戻る", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   await page.evaluate(() => scrollTo(0, 1500));
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1400);
   const before = await page.evaluate(() => Math.round(scrollY));
@@ -191,7 +191,7 @@ test("マスタ編集の「＋ 変更」では対象の ID を変えられない
 });
 
 test("色付きの値（消化率超過など）のボタンも、読み上げ名に値が入る", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const labels = await page.locator('tbody td button[aria-label*="消化率"]').evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
   expect(labels.length).toBeGreaterThan(0);
   for (const l of labels) expect(l).toMatch(/^消化率 -?[\d.,]+% の計算根拠を表示$|^消化率 — の計算根拠を表示$/);
@@ -241,7 +241,7 @@ test("計算根拠の表: 長い案件名は「…」で他の列の見出しを
 });
 
 test("案件一覧の Excel: 見出しに同じ名前の列が無い（顧客 / 案件・顧客・案件）", async ({ page }) => {
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const dl = page.waitForEvent("download");
   await page.locator(".yn-export").first().click();
   const d = await dl;

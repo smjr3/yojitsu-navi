@@ -17,19 +17,19 @@ test.describe("着地見込みの方式", () => {
   });
 
   test("URL の方式は既定より優先される。ただし一度選んだ（覚えた）方式は URL より優先する（§169）", async ({ page }) => {
-    await gotoPage(page, "/contracts?method=recent3");
+    await gotoPage(page, "/contracts?view=table&method=recent3");
     await expect(page.locator("#yn-filter-method")).toHaveValue("recent3");
-    await gotoPage(page, "/contracts?method=recent12");
+    await gotoPage(page, "/contracts?view=table&method=recent12");
     await expect(page.locator("#yn-filter-method")).toHaveValue("recent3");
   });
 
   test("知らない方式の値（古い保存値・手打ちの URL）は既定の計画値になる", async ({ page }) => {
-    await gotoPage(page, "/contracts?method=recent6");
+    await gotoPage(page, "/contracts?view=table&method=recent6");
     await expect(page.locator("#yn-filter-method")).toHaveValue("assignment");
   });
 
   test("案件詳細の方式の比較も計画値から並ぶ", async ({ page }) => {
-    await gotoPage(page, "/contracts");
+    await gotoPage(page, "/contracts?view=table");
     // 行の中央は数値のボタン（計算根拠）に当たることがあるので、ボタンの無い状態の列を押す
     await page.locator("table tbody tr").first().locator("td").last().click();
     await expect(page).toHaveURL(/\/contract\?/);

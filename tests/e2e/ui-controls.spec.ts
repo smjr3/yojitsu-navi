@@ -69,7 +69,7 @@ test.describe("テーマ切替", () => {
 
 test.describe("期間: 今月とカレンダー指定", () => {
   test("「今月」は基準月の 1 か月だけになり、ボタンが選択状態になる", async ({ page }) => {
-    await gotoPage(page, "/contracts");
+    await gotoPage(page, "/contracts?view=table");
     await page.locator('button[data-preset="thisMonth"]').click();
     const p = presetPeriod("thisMonth", model);
     expect(p.from).toBe(model.meta.asOfMonth);
@@ -89,7 +89,7 @@ test.describe("期間: 今月とカレンダー指定", () => {
   });
 
   test("データ範囲外の日付は範囲の端の月に収まり、選べる範囲（min/max）も範囲どおり", async ({ page }) => {
-    await gotoPage(page, "/contracts");
+    await gotoPage(page, "/contracts?view=table");
     await expect(page.locator("#yn-filter-from-date")).toHaveAttribute("min", `${minMonth}-01`);
     await page.locator("#yn-filter-from-date").fill("2001-01-01");
     await page.locator("#yn-filter-to-date").fill("2099-12-31");
@@ -142,7 +142,7 @@ test.describe("見出し横の「?」", () => {
 
   test("画面の下端近くの「?」は説明を上に出す", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 450 });
-    await gotoPage(page, "/contracts");
+    await gotoPage(page, "/contracts?view=table");
     const btn = page.locator(".yn-section-head .yn-tip-btn").first();
     const btnBox = (await btn.boundingBox())!;
     expect(btnBox.y + btnBox.height).toBeGreaterThan(300);
@@ -172,7 +172,7 @@ test.describe("見出し横の「?」", () => {
       await useDarkTheme(page);
     });
     test("吹き出しは暗い面に明るい文字で読める", async ({ page }) => {
-      await gotoPage(page, "/contracts");
+      await gotoPage(page, "/contracts?view=table");
       await page.locator(".yn-tip-btn").first().click();
       const c = await page.evaluate(() => {
         const s = getComputedStyle(document.querySelector(".yn-tip.is-open .yn-tip-pop")!);

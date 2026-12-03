@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 
 test("案件一覧: 列を隠す・前へ動かすと表に反映され、再読み込みでも保ち、元に戻せる", { tag: "@smoke" }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await gotoPage(page, "/contracts");
+  await gotoPage(page, "/contracts?view=table");
   const table = tableByCaption(page, "案件一覧");
   const before = await heads(table);
   expect(before[0]).toBe("name");
@@ -57,7 +57,7 @@ test("案件一覧: 列を隠す・前へ動かすと表に反映され、再読
 
 test("選べる列（§106.1）: 既定では出さず、チェックすると値と合計が出て、再読み込みでも保つ", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await gotoPage(page, "/contracts?unit=yen");
+  await gotoPage(page, "/contracts?view=table&unit=yen");
   const table = tableByCaption(page, "案件一覧");
   const before = await heads(table);
   for (const k of ["customerName", "hours", "personMonths", "forecastBudget", "totalAmount"]) expect(before).not.toContain(k);
@@ -95,7 +95,7 @@ test("データ確認: 作業した人の一覧は名前が先頭で、社員番
 
 test("隠した列の絞り込みは外れる。Excel は画面の列と並びに合わせる", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await gotoPage(page, "/contracts?unit=yen");
+  await gotoPage(page, "/contracts?view=table&unit=yen");
   const table = tableByCaption(page, "案件一覧");
   const all = await dataRows(table).count();
   // 状態の列で「超過見込み」だけに絞る

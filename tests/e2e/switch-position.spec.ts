@@ -57,7 +57,7 @@ test("390px・ダーク: 表示の切り替えは見出しの下の左で、は�
 
 test("「列」・Excel 出力は右のまま（切り替えより右）", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  for (const path of ["/teams?view=table", "/contracts"]) {
+  for (const path of ["/teams?view=table", "/contracts?view=table"]) {
     await gotoPage(page, path);
     const sw = await box(page.locator(".yn-section-switch .yn-view-toggle"));
     const ex = await box(page.locator(".yn-export").first());

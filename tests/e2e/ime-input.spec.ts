@@ -36,7 +36,7 @@ async function composeThenCommit(page: Page, field: Locator): Promise<void> {
 const screens: { name: string; path: string; field: (page: Page) => Locator }[] = [
   { name: "マスタ編集の検索", path: "/masters", field: (page) => page.locator("#yn-me-panel .yn-me-search") },
   { name: "リソース計画の検索", path: "/plan", field: (page) => page.locator("#yn-me-plan-q") },
-  { name: "案件一覧の検索", path: "/contracts", field: (page) => page.locator("#yn-f-text") },
+  { name: "案件一覧の検索", path: "/contracts?view=table", field: (page) => page.locator("#yn-f-text") },
   { name: "顧客一覧の検索", path: "/customers", field: (page) => page.locator("#yn-f-text") },
   { name: "メンバー一覧の検索", path: "/members", field: (page) => page.locator("#yn-m-text") },
 ];
