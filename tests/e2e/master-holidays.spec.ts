@@ -3,6 +3,7 @@
  * - holidays.csv の全行を日付（曜日つき）・名前で一覧
  * - 追加 → ダウンロードした CSV は元 + 1 行（UTF-8・BOM なし）。過去の月の日付なら営業日が変わる確認
  * - 日付の誤りは検証エラー、削除は元に戻せる
+ * - 開いたときは今日以降を近い順に上、過ぎた祝日はその下に新しい順（§172）
  * - 390px・ダークで横スクロールしない
  */
 import { readFileSync } from "node:fs";
@@ -48,6 +49,20 @@ test("一覧と追加: 曜日つきで出し、追加した日はダウンロー
   const text = readFileSync((await dl.path())!, "utf-8");
   expect(text).toBe(serializeMasterDoc(addRow(doc, { date: "2027-08-13", name: "夏季休暇" }).doc).text);
   expect(text.charCodeAt(0)).not.toBe(0xfeff);
+});
+
+test("開いたときの並び: 今日（日本時間）以降を近い順に上、過ぎた祝日はその下に新しい順（§172）", async ({ page }) => {
+  await gotoPage(page, "/masters?view=holidays");
+  const rows = page.locator("table.yn-me-table tbody tr.yn-me-group");
+  await expect(rows.first()).toBeVisible();
+  const dates = (await rows.evaluateAll((rs) => rs.map((r) => r.textContent?.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? ""))).filter(Boolean);
+  const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const upcoming = dates.filter((d) => d >= today);
+  const past = dates.filter((d) => d < today);
+  expect(dates.length).toBeGreaterThan(0);
+  expect(dates).toEqual([...upcoming, ...past]);
+  expect(upcoming).toEqual([...upcoming].sort());
+  expect(past).toEqual([...past].sort().reverse());
 });
 
 test("過去の月の休日を足すと営業日が変わる確認。日付の誤りは検証エラー、削除で元に戻る", async ({ page }) => {
