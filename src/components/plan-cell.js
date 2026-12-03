@@ -8,6 +8,7 @@
  * 中身（内訳・入力欄）は masters.js が作る。ここは出し入れと位置だけ。
  */
 import { html } from "htl";
+import { onDialogClose } from "./dom.js";
 
 /** anchor の下（入らなければ上）に el を置く。横は画面内に収める */
 export function placeNear(el, anchor, { width = 320, gap = 6, margin = 8 } = {}) {
@@ -66,7 +67,7 @@ export function planCellEditor() {
   el.addEventListener("click", (ev) => {
     if (ev.target === el) el.close();
   });
-  el.addEventListener("close", () => {
+  onDialogClose(el, () => {
     removeEventListener("resize", reposition);
     const cb = onClose;
     onClose = null;

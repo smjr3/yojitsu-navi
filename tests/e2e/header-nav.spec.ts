@@ -18,7 +18,11 @@ test("右上はリソース計画だけ。マスタ編集・使い方・デー�
   await expect(btn).not.toHaveClass(/is-current/);
   await btn.click();
   await expect(btn).toHaveAttribute("aria-expanded", "true");
-  await expect(menu.locator("a")).toHaveText([/^マスタ編集/, "使い方", "データ確認", "計算ルール"]);
+  await expect(menu.locator("a:not(.yn-more-ext)")).toHaveText([/^マスタ編集/, "使い方", "データ確認", "計算ルール"]);
+  // 環境の設定（§175）の「ほかのシステムへのリンク」は最後に並べ、別のタブで開く
+  await expect(menu.locator("a.yn-more-ext")).toHaveText(["勤怠", "案件管理"]);
+  await expect(menu.locator("a.yn-more-ext").first()).toHaveAttribute("href", "https://example.com/attendance");
+  await expect(menu.locator("a.yn-more-ext").first()).toHaveAttribute("target", "_blank");
   await expect(menu.locator("a").first()).toBeFocused();
   await btn.click();
   await expect(menu).toBeHidden();
@@ -31,7 +35,8 @@ test("右上はリソース計画だけ。マスタ編集・使い方・デー�
   await expect(btn).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(menu).toBeVisible();
-  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  const items = await menu.locator("a").count();
+  for (let i = 0; i < items; i++) await page.keyboard.press("Tab");
   await expect(menu).toBeHidden();
   await btn.click();
   await menu.getByRole("link", { name: "計算ルール" }).click();

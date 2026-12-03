@@ -149,6 +149,8 @@ export const CONFIG_SCHEMA = obj({
     mode: oneOf(["gitlab", "download", "demo"], { required: true }),
     gitlab: obj({ apiBaseUrl: str(), projectId: { type: "stringOrNumber" }, targetBranch: str(), commitMode: oneOf(["mr", "direct"]), tokenUrl: str() }),
   }),
+  // 作業時間を登録するシステムの URL（§157。任意。導入先の値なのでリポジトリには書かない）
+  worklogEntryUrl: str(),
   taskCodeCheck: obj({
     include: arr(str(), { required: true }),
     exclude: arr(str()),

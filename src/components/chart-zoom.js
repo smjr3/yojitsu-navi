@@ -4,6 +4,7 @@
  * （画像の拡大ではなく再描画なので、月の目盛りやツールチップがそのまま使える）。
  */
 import { html } from "htl";
+import { onDialogClose } from "./dom.js";
 import { T } from "../i18n/index.js";
 
 /** 幅が変わったら描き直す。同じ幅なら描き直さない（ツールチップの状態を保つ） */
@@ -59,7 +60,7 @@ function ensureZoomDialog() {
   dialog.addEventListener("click", (ev) => {
     if (ev.target === dialog) close();
   });
-  dialog.addEventListener("close", () => {
+  onDialogClose(dialog, () => {
     zoomSizer?.disconnect();
     zoomSizer = null;
     dialog.querySelector(".yn-chart-zoom-plot").replaceChildren();

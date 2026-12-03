@@ -264,7 +264,7 @@ flowchart LR
 | `src/core/mrRebase.ts` | 「競合あり」の MR を最新に載せ直す（§120.2）: MR の土台・中身と本体の今の中身を読み（`prepareRemake`）、MR の変更を行の差分にして `rebaseDraftFile` で当て直し（`rebaseRemake`。純粋）、新しい MR を作って元を取り下げる（`remakeMergeRequest`）。画面は `src/components/mr-list.js` |
 | `src/core/gitlab.ts` | GitLab API（fetch を注入）: `saveToGitLab`、`buildCommitPayload`、`masterBranchName`、`classifyHttpError` / `networkError`（conflict / permission / network / other）、`resolveMasterEdit` / `effectiveSaveMode` / `webFileUrl` |
 | `src/core/ledger.ts` | 台帳のまとめ（`ledgerGroups`・`nextChangeOf`）、期間の行の履歴（`periodHistory`）・期間の置き換え（`replaceRange`）・月の値（`valueAt`） |
-| `src/data/masters.json.ts`（`_masters.ts`） | 8 ファイル（案件 contracts.csv・祝日 holidays.csv を含む。任意の outside-plans.csv・targets.csv は無ければ見出しだけ）の生テキスト・最終コミット ID・リポジトリ内パス・文字コード／改行、検証用の contracts / mapping / holidays、`masterEdit` 設定、`memberSourceAdapter`・`memberImportedColumns` |
+| `src/data/masters.json.ts`（`_masters.ts`） | 9 ファイル（案件 contracts.csv・祝日 holidays.csv を含む。任意の outside-plans.csv・targets.csv・settings.csv は無ければ見出しだけ）の生テキスト・最終コミット ID・リポジトリ内パス・文字コード／改行、検証用の contracts / mapping / holidays、`masterEdit` 設定、`memberSourceAdapter`・`memberImportedColumns` |
 | `src/components/masters.js` | 画面（状態を持ち、変わった部分を描き直して `data-fk` でフォーカスを戻す） |
 | `src/masters.md` | ページ（model.json は計算基準月・データ最小月・config のためだけに読む） |
 

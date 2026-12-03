@@ -178,9 +178,9 @@ if (vm) {
 ```js
 // 確認が必要な実績（§157）。ヘッダーのベルと同じ中身を、誰が開いても出す（直近 3 か月。無ければ節ごと出さない）
 if (vm && notices) {
-  const n = noticeBell(document, notices, { id: memberId, name: vm.name, month: model.meta.asOfMonth, months: notices.months, only: true }, T.notices);
+  const n = noticeBell(document, notices, { id: memberId, name: vm.name, month: model.meta.asOfMonth, months: notices.months, only: true, entryUrl: model.config.worklogEntryUrl ?? "" }, T.notices);
   if (n) {
-    display(html`<div id="yn-member-notices">${sectionTitle(fmt(T.notices.sectionTitle, { n: n.count }), fmt(T.notices.sectionHint, { months: notices.months }), n.copy)}</div>`);
+    display(html`<div id="yn-member-notices">${sectionTitle(fmt(T.notices.sectionTitle, { n: n.count }), fmt(T.notices.sectionHint, { months: notices.months }), [n.entry, n.copy])}</div>`);
     display(html`<div class="yn-notice-panel">${n.list}</div>`);
   }
 }

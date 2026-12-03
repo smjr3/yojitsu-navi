@@ -6,7 +6,7 @@
  *
  * @param {Document} doc
  * @param {{ months?: number, items?: Record<string, Array<{ kind: string, customerName: string, projectName: string, month: string, hours: number, count: number }>>, names?: Record<string, string>, teams?: Record<string, Record<string, string[]>> }} notices
- * @param {{ id: string | null, name?: string, month: string, months: number, dataCheckHref?: string, only?: boolean, token?: { days: number, date: string, href: string } | null }} me  only = メンバー別の画面用（その人の行だけを返す）。token = トークンの期限の知らせ（§167。期限が近いときだけ）。id が null（マスタに無い人）でも token があれば出す
+ * @param {{ id: string | null, name?: string, month: string, months: number, dataCheckHref?: string, only?: boolean, token?: { days: number, date: string, href: string } | null, entryUrl?: string }} me  only = メンバー別の画面用（その人の行だけを返す）。token = トークンの期限の知らせ（§167。期限が近いときだけ）。id が null（マスタに無い人）でも token があれば出す。entryUrl = 作業時間を登録するシステム（config.json の worklogEntryUrl）
  * @param {Record<string, string>} L 文言（T.notices）
  * @returns {{ button: HTMLButtonElement, pop: HTMLElement, count: number } | { list: HTMLElement, count: number } | null} 通知もトークンの知らせも無ければ null（ベルを出さない）
  */
@@ -114,7 +114,17 @@ export function noticeBell(doc, notices, me, L) {
         lines.push(L.copyDay.replace("{date}", dateOf(x.date)).replace("{task}", x.task || L.noTask).replace("{hours}", nf.format(x.hours) + "h"));
       }
     }
+    if (entryUrl) lines.push(L.copyEntry.replace("{url}", entryUrl));
     return lines.join("\n");
+  }
+  // 作業時間を登録するシステムの URL（config.json の worklogEntryUrl。http・https だけ。無ければリンクを出さない）
+  var entryUrl = typeof me.entryUrl === "string" && /^https?:\/\/[^\s]+$/i.test(me.entryUrl.trim()) ? me.entryUrl.trim() : "";
+  function entryLink() {
+    var e = el("a", "yn-notice-link yn-notice-entry", L.toEntry);
+    e.href = entryUrl;
+    e.target = "_blank";
+    e.rel = "noopener noreferrer";
+    return e;
   }
   // メンバー詳細の節に置く（ベルの中には置かない）
   function copyButton(name, list) {
@@ -157,7 +167,7 @@ export function noticeBell(doc, notices, me, L) {
   // メンバー別の画面（me.only）: その人の行だけ（閲覧する人・チームで絞らない）
   if (me.only) {
     var own = listOf(me.id);
-    return own.length > 0 ? { list: rowsOf(own), count: own.length, copy: copyButton(me.name || me.id, own) } : null;
+    return own.length > 0 ? { list: rowsOf(own), count: own.length, copy: copyButton(me.name || me.id, own), entry: entryUrl ? entryLink() : null } : null;
   }
   // その月に在籍していない人（終了・一時不在）は teams に載らない。本人の分も出さない
   // （トークンの期限の知らせ §167 は実績と関係なく出す）
@@ -234,9 +244,13 @@ export function noticeBell(doc, notices, me, L) {
     pop.appendChild(ts);
   }
   if (nItems > 0) {
+    // 下の入口: データ確認と、作業時間を登録するシステム（URL があるときだけ）
+    var links = el("div", "yn-notice-links");
     var a = el("a", "yn-notice-link", L.toDataCheck);
     a.href = me.dataCheckHref;
-    pop.appendChild(a);
+    links.appendChild(a);
+    if (entryUrl) links.appendChild(entryLink());
+    pop.appendChild(links);
   }
   return { button: btn, pop: pop, count: count };
 }

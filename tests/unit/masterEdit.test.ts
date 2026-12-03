@@ -308,6 +308,7 @@ describe("validateEdited", () => {
     assignments: parseMasterDoc("assignments", assignments),
     outside: parseMasterDoc("outside", OUTSIDE_EMPTY),
     targets: parseMasterDoc("targets", TARGETS_EMPTY),
+    settings: parseMasterDoc("settings", emptyMasterText("settings")),
   });
 
   it("元データはエラー 0", () => {
@@ -366,6 +367,7 @@ describe("下書き", () => {
     assignments: { text: "member_id,contract_id,start_month,end_month,allocation\n", lastCommitId: null },
     outside: { text: OUTSIDE_EMPTY, lastCommitId: null },
     targets: { text: TARGETS_EMPTY, lastCommitId: null },
+    settings: { text: emptyMasterText("settings"), lastCommitId: null },
   };
   const pristine = (): Record<MasterFileId, MasterDoc> => ({
     members: parseMasterDoc("members", bases.members.text),
@@ -377,6 +379,7 @@ describe("下書き", () => {
     assignments: parseMasterDoc("assignments", bases.assignments.text),
     outside: parseMasterDoc("outside", bases.outside.text),
     targets: parseMasterDoc("targets", bases.targets.text),
+    settings: parseMasterDoc("settings", bases.settings.text),
   });
 
   it("キーは yojitsu-navi:masters-draft:v1", () => {
