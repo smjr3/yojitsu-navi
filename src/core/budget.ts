@@ -2,7 +2,7 @@
  * 月次予算（SPEC §2, §3）と契約の妥当性判定
  */
 import { isValidYearMonth, monthRange, monthsBetween, type HolidayLookup } from "./calendar.js";
-import { periodPresenceAt } from "./periodDates.js";
+import { periodDatesOf, periodPresenceAt } from "./periodDates.js";
 import type { BudgetBreakdown, Contract, Warning, YearMonth } from "./types.js";
 import { T, fmt } from "../i18n/index.js";
 
@@ -63,6 +63,9 @@ export function contractInvalidReason(contract: Contract): string | null {
   if (!isValidYearMonth(contract.startMonth)) return fmt(T.calcWarnings.contractStartMonthInvalid, { value: contract.invalidDates?.start ?? contract.startMonth });
   if (!isValidYearMonth(contract.endMonth)) return fmt(T.calcWarnings.contractEndMonthInvalid, { value: contract.invalidDates?.end ?? contract.endMonth });
   if (contract.startMonth > contract.endMonth) return fmt(T.calcWarnings.contractPeriodInverted, { from: contract.startMonth, to: contract.endMonth });
+  // 同じ月の中で開始日 > 終了日（§181。月の比較では分からない）
+  const { startDate, endDate } = periodDatesOf(contract);
+  if (startDate && endDate && startDate > endDate) return fmt(T.calcWarnings.contractPeriodInverted, { from: startDate, to: endDate });
   if (typeof contract.totalAmount !== "number" || !Number.isFinite(contract.totalAmount)) return T.calcWarnings.contractAmountNotNumber;
   if (contract.totalAmount < 0) return fmt(T.calcWarnings.contractAmountNegative, { value: contract.totalAmount });
   if (!Number.isInteger(contract.totalAmount)) return fmt(T.calcWarnings.contractAmountNotInteger, { value: contract.totalAmount });

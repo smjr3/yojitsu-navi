@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { parseDataset, type DatasetFiles } from "../../src/core/csv.js";
-import { budgetSchedule } from "../../src/core/budget.js";
+import { budgetSchedule, contractInvalidReason } from "../../src/core/budget.js";
 import { businessDaysInMonth } from "../../src/core/calendar.js";
 import { mapWorklogs } from "../../src/core/mapping.js";
 import { buildModel } from "../../src/core/model.js";
@@ -209,6 +209,33 @@ describe("アサインとの関係", () => {
       expect.objectContaining({ contractId: "C1", startMonth: "2026-10", endMonth: "2026-11", endDate: "2026-11-15" }),
       expect.objectContaining({ contractId: "C2", startMonth: "2026-11", endMonth: "2026-12", startDate: "2026-11-16" }),
     ]);
+  });
+});
+
+describe("レビュー指摘の再発防止（§181）", () => {
+  it("同じ月の中で開始日 > 終了日の契約は計算から外す（予算を出さない）", () => {
+    const c = contract({ contractId: "C1", startMonth: "2026-11", endMonth: "2026-11", startDate: "2026-11-20", endDate: "2026-11-10", totalAmount: 1000 });
+    expect(contractInvalidReason(c)).toContain("2026-11-20");
+    expect(contractInvalidReason(contract({ contractId: "C2", startMonth: "2026-11", endMonth: "2026-11", startDate: "2026-11-10", endDate: "2026-11-20" }))).toBeNull();
+  });
+
+  it("＋ 変更で値だけ変えても、切り替わりの日より内側のアサインの日付（空き）を残す", () => {
+    const contracts = [
+      { contractId: "C1", startMonth: "2026-04", endMonth: "2026-11", endDate: "2026-11-15" },
+      { contractId: "C2", startMonth: "2026-11", endMonth: "2027-03", startDate: "2026-11-16" },
+    ];
+    const rows = [
+      { id: "r1", contractId: "C1", startMonth: "2026-10", endMonth: "2026-11", endDate: "2026-11-12", value: "0.5" },
+      { id: "r2", contractId: "C2", startMonth: "2026-11", endMonth: "2026-12", startDate: "2026-11-20", value: "0.5" },
+    ];
+    const res = replaceRange(rows, "2026-10", "2026-12", "0.8", (f, t, dates) => contractSegments(contracts, f, t, dates));
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const all = [...res.edit.updates.values(), ...res.edit.adds];
+    expect(all).toEqual(expect.arrayContaining([
+      expect.objectContaining({ contractId: "C1", endMonth: "2026-11", endDate: "2026-11-12", value: "0.8" }),
+      expect.objectContaining({ contractId: "C2", startMonth: "2026-11", startDate: "2026-11-20", value: "0.8" }),
+    ]));
   });
 });
 

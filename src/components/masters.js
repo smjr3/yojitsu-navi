@@ -3697,6 +3697,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       let focusAfter;
       // アサインは案件 → 期間の月ごとに契約へ割り当て、切り替わりで行を分ける（§31.3）
       const pieces = resolveProjectRows(fileId, values);
+      // 契約が月の途中で切り替わって日付の付いた行は、日付の列が無いファイルでも列を足してから書く（§181。足さないと丸 1 か月の行が 2 つになる）
+      for (const col of ["start_date", "end_date"]) if (pieces.some((pc) => (pc[col] ?? "") !== "")) before = withColumn(before, col);
       if (mode === "edit") {
         next = updateRow(before, rowId, pieces[0]);
         focusAfter = `edit:${rowId}`;
