@@ -54,6 +54,7 @@ import {
   contractSegments,
   contractsCover,
   editMonthAllocation,
+  fitAllocation,
   flattenTeamTree,
   hoursFromAllocation,
   memberTeamAt,
@@ -85,7 +86,7 @@ import { fileDiff, mergeRequestsPanel } from "./mr-list.js";
 import { newErrorsAfterMerge, pendingFor, pendingKeysOf, withPendingDuplicates } from "../core/mrPending.js";
 import { combobox } from "./combobox.js";
 import { onTextInput } from "./text-input.js";
-import { planCellEditor, planCellTooltip } from "./plan-cell.js";
+import { planCellActions, planCellEditor, planCellTooltip } from "./plan-cell.js";
 import { chartFigure } from "./chart-zoom.js";
 import { planAmountChart, planAmountLegend, planLoadChart, planLoadLegend } from "./work.js";
 import { ledgerGroups, nextChangeOf, periodHistory, replaceRange, valueAt } from "../core/ledger.js";
@@ -567,6 +568,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   });
   let returnFocusKey = null;
   const tooltip = planCellTooltip();
+  const cellActions = planCellActions();
   const cellEditor = planCellEditor();
   dialog.addEventListener("close", () => {
     dialog.replaceChildren();
@@ -1667,6 +1669,25 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         return { rowId: r.id, contractId: fileId === "assignments" ? cellOf(doc, r, "contract_id") : "", type: fileId === "outside" ? cellOf(doc, r, "type") : "", startMonth: cellOf(doc, r, "start_month"), endMonth: cellOf(doc, r, "end_month"), startDate: cellOf(doc, r, "start_date"), endDate: cellOf(doc, r, "end_date"), value: text === "" ? Number.NaN : parseNumberCell(text), text };
       });
   }
+  /**
+   * その人のその月に計画のある作業が 1 つだけならその作業（案件 or 運用保守以外の種別）。0 件・2 件以上は null。
+   * 人の行のワンクリック調整（§173）で、どの作業を増減するかを決める
+   */
+  function singleWorkAt(memberId, m) {
+    const works = new Map();
+    for (const x of memberPeriodRows("assignments", memberId)) {
+      if (x.startMonth > m || m > x.endMonth || !(x.value > 0)) continue;
+      const key = projectOfContract(x.contractId).key;
+      works.set(`p:${key}`, { kind: "project", key });
+    }
+    for (const x of memberPeriodRows("outside", memberId)) {
+      if (x.startMonth > m || m > x.endMonth || !(x.value > 0)) continue;
+      works.set(`o:${typeKey(x.type)}`, { kind: "outside", type: x.type });
+    }
+    return works.size === 1 ? [...works.values()][0] : null;
+  }
+  /** 上限の人月の表示（1.0 はそのまま、月の途中で在籍が変わる月は 0.50 など） */
+  const capText = (limit) => (Math.abs(limit - 1) < 1e-9 ? "1.0" : pm(limit));
   /** 対象（案件 or 契約外予定の種別）の行。target = { kind: "project", key } | { kind: "outside", type } */
   function targetRows(memberId, target) {
     if (target.kind === "outside") return memberPeriodRows("outside", memberId).filter((x) => sameType(x.type, target.type ?? ""));
@@ -1883,8 +1904,11 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       return need.length > 0 && need.every((i) => monthly[i] <= 1e-9) ? need : [];
     };
 
-    /** 月のセル（クリックでその場の修正。target を渡すとその対象の欄から始める） */
-    const cellButton = (r, m, v, label, focusTarget, level = null) => {
+    /**
+     * 月のセル（クリックでその場の修正。target を渡すとその対象の欄から始める）。
+     * fit = { total, limit }: その人のその月の合計と上限。マウスを載せると「編集」「合計 1.0 に」を出す（§173）
+     */
+    const cellButton = (r, m, v, label, focusTarget, level = null, fit = null) => {
       const fk = `plan:cell:${r.memberId}:${focusTarget ? targetId(focusTarget) : "all"}:${m}`;
       // 人 × 月の数だけ作るので html`` でなく直接作る（§107）
       const empty = level === "empty";
@@ -1894,14 +1918,24 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         v > 0 ? pm(v) : empty ? T.plan.cellEmpty : h("span", { class: "yn-muted", "aria-hidden": "true" }, "—"),
       );
       const tip = () => tooltip.show(btn, cellTip(r, m));
-      btn.addEventListener("mouseenter", tip);
-      btn.addEventListener("mouseleave", tooltip.hide);
+      // 指で触れたときはボタンを出さない（編集欄の中の同じボタンを使う。§173）
+      let touch = false;
+      btn.addEventListener("pointerenter", (ev) => (touch = ev.pointerType === "touch"));
+      btn.addEventListener("mouseenter", () => {
+        tip();
+        if (editable && fit && !touch) showCellActions(btn, r, m, v, label, focusTarget, fk, fit);
+      });
+      btn.addEventListener("mouseleave", (ev) => {
+        tooltip.hide();
+        if (cellActions.isFor(btn) && !cellActions.el.contains(ev.relatedTarget)) cellActions.leaveSoon();
+      });
       btn.addEventListener("focus", tip);
       btn.addEventListener("blur", tooltip.hide);
       // 下書きの復元待ち・保存後は修正できない。クリックしても内訳を見せるだけ
       btn.addEventListener("click", () => {
         if (!editable) return tip();
         tooltip.hide();
+        cellActions.hide();
         openCellEditor(r, m, btn, focusTarget, fk);
       });
       // キーで開く（数字で始める・Enter で反映したら次の月へ。§145）
@@ -1914,6 +1948,36 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const left = r.leftFrom != null && m >= r.leftFrom && !r.activeMonths[months.indexOf(m)];
       return h("td", { class: `num yn-me-plan-cell${level ? ` is-${level}` : ""}${left ? " is-left" : ""}` }, btn);
     };
+
+    /**
+     * セルに載せたときの「編集」「合計 1.0 に」（§173）。人の行は作業が 1 つの月だけ（どの作業を増減するか分かるときだけ）。
+     * 合計がちょうど上限・超過なのにこのセルが 0 のときは「合計 1.0 に」を押せなくする
+     */
+    function showCellActions(btn, r, m, v, label, focusTarget, fk, fit) {
+      const target = focusTarget ?? singleWorkAt(r.memberId, m);
+      if (!target) return;
+      const cap = capText(fit.limit);
+      const over = fit.total > fit.limit + 1e-9;
+      const disabled = Math.abs(fit.limit - fit.total) < 1e-9 || (over && v <= 1e-9);
+      // 吹き出しが上に出ていればボタンは下に（重ねない）
+      const tipAbove = !tooltip.el.hidden && tooltip.el.getBoundingClientRect().top < btn.getBoundingClientRect().top;
+      cellActions.show(btn, {
+        editLabel: T.plan.actEdit,
+        editAria: fmt(T.plan.actEditAria, { name: label, month: monthJa(m) }),
+        fitLabel: fmt(T.plan.fitLabel, { cap }),
+        fitAria: fmt(T.plan.fitAria, { name: label, month: monthJa(m), cap }),
+        fitDisabled: disabled,
+        below: tipAbove,
+        onEdit: () => {
+          tooltip.hide();
+          openCellEditor(r, m, btn, focusTarget, fk);
+        },
+        onFit: () => {
+          tooltip.hide();
+          openCellEditor(r, m, btn, target, fk, { fit: true });
+        },
+      });
+    }
 
     /** 行 x が月 m の途中から・途中まで（開始日・終了日。§123）か */
     const partialIn = (x, m) => !!periodPresenceAt(x, m, holidayCache().set);
@@ -2138,7 +2202,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           <button type="button" class="yn-me-plan-toggle" data-fk=${`plan:toggle:${r.memberId}`} aria-expanded=${open ? "true" : "false"} aria-controls=${detailId} aria-label=${fmt(T.planEdit.toggleAria, { name, n: workCount })} title=${[name, teamName, fmt(T.planEdit.countTitle, { n: integer(workCount) })].filter(Boolean).join(" ・ ")} onclick=${() => toggle(r.memberId)}><span class="yn-disc" aria-hidden="true"></span><span class="yn-me-plan-name">${name}</span><span class="yn-me-plan-count" aria-hidden="true">${integer(workCount)}</span>${teamName ? html`<span class="yn-me-plan-team">${teamName}</span>` : null}</button>
           ${r.support ? html`<span class="yn-chip yn-chip-neutral">${T.plan.support}</span>` : null}${r.leftFrom ? html`<span class="yn-chip yn-chip-neutral" title=${fmt(T.members.chipLeftTitle, { month: r.leftDate ? dateJa(r.leftDate) : monthJa(r.leftFrom), label: leaveLabel(r.leftKind) })}>${leaveLabel(r.leftKind)} ${r.leftDate ? dateJa(r.leftDate) : monthJa(r.leftFrom)}</span>` : null}${r.afterLeftMonths.length ? html`<span class="yn-chip yn-chip-warn" title=${T.plan.afterLeftTitle}><span aria-hidden="true">!</span> ${fmt(T.plan.afterLeftChip, { n: integer(r.afterLeftMonths.length) })}</span>` : null}${overMonths.length ? html`<span class="yn-chip yn-chip-warn">${fmt(T.plan.overChip, { n: integer(overMonths.length) })}</span>` : null}${empty.size ? html`<span class="yn-chip yn-chip-empty" title=${fmt(T.plan.emptyChipTitle, { months: monthRuns(months.filter((_, i) => empty.has(i))) })}>${T.plan.emptyChip}</span>` : null}${stateChips(counts.changed + oCounts.changed, counts.added + oCounts.added, counts.errors + oCounts.errors)}${pendingChip(["assignments", "outside", "members"], r.memberId)}
         </div></th>
-        ${months.map((m, i) => cellButton({ ...r, name }, m, monthly[i], name, null, empty.has(i) ? "empty" : allocLevel(monthly[i], limitAt(r, i))))}
+        ${months.map((m, i) => cellButton({ ...r, name }, m, monthly[i], name, null, empty.has(i) ? "empty" : allocLevel(monthly[i], limitAt(r, i)), { total: monthly[i], limit: limitAt(r, i) }))}
         <td class="num">${pm(monthly.reduce((a, b) => a + b, 0))}</td>
         <td class="yn-me-actions-cell"><div class="yn-me-row-actions">
           <button type="button" class="yn-btn yn-btn-sm" data-fk=${`plan:add:${r.memberId}`} disabled=${!editable} aria-label=${fmt(T.plan.addForAria, { name })} onclick=${() => addFor(r.memberId, `plan:add:${r.memberId}`)}>${T.planEdit.addWork}</button>
@@ -2159,7 +2223,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           <th scope="row"><div class="yn-me-plan-who yn-me-plan-sub-who">
             <span class="yn-me-plan-name" title=${sub ? `${label} ・ ${sub}` : label}>${label}</span>${sub ? html`<span class="yn-me-plan-team">${sub}</span>` : null}${stateChips(c.changed, c.added, c.errors)}
           </div></th>
-          ${months.map((m, i) => cellButton({ ...r, name }, m, mv[i], `${name} ${label}`, target, rows.some((x) => partialIn(x, m)) ? "partial" : null))}
+          ${months.map((m, i) => cellButton({ ...r, name }, m, mv[i], `${name} ${label}`, target, rows.some((x) => partialIn(x, m)) ? "partial" : null, { total: monthly[i], limit: limitAt(r, i) }))}
           <td class="num">${pm(mv.reduce((a, b) => a + b, 0))}</td>
           <td class="yn-me-actions-cell"><div class="yn-me-row-actions">
             ${entries.length ? html`<button type="button" class="yn-btn yn-btn-sm" data-fk=${`plan:hist:${k}`} aria-expanded=${histOpen ? "true" : "false"} aria-controls=${histId} aria-label=${fmt(T.planEdit.histAria, { name, target: label, n: entries.length })} onclick=${() => toggleHist(r.memberId, target)}>${fmt(T.planEdit.histToggle, { n: integer(entries.length) })} ${histOpen ? "▴" : "▾"}</button>` : null}
@@ -2257,7 +2321,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       <div class="yn-me-panel-head">
         <div>
           <div class="yn-title-with-tip"><h2 class="yn-section-title">${T.planEdit.title}</h2>${infoTip(
-            html`<span class="yn-me-help">${rich(T.plan.helpWhat)}</span><span class="yn-me-help">${rich(T.plan.helpHowto, { perDay: integer(config.hoursPerBusinessDay) })}</span><span class="yn-me-help">${rich(T.plan.helpKeys)}</span><span class="yn-me-help">${rich(T.planEdit.helpHistory)}</span><span class="yn-me-help">${T.planEdit.legend}</span><span class="yn-me-help">${T.plan.unitHelp}</span><span class="yn-me-help">${T.plan.sortFilterHelp}</span><span class="yn-me-help">${rich(T.plan.targetAlertHelp)}</span><span class="yn-me-help">${rich(T.plan.amountHelp)}</span>`,
+            html`<span class="yn-me-help">${rich(T.plan.helpWhat)}</span><span class="yn-me-help">${rich(T.plan.helpHowto, { perDay: integer(config.hoursPerBusinessDay) })}</span><span class="yn-me-help">${rich(T.plan.helpKeys)}</span><span class="yn-me-help">${rich(T.plan.helpFit)}</span><span class="yn-me-help">${rich(T.planEdit.helpHistory)}</span><span class="yn-me-help">${T.planEdit.legend}</span><span class="yn-me-help">${T.plan.unitHelp}</span><span class="yn-me-help">${T.plan.sortFilterHelp}</span><span class="yn-me-help">${rich(T.plan.targetAlertHelp)}</span><span class="yn-me-help">${rich(T.plan.amountHelp)}</span>`,
             { label: fmt(T.layout.aboutSection, { title: T.planEdit.title }) },
           )}</div>
         </div>
@@ -2598,6 +2662,11 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const cells = cellsOf(tr);
       target = ev.key === "Home" ? cells[0] : cells[cells.length - 1];
       if (target === btn) target = null;
+    } else if (ev.key === "=" && !ev.ctrlKey && cellOpeners.has(btn)) {
+      // 合計を上限に合わせる（§173）。日本語配列では = に Shift が要るので Shift は見ない
+      ev.preventDefault();
+      cellOpeners.get(btn)({ viaKey: true, fit: true });
+      return;
     } else if (!ev.ctrlKey && !ev.shiftKey && cellOpeners.has(btn)) {
       // 修正できないセル（申請中・保存後）は opener が無いので何もしない
       const open = cellOpeners.get(btn);
@@ -2640,7 +2709,9 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
    * セルの編集欄。その月に掛かる案件ごとの人月・契約外予定・新しい案件の行。
    * 反映すると行を月で分けて書き直し、隣り合う同じ配分の行はまとめ直す
    */
-  function openCellEditor(r, month, anchor, focusTarget = null, fk = `plan:cell:${r.memberId}:all:${month}`, { viaKey = false, initial = null } = {}) {
+  function openCellEditor(r, month, anchor, focusTarget = null, fk = `plan:cell:${r.memberId}:all:${month}`, { viaKey = false, initial = null, fit = false } = {}) {
+    // ワンクリック調整（§173）: 増減する作業（人の行は作業が 1 つの月だけ）を選んだ状態で開き、合わせてそのまま反映する
+    if (fit && !focusTarget) focusTarget = singleWorkAt(r.memberId, month);
     const fyLast = plan.months[plan.months.length - 1];
     const name = r.name || fmt(T.masters.unknownMemberValue, { id: r.memberId });
     const active = memberPeriodRows("assignments", r.memberId).filter((a) => a.startMonth <= month && month <= a.endMonth);
@@ -2656,7 +2727,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const input = html`<input type="text" class="yn-input yn-plan-pop-num" inputmode="decimal" autocomplete="off" id=${`yn-plan-pop-out-${i}`} value=${before ?? ""} disabled=${before === null} aria-label=${fmt(T.plan.editRowAria, { project: label, month: monthJa(month) })}>`;
       return { type, label, covering, before, input };
     });
-    let scope = session.get(SCOPE_KEY) === "after" ? "after" : "month";
+    // ワンクリック調整はこの月だけ（前回の選択は変えない）
+    let scope = fit ? "month" : session.get(SCOPE_KEY) === "after" ? "after" : "month";
     let confirmed = false;
     const inputs = active.map((a, i) => {
       const input = html`<input type="text" class="yn-input yn-plan-pop-num" inputmode="decimal" autocomplete="off" id=${`yn-plan-pop-${i}`} value=${a.text} aria-label=${fmt(T.plan.editRowAria, { project: contractText(a.contractId), month: monthJa(month) })}>`;
@@ -2707,6 +2779,40 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const v = parseNumberCell(allocationFromInput(text, "personMonth", 0));
       return Number.isFinite(v) ? v : 0;
     };
+    // ワンクリック調整（§173）: その人のその月の上限（§119。limitAt と同じ）と、欄ごとのその月に掛かる割合
+    // （開始日・終了日のある端の月は 1 未満。§123）。合計は入力中の値で数える
+    const hol = holidayCache().set;
+    const limitIdx = plan.months.indexOf(month);
+    const limit = limitIdx >= 0 && r.activeMonths ? (r.activeMonths[limitIdx] ? r.capacity[limitIdx] : 1) : 1;
+    const cap = capText(limit);
+    const fitItems = [
+      ...inputs.map(({ a, input }) => ({ input, share: periodShareAt(a, month, hol), label: contractText(a.contractId) })),
+      ...outs.filter((o) => o.before !== null).map((o) => ({ input: o.input, share: o.covering[0] ? periodShareAt(o.covering[0], month, hol) : 1, label: o.label })),
+      { input: newNum, share: 1, label: T.plan.editNewRow, isNew: true },
+    ];
+    // 同じ種別の行が重なっていて直せない運用保守以外の欄は、今の値のまま合計に入れる
+    const fixedOut = outs.filter((o) => o.before === null).reduce((sum, o) => sum + valueAt(o.covering, month, hol), 0);
+    const totalNow = () => fitItems.reduce((sum, x) => sum + pmOf(x.input.value) * x.share, fixedOut);
+    const fitNext = (item) => fitAllocation(pmOf(item.input.value), item.share, totalNow(), limit);
+    /** その欄を増減して合計を上限に合わせる。変わらなければ false */
+    const fitInput = (item) => {
+      const next = fitNext(item);
+      if (next === null) return false;
+      item.input.value = String(next);
+      item.input.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    };
+    for (const item of fitItems) {
+      item.button = h("button", { type: "button", class: "yn-btn yn-btn-sm yn-plan-pop-fit", "aria-label": fmt(T.plan.fitRowAria, { project: item.label, cap }) }, fmt(T.plan.fitLabel, { cap }));
+      item.button.addEventListener("click", () => {
+        fitInput(item);
+        item.input.focus();
+      });
+    }
+    const fitButtonOf = (input) => fitItems.find((x) => x.input === input)?.button ?? null;
+    const refreshFit = () => {
+      for (const item of fitItems) item.button.disabled = item.input.disabled || (item.isNew && !proj.getValue()) || fitNext(item) === null;
+    };
     /** 選んだ作業（案件）のこの月の契約 */
     const pickedContract = () => {
       const picked = proj.getValue();
@@ -2751,13 +2857,13 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       ${inputs.length
         ? html`<ul class="yn-plan-pop-rows">${inputs.map(({ a, input }) => {
             const c = cIndex().byId.get(a.contractId);
-            return html`<li><label for=${input.id}><span class="yn-plan-pop-project">${c ? c.project || c.customer : contractText(a.contractId)}</span>${c && c.project ? html`<span class="yn-me-hint">${c.customer}</span>` : null}</label><span class="yn-plan-pop-val">${input}<span class="yn-me-small">${T.plan.unitPersonMonth}</span></span>${roomEls.get(a.contractId) ?? null}</li>`;
+            return html`<li><label for=${input.id}><span class="yn-plan-pop-project">${c ? c.project || c.customer : contractText(a.contractId)}</span>${c && c.project ? html`<span class="yn-me-hint">${c.customer}</span>` : null}</label><span class="yn-plan-pop-val">${input}<span class="yn-me-small">${T.plan.unitPersonMonth}</span>${fitButtonOf(input)}</span>${roomEls.get(a.contractId) ?? null}</li>`;
           })}</ul>`
         : html`<p class="yn-muted">${T.plan.tipNone}</p>`}
-      <ul class="yn-plan-pop-rows yn-plan-pop-outside">${outs.map((o) => html`<li><label for=${o.input.id}><span class="yn-plan-pop-project">${o.label}</span><span class="yn-me-hint">${o.before === null ? T.planEdit.outsideOverlapHint : o.type ? T.planEdit.outsideTypeSub : T.planEdit.outsideSub}</span></label><span class="yn-plan-pop-val">${o.input}<span class="yn-me-small">${T.plan.unitPersonMonth}</span></span></li>`)}</ul>
+      <ul class="yn-plan-pop-rows yn-plan-pop-outside">${outs.map((o) => html`<li><label for=${o.input.id}><span class="yn-plan-pop-project">${o.label}</span><span class="yn-me-hint">${o.before === null ? T.planEdit.outsideOverlapHint : o.type ? T.planEdit.outsideTypeSub : T.planEdit.outsideSub}</span></label><span class="yn-plan-pop-val">${o.input}<span class="yn-me-small">${T.plan.unitPersonMonth}</span>${fitButtonOf(o.input)}</span></li>`)}</ul>
       <div class="yn-plan-pop-new">
         <label for="yn-plan-pop-project">${T.plan.editNewRow}</label>
-        <div class="yn-plan-pop-new-row">${proj}<span class="yn-plan-pop-val">${newNum}<span class="yn-me-small">${T.plan.unitPersonMonth}</span></span></div>
+        <div class="yn-plan-pop-new-row">${proj}<span class="yn-plan-pop-val">${newNum}<span class="yn-me-small">${T.plan.unitPersonMonth}</span>${fitButtonOf(newNum)}</span></div>
         ${newRoomEl}
       </div>
       <fieldset class="yn-plan-pop-scope"><legend>${T.plan.scopeLabel}</legend><div class="yn-radio-group">${scopeRadios}</div>${afterNote}</fieldset>
@@ -2773,10 +2879,15 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     </form>`;
     afterNote.hidden = scope !== "after";
     updateRooms();
+    refreshFit();
     // 作業の選択は hidden の欄なので input が来ないことがある。change でも数え直す
-    form.addEventListener("change", updateRooms);
+    form.addEventListener("change", () => {
+      updateRooms();
+      refreshFit();
+    });
     form.addEventListener("input", () => {
       updateRooms();
+      refreshFit();
       msg.textContent = "";
       if (confirmed) reset();
     });
@@ -2788,6 +2899,14 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       enterSubmit = ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229 && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey;
     });
     form.addEventListener("pointerdown", () => (enterSubmit = false));
+    // = キーでその欄を増減して合計を上限に合わせる（§173）
+    form.addEventListener("keydown", (ev) => {
+      if (ev.key !== "=" || ev.isComposing || ev.keyCode === 229 || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      const item = fitItems.find((x) => x.input === ev.target);
+      if (!item) return;
+      ev.preventDefault();
+      fitInput(item);
+    });
     const nextCellKey = () => {
       const i = plan.months.indexOf(month);
       return i >= 0 && i < plan.months.length - 1 ? fk.replace(new RegExp(`:${month}$`), `:${plan.months[i + 1]}`) : null;
@@ -2942,6 +3061,24 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     // 人の行: 入っている値の欄（案件 → 運用保守以外）から。何も無ければ作業の選択から
     const filled = [...inputs.map((x) => x.input), ...outs.filter((o) => !o.input.disabled && o.before !== "").map((o) => o.input)];
     const el = first ?? filled[0] ?? proj.input;
+    if (presetNew) refreshFit();
+    // ワンクリック調整（§173）: その作業の欄を合わせてそのまま反映する（過去の月に及ぶときは確認を出して止まる）。
+    // 合わせても変わらなければ閉じる。増減できる欄が無ければ（契約の無い月など）普通に開いたまま
+    if (fit) {
+      // 同じ案件の行がこの月に 2 つ以上（どれを増減するか決まらない）・契約の無い月に足すときは、合わせずに開く
+      const sameProject = focusTarget?.kind === "project" ? inputs.filter(({ a }) => projectOfContract(a.contractId).key === focusTarget.key).length : 0;
+      const p = presetNew ? cIndex().projects.get(focusTarget.key) : null;
+      const ambiguous = sameProject > 1 || (presetNew && !(p && contractsCover(p.contracts, month, month)));
+      const item = first && !ambiguous ? fitItems.find((x) => x.input === first && !x.input.disabled) : null;
+      if (item) {
+        if (!fitInput(item)) {
+          cellEditor.close();
+          return;
+        }
+        form.requestSubmit(submit);
+        return;
+      }
+    }
     // 数字・Delete で始めたとき（§145）: 最初に入る欄（Enter で開いたときと同じ欄）をその文字にする。
     // 作業の選択から始めるときは人月の欄に入れて、作業を選ばせる
     if (viaKey && initial !== null) {
@@ -4373,7 +4510,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     mrPanel.refresh();
     void checkLatest();
   });
-  root.append(mrPanel.el, parts.draft, parts.tabs, parts.panel, parts.check, parts.diff, parts.impact, parts.save, dialog, tooltip.el, cellEditor.el);
+  root.append(mrPanel.el, parts.draft, parts.tabs, parts.panel, parts.check, parts.diff, parts.impact, parts.save, dialog, tooltip.el, cellActions.el, cellEditor.el);
   renderAll();
   mrPanel.refresh();
   void checkLatest();

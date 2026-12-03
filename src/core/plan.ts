@@ -479,3 +479,18 @@ export function planRangeOptions(asOfMonth: YearMonth, minMonth: YearMonth | nul
   if (r.to > last) last = r.to;
   return monthRange(first, last);
 }
+
+/**
+ * ワンクリック調整（§173）: 1 つの作業の人月を増減して、その人のその月の合計を上限（limit。§119）にちょうど合わせる。
+ * value = その作業の今の人月（行の値。日割り前）、share = その月に掛かる割合（開始日・終了日のある端の月は 1 未満。§123）、
+ * total = その月の合計（日割り後）。超過が作業の人月より大きければ 0（その月の計画から外す）。
+ * 返すのは新しい人月（小数 10 桁で丸める。浮動小数の誤差で 1.0 に届かないのを防ぐ）。変わらない・増減できないときは null
+ */
+export function fitAllocation(value: number, share: number, total: number, limit: number): number | null {
+  if (![value, share, total, limit].every(Number.isFinite) || share <= EPS) return null;
+  const diff = limit - total;
+  if (Math.abs(diff) < EPS) return null;
+  const raw = value + diff / share;
+  const next = raw < 1e-6 ? 0 : Math.round(raw * 1e10) / 1e10;
+  return Math.abs(next - value) < EPS ? null : next;
+}

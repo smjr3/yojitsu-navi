@@ -88,7 +88,7 @@ test("リソース計画: 種別の行のセルから入れると outside-plans.
   await expect(cellBtn).toHaveText("—");
   await cellBtn.click();
   const pop = page.locator("dialog.yn-plan-pop[open]");
-  const input = pop.getByLabel(new RegExp(`会社業務.*`));
+  const input = pop.getByRole("textbox", { name: /会社業務/ });
   await input.fill("0.1");
   await input.press("Enter");
   await expect(pop).toHaveCount(0);
