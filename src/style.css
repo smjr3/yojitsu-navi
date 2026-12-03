@@ -2128,37 +2128,71 @@ th[aria-sort="descending"] .yn-sort-icon {
 /* ---------------------------------------------------------------------------
  * 計算ルール・使い方（読み物）
  * ------------------------------------------------------------------------- */
+/* 横幅は画面いっぱいに使う。広い画面（1024px 以上）では目次を本文の左に固定する（SPEC §171） */
 .yn-prose {
-  max-width: 80ch;
   font-size: calc(15px * var(--yn-fs));
+}
+.yn-prose-body {
+  min-width: 0;
 }
 .yn-prose h2 {
   font-size: calc(18px * var(--yn-fs-big));
   margin: 32px 0 8px;
   padding-top: 8px;
   border-top: 1px solid var(--yn-hairline);
+  scroll-margin-top: calc(var(--yn-sticky-h, 0px) + 12px);
 }
+/* 表: 見出しの行に背景、行ごとに区切り線、左右に余白。1 列目（言葉・名前）は折り返さない */
 .yn-prose table {
+  width: 100%;
+  border-collapse: collapse;
   font-size: calc(14px * var(--yn-fs));
-  margin: 8px 0 16px;
+  margin: 12px 0 20px;
+}
+.yn-prose thead th {
+  background: var(--yn-wash);
+  font-weight: 600;
 }
 .yn-prose th,
 .yn-prose td {
-  padding: 6px 12px 6px 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--yn-hairline);
   vertical-align: top;
   color: var(--yn-text-1);
 }
+.yn-prose th:first-child,
+.yn-prose td:first-child {
+  white-space: nowrap;
+}
+/* スマホは余白を詰め、1 列目も折り返す（2 列目が細くなりすぎないように） */
+@media (max-width: 639px) {
+  .yn-prose th,
+  .yn-prose td {
+    padding: 6px 10px;
+  }
+  .yn-prose th:first-child,
+  .yn-prose td:first-child {
+    white-space: normal;
+    min-width: 5em;
+  }
+}
 .yn-prose pre {
   margin: 8px 0 16px;
+  max-width: none;
   background: var(--yn-wash);
   font-size: calc(13px * var(--yn-fs));
 }
 .yn-prose code {
   font-family: var(--monospace);
 }
+/* Framework が pre を包む枠（左右に −1rem はみ出し、幅 960px まで）を本文の幅にそろえる（SPEC §171） */
+.yn-prose .observablehq-pre-container {
+  margin: 12px 0 20px;
+  max-width: none;
+}
 /* 本文の図（Mermaid。components/diagrams.js が描く。SPEC §170）。描く前は記法を出さず高さだけ取る */
 .yn-prose pre.yn-mermaid {
-  margin: 12px 0 20px;
+  margin: 0;
   padding: 12px;
   background: var(--yn-card);
   border: 1px solid var(--yn-hairline);
@@ -2184,7 +2218,7 @@ th[aria-sort="descending"] .yn-sort-icon {
 .yn-prose li {
   margin: 4px 0;
 }
-/* 使い方の目次（見出しの番号へのリンク） */
+/* 目次（見出しの番号へのリンク）。狭い画面では本文の上に段組みで並べる */
 .yn-prose-toc ol {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 15em), 1fr));
@@ -2198,6 +2232,30 @@ th[aria-sort="descending"] .yn-sort-icon {
 }
 .yn-prose-toc li {
   margin: 2px 0;
+}
+@media (min-width: 1024px) {
+  .yn-prose--toc {
+    display: grid;
+    grid-template-columns: min(16em, 24vw) minmax(0, 1fr); /* 文字を大きくしても目次が本文を狭めすぎない */
+    column-gap: 40px;
+    align-items: start;
+  }
+  .yn-prose--toc > .yn-prose-toc {
+    position: sticky;
+    top: calc(var(--yn-sticky-h, 0px) + 16px);
+    max-height: calc(100vh - var(--yn-sticky-h, 0px) - 32px);
+    overflow-y: auto;
+  }
+  .yn-prose--toc > .yn-prose-toc ol {
+    display: block;
+    margin: 0;
+    padding: 12px 16px;
+  }
+  .yn-prose--toc > .yn-prose-body > h2:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 
 /* ---------------------------------------------------------------------------

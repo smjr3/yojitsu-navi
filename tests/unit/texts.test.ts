@@ -86,14 +86,18 @@ describe("画面文言 ja.js", () => {
 
   it("計算ルールの本文 rules.txt: 差し込み口はすべて既知の名前（未知の {名前} が画面にそのまま出ない）", () => {
     const page = execFileSync(process.execPath, [join(ROOT, "src", "rules.md.js")], { encoding: "utf-8" });
-    const prose = page.slice(page.indexOf('<div class="yn-prose">')).replace(/```[\s\S]*?```/g, "");
+    const prose = page.slice(page.indexOf('<div class="yn-prose')).replace(/```[\s\S]*?```/g, "");
     expect([...prose.matchAll(/(?<!\$)\{(\w+)\}/g)].map((m) => m[0])).toEqual([]);
     expect(page).toContain("${contract}");
+    // 目次は番号つきの見出しすべてを指す（使い方と同じ。SPEC §171）
+    const ids = [...prose.matchAll(/<h2 id="(\d+)"/g)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThanOrEqual(5);
+    expect([...prose.matchAll(/<li><a href="#(\d+)">/g)].map((m) => m[1])).toEqual(ids);
   });
 
   it("使い方の本文 guide.txt: 差し込み口はすべて既知の名前。目次は番号つきの見出しすべてを指す", () => {
     const page = execFileSync(process.execPath, [join(ROOT, "src", "guide.md.js")], { encoding: "utf-8" });
-    const prose = page.slice(page.indexOf('<div class="yn-prose">')).replace(/```[\s\S]*?```/g, "");
+    const prose = page.slice(page.indexOf('<div class="yn-prose')).replace(/```[\s\S]*?```/g, "");
     expect([...prose.matchAll(/(?<!\$)\{(\w+)\}/g)].map((m) => m[0])).toEqual([]);
     const ids = [...prose.matchAll(/<h2 id="(\d+)"/g)].map((m) => m[1]);
     expect(ids.length).toBeGreaterThanOrEqual(5);
