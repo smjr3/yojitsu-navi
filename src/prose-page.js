@@ -49,7 +49,7 @@ export function numberHeadings(body) {
   return body.replace(/^## (\d+)\. (.+)$/gm, (_, n, text) => `<h2 id="${n}" tabindex="-1">${n}. ${text}</h2>`);
 }
 
-/** ページ全体（front matter・設定値の読み込み・見出し・本文）を組み立てる */
+/** ページ全体（front matter・設定値の読み込み・見出し・目次・本文）を組み立てる。目次は広い画面で本文の左に固定する（SPEC §171） */
 export function prosePage({ title, leadKey, body, toc = "" }) {
   return `---
 title: ${JSON.stringify(title)}
@@ -104,11 +104,15 @@ if (model) {
 }
 \`\`\`
 
-<div class="yn-prose">
+<div class="yn-prose${toc ? " yn-prose--toc" : ""}">
 
 ${toc}
 
+<div class="yn-prose-body">
+
 ${body}
+
+</div>
 
 </div>
 

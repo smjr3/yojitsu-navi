@@ -57,6 +57,8 @@ Markdown で自由に書き換えられます（見出しは `##`、表は `|` �
 | `{recentMonths}` | 着地見込みで平均する直近の月数 |
 | `{methodDefault}` `{methodRecent3}` `{methodRecent12}` `{methodAll}` `{methodAssignment}` | 着地見込みの方式名（既定・直近 N か月平均・直近12か月平均・全期間平均・計画値） |
 
+節の見出しは使い方（2-2）と同じく `## 番号. 名前` で書きます。画面の目次はこの見出しから自動で作られ、`[10](#10)` のように番号で節へリンクできます。
+
 ページの見出しと冒頭の説明は `ja.js` の `app.pages.rules` と `rules.lead` です。
 
 ## 2-2. guide.txt（使い方画面）の書き換え方

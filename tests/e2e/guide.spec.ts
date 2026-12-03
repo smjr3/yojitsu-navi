@@ -2,6 +2,7 @@
  * 使い方（SPEC §47）
  * - 右端「その他」（⋯）のメニューから開ける。目次で各節へ移動でき、見出しが固定ヘッダーに隠れない
  * - リンクはすべてアプリの中の画面・節（README など外部の文書へ誘導しない）
+ * - 広い画面では目次が本文の左に残り、本文・表・図は残りの幅いっぱい。計算ルールも同じ（SPEC §171）
  */
 import { test, expect, gotoPage } from "./helpers/app.js";
 
@@ -51,3 +52,37 @@ for (const width of [390, 320]) {
     }
   });
 }
+
+// 広い画面では目次を本文の左に固定し、本文・表・図は残りの幅いっぱいに使う（SPEC §171）。計算ルールも同じ
+for (const path of ["/guide", "/rules"]) {
+  test(`1280px: ${path} は目次が左に残り、本文・表・図が残りの幅いっぱい`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoPage(page, path);
+    const toc = page.getByRole("navigation", { name: "目次" });
+    const body = page.locator(".yn-prose-body");
+    const main = (await page.locator("#observablehq-main").boundingBox())!;
+    const t = (await toc.boundingBox())!;
+    const b = (await body.boundingBox())!;
+    expect(t.x + t.width).toBeLessThan(b.x);
+    expect(b.x + b.width).toBeGreaterThan(main.x + main.width - 2);
+    for (const sel of ["table", ".observablehq-pre-container:has(pre.yn-mermaid)"]) {
+      const e = (await body.locator(sel).first().boundingBox())!;
+      expect(e.x, sel).toBeGreaterThanOrEqual(b.x - 1);
+      expect(e.x + e.width, sel).toBeLessThanOrEqual(b.x + b.width + 1);
+      expect(e.width, sel).toBeGreaterThan(b.width - 2);
+    }
+    // 下へ送っても目次は見えたまま
+    await page.locator(".yn-prose-body h2").last().scrollIntoViewIfNeeded();
+    await expect(toc).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+}
+
+test("計算ルールも目次から節へ移動でき、本文の節へのリンクに行き先がある", async ({ page }) => {
+  await gotoPage(page, "/rules");
+  const toc = page.getByRole("navigation", { name: "目次" });
+  expect(await toc.getByRole("link").count()).toBeGreaterThanOrEqual(5);
+  const hrefs = await page.locator(".yn-prose-body a[href^='#']").evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+  expect(hrefs.length).toBeGreaterThan(0);
+  for (const h of hrefs) await expect(page.locator(`[id="${h.slice(1)}"]`), h).toHaveCount(1);
+});
