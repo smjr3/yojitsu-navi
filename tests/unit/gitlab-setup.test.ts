@@ -2,8 +2,11 @@
  * 本番 GitLab の設定の確認・適用（SPEC §39.2、scripts/gitlab-setup.ts）
  * GitLab の API を小さな模擬で置き換え、確認 → 適用 → 確認し直しの流れを確かめる
  */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DESIRED_PROJECT, accessTokenChecks, branchChecks, ciChecks, main, memberChecks, parseArgs, projectChecks, type Fetch } from "../../scripts/gitlab-setup.js";
+import { DESIRED_PROJECT, accessTokenChecks, branchChecks, ciChecks, main, memberChecks, parseArgs, partnerChecks, partnerUsernames, projectChecks, type Fetch } from "../../scripts/gitlab-setup.js";
 
 type Pb = { push_access_levels: Array<{ access_level: number }>; merge_access_levels: Array<{ access_level: number }>; allow_force_push: boolean } | null;
 
@@ -149,5 +152,53 @@ describe("gitlab:setup の判定", () => {
   it("Maintainer 以上がいなければ ✗", () => {
     expect(memberChecks([{ access_level: 30 }]).items[0]?.ok).toBe(false);
     expect(memberChecks(null).items).toEqual([]);
+  });
+});
+
+describe("パートナーがプロジェクトのメンバーにいないか（§172）", () => {
+  const csv = [
+    "member_id,name,kind,title,team_id,effective_from,gitlab_username",
+    "M001,社員 一,employee,,T1,2025-04,emp.one",
+    "P001,協力 一,partner,,T1,2025-04,@Partner.One",
+    "P002,協力 二,partner,,T1,2025-04,p.two",
+    "P002,協力 二,employee,,T1,2025-10,p.two", // 社員になった人（いちばん新しい行で判断）
+    "P003,協力 三,partner,,T1,2025-04,",
+  ].join("\n");
+  it("区分は社員番号ごとのいちばん新しい行で決め、ユーザー名は大文字小文字・@ を無視する", () => {
+    expect([...(partnerUsernames(csv) ?? [])]).toEqual(["partner.one"]);
+    expect(partnerUsernames(null)).toBeNull();
+  });
+  it("パートナーがメンバーにいれば ✗（自動では直さない）、いなければ ✓、読めなければ項目を出さない", () => {
+    const partners = partnerUsernames(csv);
+    expect(partnerChecks([{ username: "PARTNER.ONE" }, { username: "emp.one" }], partners)).toMatchObject([{ id: "partners", ok: false, fixable: false, current: "partner.one" }]);
+    expect(partnerChecks([{ username: "emp.one" }, { username: "p.two" }], partners)).toMatchObject([{ id: "partners", ok: true }]);
+    expect(partnerChecks(null, partners)).toEqual([]);
+    expect(partnerChecks([{ username: "partner.one" }], null)).toEqual([]);
+  });
+  it("main は data/masters/members.csv を読み、メンバーを 100 人ずつすべて読んで確かめる", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "yn-setup-"));
+    try {
+      mkdirSync(join(dir, "data", "masters"), { recursive: true });
+      writeFileSync(join(dir, "data", "masters", "members.csv"), csv);
+      const many = Array.from({ length: 100 }, (_, i) => ({ access_level: 30, username: `u${i}` }));
+      const f = fakeGitLab();
+      const base = f.fetch;
+      const pages: string[] = [];
+      const fetch: Fetch = async (url, init) => {
+        const m = /\/members\/all\?per_page=100&page=(\d+)$/.exec(url);
+        if (m) {
+          pages.push(m[1]!);
+          const body = m[1] === "1" ? [{ access_level: 50, username: "owner" }, ...many.slice(1)] : [{ access_level: 10, username: "Partner.One" }];
+          return { ok: true, status: 200, text: async () => JSON.stringify(body) };
+        }
+        return base(url, init);
+      };
+      const out: string[] = [];
+      await main(args, env, fetch, (s) => out.push(s), dir);
+      expect(pages).toEqual(["1", "2"]);
+      expect(out.join("\n")).toContain("✗ 区分がパートナーの人がプロジェクトのメンバーにいない（今: partner.one）");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
