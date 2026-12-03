@@ -4,6 +4,7 @@
  * RFC 4180 準拠のパーサ（引用符内のカンマ・改行・二重引用符、CRLF、BOM 除去、空行スキップ）と、
  * 各 CSV を Dataset に変換する parseDataset。文字コード変換（Shift_JIS）は scripts 側の責務。
  */
+import { applySiteSettings, validateSiteSettings } from "./siteSettings.js";
 import { isValidISODate } from "./calendar.js";
 import { normalizeName, splitKeywords } from "./normalize.js";
 import type { Assignment, FetchFailure, OutsidePlan, ProjectAlias, Target, Config, Contract, Dataset, Holiday, MappingRule, Project, CustomerTeam, LeaveKind, MemberKind, MemberRecord, RateRecord, TaskTypeRule, TeamRecord, Worklog } from "./types.js";
@@ -161,6 +162,8 @@ export interface DatasetFiles {
   projects?: string;
   /** 顧客の既定の担当チーム（§103。data/customer-teams.csv）。省略・空 = なし */
   customerTeams?: string;
+  /** 環境の設定（§175。data/settings.csv）。省略・空 = config.json のまま */
+  settings?: string;
   /** 月ごとのファイル内容（順不同） */
   worklogs: string[];
   /** worklogs と同じ順のファイル名（警告にファイル名・行番号を出すため。無ければ worklogs[i]） */
@@ -186,6 +189,7 @@ export const REQUIRED_COLUMNS: Record<Exclude<keyof DatasetFiles, "config" | "wo
   projectAliases: ["alias", "project_name"],
   projects: ["project_id", "customer_name", "project_name"],
   customerTeams: ["customer_name", "team_id"],
+  settings: ["key", "value"],
   contracts: ["contract_id", "customer_name", "project_name", "team_id", "start_month", "end_month", "total_amount"],
   mapping: ["worklog_customer_name", "worklog_project_name", "contract_id"],
   assignments: ["member_id", "contract_id", "start_month", "end_month", "allocation"],
@@ -453,7 +457,14 @@ export function parseDataset(files: DatasetFiles): ParsedDataset {
       ? []
       : parseTable("project-aliases.csv", files.projectAliases as string, REQUIRED_COLUMNS.projectAliases, issues).rows.map((r) => ({ alias: r.get("alias"), projectName: r.get("project_name") }));
 
-  const dataset: Dataset = { config: files.config, contracts, mappings, assignments, teams, members, rates, holidays, worklogs };
+  // 環境の設定（§175）: 省略可。config.json に重ねる（値が空・読めない項目は config.json のまま）
+  const settingRows =
+    (files.settings ?? "").trim() === ""
+      ? []
+      : parseTable("settings.csv", files.settings as string, REQUIRED_COLUMNS.settings, issues).rows.map((r, i) => ({ key: r.get("key"), value: r.get("value"), row: i + 2 }));
+  issues.push(...validateSiteSettings(settingRows));
+  const config = settingRows.length > 0 ? applySiteSettings(files.config, settingRows) : files.config;
+  const dataset: Dataset = { config, contracts, mappings, assignments, teams, members, rates, holidays, worklogs };
   if (projectAliases.length > 0) dataset.projectAliases = projectAliases;
   if (taskTypes.length > 0) dataset.taskTypes = taskTypes;
   if (outsidePlans.length > 0) dataset.outsidePlans = outsidePlans;

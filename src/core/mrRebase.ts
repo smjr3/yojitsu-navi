@@ -13,7 +13,7 @@ import { GitLabError, closeMergeRequest, fetchFileForUpdate, getMergeRequest, me
 import { T } from "../i18n/index.js";
 import type { FetchLike, MergeRequestDetail, SaveResult } from "./gitlab.js";
 import type { MasterEditConfig } from "./types.js";
-import { MASTER_FILES, MASTER_FILE_IDS, diffMasterDoc, draftFileOf, emptyMasterText, parseMasterDoc, rebaseDraftFile, serializeMasterDoc, withColumn } from "./masterEdit.js";
+import { MASTER_FILES, MASTER_FILE_IDS, diffMasterDoc, draftFileOf, emptyMasterText, parseMasterDoc, rebaseDraftFile, serializeMasterDoc, withColumnsOf } from "./masterEdit.js";
 import { STAMP_COLUMNS } from "./masterEdit.js";
 import type { ConflictChoice, DraftFile, MasterFileId, RebaseResult } from "./masterEdit.js";
 import { docFromCsvText } from "./csvEdit.js";
@@ -127,10 +127,10 @@ export function rebaseRemakeFile(f: RemakeFile, choices: Readonly<Record<string,
   const base = { fileId: f.fileId, path: f.path, create: f.latest === null, lastCommitId: f.latestCommitId, latest: f.latest };
   if (f.after === null) return { ...base, result: null, text: null, changed: false, error: "deleted" };
   const beforeText = f.before ?? emptyMasterText(f.fileId);
-  let source = parseMasterDoc(f.fileId, beforeText);
+  const source0 = parseMasterDoc(f.fileId, beforeText);
   // MR で見出しに足した列（§103.5 の provisional など）は土台にも足してから読む
   const afterHeader = parseMasterDoc(f.fileId, f.after).header;
-  for (const c of afterHeader) if (!source.header.includes(c)) source = withColumn(source, c);
+  const source = withColumnsOf(source0, afterHeader);
   const imported = docFromCsvText(source, f.after);
   if (!imported.doc) return { ...base, result: null, text: null, changed: false, error: "unreadable" };
   const draftAll = draftFileOf(imported.doc, { text: beforeText, lastCommitId: null });

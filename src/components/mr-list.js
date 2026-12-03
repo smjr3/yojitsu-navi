@@ -11,7 +11,7 @@ import { onDialogClose } from "./dom.js";
 import { T, fmt } from "../i18n/index.js";
 import { closeMergeRequest, fetchCurrentUser, fetchFileRaw, getMergeRequest, gitlabConfigured, listMasterMergeRequests, mergeMergeRequest, mergeRequestChangedPaths, mergeRequestFileChanges } from "../core/gitlab.js";
 import { pendingAddedOf, pendingKeysOf } from "../core/mrPending.js";
-import { MASTER_FILES, MASTER_FILE_IDS, diffMasterDoc, parseMasterDoc, timeColumnOf } from "../core/masterEdit.js";
+import { MASTER_FILES, MASTER_FILE_IDS, diffMasterDoc, parseMasterDoc, timeColumnOf, withColumnsOf } from "../core/masterEdit.js";
 import { docFromCsvText } from "../core/csvEdit.js";
 import { mergeRemade, prepareRemake, rebaseRemake, remakeMergeRequest } from "../core/mrRebase.js";
 import { getToken, publishMrCount } from "./gitlab-client.js";
@@ -22,7 +22,8 @@ const PIPE_CHIP = { success: "yn-chip-ok", failed: "yn-chip-warn" };
 
 /** MR で変わったマスタの行（§19 の差分と同じ形。before → after の CSV。承認済みの公開待ちの印にも使う §149） */
 export function fileDiff(fileId, before, after) {
-  const doc = parseMasterDoc(fileId, before ?? "");
+  // 申請で見出しに足した列（§123 の開始日・終了日など、値を入れたときだけ足す列）は前の中身にも足してから比べる（無いと読めず「変更あり」だけになる）
+  const doc = withColumnsOf(parseMasterDoc(fileId, before ?? ""), parseMasterDoc(fileId, after ?? "").header);
   const r = docFromCsvText(doc, after ?? "");
   return r.doc ? diffMasterDoc(r.doc) : null;
 }

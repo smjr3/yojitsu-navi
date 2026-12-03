@@ -337,6 +337,12 @@ export default {
     customerTeamDuplicate: "{file} {row} 行目: 顧客 {customer} が {prev} 行目と重複しています",
     customerTeamUnknownTeam: "{file} {row} 行目: 顧客 {customer} のチーム {teamId} は masters/teams.csv に存在しません",
     customerTeamUnknownCustomer: "{file} {row} 行目: 顧客 {customer} の案件は contracts.csv にありません",
+    // 環境の設定（§175）。読めない値は使わず config.json の値のまま
+    settingUnknownKey: "settings.csv: 使わない項目 {key} があります",
+    settingInvalidUrl: "settings.csv: 作業時間の登録先は http:// か https:// で始まる URL にしてください（今は使っていません）",
+    settingInvalidUnit: "settings.csv: 金額の単位の既定は 円・千円・百万円 のどれかにしてください（今は config.json の値です）",
+    settingDuplicateKey: "settings.csv: 項目 {key} が 2 行以上あります（いちばん後の行を使います）",
+    settingInvalidLinks: "settings.csv: ほかのシステムへのリンクの {lines} 行目が読めません（1 行に「名前 URL」）",
     duplicateHistoryRow: "{file} {row} 行目: {column} {key}・effective_from {effectiveFrom} の行が {prev} 行目と重複しています（どちらか一方にしてください）",
     unclosedQuote: "{file} {row} 行目: ダブルクォート（\"）が閉じていません。この行以降が正しく読めません",
     allocationOver1: "{file}: メンバー {memberId} の {period} のアサイン合計が 1.0 を超えています（最大 {max}、行 {rows}）",
@@ -1442,6 +1448,8 @@ export default {
     noTask: "（作業名なし）",
     moreDays: "ほか{n}日",
     toDataCheck: "データ確認へ ›",
+    toEntry: "作業時間の登録へ ›",
+    copyEntry: "登録先: {url}",
     // トークンの期限（§167。期限の 2 週間前から）
     tokenTitle: "トークンの期限が近づいています",
     tokenSoon: "トークンの期限まであと{n}日（{date}）",
@@ -1682,6 +1690,14 @@ export default {
   },
 
   // ── マスタ編集: ファイルと列の名前・変更の影響 ──────────────────
+  // 環境の設定（§175。マスタ編集のタブの入力欄）
+  siteSettings: {
+    fields: { worklog_entry_url: "作業時間の登録先 URL", links: "ほかのシステムへのリンク", default_unit: "金額の単位の既定" },
+    linksPlaceholder: "名前 https://…（1 行に 1 つ）",
+    unitFromConfig: "config.json のまま（{unit}）",
+    units: { yen: "円", thousandYen: "千円", millionYen: "百万円" },
+  },
+
   masterFiles: {
     members: "メンバー",
     colMemberId: "社員番号",
@@ -1732,6 +1748,9 @@ export default {
     colContractTeam: "担当チーム",
     // 顧客の既定の担当チーム（customer-teams.csv。§103）
     customerTeams: "顧客",
+    settings: "環境の設定",
+    colSettingKey: "項目",
+    colSettingValue: "値",
     colCustomerTeam: "既定の担当チーム",
     // 単価の仮の値（rates.csv の provisional。§103）
     colProvisional: "仮の値",
@@ -1802,6 +1821,9 @@ export default {
     customerTeamsWhat: "顧客ごとの既定の担当チーム。1 行 = 1 顧客。",
     customerTeamsEffect: "担当チームが空の案件は、その顧客の既定の担当チームとしてチーム別に集計します。案件に担当チームを書いた案件（例外）はそちらが優先です。",
     customerTeamsHowto: "「＋ 新しい顧客」で顧客名と既定の担当チームを入れます。例外の案件だけ「案件」タブで担当チームを書きます。",
+    settingsWhat: "この環境だけの値（ほかのシステムの URL・金額の単位の既定）。",
+    settingsEffect: "承認すると次の公開から使います。空の項目は config.json の値のままです。",
+    settingsHowto: "欄に入れて保存します。リンクは 1 行に「名前 URL」です。",
     holidaysWhat: "国民の祝日と会社の休日（年末年始など）。1 行 = 1 日。",
     holidaysEffect: "営業日の数え方が変わり、工数の確定日（翌月の何営業日目か）、今月の進捗の目安（営業日割り）、月の予算の配分、リソース計画の 1人月の時間が変わります。行の無い年は国民の祝日だけで数えます。",
     holidaysHowto: "「＋ 新しい祝日」で日付と名前を入れます。会社の休日も同じように足します。",
