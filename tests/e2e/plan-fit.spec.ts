@@ -1,5 +1,5 @@
 /**
- * リソース計画のワンクリック調整（SPEC §172）: セルに載せると「編集」「合計1.0に」、押すとその作業を増減して合計を上限に合わせる
+ * リソース計画のワンクリック調整（SPEC §173）: セルに載せると「編集」「合計1.0に」、押すとその作業を増減して合計を上限に合わせる
  */
 import type { Page } from "@playwright/test";
 import { test, expect, gotoPage, usePlanFiscalYear } from "./helpers/app.js";
@@ -119,6 +119,12 @@ test("キーボード: セルで = を押すとそのまま合わせる（今の
   await expect(pop(page)).toHaveCount(0);
   await expect(c).toHaveText("1.00");
   await expect(c).toBeFocused();
+  // 日本語配列（Shift ＋ =）でも同じ
+  const c2 = cell(page, "M012", "2027-01");
+  await c2.focus();
+  await c2.dispatchEvent("keydown", { key: "=", code: "Minus", shiftKey: true, bubbles: true, cancelable: true });
+  await expect(pop(page)).toHaveCount(0);
+  await expect(c2).toHaveText("1.00");
   // 作業が 2 つの月は合わせる作業が決まらないので、編集欄を開く
   await cell(page, "M010", "2026-12").focus();
   await page.keyboard.press("=");

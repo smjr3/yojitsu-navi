@@ -175,7 +175,7 @@ flowchart LR
 
 アサイン・運用保守以外の予定は月の列のまま、任意の `startDate` / `endDate` を持つ（`startDateOf` / `endDateOf` は月の中の日付で、月の初日・末日でないものだけ返す）。端の月の割合は `periodShareAt(p, month, holidays)`（期間外 0、日付のある端の月は営業日の割合、ほかは 1）。祝日の集合ごとに月の営業日をキャッシュするので、`holidays` は同じ `HolidaySet` を渡し回す（Model は `ForecastContext.holidays` と `buildMemberMonths` の最後の引数、画面の変更の影響・目標の警告は `holidaysOfInputs`、リソース計画画面は `holidayCache().set`）。`valueAt(rows, m, holidays)` は holidays を渡したときだけ日割り（「＋ 変更」の「今の値」は入れた値のまま）。編集系（`editMonthAllocation`・`replaceRange`・`mergeAdjacent`）は端の日付を元の行の端の月を持つ部分に残し、日付のある所ではまとめない。画面の日付 1 欄との変換は `splitPeriodDate`（月の初日・末日なら日付の列は空）。
 
-ワンクリック調整（§172）の `fitAllocation(value, share, total, limit)`（`plan.ts`）は、1 つの作業の人月 `value` を `value + (limit − total) ÷ share` にする（`share` はその月の `periodShareAt`、`total` は日割り後の合計）。負になるなら 0、変わらない・`share` が 0 なら `null`。小数 10 桁で丸め、0.1 + 0.2 のような誤差で上限に届かない（色が残る）のを防ぐ。
+ワンクリック調整（§173）の `fitAllocation(value, share, total, limit)`（`plan.ts`）は、1 つの作業の人月 `value` を `value + (limit − total) ÷ share` にする（`share` はその月の `periodShareAt`、`total` は日割り後の合計）。負になるなら 0、変わらない・`share` が 0 なら `null`。小数 10 桁で丸め、0.1 + 0.2 のような誤差で上限に届かない（色が残る）のを防ぐ。
 
 ## 月の稼働時間（SPEC §114）— `src/core/monthHours.ts`
 

@@ -2208,7 +2208,7 @@ export default {
     cellAria: "{name} {month} {pm} 人月",
     editTitle: "{name} ・ {month}",
     editLead: "人月を直して「反映」。0 か空にするとその月の計画から外します。「合計1.0に」（= キー）はその作業を増減して、その月の合計を上限に合わせます。",
-    // マウスを載せたときのボタン・ワンクリック調整（§172）
+    // マウスを載せたときのボタン・ワンクリック調整（§173）
     actEdit: "編集",
     actEditAria: "{name} {month} を編集",
     fitLabel: "合計{cap}に",

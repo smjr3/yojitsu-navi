@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { fitAllocation } from "../../src/core/plan.js";
 
-describe("fitAllocation（§172 ワンクリック調整）", () => {
+describe("fitAllocation（§173 ワンクリック調整）", () => {
   it("超過はそのセルから引き、不足はそのセルに足す", () => {
     expect(fitAllocation(0.5, 1, 1.2, 1)).toBeCloseTo(0.3, 10);
     expect(fitAllocation(0.3, 1, 0.7, 1)).toBeCloseTo(0.6, 10);

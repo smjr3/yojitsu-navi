@@ -1665,7 +1665,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   }
   /**
    * その人のその月に計画のある作業が 1 つだけならその作業（案件 or 運用保守以外の種別）。0 件・2 件以上は null。
-   * 人の行のワンクリック調整（§172）で、どの作業を増減するかを決める
+   * 人の行のワンクリック調整（§173）で、どの作業を増減するかを決める
    */
   function singleWorkAt(memberId, m) {
     const works = new Map();
@@ -1900,7 +1900,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
 
     /**
      * 月のセル（クリックでその場の修正。target を渡すとその対象の欄から始める）。
-     * fit = { total, limit }: その人のその月の合計と上限。マウスを載せると「編集」「合計 1.0 に」を出す（§172）
+     * fit = { total, limit }: その人のその月の合計と上限。マウスを載せると「編集」「合計 1.0 に」を出す（§173）
      */
     const cellButton = (r, m, v, label, focusTarget, level = null, fit = null) => {
       const fk = `plan:cell:${r.memberId}:${focusTarget ? targetId(focusTarget) : "all"}:${m}`;
@@ -1912,7 +1912,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         v > 0 ? pm(v) : empty ? T.plan.cellEmpty : h("span", { class: "yn-muted", "aria-hidden": "true" }, "—"),
       );
       const tip = () => tooltip.show(btn, cellTip(r, m));
-      // 指で触れたときはボタンを出さない（編集欄の中の同じボタンを使う。§172）
+      // 指で触れたときはボタンを出さない（編集欄の中の同じボタンを使う。§173）
       let touch = false;
       btn.addEventListener("pointerenter", (ev) => (touch = ev.pointerType === "touch"));
       btn.addEventListener("mouseenter", () => {
@@ -1944,7 +1944,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     };
 
     /**
-     * セルに載せたときの「編集」「合計 1.0 に」（§172）。人の行は作業が 1 つの月だけ（どの作業を増減するか分かるときだけ）。
+     * セルに載せたときの「編集」「合計 1.0 に」（§173）。人の行は作業が 1 つの月だけ（どの作業を増減するか分かるときだけ）。
      * 合計がちょうど上限・超過なのにこのセルが 0 のときは「合計 1.0 に」を押せなくする
      */
     function showCellActions(btn, r, m, v, label, focusTarget, fk, fit) {
@@ -2656,6 +2656,11 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const cells = cellsOf(tr);
       target = ev.key === "Home" ? cells[0] : cells[cells.length - 1];
       if (target === btn) target = null;
+    } else if (ev.key === "=" && !ev.ctrlKey && cellOpeners.has(btn)) {
+      // 合計を上限に合わせる（§173）。日本語配列では = に Shift が要るので Shift は見ない
+      ev.preventDefault();
+      cellOpeners.get(btn)({ viaKey: true, fit: true });
+      return;
     } else if (!ev.ctrlKey && !ev.shiftKey && cellOpeners.has(btn)) {
       // 修正できないセル（申請中・保存後）は opener が無いので何もしない
       const open = cellOpeners.get(btn);
@@ -2665,10 +2670,6 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       } else if (/^[0-9.]$/.test(ev.key)) {
         ev.preventDefault();
         open({ viaKey: true, initial: ev.key });
-      } else if (ev.key === "=") {
-        // 合計を上限に合わせる（§172）
-        ev.preventDefault();
-        open({ viaKey: true, fit: true });
       } else if (ev.key === "Delete" || ev.key === "Backspace") {
         ev.preventDefault();
         open({ viaKey: true, initial: "" });
@@ -2703,7 +2704,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
    * 反映すると行を月で分けて書き直し、隣り合う同じ配分の行はまとめ直す
    */
   function openCellEditor(r, month, anchor, focusTarget = null, fk = `plan:cell:${r.memberId}:all:${month}`, { viaKey = false, initial = null, fit = false } = {}) {
-    // ワンクリック調整（§172）: 増減する作業（人の行は作業が 1 つの月だけ）を選んだ状態で開き、合わせてそのまま反映する
+    // ワンクリック調整（§173）: 増減する作業（人の行は作業が 1 つの月だけ）を選んだ状態で開き、合わせてそのまま反映する
     if (fit && !focusTarget) focusTarget = singleWorkAt(r.memberId, month);
     const fyLast = plan.months[plan.months.length - 1];
     const name = r.name || fmt(T.masters.unknownMemberValue, { id: r.memberId });
@@ -2772,7 +2773,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const v = parseNumberCell(allocationFromInput(text, "personMonth", 0));
       return Number.isFinite(v) ? v : 0;
     };
-    // ワンクリック調整（§172）: その人のその月の上限（§119。limitAt と同じ）と、欄ごとのその月に掛かる割合
+    // ワンクリック調整（§173）: その人のその月の上限（§119。limitAt と同じ）と、欄ごとのその月に掛かる割合
     // （開始日・終了日のある端の月は 1 未満。§123）。合計は入力中の値で数える
     const hol = holidayCache().set;
     const limitIdx = plan.months.indexOf(month);
@@ -2892,7 +2893,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       enterSubmit = ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229 && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey;
     });
     form.addEventListener("pointerdown", () => (enterSubmit = false));
-    // = キーでその欄を増減して合計を上限に合わせる（§172）
+    // = キーでその欄を増減して合計を上限に合わせる（§173）
     form.addEventListener("keydown", (ev) => {
       if (ev.key !== "=" || ev.isComposing || ev.keyCode === 229 || ev.ctrlKey || ev.altKey || ev.metaKey) return;
       const item = fitItems.find((x) => x.input === ev.target);
@@ -3055,10 +3056,14 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const filled = [...inputs.map((x) => x.input), ...outs.filter((o) => !o.input.disabled && o.before !== "").map((o) => o.input)];
     const el = first ?? filled[0] ?? proj.input;
     if (presetNew) refreshFit();
-    // ワンクリック調整（§172）: その作業の欄を合わせてそのまま反映する（過去の月に及ぶときは確認を出して止まる）。
+    // ワンクリック調整（§173）: その作業の欄を合わせてそのまま反映する（過去の月に及ぶときは確認を出して止まる）。
     // 合わせても変わらなければ閉じる。増減できる欄が無ければ（契約の無い月など）普通に開いたまま
     if (fit) {
-      const item = first ? fitItems.find((x) => x.input === first && !x.input.disabled) : null;
+      // 同じ案件の行がこの月に 2 つ以上（どれを増減するか決まらない）・契約の無い月に足すときは、合わせずに開く
+      const sameProject = focusTarget?.kind === "project" ? inputs.filter(({ a }) => projectOfContract(a.contractId).key === focusTarget.key).length : 0;
+      const p = presetNew ? cIndex().projects.get(focusTarget.key) : null;
+      const ambiguous = sameProject > 1 || (presetNew && !(p && contractsCover(p.contracts, month, month)));
+      const item = first && !ambiguous ? fitItems.find((x) => x.input === first && !x.input.disabled) : null;
       if (item) {
         if (!fitInput(item)) {
           cellEditor.close();

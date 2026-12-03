@@ -3581,13 +3581,13 @@ html:has(dialog.yn-dialog[open]) {
   gap: 4px;
   flex: none;
 }
-/* 編集欄の「合計 1.0 に」（§172）。欄の右に小さく */
+/* 編集欄の「合計 1.0 に」（§173）。欄の右に小さく */
 .yn-plan-pop .yn-plan-pop-fit {
   min-height: 28px;
   padding: 2px 8px;
   white-space: nowrap;
 }
-/* セルにマウスを載せたときの「編集」「合計 1.0 に」（§172）。表全体で 1 つ、セルの上（吹き出しが上なら下）に重ねる */
+/* セルにマウスを載せたときの「編集」「合計 1.0 に」（§173）。表全体で 1 つ、セルの上（吹き出しが上なら下）に重ねる */
 .yn-plan-acts {
   position: fixed;
   z-index: 51;
