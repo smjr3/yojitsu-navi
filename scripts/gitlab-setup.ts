@@ -8,6 +8,7 @@
  * - トークンは環境変数 GITLAB_TOKEN だけで受け取る（引数に書くとシェルの履歴に残るため）。
  *   Owner か Maintainer の Personal Access Token（scope: api）。設定が済んだら失効させてよい
  * - --api・--project を省くと config.json の masterEdit.gitlab、それも空なら GitLab CI の CI_API_V4_URL・CI_PROJECT_PATH
+ * - data/masters/members.csv で区分がパートナーの人（gitlab_username）がメンバーにいたら ✗（§172）
  * - 確認する項目と推奨値の理由は docs/DEPLOY_GITLAB.md
  * - 終了コード: 0 = すべて推奨どおり、1 = 直すところがある（--apply 後も残った）、2 = 引数・接続の誤り
  */
@@ -63,7 +64,7 @@ type AccessRow = { access_level?: unknown };
 export type ProtectedBranch = { push_access_levels?: AccessRow[]; merge_access_levels?: AccessRow[]; allow_force_push?: unknown } | null;
 type Variable = { key?: unknown; protected?: unknown; masked?: unknown };
 type Schedule = { active?: unknown };
-type Member = { access_level?: unknown };
+type Member = { access_level?: unknown; username?: unknown };
 export type AccessToken = { name?: unknown; scopes?: unknown; access_level?: unknown; active?: unknown; revoked?: unknown; expires_at?: unknown };
 
 const ROLE: Record<number, string> = { 0: "No one", 10: "Guest", 20: "Reporter", 30: "Developers + Maintainers", 40: "Maintainers", 50: "Owner", 60: "Admin" };
@@ -158,6 +159,87 @@ export function memberChecks(members: Member[] | null): { items: CheckItem[]; su
   };
 }
 
+/** GitLab のユーザー名をそろえる（大文字小文字・先頭の @・前後の空白を無視） */
+const normUser = (v: unknown) => (typeof v === "string" ? v.trim().replace(/^@/, "").toLowerCase() : "");
+
+/** 引用符（"…"、"" はエスケープ）・セル内のカンマ・改行に対応した最小限の CSV 分解（パッケージでは依存なしの 1 ファイルにするため、src/core を読まない） */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell);
+      if (row.some((c) => c.trim() !== "")) rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((c) => c.trim() !== "")) rows.push(row);
+  return rows;
+}
+
+/**
+ * メンバーマスタ（data/masters/members.csv）で区分がパートナーの人の GitLab ユーザー名（§172）。
+ * 社員番号ごとにいちばん新しい適用開始月の行で判断する。読めなければ null（確認しない）
+ */
+export function partnerUsernames(csvText: string | null): Set<string> | null {
+  if (csvText === null) return null;
+  const [head, ...rows] = parseCsv(csvText.replace(/^\ufeff/, ""));
+  if (!head) return null;
+  const col = new Map(head.map((h, i) => [h.trim(), i]));
+  const get = (r: string[], name: string) => {
+    const i = col.get(name);
+    return i === undefined ? "" : (r[i] ?? "");
+  };
+  const latest = new Map<string, { from: string; kind: string; user: string }>();
+  for (const row of rows) {
+    const r = { get: (name: string) => get(row, name) };
+    const id = r.get("member_id").trim();
+    if (id === "") continue;
+    const from = r.get("effective_from").trim();
+    const prev = latest.get(id);
+    if (prev && prev.from > from) continue;
+    latest.set(id, { from, kind: r.get("kind").trim().toLowerCase(), user: normUser(r.get("gitlab_username")) });
+  }
+  const out = new Set<string>();
+  for (const v of latest.values()) if (v.kind === "partner" && v.user !== "") out.add(v.user);
+  return out;
+}
+
+/**
+ * パートナーがプロジェクトのメンバーにいないか（§172）。配信物には全員の単価・金額が入るので、
+ * メンバー（Guest も含む）は画面に出ていない値も読める。パートナーはメンバーにしない
+ */
+export function partnerChecks(members: Member[] | null, partners: Set<string> | null): CheckItem[] {
+  if (members === null || partners === null) return [];
+  const found = [...new Set(members.map((m) => normUser(m.username)).filter((u) => u !== "" && partners.has(u)))].sort();
+  return [
+    {
+      id: "partners",
+      label: "区分がパートナーの人がプロジェクトのメンバーにいない",
+      ok: found.length === 0,
+      current: found.join("、"),
+      fixable: false,
+      hint: "Manage > Members（上位のグループも）から外す。メンバーは役割に関係なく全員の単価・金額を読めるため",
+    },
+  ];
+}
+
 // ---------------------------------------------------------------------------
 // GitLab API
 // ---------------------------------------------------------------------------
@@ -192,8 +274,24 @@ export interface SetupReport {
   ok: boolean;
 }
 
+/** 上位のグループから受け継いだ人も含めたメンバー全員（100 人ずつ読む）。読めなければ null */
+async function allMembers(call: ReturnType<typeof client>["call"]): Promise<Member[] | null> {
+  const out: Member[] = [];
+  for (let page = 1; page <= 100; page++) {
+    const r = await call<Member[]>("GET", `/members/all?per_page=100&page=${page}`);
+    if (!Array.isArray(r.data)) {
+      if (page === 1) return null;
+      // 途中のページで失敗したら、読めた分だけで確かめたことにしない（パートナーが残りのページにいるかもしれない）
+      throw new SetupError(`メンバーの一覧を最後まで読めませんでした（${page} ページ目で HTTP ${r.status}）。もう一度実行してください`);
+    }
+    out.push(...r.data);
+    if (r.data.length < 100) break;
+  }
+  return out;
+}
+
 /** 今の設定を読んで推奨値と比べる */
-export async function inspect(fetchImpl: Fetch, target: SetupTarget, token: string): Promise<SetupReport> {
+export async function inspect(fetchImpl: Fetch, target: SetupTarget, token: string, partners: Set<string> | null = null): Promise<SetupReport> {
   const { call } = client(fetchImpl, target, token);
   const project = await call<Project>("GET", "");
   if (project.status === 401) throw new SetupError("トークンが無効です（GITLAB_TOKEN）");
@@ -202,14 +300,14 @@ export async function inspect(fetchImpl: Fetch, target: SetupTarget, token: stri
   if (pb.status === 403) throw new SetupError("保護ブランチを読めません。Maintainer 以上のトークンが必要です");
   const vars = await call<Variable[]>("GET", "/variables?per_page=100");
   const schedules = await call<Schedule[]>("GET", "/pipeline_schedules?per_page=100");
-  const members = await call<Member[]>("GET", "/members/all?per_page=100");
-  const m = memberChecks(members.data);
+  const members = await allMembers(call);
+  const m = memberChecks(members);
   const ci = ciChecks(vars.data, schedules.data);
   // GIT_PUSH_TOKEN が要るとき（登録した・スケジュールがある）だけ、中身のプロジェクトアクセストークンを見る（読めなければ見ない）
   const tokens = ci.some((i) => i.id === "git_push_token") ? await call<AccessToken[]>("GET", "/access_tokens?per_page=100") : { data: null };
   // 日本時間の今日（CLAUDE.md の「今日」と同じ）
   const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
-  const items = [...projectChecks(project.data, target.branch), ...branchChecks(pb.data, target.branch), ...m.items, ...ci, ...accessTokenChecks(tokens.data, true, today)];
+  const items = [...projectChecks(project.data, target.branch), ...branchChecks(pb.data, target.branch), ...m.items, ...partnerChecks(members, partners), ...ci, ...accessTokenChecks(tokens.data, true, today)];
   return { items, members: m.summary, ok: items.every((i) => i.ok) };
 }
 
@@ -274,6 +372,14 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv, config: { apiB
   return { api, project, branch, token, apply: argv.includes("--apply") };
 }
 
+function readMembersCsv(rootDir: string): string | null {
+  try {
+    return readFileSync(join(rootDir, "data", "masters", "members.csv"), "utf-8");
+  } catch {
+    return null;
+  }
+}
+
 function readConfigGitlab(rootDir: string): Record<string, unknown> {
   try {
     const c = JSON.parse(readFileSync(join(rootDir, "config.json"), "utf-8")) as { masterEdit?: { gitlab?: Record<string, unknown> } };
@@ -293,7 +399,8 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, fetchImpl: Fe
   }
   const target: SetupTarget = { api: opts.api, project: opts.project, branch: opts.branch };
   try {
-    let report = await inspect(fetchImpl, target, opts.token);
+    const partners = partnerUsernames(readMembersCsv(rootDir));
+    let report = await inspect(fetchImpl, target, opts.token, partners);
     log(formatReport(report, target));
     if (!opts.apply || report.ok) {
       if (!report.ok) log("\n--apply を付けると、✗ のうち自動で直せる項目（→ の付いていないもの）を直します。");
@@ -301,7 +408,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, fetchImpl: Fe
     }
     const done = await applyFixes(fetchImpl, target, opts.token, report);
     log(`\n直しました: ${done.length ? done.join(", ") : "（自動で直せる項目はありませんでした）"}\n`);
-    report = await inspect(fetchImpl, target, opts.token);
+    report = await inspect(fetchImpl, target, opts.token, partners);
     log(formatReport(report, target));
     return report.ok ? 0 : 1;
   } catch (e) {
