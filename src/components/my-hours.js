@@ -290,7 +290,7 @@ export function runMyHours(cfg, w, card, bell) {
     // 確認が必要な実績は「今月の残り」が出る人だけ。トークンの期限はマスタに無い人にも出す
     var notices = me && d && d.notices ? d.notices : {};
     if (!me && !token) return;
-    var b = bell(doc, notices, { id: me ? me.id : null, name: me ? me.name : "", month: me ? me.month : "", months: notices.months || 3, dataCheckHref: "./data-check", token: token }, cfg.noticeLabels);
+    var b = bell(doc, notices, { id: me ? me.id : null, name: me ? me.name : "", month: me ? me.month : "", months: notices.months || 3, dataCheckHref: "./data-check", token: token, entryUrl: cfg.worklogEntryUrl || "" }, cfg.noticeLabels);
     if (!b) return;
     var icons = doc.querySelector(".yn-icon-tools");
     if (!icons) return;
@@ -368,12 +368,12 @@ export const TOKEN_WARN_DAYS = 14;
 export const GITLAB_ME_KEY = "yojitsu-navi:gitlab-me:v1";
 
 /** config.json の masterEdit → ボタンの設定（マスタ編集の保存先と同じ GitLab。download は GitLab を使わないので出さない） */
-export function myHoursConfig(masterEdit, labels, noticeLabels) {
+export function myHoursConfig(masterEdit, labels, noticeLabels, worklogEntryUrl = "") {
   var me = masterEdit && typeof masterEdit === "object" ? masterEdit : {};
   var g = me.gitlab && typeof me.gitlab === "object" ? me.gitlab : {};
   var mode = me.mode === "download" || me.mode === "demo" ? me.mode : "gitlab";
   var api = typeof g.apiBaseUrl === "string" ? g.apiBaseUrl.trim().replace(/\/+$/, "") : "";
-  return { enabled: mode === "demo" || (mode === "gitlab" && api !== ""), demo: mode === "demo", api: mode === "gitlab" ? api : "", demoUser: DEMO_USERNAME, demoTokenDays: DEMO_TOKEN_DAYS, tokenWarnDays: TOKEN_WARN_DAYS, labels: labels, noticeLabels: noticeLabels };
+  return { enabled: mode === "demo" || (mode === "gitlab" && api !== ""), demo: mode === "demo", api: mode === "gitlab" ? api : "", demoUser: DEMO_USERNAME, demoTokenDays: DEMO_TOKEN_DAYS, tokenWarnDays: TOKEN_WARN_DAYS, labels: labels, noticeLabels: noticeLabels, worklogEntryUrl: typeof worklogEntryUrl === "string" ? worklogEntryUrl.trim() : "" };
 }
 
 /** <head> に埋め込むスクリプト（E2E は window.__YN_MY_HOURS_CONFIG__ で接続先を差し替える。文言はそのまま） */

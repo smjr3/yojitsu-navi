@@ -18,6 +18,7 @@
  *   data/task-types.csv（作業種別の分類表。SPEC §30）
  *   data/projects.csv（案件管理システムの正式な案件の一覧。SPEC §98）と contracts.csv の project_id
  *   data/customer-teams.csv（顧客の既定の担当チーム。SPEC §103.6）
+ *   data/settings.csv（環境の設定。見本の URL は example.com。SPEC §175）
  */
 import { mkdirSync, writeFileSync, readdirSync, unlinkSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -875,6 +876,8 @@ export function writeDummy(opts: WriteOptions): { members: number; contracts: nu
   writeFileSync(join(out, "contracts.csv"), csv(ct.contracts, ["contract_id", "project_id", "customer_name", "project_name", "team_id", "start_month", "end_month", "total_amount", "note"]));
   writeFileSync(join(out, "projects.csv"), csv(pj.projects, ["project_id", "customer_name", "project_name"]));
   writeFileSync(join(out, "customer-teams.csv"), csv(ct.customerTeams, ["customer_name", "team_id", "note"]));
+  // 環境の設定（§175）: 作業時間の登録先と、ほかのシステムへのリンクの見本（予約された example.com）
+  writeFileSync(join(out, "settings.csv"), csv([{ key: "worklog_entry_url", value: "https://example.com/worktime" }, { key: "links", value: "勤怠 https://example.com/attendance\n案件管理 https://example.com/projects" }], ["key", "value"]));
   writeFileSync(join(out, "mapping.csv"), csv(g.mappings, ["worklog_customer_name", "worklog_project_name", "contract_id", "task_include", "task_code", "start_month", "end_month"]));
   writeFileSync(join(out, "assignments.csv"), csv(withStamps(g.assignments, opts.asOf), ["member_id", "contract_id", "start_month", "end_month", "allocation", "updated_by", "updated_at"]));
   writeFileSync(join(out, "outside-plans.csv"), csv(withStamps(g.outsidePlans, opts.asOf), ["member_id", "type", "start_month", "end_month", "person_months", "note", "updated_by", "updated_at"]));

@@ -97,6 +97,16 @@ const PROJECT_FIELD = "__project";
 /** セルの「作業を追加」で運用保守以外の種別を表す候補の値の頭（案件のキーと重ならない） */
 const OUTSIDE_OPTION = "\u0002o:";
 
+
+/** 環境の設定（§175）の欄を離れたのがマウス・指で押した操作の途中か（押している間 true） */
+const settingsPointer = { down: false };
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", () => (settingsPointer.down = true), true);
+  const up = () => setTimeout(() => (settingsPointer.down = false), 0);
+  document.addEventListener("pointerup", up, true);
+  document.addEventListener("pointercancel", up, true);
+}
+
 export { TOKEN_STORAGE_KEY };
 export { FILE_HELP, LEDGER_VIEWS };
 
@@ -774,12 +784,12 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   }
 
   /** 文書を差し替え → 検証 → 下書き保存 → 描き直し */
-  function commit(fileId, nextDoc, focus) {
-    commitMany([{ fileId, doc: nextDoc }], focus);
+  function commit(fileId, nextDoc, focus, opts) {
+    commitMany([{ fileId, doc: nextDoc }], focus, opts);
   }
 
   /** 複数のファイルをまとめて差し替える（リソース計画のセルでアサインと契約外予定を一度に直すとき） */
-  function commitMany(changes, focus) {
+  function commitMany(changes, focus, { render = true } = {}) {
     for (const { fileId, doc } of changes) {
       docs = { ...docs, [fileId]: doc };
       // 追加・修正した行が見えるよう、その行を含む台帳の対象・リソース計画のメンバーを開く
@@ -796,6 +806,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     outcome = outcome?.kind === "error" ? outcome : null;
     downloaded = new Set();
     persistDraft();
+    if (!render) return;
     renderAll();
     if (focus) focusKey(focus);
   }
@@ -1139,6 +1150,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   function drawPanel() {
     if (active === PLAN_VIEW_ID) {
       renderPlanPanel();
+      return;
+    }
+    if (active === "settings" && !csvEdit.settings.on) {
+      drawSettingsPanel();
       return;
     }
     const fileId = active;
@@ -1551,6 +1566,82 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const ws = ledgerWidths(fileId);
       ["__lead", ...columns.map((c) => c.name), ...(isList ? [] : ["__hist"])].forEach((k, i) => ws[k] != null && sizeLedgerColumn(ledger, i, ws[k]));
     }
+  }
+
+  /**
+   * 環境の設定（§175。data/settings.csv）: 表ではなく項目ごとの入力欄。1 行 = 1 項目（key,value）。
+   * 欄を離れたときに文書へ書き、保存（申請 → 承認）はほかのタブと同じ
+   */
+  function drawSettingsPanel() {
+    const fileId = "settings";
+    const def = MASTER_FILES[fileId];
+    const doc = docs[fileId];
+    const help = FILE_HELP[fileId];
+    const editable = !(locked || pendingDraft);
+    const issues = validation.byRow[fileId];
+    const L = T.siteSettings;
+    // 同じ項目が 2 行以上なら後の行（読み込みと同じ）
+    const rowIn = (d, key) => [...d.rows].reverse().find((r) => cellOf(d, r, "key").trim() === key) ?? null;
+    const rowOf = (key) => rowIn(doc, key);
+    const valueOf = (key) => {
+      const r = rowOf(key);
+      return r ? cellOf(doc, r, "value") : "";
+    };
+    function setValue(key, value, render = true) {
+      const doc = docs[fileId]; // 後で書くときは、その間に変わった最新の文書に
+      const r = rowIn(doc, key);
+      const now = r ? cellOf(doc, r, "value") : "";
+      if (now === value) return;
+      let next;
+      if (r) next = value === "" && rowState(doc, r) === "added" ? deleteRow(doc, r.id) : updateRow(doc, r.id, { value });
+      else if (value !== "") next = addRow(doc, { key, value }).doc;
+      else return;
+      commit(fileId, next, render ? `setting:${key}` : null, { render });
+    }
+    const unitNow = config.configDefaultUnit ?? config.currency?.defaultUnit;
+    const unitName = (u) => L.units[u] ?? u;
+    const field = (key, control) => {
+      const r = rowOf(key);
+      const st = r ? rowState(doc, r) : "unchanged";
+      const list = r ? (issues[r.id] ?? []) : [];
+      return html`<div class=${`yn-me-setting${st !== "unchanged" ? " is-changed" : ""}`}>
+        <label class="yn-me-setting-label" for=${`yn-me-setting-${key}`}>${L.fields[key]}</label>${st !== "unchanged" ? html`<span class="yn-me-setting-state">${stateChips(st === "changed" ? 1 : 0, st === "added" ? 1 : 0, 0)}</span>` : null}
+        ${control}
+        ${list.map((i) => html`<p class=${`yn-me-setting-issue is-${i.severity}`} role="note">${i.message.replace(/^settings\.csv: /, "")}</p>`)}
+      </div>`;
+    };
+    // マウスで別の欄・ボタンを押して欄を離れたときは、値はすぐ文書に書き（押した「保存」にも入る）、
+    // 描き直しだけ押した操作が終わってからにする（押した先を消さない・フォーカスを戻さない）
+    const onChange = (key) => (e) => {
+      const v = key === "links" ? e.currentTarget.value.replace(/\r\n/g, "\n").replace(/\s+$/, "") : e.currentTarget.value.trim();
+      if (!settingsPointer.down) return setValue(key, v);
+      setValue(key, v, false);
+      document.addEventListener("pointerup", () => setTimeout(() => renderAll(), 0), { once: true, capture: true });
+    };
+    const urlInput = html`<input type="url" class="yn-input" id="yn-me-setting-worklog_entry_url" data-fk="setting:worklog_entry_url" inputmode="url" placeholder="https://" value=${valueOf("worklog_entry_url")} disabled=${!editable} onchange=${onChange("worklog_entry_url")}>`;
+    const linksInput = html`<textarea class="yn-input" id="yn-me-setting-links" data-fk="setting:links" rows="4" placeholder=${L.linksPlaceholder} disabled=${!editable} onchange=${onChange("links")}></textarea>`;
+    linksInput.value = valueOf("links");
+    const unitValue = valueOf("default_unit");
+    const unitSelect = html`<select class="yn-input" id="yn-me-setting-default_unit" data-fk="setting:default_unit" disabled=${!editable} onchange=${onChange("default_unit")}>
+      <option value="" selected=${unitValue === ""}>${fmt(L.unitFromConfig, { unit: unitName(unitNow) })}</option>
+      ${["yen", "thousandYen", "millionYen"].map((u) => html`<option value=${u} selected=${unitValue === u}>${unitName(u)}</option>`)}
+    </select>`;
+    parts.panel.replaceChildren(html`<section id="yn-me-panel" class="yn-me-panel" role="tabpanel" aria-labelledby=${`yn-me-tab-${fileId}`}>
+      <div class="yn-me-panel-head">
+        <div>
+          <div class="yn-title-with-tip"><h2 class="yn-section-title">${def.label}</h2>${infoTip(
+            html`<span class="yn-me-help"><strong>${T.masters.helpWhat}</strong> ${help.what}</span><span class="yn-me-help"><strong>${T.masters.helpEffect}</strong> ${help.effect}</span><span class="yn-me-help"><strong>${T.masters.helpHowto}</strong> ${help.howto}</span>`,
+            { label: fmt(T.layout.aboutSection, { title: def.label }) },
+          )}</div>
+        </div>
+      </div>
+      ${modeSwitch(fileId, () => renderPanel())}
+      <div class="yn-me-settings">
+        ${field("worklog_entry_url", urlInput)}
+        ${field("links", linksInput)}
+        ${field("default_unit", unitSelect)}
+      </div>
+    </section>`);
   }
 
   /** 対象の最新の履歴の行（「＋ 変更」はこれを写して適用開始月を翌月にする） */

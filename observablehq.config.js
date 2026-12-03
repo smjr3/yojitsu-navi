@@ -48,6 +48,7 @@ import { badgeConfig, mrBadgeScript } from "./src/components/header-badge.js";
 import { myHoursConfig, myHoursScript } from "./src/components/my-hours.js";
 import { appearanceConfig, appearanceScript } from "./src/components/appearance.js";
 import { withGitLabEnv } from "./src/components/gitlab-env.js";
+import { siteSettingsOf } from "./src/components/site-settings.js";
 import { faviconLink } from "./src/components/favicon.js";
 import { navItems } from "./src/components/nav-items.js";
 
@@ -60,6 +61,27 @@ function masterEditConfig() {
     return null;
   }
 }
+
+/**
+ * 環境の設定（§175）: 作業時間の登録先（ベルの入口とコピーの文。§157）と、「⋯」に並べるほかのシステムへのリンク。
+ * data/settings.csv の値、無ければ config.json の worklogEntryUrl。読めなければ空
+ */
+function siteSettings() {
+  let config = {};
+  let rows = [];
+  try {
+    config = JSON.parse(decode(readFileSync(new URL("./config.json", import.meta.url))));
+  } catch {}
+  try {
+    const all = parseCsv(decode(readFileSync(new URL("./data/settings.csv", import.meta.url))));
+    const header = (all[0] ?? []).map((h) => h.trim().toLowerCase());
+    const k = header.indexOf("key");
+    const v = header.indexOf("value");
+    if (k >= 0 && v >= 0) rows = all.slice(1).map((r) => [r[k] ?? "", r[v] ?? ""]);
+  } catch {}
+  return siteSettingsOf(config, rows);
+}
+const SITE = siteSettings();
 
 /** data/contracts.csv の契約ID（作業時間の明細の動的パス用）。読めなければ空 */
 function contractIds() {
@@ -95,7 +117,7 @@ function header({ path }) {
   const dots = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>`;
   const settingsOn = path === "/settings";
   const moreOn = MORE.some(isOn);
-  const more = `<span class="yn-more"><button type="button" class="yn-icon-btn yn-more-btn${moreOn ? " is-current" : ""}" aria-haspopup="true" aria-expanded="false" aria-controls="yn-more-menu" aria-label="${escapeHtml(ja.app.more)}" title="${escapeHtml(ja.app.more)}">${dots}</button>${badge.replace('class="yn-mr-badge"', 'class="yn-mr-badge yn-more-badge"')}<span class="yn-more-menu" id="yn-more-menu" hidden>${MORE.map((i) => link(i, "yn-more-item")).join("")}</span></span>`;
+  const more = `<span class="yn-more"><button type="button" class="yn-icon-btn yn-more-btn${moreOn ? " is-current" : ""}" aria-haspopup="true" aria-expanded="false" aria-controls="yn-more-menu" aria-label="${escapeHtml(ja.app.more)}" title="${escapeHtml(ja.app.more)}">${dots}</button>${badge.replace('class="yn-mr-badge"', 'class="yn-mr-badge yn-more-badge"')}<span class="yn-more-menu" id="yn-more-menu" hidden>${MORE.map((i) => link(i, "yn-more-item")).join("")}${SITE.links.map((l) => `<a class="yn-more-item yn-more-ext" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.name)}</a>`).join("")}</span></span>`;
   return `<div class="yn-topbar">
   <a class="yn-brand" href="/"><span class="yn-brand-mark" aria-hidden="true"></span>${escapeHtml(ja.app.name)}</a>
   <nav class="yn-tabs" aria-label="${escapeHtml(ja.app.tabsLabel)}">${NAV.map((i) => link(i, "yn-tab")).join("")}</nav>
@@ -241,7 +263,7 @@ const MORE_SCRIPT = `(() => {
 })();`;
 const BADGE_SCRIPT = mrBadgeScript(badgeConfig(masterEditConfig(), ja.app.mrBadge));
 // ヘッダー右上の「今月の残り」（§113）と確認が必要な実績のベル（§157）
-const MY_HOURS_SCRIPT = myHoursScript(myHoursConfig(masterEditConfig(), ja.myHours, ja.notices));
+const MY_HOURS_SCRIPT = myHoursScript(myHoursConfig(masterEditConfig(), ja.myHours, ja.notices, SITE.entryUrl));
 /**
  * バージョン情報（設定画面に出す、§59）: package.json の version・ビルドしたコミット・ビルド日時（JST）。
  * コミットは CI の変数か git から取る。取れなければ空（設定画面ではその行を出さない）

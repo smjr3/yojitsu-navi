@@ -3876,6 +3876,59 @@ html:has(dialog.yn-dialog[open]) {
 .yn-more-item:focus-visible {
   background: var(--yn-wash);
 }
+/* ほかのシステムへのリンク（環境の設定 §175）: アプリの画面との間に線 */
+.yn-more-ext {
+  overflow: hidden;
+  max-width: 280px;
+  text-overflow: ellipsis;
+}
+.yn-more-item:not(.yn-more-ext) + .yn-more-ext {
+  margin-top: 4px;
+  border-top: 1px solid var(--yn-hairline);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * 環境の設定（マスタ編集のタブ。表ではなく入力欄。SPEC §175）
+ * ------------------------------------------------------------------------- */
+.yn-me-settings {
+  display: grid;
+  gap: 16px;
+  max-width: 640px;
+  margin-top: 12px;
+}
+.yn-me-setting {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+.yn-me-setting > .yn-input {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+.yn-me-setting > textarea.yn-input {
+  min-height: calc(88px * var(--yn-fs));
+  resize: vertical;
+}
+.yn-me-setting-label {
+  font-weight: 600;
+}
+.yn-me-setting.is-changed > .yn-input {
+  border-color: var(--yn-warn-text);
+}
+.yn-me-setting-issue {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--yn-warn-text);
+  font-size: calc(12px * var(--yn-fs));
+}
+.yn-me-setting-issue.is-error {
+  color: var(--yn-danger-text);
+}
 /* 「⋯」の右上のマージ待ち件数（メニューの中のマスタ編集にも同じ数） */
 .yn-more-badge:not([hidden]) {
   position: absolute;
@@ -4579,6 +4632,12 @@ html:has(dialog.yn-dialog[open]) {
   display: inline-block;
   margin-top: 10px;
   white-space: nowrap;
+}
+/* 下の入口（データ確認・作業時間の登録）を横に並べる。狭ければ折り返す */
+.yn-notice-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
 }
 /* トークンの期限（§167）: 実績の通知より上に 1 行と入口 */
 .yn-notice-token {

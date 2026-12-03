@@ -174,6 +174,23 @@ describe("noticeBell", () => {
     expect(n.copy.textContent).toBe(L.copied);
     expect(noticeBell(document, notices, { id: "M9", month: "2026-10", months: 3, only: true } as never, L)).toBeNull();
   });
+  it("作業時間の登録先（§175）: URL があればベル・メンバー詳細にリンク、コピーの文の最後に URL。http(s) 以外は使わない", async () => {
+    const url = "https://example.com/worktime";
+    const b = noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check", entryUrl: url } as never, L)!;
+    const a = b.pop.querySelector<HTMLAnchorElement>(".yn-notice-entry")!;
+    expect(a.getAttribute("href")).toBe(url);
+    expect(a.target).toBe("_blank");
+    expect(a.rel).toContain("noopener");
+    expect(noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check" }, L)!.pop.querySelector(".yn-notice-entry")).toBeNull();
+    expect(noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check", entryUrl: "javascript:alert(1)" } as never, L)!.pop.querySelector(".yn-notice-entry")).toBeNull();
+    const n = noticeBell(document, notices, { id: "M2", name: "二郎", month: "2026-10", months: 3, only: true, entryUrl: url } as never, L) as unknown as { copy: HTMLButtonElement; entry: HTMLAnchorElement };
+    expect(n.entry.getAttribute("href")).toBe(url);
+    let copied = "";
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: (t: string) => ((copied = t), Promise.resolve()) }, configurable: true });
+    n.copy.click();
+    await Promise.resolve();
+    expect(copied.split("\n").at(-1)).toBe(L.copyEntry!.replace("{url}", url));
+  });
   it("ベルの中は 1 行に 3 日まで（残りは「ほか n 日」）。メンバー詳細では全部", () => {
     const many = { months: 3, items: { M1: [{ kind: "notFound", customerName: "顧客B", projectName: "無い", month: "2026-10", hours: 5, count: 5, days: [1, 2, 3, 4, 5].map((d) => ({ date: `2026-10-0${d}`, task: "x", hours: 1 })) }] }, names: { M1: "一郎" }, teams: { "2026-10": { M1: [] } } };
     const b = noticeBell(document, many, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check" }, L)!;

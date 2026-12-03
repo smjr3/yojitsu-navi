@@ -31,6 +31,7 @@ export const DATA_FILES = {
   projectAliases: "data/project-aliases.csv",
   projects: "data/projects.csv",
   customerTeams: "data/customer-teams.csv",
+  settings: "data/settings.csv",
 } as const satisfies Partial<Record<keyof DatasetFiles, string>>;
 export type DataFileKey = keyof typeof DATA_FILES;
 
