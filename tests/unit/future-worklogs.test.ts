@@ -4,6 +4,7 @@ import { encodeDaily } from "../../src/core/daily.js";
 import { buildModel, withoutFutureWorklogs } from "../../src/core/model.js";
 import { encodeDailyHistory, encodeMemberDays } from "../../src/core/timeBuckets.js";
 import type { Dataset, Worklog } from "../../src/core/types.js";
+import { validateDataset } from "../../src/core/validate.js";
 import { contract, dataset, member, rate, rule, team, worklog } from "./fixtures.js";
 
 /**
@@ -96,5 +97,15 @@ describe("今日より後の日付の作業時間（§178）", () => {
     expect(cut.worklogs.map((w) => w.date)).toEqual(["2026-09-10", "2026-10-01", "2026-10-27"]);
     const plain = ds(pastAndToday);
     expect(withoutFutureWorklogs(plain, ASOF)).toBe(plain);
+  });
+
+  it("データ確認の点検（未紐付けなど）にも数えない。日付・時間の不正は全行で数える", () => {
+    const bad = ds([...pastAndToday, ...future, worklog({ date: "2026-11-31", memberId: "M1", customerName: C, projectName: P, hours: 1 })]);
+    const codes = (asOf?: string) => validateDataset(bad, asOf ? { asOf } : {}).map((i) => i.code);
+    expect(codes(ASOF)).not.toContain("UNMAPPED_WORKLOG");
+    expect(codes(ASOF)).toContain("WORKLOG_INVALID_DATE");
+    // 基準日を渡さなければ今までどおり全行（その日が来れば出る）
+    expect(codes()).toContain("UNMAPPED_WORKLOG");
+    expect(codes("2026-10-29")).toContain("UNMAPPED_WORKLOG");
   });
 });

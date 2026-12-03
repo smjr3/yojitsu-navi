@@ -12,6 +12,7 @@ import { parseDataset, type DatasetFiles, type ParsedDataset } from "../../src/c
 import type { Config } from "../../src/core/types.js";
 import { readTextAuto } from "./encoding.js";
 import { readFetchFailures } from "./fetch-status.js";
+import { resolveAsOf } from "./inputs.js";
 
 /**
  * data/ 配下のファイル配置（docs/DATA.md）。キーは parseDataset に渡す DatasetFiles の項目名。
@@ -109,7 +110,7 @@ export function readDatasetFiles(rootDir: string): DatasetFiles {
   return files;
 }
 
-/** data/ 一式を読み込み、計算コアで Dataset に変換する */
+/** data/ 一式を読み込み、計算コアで Dataset に変換する（作業実績の中身の点検は計算基準日まで。§178） */
 export function loadDataset(rootDir: string): ParsedDataset {
-  return parseDataset(readDatasetFiles(rootDir));
+  return parseDataset(readDatasetFiles(rootDir), { asOf: resolveAsOf() });
 }

@@ -17,6 +17,7 @@ import { HolidaySet } from "./holidays.js";
 import { periodBounds, periodDateErrors, periodShareAt } from "./periodDates.js";
 import { createTaskClassifier, isOutsideWorklog, planOutsideTypes, unclassifiedTaskWarnings } from "./workTypes.js";
 import { normalizeName } from "./normalize.js";
+import { withoutFutureWorklogs } from "./model.js";
 import { customerKey } from "./customers.js";
 import { isTargetKind } from "./targets.js";
 import { validateProjects } from "./projects.js";
@@ -464,11 +465,11 @@ function validateHolidays(dataset: Dataset, push: IssueSink): void {
 }
 
 /** 作業実績の警告: 日付不正（警告）、未紐付け、単価なし、未知メンバー */
-function validateWorklogs(dataset: Dataset, push: IssueSink): void {
+function validateWorklogs(all: Dataset, dataset: Dataset, push: IssueSink): void {
   const file = "worklogs";
   let invalidDates = 0;
   let invalidHours = 0;
-  for (const w of dataset.worklogs) {
+  for (const w of all.worklogs) {
     if (!isValidISODate(w.date)) invalidDates++;
     if (!Number.isFinite(w.hours) || w.hours <= 0) invalidHours++;
   }
@@ -534,16 +535,16 @@ function validateWorklogs(dataset: Dataset, push: IssueSink): void {
 }
 
 /** Dataset を検証する。error が 1 件でもあれば CI は非0終了にする */
-export function validateDataset(dataset: Dataset): ValidationIssue[] {
+export function validateDataset(dataset: Dataset, options: { asOf?: string } = {}): ValidationIssue[] {
   names = createNames(dataset);
   try {
-    return validateAll(dataset);
+    return validateAll(dataset, options.asOf);
   } finally {
     names = PLAIN_NAMES;
   }
 }
 
-function validateAll(dataset: Dataset): ValidationIssue[] {
+function validateAll(dataset: Dataset, asOf?: string): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const push: IssueSink = (issue) => issues.push(issue);
   const contractIds = new Set(dataset.contracts.map((c) => c.contractId));
@@ -562,9 +563,11 @@ function validateAll(dataset: Dataset): ValidationIssue[] {
   validateRates(dataset, push);
   validateTitleRates(dataset, push);
   validateHolidays(dataset, push);
-  validateWorklogs(dataset, push);
-  validateTaskCodes(dataset, push);
-  validateWorkAfterLeft(dataset, push);
+  // 今日より後の日付の作業実績は中身の点検に数えない（§178。別のシステムの都合で先に登録されることがある）。日付・時間の不正は全行で数える
+  const counted = asOf !== undefined && isValidISODate(asOf) ? withoutFutureWorklogs(dataset, asOf) : dataset;
+  validateWorklogs(dataset, counted, push);
+  validateTaskCodes(counted, push);
+  validateWorkAfterLeft(counted, push);
   validateAssignmentsAfterLeft(dataset, push);
   for (const i of validateProjects(dataset)) push(i);
   return issues;
