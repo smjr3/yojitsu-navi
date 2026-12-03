@@ -163,9 +163,10 @@ describe("パートナーがプロジェクトのメンバーにいないか（�
     "P002,協力 二,partner,,T1,2025-04,p.two",
     "P002,協力 二,employee,,T1,2025-10,p.two", // 社員になった人（いちばん新しい行で判断）
     "P003,協力 三,partner,,T1,2025-04,",
+    '"P004","協力, 四",partner,"",T1,2025-04,"p.four"', // 引用符・セル内のカンマ
   ].join("\n");
   it("区分は社員番号ごとのいちばん新しい行で決め、ユーザー名は大文字小文字・@ を無視する", () => {
-    expect([...(partnerUsernames(csv) ?? [])]).toEqual(["partner.one"]);
+    expect([...(partnerUsernames(csv) ?? [])].sort()).toEqual(["p.four", "partner.one"]);
     expect(partnerUsernames(null)).toBeNull();
   });
   it("パートナーがメンバーにいれば ✗（自動では直さない）、いなければ ✓、読めなければ項目を出さない", () => {

@@ -15,7 +15,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseCsvTable } from "../src/core/csv.js";
 
 export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
 
@@ -163,20 +162,53 @@ export function memberChecks(members: Member[] | null): { items: CheckItem[]; su
 /** GitLab のユーザー名をそろえる（大文字小文字・先頭の @・前後の空白を無視） */
 const normUser = (v: unknown) => (typeof v === "string" ? v.trim().replace(/^@/, "").toLowerCase() : "");
 
+/** 引用符（"…"、"" はエスケープ）・セル内のカンマ・改行に対応した最小限の CSV 分解（パッケージでは依存なしの 1 ファイルにするため、src/core を読まない） */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell);
+      if (row.some((c) => c.trim() !== "")) rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((c) => c.trim() !== "")) rows.push(row);
+  return rows;
+}
+
 /**
  * メンバーマスタ（data/masters/members.csv）で区分がパートナーの人の GitLab ユーザー名（§172）。
  * 社員番号ごとにいちばん新しい適用開始月の行で判断する。読めなければ null（確認しない）
  */
 export function partnerUsernames(csvText: string | null): Set<string> | null {
   if (csvText === null) return null;
-  let table;
-  try {
-    table = parseCsvTable(csvText.replace(/^\ufeff/, ""));
-  } catch {
-    return null;
-  }
+  const [head, ...rows] = parseCsv(csvText.replace(/^\ufeff/, ""));
+  if (!head) return null;
+  const col = new Map(head.map((h, i) => [h.trim(), i]));
+  const get = (r: string[], name: string) => {
+    const i = col.get(name);
+    return i === undefined ? "" : (r[i] ?? "");
+  };
   const latest = new Map<string, { from: string; kind: string; user: string }>();
-  for (const r of table.rows) {
+  for (const row of rows) {
+    const r = { get: (name: string) => get(row, name) };
     const id = r.get("member_id").trim();
     if (id === "") continue;
     const from = r.get("effective_from").trim();
