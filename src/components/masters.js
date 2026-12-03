@@ -70,6 +70,7 @@ import {
   shiftPlanRange,
 } from "../core/plan.js";
 import { teamTreeAt } from "../core/masters.js";
+import { todayJst } from "../core/calendar.js";
 import { compareContracts, compareId, compareText, personComparator, sortedBy, teamComparator } from "../core/order.js";
 import { effectiveSaveMode, fetchCurrentUser, gitlabConfigured, saveToGitLab, webFileUrl } from "../core/gitlab.js";
 import { fetchLatestMasters } from "../core/latestMasters.js";
@@ -996,7 +997,12 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     // 単価: 役職の単価（名前の順）→ 個人の単価（人の基本の順）
     else if (fileId === "rates") cmp = (a, b) => Number(memberIds.has(a.key)) - Number(memberIds.has(b.key)) || (memberIds.has(a.key) ? person(a.key, b.key) : compareText(a.key, b.key));
     else if (fileId === "customerTeams") cmp = (a, b) => compareText(rec(a).customer_name, rec(b).customer_name);
-    else if (fileId === "holidays") cmp = (a, b) => compareId(rec(a).date, rec(b).date);
+    // 祝日: 今日（閲覧者の日本時間）以降を近い順に上、過ぎた祝日はその下に新しい順（§174）
+    else if (fileId === "holidays") {
+      const today = todayJst(now());
+      const past = (g) => (String(rec(g).date ?? "") < today ? 1 : 0);
+      cmp = (a, b) => past(a) - past(b) || (past(a) ? compareId(rec(b).date, rec(a).date) : compareId(rec(a).date, rec(b).date));
+    }
     else if (fileId === "targets") cmp = (a, b) => kindRank(rec(a).target_type) - kindRank(rec(b).target_type) || compareText(goalTargetName(rec(a).target_type ?? "", rec(a).target_id ?? ""), goalTargetName(rec(b).target_type ?? "", rec(b).target_id ?? ""));
     else if (fileId === "assignments" || fileId === "outside") cmp = (a, b) => person(rec(a).member_id, rec(b).member_id) || compareId(rec(a).contract_id ?? rec(a).type, rec(b).contract_id ?? rec(b).type) || compareId(rec(a).start_month, rec(b).start_month);
     else cmp = () => 0;
