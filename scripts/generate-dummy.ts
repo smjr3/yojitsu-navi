@@ -839,7 +839,7 @@ export function dummyProjects(contracts: readonly ContractRow[]): { contracts: A
 const DUMMY_DOCUMENT_PATHS: Readonly<Record<string, string>> = {
   C001: "\\\\fileserver\\contracts\\青葉物流\\倉庫管理システム保守 契約書.pdf",
   C002: "\\\\fileserver\\contracts\\青葉物流",
-  C011: "https://example.com/contracts/C011",
+  C011: "https://example.com/contracts/data-platform",
 };
 
 /** 案件の行に契約書の場所（§180）を足す。見本の無い案件は空 */
