@@ -163,7 +163,7 @@ describe("パートナーがプロジェクトのメンバーにいないか（�
     "P002,協力 二,partner,,T1,2025-04,p.two",
     "P002,協力 二,employee,,T1,2025-10,p.two", // 社員になった人（いちばん新しい行で判断）
     "P003,協力 三,partner,,T1,2025-04,",
-    '"P004","協力, 四",partner,"",T1,2025-04,"p.four"', // 引用符・セル内のカンマ
+    '"P004","協力, 四",Partner,"",T1,2025-04,"p.four"', // 引用符・セル内のカンマ・区分の大文字（画面と同じく無視）
   ].join("\n");
   it("区分は社員番号ごとのいちばん新しい行で決め、ユーザー名は大文字小文字・@ を無視する", () => {
     expect([...(partnerUsernames(csv) ?? [])].sort()).toEqual(["p.four", "partner.one"]);
@@ -198,6 +198,11 @@ describe("パートナーがプロジェクトのメンバーにいないか（�
       await main(args, env, fetch, (s) => out.push(s), dir);
       expect(pages).toEqual(["1", "2"]);
       expect(out.join("\n")).toContain("✗ 区分がパートナーの人がプロジェクトのメンバーにいない（今: partner.one）");
+      // 2 ページ目が読めなければ、読めた分だけで ✓ にせず止める
+      const failing: Fetch = async (url, init) => (/page=2$/.test(url) ? { ok: false, status: 500, text: async () => "" } : fetch(url, init));
+      const out2: string[] = [];
+      expect(await main(args, env, failing, (s) => out2.push(s), dir)).toBe(2);
+      expect(out2.join("\n")).toContain("メンバーの一覧を最後まで読めませんでした");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

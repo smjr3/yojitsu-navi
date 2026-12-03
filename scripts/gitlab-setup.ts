@@ -214,7 +214,7 @@ export function partnerUsernames(csvText: string | null): Set<string> | null {
     const from = r.get("effective_from").trim();
     const prev = latest.get(id);
     if (prev && prev.from > from) continue;
-    latest.set(id, { from, kind: r.get("kind").trim(), user: normUser(r.get("gitlab_username")) });
+    latest.set(id, { from, kind: r.get("kind").trim().toLowerCase(), user: normUser(r.get("gitlab_username")) });
   }
   const out = new Set<string>();
   for (const v of latest.values()) if (v.kind === "partner" && v.user !== "") out.add(v.user);
@@ -279,7 +279,11 @@ async function allMembers(call: ReturnType<typeof client>["call"]): Promise<Memb
   const out: Member[] = [];
   for (let page = 1; page <= 100; page++) {
     const r = await call<Member[]>("GET", `/members/all?per_page=100&page=${page}`);
-    if (!Array.isArray(r.data)) return page === 1 ? null : out;
+    if (!Array.isArray(r.data)) {
+      if (page === 1) return null;
+      // 途中のページで失敗したら、読めた分だけで確かめたことにしない（パートナーが残りのページにいるかもしれない）
+      throw new SetupError(`メンバーの一覧を最後まで読めませんでした（${page} ページ目で HTTP ${r.status}）。もう一度実行してください`);
+    }
     out.push(...r.data);
     if (r.data.length < 100) break;
   }
