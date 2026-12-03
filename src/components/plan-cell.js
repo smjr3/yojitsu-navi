@@ -88,3 +88,72 @@ export function planCellEditor() {
   }
   return { el, open, close: () => el.open && el.close(), refresh };
 }
+
+/**
+ * セルにマウスを載せたときの 2 つのボタン（§172）: 「編集」（クリックと同じ）と「合計 1.0 に」（ワンクリック調整）。
+ * 表全体で 1 つだけ作り、載せたセルの上（吹き出しが上なら下）に重ねる。セルとボタンの間を動く間は消さない。
+ * マウス・ペンだけ（指で触れたときは出さない。編集欄の中の同じボタンを使う）
+ */
+export function planCellActions() {
+  const edit = document.createElement("button");
+  edit.type = "button";
+  edit.className = "yn-btn yn-btn-sm yn-plan-acts-edit";
+  const fit = document.createElement("button");
+  fit.type = "button";
+  fit.className = "yn-btn yn-btn-sm yn-plan-acts-fit";
+  const el = document.createElement("div");
+  el.className = "yn-plan-acts";
+  el.hidden = true;
+  el.append(edit, fit);
+  let anchor = null;
+  let handlers = null;
+  let timer = 0;
+  const onScroll = () => hide();
+  function show(a, { editLabel, editAria, fitLabel, fitAria, fitDisabled, onEdit, onFit, below = false }) {
+    clearTimeout(timer);
+    anchor = a;
+    handlers = { onEdit, onFit };
+    edit.textContent = editLabel;
+    edit.setAttribute("aria-label", editAria);
+    fit.textContent = fitLabel;
+    fit.setAttribute("aria-label", fitAria);
+    fit.disabled = !!fitDisabled;
+    el.hidden = false;
+    const r = a.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    el.style.left = `${Math.max(4, Math.min(r.left + r.width / 2 - w / 2, vw - w - 4))}px`;
+    const top = below || r.top - h < 4 ? r.bottom : r.top - h;
+    el.style.top = `${top}px`;
+    addEventListener("scroll", onScroll, { passive: true, capture: true });
+  }
+  function hide() {
+    clearTimeout(timer);
+    el.hidden = true;
+    anchor = null;
+    handlers = null;
+    removeEventListener("scroll", onScroll, { capture: true });
+  }
+  /** セルから外れたとき: ボタンへ移る間（少しの間）は待つ */
+  function leaveSoon() {
+    clearTimeout(timer);
+    timer = setTimeout(hide, 150);
+  }
+  el.addEventListener("pointerenter", () => clearTimeout(timer));
+  el.addEventListener("pointerleave", (ev) => {
+    if (anchor && ev.relatedTarget && anchor.contains(ev.relatedTarget)) return;
+    leaveSoon();
+  });
+  edit.addEventListener("click", () => {
+    const h = handlers;
+    hide();
+    h?.onEdit();
+  });
+  fit.addEventListener("click", () => {
+    const h = handlers;
+    hide();
+    h?.onFit();
+  });
+  return { el, show, hide, leaveSoon, isFor: (a) => anchor === a && !el.hidden };
+}

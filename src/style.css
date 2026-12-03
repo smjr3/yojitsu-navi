@@ -3581,6 +3581,32 @@ html:has(dialog.yn-dialog[open]) {
   gap: 4px;
   flex: none;
 }
+/* 編集欄の「合計 1.0 に」（§172）。欄の右に小さく */
+.yn-plan-pop .yn-plan-pop-fit {
+  min-height: 28px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+/* セルにマウスを載せたときの「編集」「合計 1.0 に」（§172）。表全体で 1 つ、セルの上（吹き出しが上なら下）に重ねる */
+.yn-plan-acts {
+  position: fixed;
+  z-index: 51;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--yn-hairline-strong);
+  border-radius: var(--yn-radius-sm);
+  background: var(--yn-card);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+.yn-plan-acts[hidden] {
+  display: none;
+}
+.yn-plan-acts .yn-btn-sm {
+  min-height: 26px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
 .yn-plan-pop .yn-plan-pop-num {
   flex: none;
   box-sizing: border-box;
