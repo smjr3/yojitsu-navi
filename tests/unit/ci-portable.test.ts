@@ -2,7 +2,7 @@
  * Windows・Linux のどちらでも動くこと（本番の GitLab Runner は Windows。Linux に変わることもある）
  *   - .gitlab-ci.yml の script は sh と PowerShell のどちらでも同じ意味になるコマンドだけ
  *   - 改行は LF 固定（core.autocrlf=true の Windows でも CSV が CRLF にならない）
- *   - 作業実績の並び順が OS の言語設定で変わらない
+ *   - 作業時間の並び順が OS の言語設定で変わらない
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -66,7 +66,7 @@ describe("Windows・Linux の両方で動く", () => {
     expect(attr.trim().split("\n").every((l) => l.endsWith(": eol: lf"))).toBe(true);
   });
 
-  it("作業実績の並び順は OS の言語設定によらない（半角カナと全角カナ）", () => {
+  it("作業時間の並び順は OS の言語設定によらない（半角カナと全角カナ）", () => {
     const row = (projectName: string): Worklog => ({ date: "2026-04-01", memberId: "M1", customerName: "顧客", projectName, task: "t", hours: 1 }) as Worklog;
     const sorted = sortWorklogs([row("データ分析基盤運用"), row("ﾃﾞｰﾀ分析基盤運用")]).map((r) => r.projectName);
     // en-US の順（ja-JP では逆になる）

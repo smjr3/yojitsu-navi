@@ -1,5 +1,5 @@
 /**
- * データ確認の作業実績の一覧に「誰の作業か」を付ける（SPEC §100）。
+ * データ確認の作業時間の一覧に「誰の作業か」を付ける（SPEC §100）。
  *
  * - peopleColumn(model): 「作業した人」の列（最も時間の多い人 ＋ ほか n 人。押すと人ごとの時間。列の絞り込みは人で選べる）
  * - groupedWorklogTable({ model, groups, columns, ... }): 「案件ごと／人ごと」を切り替えられる表。
@@ -22,7 +22,7 @@ function latestMembers(model) {
   return map;
 }
 
-/** 表示する名前と所属。マスタにあればマスタの名前、無ければ作業実績の名前 */
+/** 表示する名前と所属。マスタにあればマスタの名前、無ければ作業時間の名前 */
 function personOf(model, latest, p) {
   const rec = latest.get(p.memberId);
   const name = rec?.name || p.memberName || p.memberId || T.dataCheck.empty;

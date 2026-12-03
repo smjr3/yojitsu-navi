@@ -750,7 +750,7 @@ export function dataTable({
       lead.append(content);
       if (tipMember) {
         cell.setAttribute("data-member-tip", tipMember);
-        // リンクの無いセル（作業ログなど）もキーボードで吹き出しを出せるように
+        // リンクの無いセル（作業時間など）もキーボードで吹き出しを出せるように
         if (!cell.querySelector("a, button")) cell.tabIndex = 0;
       }
       else if (ci === 0 && !cell.title) cell.title = cell.textContent.trim();

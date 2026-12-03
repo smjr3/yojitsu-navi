@@ -368,7 +368,7 @@ function validateAssignmentsAfterLeft(dataset: Dataset, push: IssueSink): void {
   }
 }
 
-/** 不在した月より後に付いた作業実績（§35。不在した月の実績は稼働として扱う）。実績には数える（単価は不在の行の役職）が、入力の誤りの可能性が高いので警告。メンバーごとにまとめる */
+/** 不在した月より後に付いた作業時間（§35。不在した月の実績は稼働として扱う）。実績には数える（単価は不在の行の役職）が、入力の誤りの可能性が高いので警告。メンバーごとにまとめる */
 function validateWorkAfterLeft(dataset: Dataset, push: IssueSink): void {
   const file = "worklogs";
   const masters = createMasterIndex(dataset);
@@ -464,7 +464,7 @@ function validateHolidays(dataset: Dataset, push: IssueSink): void {
   });
 }
 
-/** 作業実績の警告: 日付不正（警告）、未紐付け、単価なし、未知メンバー */
+/** 作業時間の警告: 日付不正（警告）、未紐付け、単価なし、未知メンバー */
 function validateWorklogs(all: Dataset, dataset: Dataset, push: IssueSink): void {
   const file = "worklogs";
   let invalidDates = 0;
@@ -563,7 +563,7 @@ function validateAll(dataset: Dataset, asOf?: string): ValidationIssue[] {
   validateRates(dataset, push);
   validateTitleRates(dataset, push);
   validateHolidays(dataset, push);
-  // 今日より後の日付の作業実績は中身の点検に数えない（§178。別のシステムの都合で先に登録されることがある）。日付・時間の不正は全行で数える
+  // 今日より後の日付の作業時間は中身の点検に数えない（§178。別のシステムの都合で先に登録されることがある）。日付・時間の不正は全行で数える
   const counted = asOf !== undefined && isValidISODate(asOf) ? withoutFutureWorklogs(dataset, asOf) : dataset;
   validateWorklogs(dataset, counted, push);
   validateTaskCodes(counted, push);

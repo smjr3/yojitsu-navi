@@ -1,7 +1,7 @@
 /**
  * 確認が必要な実績の通知（SPEC §157）。ヘッダー右上のベル
  *
- * データ確認の「案件に紐付かない作業実績」「契約期間外の実績」（§103）と同じ判定結果（Model.unmapped）を、人・月に分けて出すだけ。
+ * データ確認の「案件に紐付かない作業時間」「契約期間外の実績」（§103）と同じ判定結果（Model.unmapped）を、人・月に分けて出すだけ。
  * 判定はやり直さない。取り込み後のビルドで作り、data/my-month.json に入れる（画面は重い計算をしない）。
  *  - 本人の分と、同じチーム（リーダーなら率いるチームと配下のチーム）のメンバーの分
  *  - 期間は今月を含む直近 NOTICE_MONTHS か月（古い分は通知しない。データ確認には残る）
@@ -26,7 +26,7 @@ export type NoticeKind = "notFound" | "ended" | "outOfPeriod" | "ruleOutOfPeriod
 export interface NoticeItem {
   kind: NoticeKind;
   customerName: string;
-  /** 案件名（作業コードでまとめたものは「作業コード ○○」の形にしない。作業実績の案件名か、作業名から抜き出した案件名） */
+  /** 案件名（作業コードでまとめたものは「作業コード ○○」の形にしない。作業時間の案件名か、作業名から抜き出した案件名） */
   projectName: string;
   month: YearMonth;
   hours: number;

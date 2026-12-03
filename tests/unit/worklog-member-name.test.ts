@@ -1,5 +1,5 @@
 /**
- * 作業ログの氏名（SPEC §139）: メンバーマスタの氏名を優先し、マスタに無い人は作業実績の氏名、それも無ければ社員番号
+ * 作業時間の氏名（SPEC §139）: メンバーマスタの氏名を優先し、マスタに無い人は作業時間の氏名、それも無ければ社員番号
  */
 import { describe, expect, it } from "vitest";
 // @ts-expect-error 画面側の JS（型定義なし）
@@ -21,7 +21,7 @@ describe("worklogMemberNamer", () => {
     // 最初の行より前の作業は最も早い行の氏名
     expect(nameOf({ memberId: "M1", memberName: "", date: "2024-12-01" })).toBe("旧姓 花子");
   });
-  it("マスタに無い・氏名が空の人は作業実績の氏名、それも無ければ社員番号", () => {
+  it("マスタに無い・氏名が空の人は作業時間の氏名、それも無ければ社員番号", () => {
     expect(nameOf({ memberId: "M9", memberName: " 臨時 太郎 ", date: "2026-06-01" })).toBe("臨時 太郎");
     expect(nameOf({ memberId: "M2", memberName: "作業 次郎", date: "2026-06-01" })).toBe("作業 次郎");
     expect(nameOf({ memberId: "M9", memberName: "", date: "2026-06-01" })).toBe("M9");

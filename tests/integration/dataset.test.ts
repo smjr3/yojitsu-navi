@@ -31,7 +31,7 @@ describe("generate-dummy", () => {
     expect([...c.worklogsByMonth.values()].flat()).not.toEqual([...a.worklogsByMonth.values()].flat());
   });
 
-  it("asOf までの平日・非祝日だけに作業実績がある（前年度の 4 月から）", () => {
+  it("asOf までの平日・非祝日だけに作業時間がある（前年度の 4 月から）", () => {
     const g = generate({ seed: 42, asOf: "2025-05-15" });
     const months = [...g.worklogsByMonth.keys()].sort();
     expect(months[0]).toBe("2024-04");
@@ -60,7 +60,7 @@ describe("generate-dummy", () => {
 });
 
 describe("loadDataset / validate", () => {
-  it("生成データを読み込める（作業実績・メタ情報込み）", () => {
+  it("生成データを読み込める（作業時間・メタ情報込み）", () => {
     const { dataset, issues } = loadDataset(root);
     expect(dataset.contracts.length).toBeGreaterThanOrEqual(14);
     // 実運用規模（基本シナリオ約 1.8 万行の約 5 倍。docs/DUMMY_DATA.md）

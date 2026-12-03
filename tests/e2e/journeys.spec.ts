@@ -3,7 +3,7 @@
  * - 単位・期間を変えてから、タブ・詳細を行き来しても変わらない
  * - チーム詳細から上のタブ・リソース計画へ移っても、そのチームで絞ったまま
  * - 一覧で並べ替え・検索してから詳細を開いて戻ると、並び・検索・位置が戻る
- * - 今月分の作業実績がまだ無いときは、今月の進捗に「目安内・上限内」の緑を出さない
+ * - 今月分の作業時間がまだ無いときは、今月の進捗に「目安内・上限内」の緑を出さない
  * - 異動してきた人に「応援」の印を付けない
  * - リソース計画で組織を選ぶと、他の組織の人の確認要求は畳む（エラーは畳まない）
  */
@@ -26,7 +26,7 @@ test("単位・期間を変えてから、上のタブと詳細を行き来し�
     const q = query(page);
     expect([q.get("unit"), q.get("from"), q.get("to")], where).toEqual(["k", from, to]);
   };
-  for (const name of ["チーム", "顧客", "案件", "メンバー", "稼働実績", "全体"]) {
+  for (const name of ["チーム", "顧客", "案件", "メンバー", "作業時間", "全体"]) {
     await page.locator(".yn-tabs a", { hasText: name }).click();
     await keep(`タブ ${name}`);
   }
@@ -43,7 +43,7 @@ test("単位・期間を変えてから、上のタブと詳細を行き来し�
 
 test("チーム詳細から上のタブ・リソース計画へ移ると、そのチームで絞ったまま", async ({ page }) => {
   const id = "T111";
-  for (const name of ["メンバー", "案件", "顧客", "稼働実績", "全体"]) {
+  for (const name of ["メンバー", "案件", "顧客", "作業時間", "全体"]) {
     await gotoPage(page, `/team?id=${id}`);
     await page.locator(".yn-tabs a", { hasText: name }).click();
     await waitForPage(page);
@@ -85,7 +85,7 @@ test("一覧で並べ替え・検索してから詳細を開いて戻ると、�
   await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 10_000 }).toBeGreaterThan(before - 50);
 });
 
-test("今月分の作業実績がまだ無いときは、今月の進捗に「目安内・上限内」の緑を出さない", async ({ page }) => {
+test("今月分の作業時間がまだ無いときは、今月の進捗に「目安内・上限内」の緑を出さない", async ({ page }) => {
   await page.route(/\/_file\/data\/daily\.[^/]*json$/, async (route) => {
     const res = await route.fetch();
     const body = await res.json();

@@ -45,11 +45,11 @@ function bigDataset(contractCount: number, worklogCount: number) {
 }
 
 describe("性能", () => {
-  it("作業ログ 5 万件 × 契約 100 件の Model 構築が 2 秒以内", () => {
+  it("作業時間 5 万件 × 契約 100 件の Model 構築が 2 秒以内", () => {
     const ds = bigDataset(100, 50_000);
     // 時間の判定は実行環境に合わせる（既定は目安の 3 倍まで。YOJITSU_PERF=strict で目安どおり、report で表示だけ。tests/test-env.ts）
-    // 作業ログは 2025〜2027 年。今日より後の日付は数えない（§178）ので、全件を計算させるため最後の日を今日にする
-    const model = measure("Model 構築（作業ログ 5 万件）", 2000, () => buildModel(ds, { asOf: "2027-12-31" }));
+    // 作業時間は 2025〜2027 年。今日より後の日付は数えない（§178）ので、全件を計算させるため最後の日を今日にする
+    const model = measure("Model 構築（作業時間 5 万件）", 2000, () => buildModel(ds, { asOf: "2027-12-31" }));
     expect(model.contracts).toHaveLength(100);
     const assignedHours = model.contracts.reduce((a, c) => a + c.months.reduce((b, m) => b + m.hours, 0), 0);
     const unmappedHours = model.unmapped.reduce((a, g) => a + g.hours, 0);

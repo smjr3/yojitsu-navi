@@ -3,7 +3,7 @@
  *   - CSV の読み方と検証（適用開始月の中の日付だけ）
  *   - 稼働の判定（不在になる日が月の 2 日以降なら、その月は計画・実績が無くても稼働）
  *   - 在籍の営業日の割合（リソース計画の上限・人数 × 1.0、体制図の負荷）
- *   - 不在になった日からの作業実績は警告
+ *   - 不在になった日からの作業時間は警告
  *   - 写した行・人事データの取り込みで日付を引き継がない
  */
 import { describe, expect, it } from "vitest";
@@ -154,8 +154,8 @@ describe("リソース計画（planView）", () => {
   });
 });
 
-describe("作業実績の警告と取り込み", () => {
-  it("不在になった日からの作業実績は WORKLOG_AFTER_LEFT（前日までは警告しない）", () => {
+describe("作業時間の警告と取り込み", () => {
+  it("不在になった日からの作業時間は WORKLOG_AFTER_LEFT（前日までは警告しない）", () => {
     const ds = (dates: string[]) =>
       dataset({
         contracts: [contract({ contractId: "C1", customerName: "顧客", projectName: "保守", startMonth: "2026-01", endMonth: "2026-12", totalAmount: 1_200_000 })],

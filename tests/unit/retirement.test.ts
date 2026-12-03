@@ -2,7 +2,7 @@
  * 不在（退職・休職など。理由は問わない。SPEC §35）: members.csv の任意列 status
  *   - CSV の読み方（空・在籍 = 在籍、それ以外は何が書いてあっても不在）
  *   - 不在になった月は計画か実績があれば稼働とみなす
- *   - 検証（不在になった月より後の作業実績・アサインは警告）
+ *   - 検証（不在になった月より後の作業時間・アサインは警告）
  *   - 実績の計算は変えない（退職後の作業も単価は退職の行の役職で数える）
  *   - リソース計画（退職した月から所属に数えない・退職後の配分を知らせる）
  *   - メンバー別（基準月で退職していれば leftFrom）
@@ -115,7 +115,7 @@ describe("検証と計算", () => {
       ],
     });
 
-  it("不在になった月より後の作業実績・アサインは警告（エラーにはしない）。不在になった月は稼働なので警告しない", () => {
+  it("不在になった月より後の作業時間・アサインは警告（エラーにはしない）。不在になった月は稼働なので警告しない", () => {
     const issues = validateDataset(ds());
     const w = issues.find((i) => i.code === "WORKLOG_AFTER_LEFT")!;
     expect(w).toMatchObject({ severity: "warning", ref: { memberId: "M1", hours: 1.5 } });
@@ -135,7 +135,7 @@ describe("検証と計算", () => {
     expect(validateDataset(d).filter((i) => i.code.endsWith("_AFTER_LEFT"))).toEqual([]);
   });
 
-  it("model.worklogMonths: 作業実績のある「メンバー|月」", () => {
+  it("model.worklogMonths: 作業時間のある「メンバー|月」", () => {
     expect(buildModel(ds(), { asOf: "2026-10-27" }).worklogMonths).toEqual(["M1|2026-03", "M1|2026-04", "M1|2026-05"]);
   });
 

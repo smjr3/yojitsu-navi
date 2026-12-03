@@ -1,5 +1,5 @@
 /**
- * 作業実績と契約の紐付け（SPEC §4.2・§86）・作業名のキーワードによる振り分け（§62）・作業コードと行の期間（§92）・
+ * 作業時間と契約の紐付け（SPEC §4.2・§86）・作業名のキーワードによる振り分け（§62）・作業コードと行の期間（§92）・
  * 作業名から抜き出した案件名での紐付け（§97）
  */
 import { isValidISODate, monthOfDate } from "./calendar.js";
@@ -11,7 +11,7 @@ import { T, fmt } from "../i18n/index.js";
 
 export type UnmappedReason = UnmappedWorklogGroup["reason"];
 
-/** 作業ログ 1 行ごとの紐付け結果 */
+/** 作業時間 1 行ごとの紐付け結果 */
 export type WorklogMapping =
   | { kind: "assigned"; worklog: Worklog; month: YearMonth; contractId: string }
   | { kind: "unmapped"; worklog: Worklog; month: YearMonth; reason: UnmappedReason }
@@ -254,7 +254,7 @@ interface AmbiguousAcc {
 }
 
 /**
- * 作業ログを契約に紐付ける。
+ * 作業時間を契約に紐付ける。
  * @param contracts 計算対象の（妥当な）契約。重複・不正契約は呼び出し側で除いておく
  */
 export function mapWorklogs(
@@ -286,7 +286,7 @@ export function mapWorklogs(
   let excludedCount = 0;
   let ignoredCount = 0;
 
-  /** 未紐付けのまとめ方: 作業コード（§92）・作業名から抜き出した案件名（§97）・無ければ作業実績の (顧客名, 案件名) */
+  /** 未紐付けのまとめ方: 作業コード（§92）・作業名から抜き出した案件名（§97）・無ければ作業時間の (顧客名, 案件名) */
   type GroupBy = { code: string } | { taskProject: string } | null;
   /** 契約期間外（OUT_OF_PERIOD）の確認用: まとまり → 月ごとの時間 */
   const unmappedMonths = new Map<UnmappedWorklogGroup, Map<YearMonth, number>>();
@@ -353,7 +353,7 @@ export function mapWorklogs(
       if (by && "code" in by) group.taskCode = (w.taskCode ?? "").trim();
       addPersonMonth(group, w);
       if (by && "taskProject" in by) group.fromTask = true;
-      // 契約期間外（§103）: 名前が合った案件の契約期間と、月ごとの時間を持たせる（期間を延ばすのか、作業実績の誤りかを人が決める）
+      // 契約期間外（§103）: 名前が合った案件の契約期間と、月ごとの時間を持たせる（期間を延ばすのか、作業時間の誤りかを人が決める）
       if (periodOf) {
         group.contracts = periodOf.map((c) => ({ contractId: c.contractId, projectName: c.projectName, startMonth: c.startMonth, endMonth: c.endMonth }));
         unmappedMonths.set(group, new Map([[monthOfDate(w.date), w.hours]]));

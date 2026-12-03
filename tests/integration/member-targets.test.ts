@@ -1,5 +1,5 @@
 /**
- * 作業実績 API の取得対象をメンバーマスタから作る・失敗時に CSV を書き換えない（SPEC §87）
+ * 作業時間 API の取得対象をメンバーマスタから作る・失敗時に CSV を書き換えない（SPEC §87）
  * テスト用のプロジェクト（tests/fixtures/project.ts。プロジェクトの config.json・data/ は使わない）を一時ディレクトリに作り、global fetch を差し替えたモック API で通しで動かす。
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";

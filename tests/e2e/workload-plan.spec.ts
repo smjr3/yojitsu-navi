@@ -1,5 +1,5 @@
 /**
- * 稼働実績を他の画面並みに（SPEC §150）
+ * 作業時間を他の画面並みに（SPEC §150）
  *   - 計画との差（確定した月）: 計画より多い＝黄、計画なし＝赤紫、根拠は月ごと
  *   - まとめ方「案件」と、行を開くと内訳（案件 → メンバー、メンバー → 案件）
  *   - 表示「合計｜月ごと」、先頭 10 行＋すべて表示、不在の人を隠す、マスタに無い人 → データ確認
@@ -30,7 +30,7 @@ const cmpOf = (g: (typeof byMember)[number]) => compareWorkPlan(plansByMember.ge
 // 終了した人だけ隠す（一時不在の人は出す。§155）
 const shown = byMember.filter((g) => memberLeftAt(model, g.key, BASE) === null || memberLeaveKindAt(model, g.key, BASE) === "temporary");
 
-test.describe("稼働実績 §150", () => {
+test.describe("作業時間 §150", () => {
   test("前提: ダミーデータに計画より多い人・計画なしの人・不在の人・マスタに無い人がいる", () => {
     expect(judged).not.toBeNull();
     expect(shown.some((g) => cmpOf(g).kind === "over")).toBe(true);
@@ -41,7 +41,7 @@ test.describe("稼働実績 §150", () => {
 
   test("メンバー: 計画との差が core と一致し、計画より多いと黄・計画なしは赤紫、根拠に月ごと", { tag: "@smoke" }, async ({ page }) => {
     await gotoPage(page, `/workload?from=${FY.from}&to=${FY.to}&axis=member`);
-    const table = tableByCaption(page, "メンバーごとの稼働実績");
+    const table = tableByCaption(page, "メンバーごとの作業時間");
     await showAllRows(table);
     const h = await headerIndex(table);
     const over = shown.find((g) => cmpOf(g).kind === "over")!;
@@ -64,7 +64,7 @@ test.describe("稼働実績 §150", () => {
 
   test("終了した人は既定で隠し、「終了した人も表示」で出す（URL f=left。§155）", async ({ page }) => {
     await gotoPage(page, `/workload?from=${FY.from}&to=${FY.to}&axis=member`);
-    const table = tableByCaption(page, "メンバーごとの稼働実績");
+    const table = tableByCaption(page, "メンバーごとの作業時間");
     await showAllRows(table);
     await expect(dataRows(table)).toHaveCount(shown.length);
     await expect(page.locator(".yn-section-hint", { hasText: `終了した人 ${byMember.length - shown.length}人は非表示` })).toBeVisible();
@@ -76,7 +76,7 @@ test.describe("稼働実績 §150", () => {
 
   test("先頭 10 行＋すべて表示、マスタに無い人はデータ確認の節へ", async ({ page }) => {
     await gotoPage(page, `/workload?from=${FY.from}&to=${FY.to}&axis=member`);
-    const table = tableByCaption(page, "メンバーごとの稼働実績");
+    const table = tableByCaption(page, "メンバーごとの作業時間");
     await expect(dataRows(table)).toHaveCount(10);
     const unknownN = shown.filter((g) => isUnknownMember(model, g.key)).length;
     const link = page.locator("#yn-w-check");
@@ -91,7 +91,7 @@ test.describe("稼働実績 §150", () => {
     await page.locator('.yn-work-axis button[data-axis="contract"]').click();
     expect(query(page).get("axis")).toBe("contract");
     const groups = aggregateWork(model, inFy, { period: FY, axis: "contract", unassignedLabel: "関連する案件なし", contractLabel });
-    const table = tableByCaption(page, "案件ごとの稼働実績");
+    const table = tableByCaption(page, "案件ごとの作業時間");
     await showAllRows(table);
     await expect(dataRows(table)).toHaveCount(groups.length);
     const h = await headerIndex(table);
@@ -114,7 +114,7 @@ test.describe("稼働実績 §150", () => {
   test("月ごと: 月の列に運用保守の時間、確定した月は計画と比べて色、速報の月は色なし", async ({ page }) => {
     await gotoPage(page, `/workload?from=${FY.from}&to=${FY.to}&axis=member&view=months`);
     await expect(page.locator('.yn-work-view button[data-view="months"]')).toHaveAttribute("aria-pressed", "true");
-    const table = tableByCaption(page, "メンバーごとの稼働実績");
+    const table = tableByCaption(page, "メンバーごとの作業時間");
     await showAllRows(table);
     const g = shown.find((x) => [...cmpOf(x).byMonth.values()].some((m) => m.judged && m.kind === "over"))!;
     const m = [...cmpOf(g).byMonth.values()].find((x) => x.judged && x.kind === "over")!;
@@ -133,7 +133,7 @@ test.describe("稼働実績 §150", () => {
   test("月次推移: 計画の線と単位の切り替え、棒を押すと作業した人", async ({ page }) => {
     await gotoPage(page, `/workload?from=${FY.from}&to=${FY.to}`);
     const fig = page.locator(".yn-unit-figure");
-    const plot = fig.locator('svg[aria-label^="稼働実績の推移"], [aria-label^="稼働実績の推移"]').first();
+    const plot = fig.locator('svg[aria-label^="作業時間の推移"], [aria-label^="作業時間の推移"]').first();
     await expect(plot).toHaveAttribute("aria-label", /月ごと/);
     await expect(fig.locator(".yn-legend")).toContainText("計画（運用保守）");
     // 色: 運用保守は実績の橙。紫（目標の上限）は使わない
@@ -153,7 +153,7 @@ test.describe("稼働実績 §150", () => {
       await page.mouse.move(box.x + box.width * rx - 4, box.y + box.height * 0.5);
       await page.mouse.move(box.x + box.width * rx, box.y + box.height * 0.6, { steps: 3 });
       await page.mouse.click(box.x + box.width * rx, box.y + box.height * 0.6);
-      await expect(d.locator(".yn-dialog-title")).toContainText("の稼働実績");
+      await expect(d.locator(".yn-dialog-title")).toContainText("の作業時間");
       if ((await people.count()) > 0) break;
       await page.keyboard.press("Escape");
     }
@@ -169,7 +169,7 @@ test.describe("稼働実績 §150", () => {
     await useDarkTheme(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoPage(page, `/workload?from=${FY.from}&to=${FY.to}&axis=contract&view=months`);
-    const table = tableByCaption(page, "案件ごとの稼働実績");
+    const table = tableByCaption(page, "案件ごとの作業時間");
     await table.locator("tbody tr .yn-tree-toggle").first().click();
     await expect(table.locator("tbody tr.is-sub").first()).toBeVisible();
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

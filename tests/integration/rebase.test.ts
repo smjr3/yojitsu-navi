@@ -1,6 +1,6 @@
 /**
  * 計算基準日の置き換え（SPEC §75）: ビルドした日の Model を、画面で開いた人の今日に置き換える。
- * 置き換えた Model は、その日にビルドした Model と（作業ログから作る値はそのままで）同じになる。
+ * 置き換えた Model は、その日にビルドした Model と（作業時間から作る値はそのままで）同じになる。
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildModel } from "../../src/core/model.js";
@@ -26,7 +26,7 @@ beforeAll(() => {
   base = buildModel(dataset, { asOf: BASE, generatedAt: GEN });
 });
 
-/** 比べる値（作業ログ明細・警告・生成時刻は除く） */
+/** 比べる値（作業時間の明細・警告・生成時刻は除く） */
 function comparable(m: Model) {
   return {
     meta: { ...m.meta, generatedAt: null, asOfFixed: undefined },
@@ -74,7 +74,7 @@ describe("rebaseModel", () => {
     expect(JSON.stringify(comparable(base))).toBe(before);
   });
 
-  it("実績・予算（作業ログから作る値）と取得日時は変わらない", () => {
+  it("実績・予算（作業時間から作る値）と取得日時は変わらない", () => {
     const rebased = rebaseModel(base, plusDays(40));
     expect(rebased.meta.worklogFetchedAt).toBe(base.meta.worklogFetchedAt);
     rebased.contracts.forEach((r, i) => {

@@ -1,6 +1,6 @@
 /**
  * 試用版へのコメント対応（SPEC §51）の再発防止
- * 着地見込みの方式（計画値が既定・左端）、ヘッダーのテーマ切替の廃止、タブ「稼働実績」、
+ * 着地見込みの方式（計画値が既定・左端）、ヘッダーのテーマ切替の廃止、タブ「作業時間」、
  * リソース計画の名前列の幅変更、使い方の表記
  */
 import { test, expect, gotoPage } from "./helpers/app.js";
@@ -45,11 +45,11 @@ test("ヘッダーにテーマの切替ボタンは無く、右端は設定と�
   await expect(page.locator(".yn-icon-tools > .yn-icon-btn, .yn-icon-tools .yn-more-btn")).toHaveCount(2);
 });
 
-test("上部タブは「稼働実績」（URL は /workload のまま）", async ({ page }) => {
+test("上部タブは「作業時間」（URL は /workload のまま）", async ({ page }) => {
   await gotoPage(page, "/");
-  await page.locator(".yn-tabs").getByRole("link", { name: "稼働実績", exact: true }).click();
+  await page.locator(".yn-tabs").getByRole("link", { name: "作業時間", exact: true }).click();
   await expect(page).toHaveURL(/\/workload/);
-  await expect(page.locator("h1")).toHaveText("稼働実績");
+  await expect(page.locator("h1")).toHaveText("作業時間");
   await expect(page.locator(".yn-tabs")).not.toContainText("工数");
 });
 

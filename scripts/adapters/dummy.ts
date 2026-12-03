@@ -1,5 +1,5 @@
 /**
- * dummy アダプタ: scripts/generate-dummy.ts のシナリオから作業実績を生成する（開発用）
+ * dummy アダプタ: scripts/generate-dummy.ts のシナリオから作業時間を生成する（開発用）
  *
  * 環境変数:
  *   DUMMY_SEED   乱数シード（既定 42）

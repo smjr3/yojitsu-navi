@@ -2,7 +2,7 @@
  * 今月の残り時間（SPEC §113）
  * - メンバー詳細: GitLab の接続なしで、その人の今月の計画・実績・残り（core の myHoursRows と一致）
  * - ヘッダー右上: トークンの持ち主（デモは gitlab-mock の利用者 = members.csv の gitlab_username が demo-user の人）にだけ出る。
- *   押すと内訳が開き、メンバー詳細へ移れる。ヘッダーの「作業実績の取得」は外す
+ *   押すと内訳が開き、メンバー詳細へ移れる。ヘッダーの「作業時間の取得」は外す
  * - 390px・ダークで横スクロール無し
  */
 import type { Page } from "@playwright/test";
@@ -78,7 +78,7 @@ test("ヘッダー右上: 本人の残り。押すと内訳、メンバー詳細
   await expect(btn).toBeVisible();
   await expect(btn.locator("b")).toHaveText(formatHours(Math.abs(total)));
   await expect(btn).toContainText(total < 0 ? "今月の超過" : "今月の残り");
-  // 「作業実績の取得」はヘッダーから外す（見出しの下には残る）
+  // 「作業時間の取得」はヘッダーから外す（見出しの下には残る）
   await expect(page.locator(".yn-topbar .yn-filter-fetched")).toBeHidden();
   const pop = page.locator(".yn-my-hours-pop");
   await expect(pop).toBeHidden();

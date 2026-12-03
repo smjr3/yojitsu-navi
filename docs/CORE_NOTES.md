@@ -14,7 +14,7 @@ flowchart LR
   ds -->|"buildModel(dataset, { asOf })"| model["Model"]
   subgraph inside["buildModel の中"]
     b["budget.ts<br>月の予算"]
-    m["mapping.ts<br>作業実績の紐付け"]
+    m["mapping.ts<br>作業時間の紐付け"]
     c["cost.ts<br>実績（時間 × 単価）"]
     s["月の状態"]
     f["forecast.ts<br>着地見込み"]
@@ -40,11 +40,11 @@ flowchart LR
 | §97 | 同じ別名が複数の案件名を指す | 照合に使わず（未登録の案件）、検証で `ALIAS_DUPLICATE`（error） |
 | §6 手順 4 | 未登録メンバーで個人単価も無い場合に `RATE_MISSING` も出すか | 出さない。`UNKNOWN_MEMBER`（メンバーごと 1 件）だけ。`CostLine.rateMissing` は true |
 | §6 | メンバーの `title` が空 | 役職検索はせず `rateMissing` |
-| §7 | `WorklogEntry.amount` の丸め | 作業ログ 1 行ごとに `round(hours × rate)`。`CostLine.amount` は行（メンバー×月）単位で `round(Σhours × rate)` なので、両者の合計は最大 0.5 円/件ずれうる。原価（`cost`）は **CostLine の合計**が正 |
-| §7 | `CostLine.memberName` | 当月のメンバーマスタの名前を優先、無ければ作業ログの `member_name` |
+| §7 | `WorklogEntry.amount` の丸め | 作業時間 1 行ごとに `round(hours × rate)`。`CostLine.amount` は行（メンバー×月）単位で `round(Σhours × rate)` なので、両者の合計は最大 0.5 円/件ずれうる。原価（`cost`）は **CostLine の合計**が正 |
+| §7 | `CostLine.memberName` | 当月のメンバーマスタの名前を優先、無ければ作業時間の `member_name` |
 | §10 | 平均 × 残り月数 が整数にならない | `remainingCost = Math.round(平均 × 残り月数)`。`averageMonthlyCost` は丸めない値を内訳に持つ |
 | §10 assignment | アサインはあるが残り月に 1 件も掛からない | `noAssignments = false`、明細 0 件、残り原価 0（`noAssignments` は「契約にアサインが 1 件も無い」の意味に限定） |
-| §8 | `lastFinalMonth` | 契約月の有無に関係なく暦から決める（前月の確定日 <= asOf なら前月、そうでなければ前々月）。`StatusContext.dataThrough`（作業実績を最後に取り込んだ日。`dataThroughOf(worklogFetchedAt)`）があれば asOf と小さい方で比べる（取り込みが止まった月は確定にしない。§136） |
+| §8 | `lastFinalMonth` | 契約月の有無に関係なく暦から決める（前月の確定日 <= asOf なら前月、そうでなければ前々月）。`StatusContext.dataThrough`（作業時間を最後に取り込んだ日。`dataThroughOf(worklogFetchedAt)`）があれば asOf と小さい方で比べる（取り込みが止まった月は確定にしない。§136） |
 | §11 | `teamTree` の表示順 | teams ファイルでの初出順（最上位・子ともに） |
 | §11 | 循環参照の切り方 | 循環に含まれるチームのうち **ID が最小** のものの親リンクを切り最上位にする（決定的） |
 | §11 | `Totals.contractCount` | 期間内に 1 か月以上 `ContractMonth` を持つ契約の数（期間外の契約は数えない） |
@@ -69,12 +69,12 @@ flowchart LR
 ## 拡張ポイント
 
 - 原価の種類: `CostProvider { costType, compute(contractId, month) }` を `buildModel(dataset, { extraProviders })` で追加できる。`config.costTypes` に ID を足せば `costs` のキーに現れる。
-- 性能: 作業ログは `(契約ID, 月)` で索引化（`indexWorklogs`）、マスタは `(キー → effectiveFrom 昇順)` で二分探索。5 万件 × 100 契約で 0.5 秒程度（`tests/unit/perf.test.ts`）。
+- 性能: 作業時間は `(契約ID, 月)` で索引化（`indexWorklogs`）、マスタは `(キー → effectiveFrom 昇順)` で二分探索。5 万件 × 100 契約で 0.5 秒程度（`tests/unit/perf.test.ts`）。
 - `isValidISODate`・`normalizeName` は結果が引数の文字列だけで決まるので、文字列 → 結果を覚えて使い回す（上限 `MEMO_MAX` 件で作り直し。中身は `〜Uncached`。SPEC §129）。設定やデータで結果が変わる処理に同じことをしない。
 
 ## 取り込みアダプタの設定化（api-adapter, SPEC §20）の決定事項
 
-実装は `scripts/adapters/http-source.ts`（作業実績 http アダプタとメンバー取り込みで共有）、`scripts/adapters/http.ts`、`scripts/adapters/members.ts`、`scripts/lib/members-merge.ts`。
+実装は `scripts/adapters/http-source.ts`（作業時間 http アダプタとメンバー取り込みで共有）、`scripts/adapters/http.ts`、`scripts/adapters/members.ts`、`scripts/lib/members-merge.ts`。
 
 | 箇所 | 決定 |
 |---|---|
@@ -89,7 +89,7 @@ flowchart LR
 | 文字コード | `encoding` は CSV 応答だけ。`auto` は UTF-8 として厳密に読めなければ Shift_JIS（既存の `decodeAuto`）。JSON は常に UTF-8 |
 | `--dry-run` | 取得とマッピングは実際に行い、ファイル（月 CSV・`_meta.json`・members.csv）を一切書かない。列の対応表（使う列・見つからない列）、応答行数、filters 除外数、先頭 N 行（`--sample=N`、既定 5）を表示 |
 | memberSource の列 | `memberId` / `name` は必須。`kind` / `title` / `division` / `department` / `section` は省略可で、**省略した項目は取り込まず現在の値を引き継ぐ**（新規メンバーは kind=employee、他は空）。`kindMap` で人事側の区分値を employee/partner に読み替え（未知の区分値はエラー）。`filters` は csv・http 共通で `memberSource` 直下 |
-| memberSource の http | トークンは `MEMBER_API_TOKEN`（作業実績とは別）。`{from}` `{to}` には実行月が入る |
+| memberSource の http | トークンは `MEMBER_API_TOKEN`（作業時間とは別）。`{from}` `{to}` には実行月が入る |
 | members.csv の追記 | 「現在の有効レコード」= `effective_from <= 実行月` で最新の行（無ければ最新の行）。取り込んだ項目に差がある人だけ `effective_from = 実行月` の行を追加し、他の列（team_id など）は現在の有効レコードから引き継ぐ。**その人の実行月の行が既にあれば追加せず更新**（同じ月に 2 行にしない）。取り込み元に無い人は削除せず件数だけ表示。取り込み元にいて members.csv に居ない人は team_id 空で追加。社員番号重複は先頭を採用、社員番号空の行は除外（件数をログ）。変化が無いときはファイルを書き換えない |
 | 別オーナーとの共有 | `Config` に `memberSource?` を追加（`masterEdit` は別担当が追加）。`WorklogSourceConfig.http.columns` の値は `string \| string[]`（`string` のみの既存設定はそのまま型が通る） |
 
@@ -125,7 +125,7 @@ flowchart LR
 | 実績 | 契約・月の CostLine のうち `memberId = x`。原価の種類を問わない（Σ メンバー実績 = Σ 契約原価 が常に成り立つ） |
 | 未アサイン（unplanned） | （x, c, m）に掛かるアサイン行が **0 件** の実績。配分 0 のアサインは「アサインあり（計画 0）」として unplanned に入れない。`assignmentCount` で区別 |
 | 所属・役職・区分（月ごと） | その月の有効レコード。空文字のチーム・役職は null |
-| 名前 | 当月のマスタ名 → 作業ログの `member_name`（CostLine.memberName）→ ID |
+| 名前 | 当月のマスタ名 → 作業時間の `member_name`（CostLine.memberName）→ ID |
 | 未登録メンバー | `memberUnknown = true`。個人単価があれば使い、無ければ 0・`rateMissing`（§6 手順 4 と同じ） |
 | 所属チームの基準月（集計） | `memberBaseMonth = min(period.to, asOfMonth)`（§11 の組織木と同じ。未来の組織で集計しない）。基準月に有効レコードが無ければ期間内の最後の MemberMonth の値 |
 | `aggregateMembers` の `teamIds` | 基準月の所属チームがこの集合に入るメンバーだけ（配下を含めるなら呼び出し側が `descendantIds` を渡す）。`includeNoTeam` で未所属も含める |
@@ -140,7 +140,7 @@ flowchart LR
 
 ### 性能
 
-`tests/unit/members.perf.test.ts`: perf.test.ts と同じ規模（作業ログ 5 万件 × 契約 100 件 × 200 人）＋アサイン 400 行で、memberMonths を含む Model 構築 2 秒以内（実測 約 0.6〜1 秒）、`buildMemberMonths` 単体 300ms 以内、`aggregateMembers` 200 回 ＋ 月次推移 200 人分で 2 秒以内。
+`tests/unit/members.perf.test.ts`: perf.test.ts と同じ規模（作業時間 5 万件 × 契約 100 件 × 200 人）＋アサイン 400 行で、memberMonths を含む Model 構築 2 秒以内（実測 約 0.6〜1 秒）、`buildMemberMonths` 単体 300ms 以内、`aggregateMembers` 200 回 ＋ 月次推移 200 人分で 2 秒以内。
 
 ## 計画と実績のずれ（SPEC §64）— `src/core/planGaps.ts`
 
@@ -164,7 +164,7 @@ flowchart LR
 
 `buildNotices`（`core/notices.ts`。§157）は `mapWorklogs` が数えた `unmappedByMember`（未紐付けのまとまり `unmapped` の添字 × 社員番号 × 月の時間・件数）を、まとまりの理由で種類（notFound / ended / outOfPeriod）に分け、基準月を含む直近 `NOTICE_MONTHS` か月から翌月までに絞る。見られる範囲は月の有効な行の `teamId` と、`teamTreeAt` の `leaderMemberId` が閲覧する人のチームの `descendantIds`。判定はやり直さないので、データ確認と食い違わない。種類分けと期間の絞り込みは `noticeItemsByMember` にあり、メンバー別の画面用の全員分（`member-months.json` の `notices`）も同じ関数で作る。`unmappedByMember` の行は日・作業名ごとの時間 `days` も持つ（指摘を「◯月◯日のこの作業」まで絞るため）。
 
-## 稼働実績の計画との差（SPEC §150）— `src/core/workTypes.ts`
+## 作業時間の計画との差（SPEC §150）— `src/core/workTypes.ts`
 
 `workPlanRows(memberMonths)` は運用保守のアサイン（運用保守以外の予定を除く）を `{month, memberId, contractId, hours}` にし、`encodeWorkRows(rows, plans)` が `work-hours.json` の `p` に入れる（`decodeWorkPlans` で戻す）。`compareWorkPlan(plans, rows, judged)` は確定した月（`confirmedPeriodOf`）だけで計画・実績・差と `planGapKindOf`（§64）の判定を返す（月ごとの `byMonth` は速報の月も持ち `judged` で区別）。`groupWorkPlans(plans, keysOf)` はまとめ方ごとの束、チームは `teamAncestry` で上位にも足す。`workGuests` は §134 と同じ応援・ヘルプの判定。`bucketWork`（`timeBuckets.ts`）は稼働の月を日・週・四半期・年度にする（日・週は member-days の重み）。
 

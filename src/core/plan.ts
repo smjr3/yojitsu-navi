@@ -35,7 +35,7 @@ export interface PlanSources {
   contractTeams: ReadonlyMap<string, string | null>;
   /** 運用保守以外の予定（§50。不在した月の稼働判定にだけ使う） */
   outsidePlans?: readonly Pick<OutsidePlan, "memberId" | "startMonth" | "endMonth" | "personMonths">[];
-  /** 作業実績のある「メンバー|月」（memberMonthKey。§35。不在した月の稼働判定に使う。編集中に不在の月を変えても判定できるよう全部） */
+  /** 作業時間のある「メンバー|月」（memberMonthKey。§35。不在した月の稼働判定に使う。編集中に不在の月を変えても判定できるよう全部） */
   worklogMonths?: readonly string[];
   /** 祝日（§119 の在籍・不在が切り替わる月の営業日を数える。HolidaySet なら国民の祝日の補完込み）。省略時は土日だけ除く */
   holidays?: HolidayLookup;

@@ -1,5 +1,5 @@
 /**
- * http / csv 取得元の共通処理（作業実績 http アダプタとメンバー取り込みで共有）
+ * http / csv 取得元の共通処理（作業時間 http アダプタとメンバー取り込みで共有）
  *
  * - 列の読み取り: ドット区切りの入れ子、配列の複数候補、列が無いときの案内（列名だけ。値は出さない）
  * - 日付・時間の変換
@@ -359,7 +359,7 @@ export function parseCsvRows(text: string): RawRow[] {
 export interface FetchRowsContext {
   from: string;
   to: string;
-  /** 取得対象の社員番号（§87。作業実績で members を設定したときだけ） */
+  /** 取得対象の社員番号（§87。作業時間で members を設定したときだけ） */
   members?: MemberParam;
   token: string;
   log: (m: string) => void;

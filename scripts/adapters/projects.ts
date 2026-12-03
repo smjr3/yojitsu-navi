@@ -1,7 +1,7 @@
 /**
  * 正式な案件の一覧の取り込みアダプタ: config.projectSource（SPEC §98）
  *
- * 案件管理システムから、案件 ID・顧客名・案件名を取得する。作業実績・人事と同じ仕組み（./http-source.ts）。
+ * 案件管理システムから、案件 ID・顧客名・案件名を取得する。作業時間・人事と同じ仕組み（./http-source.ts）。
  *
  *   adapter "csv"   書き出した CSV を置く運用。projectSource.csv.path（rootDir 相対）、encoding 既定 auto
  *   adapter "http"  API。projectSource.http は worklogSource.http と同じ設定項目。pagination を省略するとページングなし（1 回で全件）

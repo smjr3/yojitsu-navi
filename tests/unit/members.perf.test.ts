@@ -1,5 +1,5 @@
 /**
- * メンバー別（§18）の性能: perf.test.ts と同じ規模（作業ログ 5 万件 × 契約 100 件 × 200 人）に
+ * メンバー別（§18）の性能: perf.test.ts と同じ規模（作業時間 5 万件 × 契約 100 件 × 200 人）に
  * アサイン 400 行を加えても Model 構築が同じ予算（2 秒）に収まり、メンバー月の構築と集計が軽いこと。
  */
 import { describe, expect, it } from "vitest";
@@ -56,7 +56,7 @@ function bigDataset(contractCount: number, worklogCount: number, assignmentCount
 }
 
 describe("性能（メンバー別）", () => {
-  it("作業ログ 5 万件 × 契約 100 件 × アサイン 400 行の Model 構築（メンバー月を含む）が 2 秒以内、メンバー月の構築だけなら 300ms 以内", () => {
+  it("作業時間 5 万件 × 契約 100 件 × アサイン 400 行の Model 構築（メンバー月を含む）が 2 秒以内、メンバー月の構築だけなら 300ms 以内", () => {
     const ds = bigDataset(100, 50_000, 400);
     // 時間の判定は実行環境に合わせる（tests/test-env.ts の measure）
     const model = measure("Model 構築（メンバー月を含む）", 2000, () => buildModel(ds, { asOf: "2026-10-27" }));

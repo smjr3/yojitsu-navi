@@ -276,7 +276,7 @@ describe("ビルド結果の検証（verifyDist）", () => {
   const HASH = "c".repeat(64);
   const FP = { hash: HASH, codeHash: "0".repeat(64), asOf: "2026-10-27", files: 1 };
   const stamp = { inputHash: HASH, asOf: "2026-10-27" };
-  /** 作業ログ明細は指紋を持たない（増分ビルドで変わらなければ書き換えないため。SPEC §102） */
+  /** 作業時間の明細は指紋を持たない（増分ビルドで変わらなければ書き換えないため。SPEC §102） */
   const detailStamp = { asOf: "2026-10-27" };
   let ids: string[];
   let manifest: OutputManifest;
@@ -347,14 +347,14 @@ describe("ビルド結果の検証（verifyDist）", () => {
     expect(p).toMatch(/model\.\*\.json が 2 個/);
   });
 
-  it("作業ログ明細の欠け・余り・取り違え・契約件数の不一致を見つける", () => {
+  it("作業時間の明細の欠け・余り・取り違え・契約件数の不一致を見つける", () => {
     seedRoot();
     rmSync(join(dir, "dist", "data", "worklogs", `${worklogKey(ids[1]!)}.json`));
     writeFileSync(join(dir, "dist", "data", "worklogs", "ZZZ.json"), JSON.stringify({ contractId: "ZZZ", _build: stamp }));
     writeFileSync(join(dir, "dist", "data", "worklogs", `${worklogKey(ids[2]!)}.json`), JSON.stringify({ contractId: ids[3], _build: stamp }));
     writeFileSync(join(dir, "dist", "_file", "data", "model.0123abcd.json"), JSON.stringify({ meta: { asOf: "2026-10-27" }, contracts: [], _build: stamp }));
     const p = verify().join("\n");
-    expect(p).toContain(`契約 ${ids[1]} の作業ログ明細`);
+    expect(p).toContain(`契約 ${ids[1]} の作業時間の明細`);
     expect(p).toContain("ZZZ.json は contracts.csv に無い契約");
     expect(p).toContain(`contractId が ${ids[3]} です`);
     expect(p).toMatch(/契約が 0 件ですが contracts.csv は \d+ 件/);

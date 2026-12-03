@@ -43,7 +43,7 @@ function naiveRate(memberId: string, month: YearMonth): number {
   return pick(member.title)?.hourlyRate ?? 0;
 }
 
-/** 顧客名の正規表現で作業ログを拾い、月ごとの原価を素朴に再計算する（メンバーごとに round(Σhours × 単価)） */
+/** 顧客名の正規表現で作業時間を拾い、月ごとの原価を素朴に再計算する（メンバーごとに round(Σhours × 単価)） */
 const OUTSIDE_TASKS = new Set(["提案", "運用設計", "見積"]);
 
 function naiveMonthlyCost(customer: RegExp, month: YearMonth): { cost: number; hours: number; rows: number } {
@@ -180,7 +180,7 @@ describe("C005: 38,000,000 円 / 12 か月（§3 手計算）", () => {
 });
 
 describe("C008: こもれび出版（赤字見込み）の手計算", () => {
-  it("月次原価は作業ログ × 単価の素朴な再計算と一致する", () => {
+  it("月次原価は作業時間 × 単価の素朴な再計算と一致する", () => {
     const r = byId("C008");
     for (const month of monthRange("2026-04", "2026-10")) {
       const naive = naiveMonthlyCost(/こもれび出版/, month);
@@ -280,7 +280,7 @@ describe("C124: 作業コードの点検（§92）", () => {
 });
 
 describe("C003 → C004 更新契約（同じ顧客・案件名、期間で振り分け）", () => {
-  it("2026-09 のみなと銀行の作業ログは全部 C003、2026-10 は全部 C004", () => {
+  it("2026-09 のみなと銀行の作業時間は全部 C003、2026-10 は全部 C004", () => {
     const c003 = byId("C003");
     const c004 = byId("C004");
     expect(c003.contract.endMonth).toBe("2026-09");

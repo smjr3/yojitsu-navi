@@ -134,7 +134,7 @@ test("案件一覧: 期間内の案件だけ。列順は案件一覧と同じ。
   expect(new Set(await tl.evaluateAll((els) => els.map((e) => e.getAttribute("data-contract"))))).toEqual(new Set(expected.map((r) => r.contract.contractId)));
 });
 
-test("メンバー別実績: 作業実績軸（所属が別でも含む）。core と一致し、合計は KPI の実績、根拠ボタンで実績行", async ({ page }) => {
+test("メンバー別実績: 作業時間の軸（所属が別でも含む）。core と一致し、合計は KPI の実績、根拠ボタンで実績行", async ({ page }) => {
   await gotoPage(page, "/team?id=S21&unit=yen");
   const table = tableByCaption(page, "メンバー別の実績");
   const ids = teamContractIds("S21", FY, model)!;

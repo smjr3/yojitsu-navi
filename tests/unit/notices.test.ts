@@ -169,7 +169,7 @@ describe("noticeBell", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: (t: string) => ((copied = t), Promise.resolve()) }, configurable: true });
     n.copy.click();
     await Promise.resolve();
-    expect(copied).toBe(["二郎さん、次の作業実績の確認をお願いします。", "・「無い案件」という案件がありません（顧客B）", "　10月5日　保守　3h"].join("\n"));
+    expect(copied).toBe(["二郎さん、次の作業時間の確認をお願いします。", "・「無い案件」という案件がありません（顧客B）", "　10月5日　保守　3h"].join("\n"));
     await Promise.resolve();
     expect(n.copy.textContent).toBe(L.copied);
     expect(noticeBell(document, notices, { id: "M9", month: "2026-10", months: 3, only: true } as never, L)).toBeNull();

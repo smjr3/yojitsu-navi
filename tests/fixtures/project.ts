@@ -4,7 +4,7 @@
  * 設定はここで一通り定義し、データは tests/fixtures/project/data/（テスト専用の小さなデータ）を一時フォルダに写す。
  *
  * tests/fixtures/project/data/ はダミーデータ（seed 42・基準日 2026-10-27）から作った固定のもの:
- *   マスタ・案件・対応表などはそのまま、作業実績は 2026-08〜2026-10 の各月 1〜5 日だけ。ダミーデータの生成を変えても作り直さない。
+ *   マスタ・案件・対応表などはそのまま、作業時間は 2026-08〜2026-10 の各月 1〜5 日だけ。ダミーデータの生成を変えても作り直さない。
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

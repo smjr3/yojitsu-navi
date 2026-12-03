@@ -1,5 +1,5 @@
 /**
- * 作業ログ明細の作り置きフォルダの置き方（src/data/_shared.ts publishMemoDir・scripts/lib/atomic.ts renameWithRetry）
+ * 作業時間の明細の作り置きフォルダの置き方（src/data/_shared.ts publishMemoDir・scripts/lib/atomic.ts renameWithRetry）
  *   - 置けたら一時フォルダは残らない
  *   - 別のプロセスが先に置き終えていた（.complete がある）ときだけ黙って捨てる
  *   - それ以外の失敗は止める（黙って続けない）

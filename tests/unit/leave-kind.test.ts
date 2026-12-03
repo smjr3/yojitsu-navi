@@ -59,7 +59,7 @@ const ds = () =>
     worklogs: ["M1", "M2", "M3", "M4"].map((memberId) => worklog({ date: "2026-04-10", memberId, hours: 8, customerName: "A社" })),
   });
 
-describe("メンバー別・稼働実績の種類（§155）", () => {
+describe("メンバー別・作業時間の種類（§155）", () => {
   const model = buildModel(ds(), { asOf: "2026-10-27" });
   const at = (to: string) => aggregateMembers(model, { period: { from: "2026-04", to } }).members;
   it("基準月の不在の行の種類を leftKind に。在籍なら null", () => {

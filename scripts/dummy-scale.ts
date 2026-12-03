@@ -509,7 +509,7 @@ export function generateScale(input: ScaleInput): ScaleOutput {
     for (const [task] of TASKS_IN) mappings.push({ worklog_customer_name: "", worklog_project_name: "", contract_id: d.contract_id, task_code: codeOf(task), start_month: d.start_month, end_month: d.end_month });
   }
 
-  // ---- 作業実績 ----
+  // ---- 作業時間 ----
   const worklogs: Worklog[] = [];
   const costBy = new Map<string, number>();
   const active = (m: YearMonth) => drafts.filter((d) => d.start_month <= m && m <= d.end_month && d !== tiny && d !== noTeam);

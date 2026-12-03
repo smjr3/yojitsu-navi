@@ -1,7 +1,7 @@
 /**
  * 閲覧画面のレビュー指摘（M3 / M5 / L1 / L2 / L3 / L4 / L6 / L9）の回帰テスト
  *   M3  チーム詳細のメンバー別実績の根拠パネルは、選択単位に関係なく円
- *   M5  明細の表（作業ログ・メンバー別実績・メンバー詳細の月別/案件別/単価）は選択単位に関係なく円で、見出しに「（円）」。
+ *   M5  明細の表（作業時間・メンバー別実績・メンバー詳細の月別/案件別/単価）は選択単位に関係なく円で、見出しに「（円）」。
  *       メンバー一覧の行（メンバー×期間の集計）は選択単位に従う。差額に添える文は丸め後の値で判定
  *   L1  「単価なし」は赤にしない（neutral）
  *   L2  顧客詳細の担当チーム行 → 案件一覧は顧客キー（厳密）＋チームで絞り、件数が行と一致する
@@ -40,7 +40,7 @@ async function expectAllYen(table: ReturnType<typeof tableByCaption>, label: str
 }
 
 test.describe("M5 明細の表は常に円（既定の百万円で開く）", () => {
-  test("案件詳細: 作業ログ表（単価・金額）とメンバー別の実績が円で、見出しに（円）", async ({ page }) => {
+  test("案件詳細: 作業時間の表（単価・金額）とメンバー別の実績が円で、見出しに（円）", async ({ page }) => {
     await gotoPage(page, "/contract?id=C008&unit=m");
     // KPI・月ごとの予実は選択単位（百万円）に従う
     await expect(kpiValue(page, 0)).toContainText("百万円");
@@ -55,8 +55,8 @@ test.describe("M5 明細の表は常に円（既定の百万円で開く）", ()
     for (const m of r.months) if (m.month >= FY.from && m.month <= FY.to) for (const l of m.costLines) byMember.set(l.memberId, (byMember.get(l.memberId) ?? 0) + l.amount);
     for (const [id, amount] of byMember) expect(await cellText(members.locator(`tbody tr[data-key="${id}"]`), col(mh, "実績"))).toBe(cellYen(amount));
 
-    await page.getByRole("button", { name: "作業ログを読み込む" }).click();
-    const wl = tableByCaption(page, "作業ログ");
+    await page.getByRole("button", { name: "作業時間を読み込む" }).click();
+    const wl = tableByCaption(page, "作業時間");
     await expect(wl).toBeVisible();
     const wh = await headerIndex(wl);
     expect([...wh.keys()]).toEqual(expect.arrayContaining(["単価（円）", "金額（円）"]));

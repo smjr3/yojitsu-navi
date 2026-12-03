@@ -1,7 +1,7 @@
 /**
  * メンバー別（SPEC §18）: 一覧 /members と詳細 /member?id=
  *   - 数値が core（aggregateMembers / memberMonthlySeries）と一致（比較は経過月）
- *   - 内訳パネル（計画 = 配分 × 1人月の時間 × 単価、実績 = 実績行 → 作業ログ）
+ *   - 内訳パネル（計画 = 配分 × 1人月の時間 × 単価、実績 = 実績行 → 作業時間）
  *   - 遷移（一覧 → 詳細 → 案件詳細、案件詳細 → メンバー詳細）、チーム絞り込み、検索
  *   - Excel 出力、a11y（見出し・キーボード）、赤を使わない、ダーク、390px
  * 金額は既定単位に依存しないよう URL に unit=yen を付ける。
@@ -147,7 +147,7 @@ test.describe("メンバー一覧 /members", () => {
     await expect(kpiValue(page, 1)).toHaveText(yen(0));
   });
 
-  test("内訳: 計画額は 配分 × 1人月の時間 × 単価 の明細、実績は実績行と作業ログ、稼働率・合計行も根拠を持つ", async ({ page }) => {
+  test("内訳: 計画額は 配分 × 1人月の時間 × 単価 の明細、実績は実績行と作業時間、稼働率・合計行も根拠を持つ", async ({ page }) => {
     await gotoPage(page, `/members?from=${FY.from}&to=${FY.to}&${U}&f=left`);
     const agg = aggregateMembers(model, { period: CMP });
     const m = agg.members.find((x) => x.memberId === "M011")!;
@@ -166,7 +166,7 @@ test.describe("メンバー一覧 /members", () => {
 
     await cell(row, col(h, "実績")).locator("button.yn-num").click();
     expect(await dialogRow(page, "実績")).toBe(yen(m.actualCost));
-    await dialog(page).getByRole("button", { name: "作業ログを読み込む" }).click();
+    await dialog(page).getByRole("button", { name: "作業時間を読み込む" }).click();
     await expect(dialog(page).locator(".yn-bd-lazy table")).toBeVisible();
     await expect(dialog(page).locator(".yn-bd-lazy tbody tr").first()).toContainText("小林 玲奈");
     await page.keyboard.press("Escape");

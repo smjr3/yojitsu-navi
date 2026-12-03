@@ -257,7 +257,7 @@ export function dailyMemberTable(p, rows, { model, daily = null, contractIds = [
   const perDay = (r) => (r.plan > 0 && r.perDayRemaining !== null ? Math.round(r.perDayRemaining * 10) / 10 : null);
   const data = rows.map((r) => ({ ...r, key: r.memberId, memberName: nameOf(r.memberId) }));
   const dateLabel = (d) => fmt(T.daily.tipDateValue, { month: monthJa(month), d, off: p.points[d - 1].businessDay ? "" : T.daily.offDay });
-  // 日の数字を押すと、その日の案件ごと・作業ごとの内訳（data/daily.json の members から。作業は作業ログ明細）
+  // 日の数字を押すと、その日の案件ごと・作業ごとの内訳（data/daily.json の members から。作業は作業時間の明細）
   const daySpec = (x, i) =>
     daily
       ? (r) =>

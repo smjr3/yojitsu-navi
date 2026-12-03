@@ -1,7 +1,7 @@
 /**
  * データローダを実際に別プロセスで動かす（Framework がするのと同じ呼び方）
  *   - 標準出力が JSON だけで、入力の指紋（_build）が入る
- *   - 契約ごとの作業ログ明細は作り置きを使い、2 回目以降も同じ内容を返す
+ *   - 契約ごとの作業時間の明細は作り置きを使い、2 回目以降も同じ内容を返す
  *   - 引数が無い・壊れた呼び方は非 0 で終わり、標準出力に何も書かない
  */
 import { afterAll, describe, expect, it } from "vitest";
@@ -43,7 +43,7 @@ describe("データローダ（別プロセス）", () => {
     expect((await meta({ YOJITSU_AS_OF_FIXED: "1" })).asOfFixed).toBe(true);
   }, scaled(240_000));
 
-  it("作業ログ明細: 1 回目で全契約分を作り置きし、2 回目はそれを読む（同じ内容）", async () => {
+  it("作業時間の明細: 1 回目で全契約分を作り置きし、2 回目はそれを読む（同じ内容）", async () => {
     rmSync(MEMO, { recursive: true, force: true });
     const file = "src/data/worklogs/[contractId].json.js";
     const first = await run(file, ["--contractId=C001"]);

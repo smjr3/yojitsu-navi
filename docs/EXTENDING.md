@@ -12,7 +12,7 @@ flowchart TD
   q -->|"画面"| a["1. src/&lt;名前&gt;.md ＋ nav-items.js ＋ 文言 ＋ 使い方"]
   q -->|"画面で編集するデータ"| b["2. masterEdit.ts の MASTER_FILES ＋ load.ts ＋ csv.ts ＋ 検証 ＋ タブ"]
   q -->|"画面で編集しないデータ"| c["3. load.ts ＋ csv.ts ＋ DATA.md"]
-  q -->|"作業実績の取り込み元"| d["4. adapters の ADAPTERS ＋ config-schema"]
+  q -->|"作業時間の取り込み元"| d["4. adapters の ADAPTERS ＋ config-schema"]
   q -->|"実績の種類"| e["5. costTypes ＋ cost.ts の CostProvider"]
   q -->|"運用保守以外の分類"| f["6. task-types.csv の group だけ"]
   q -->|"データ確認・ベルの項目"| g["7. validate.ts ＋ 文言（＋ notices.ts）"]
@@ -23,7 +23,7 @@ flowchart TD
 1. [画面を足す](#1-画面を足す)
 2. [マスタ（画面で編集するデータ）を足す](#2-マスタ画面で編集するデータを足す)
 3. [画面で編集しないデータのファイルを足す](#3-画面で編集しないデータのファイルを足す)
-4. [作業実績の取り込み元を足す](#4-作業実績の取り込み元を足す)
+4. [作業時間の取り込み元を足す](#4-作業時間の取り込み元を足す)
 5. [実績の種類（外注費など）を足す](#5-実績の種類外注費などを足す)
 6. [運用保守以外の分類（提案・導入など）を足す](#6-運用保守以外の分類提案導入などを足す)
 7. [データ確認・ベルの項目を足す](#7-データ確認ベルの項目を足す)
@@ -85,7 +85,7 @@ flowchart LR
 
 - 取り込むなら `scripts/fetch-<名前>.ts` と `package.json` の `fetch:<名前>`。失敗したときは既存のファイルを上書きしない（`scripts/lib/atomic.ts`・`fetch-status.ts`。§87）。設定は `config.json` の `<名前>Source`（8 を参照）。
 
-## 4. 作業実績の取り込み元を足す
+## 4. 作業時間の取り込み元を足す
 
 手順は `scripts/adapters/index.ts` の先頭に書いてあります（アダプタを作り `ADAPTERS` に登録、`src/core/types.ts` の `WorklogSourceConfig.adapter` に名前を足す）。
 加えて `scripts/lib/config-schema.mjs` の `worklogSource.adapter` の候補にも足します。
