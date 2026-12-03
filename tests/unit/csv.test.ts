@@ -119,6 +119,16 @@ describe("parseDataset", () => {
     expect(dataset.config).toBe(baseConfig);
   });
 
+  it("契約書の場所（document_path。§180）: 任意の列。円記号・空白・日本語・カンマ入りのパスをそのまま読む。空・列なしなら付けない", () => {
+    const path = "\\\\fileserver\\contracts\\A社\\保守 契約書, 覚書.pdf";
+    const text = `contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount,note,document_path\nC1,A,P,,2026-04,2027-03,100,,${csvCell(path)}\nC2,B,Q,,2026-04,2027-03,100,\n`;
+    const { dataset, issues } = parseDataset(files({ contracts: text }));
+    expect(issues.filter((i) => i.file === "contracts.csv")).toEqual([]);
+    expect(dataset.contracts[0]?.documentPath).toBe(path);
+    expect("documentPath" in (dataset.contracts[1] ?? {})).toBe(false);
+    expect("documentPath" in (parseDataset(files()).dataset.contracts[0] ?? {})).toBe(false);
+  });
+
   it("note が空なら省略、worklogFetchedAt が無ければ undefined", () => {
     const f = files({ contracts: "contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount\nC1,A,P,,2026-04,2027-03,100\n" });
     delete f.worklogFetchedAt;
@@ -157,3 +167,8 @@ describe("parseDataset", () => {
     expect(issues).toEqual([]);
   });
 });
+
+/** CSV の 1 セル（カンマ・引用符を含むなら引用符で囲む） */
+function csvCell(v: string): string {
+  return /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
+}

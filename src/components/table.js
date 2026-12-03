@@ -35,6 +35,7 @@
 import { bindColResizer } from "./col-resize.js";
 import { arrangeColumns, columnsButton, loadColumnPrefs, orderColumns } from "./column-prefs.js";
 import { h } from "./dom.js";
+import { docPathView } from "./doc-path.js";
 import { html } from "htl";
 import { EMPTY_VALUE, decimal, formatHours, formatPercent, integer, money, periodCompact, withBareMoney } from "./format.js";
 import { numberButton } from "./breakdown.js";
@@ -1030,6 +1031,8 @@ export function contractInfoColumns({ team = true } = {}) {
     ...(team ? [{ key: "teamName", label: T.columns.team, type: "text", optional: true, exportAlways: true }] : []),
     { key: "period", label: T.columns.contractPeriod, type: "text", optional: true, exportAlways: true, get: (r) => `${r.startDate ?? r.startMonth}〜${r.endDate ?? r.endMonth}`, dateValue: (r) => [r.startDate ?? r.startMonth, r.endDate ?? r.endMonth] },
     { key: "totalAmount", label: T.columns.totalAmount, type: "money", optional: true },
+    // 契約書の場所（§180）。選べる列。セルは 1 行に省略してコピーのボタン（行を開かない）
+    { key: "documentPath", label: T.columns.documentPath, type: "text", optional: true, get: (r) => r.contract?.documentPath ?? "", exportValue: (r) => r.contract?.documentPath ?? "", render: (r) => docPathView(r.contract?.documentPath, r.projectName || r.customerName || "", { compact: true }) ?? "" },
   ];
 }
 

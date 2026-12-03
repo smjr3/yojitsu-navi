@@ -2063,6 +2063,38 @@ th[aria-sort="descending"] .yn-sort-icon {
   margin: 0;
   font-weight: 600;
 }
+/* 契約書の場所（§180）: 長いパスは折り返す。案件詳細では 1 行を使う。表のセルでは 1 行に省略して全体はツールチップ */
+.yn-facts .yn-facts-wide {
+  grid-column: 1 / -1;
+}
+.yn-doc-path {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  max-width: 100%;
+}
+.yn-doc-path-text {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-weight: 400;
+}
+.yn-doc-path.is-compact {
+  flex-wrap: nowrap;
+  max-width: calc(220px * var(--yn-fs));
+}
+.yn-doc-path.is-compact .yn-doc-path-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.yn-doc-copy {
+  flex: none;
+}
+.yn-doc-copy.is-done {
+  color: var(--yn-good-text);
+}
 .yn-forecast-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

@@ -35,6 +35,9 @@ import {
   staleDraftFiles,
   updateRow,
   validateEdited,
+  MASTER_FILES,
+  rowRecord,
+  withColumn,
   type MasterDoc,
   type MasterFileId,
 } from "../../src/core/masterEdit.js";
@@ -672,6 +675,24 @@ describe("案件（contracts.csv。§80）", () => {
     expect(impactBetween(before, future, range).months).toEqual([]);
     // メモだけの変更は数値に効かない
     expect(impactBetween(before, updateRow(before, "o0", { note: "メモ" }), range).months).toEqual([]);
+  });
+
+  it("契約書の場所（document_path。§180）: 列が無いファイルにも入れたときだけ見出しの末尾に足す。数字は変わらない。パスは CSV で壊れない", () => {
+    const before = parseMasterDoc("contracts", CONTRACTS);
+    expect(before.header).not.toContain("document_path");
+    const def = MASTER_FILES.contracts.columns.find((c) => c.name === "document_path")!;
+    expect(def).toMatchObject({ required: false, onlyIfPresent: true, addOnInput: true, listHidden: true });
+    expect(MASTER_FILES.contracts.editableColumns).toContain("document_path");
+    const path = "\\\\fileserver\\contracts\\A社\\\"保守\" 契約書,2.pdf";
+    const after = updateRow(withColumn(before, "document_path"), "o0", { document_path: path });
+    expect(impactBetween(before, after, range).months).toEqual([]);
+    const text = serializeMasterDoc(after).text;
+    expect(text.split("\n")[0]).toBe("contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount,note,document_path");
+    expect(rowRecord(parseMasterDoc("contracts", text), parseMasterDoc("contracts", text).rows[0]!).document_path).toBe(path);
+    // 触っていない行は元の文字のまま（差分を小さく。足りない列は空として読む）
+    expect(text.split("\n")[2]).toBe("C2,B社,運用,T1,2025-10,2026-09,600000,");
+    const back = parseMasterDoc("contracts", text);
+    expect(back.rows.map((r) => rowRecord(back, r).document_path ?? "")).toEqual([path, ""]);
   });
 
   it("変更者・変更日を書く", () => {

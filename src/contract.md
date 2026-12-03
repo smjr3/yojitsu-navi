@@ -19,6 +19,7 @@ import { createStore } from "./components/state.js";
 import { seriesWithForecast, forecastMonthlyCost, contractTeamName, treeAt, treeMonthFor, grossMarginOf, memberInfoColumns, worklogMemberNamer } from "./components/analysis.js";
 import { keyOrder, peopleOrder, thenBy } from "./components/order.js";
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
+import { docPathView } from "./components/doc-path.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip } from "./components/kpi.js";
 import { chartFigure } from "./components/chart-zoom.js";
@@ -118,6 +119,7 @@ if (vm) {
     <div><dt>${T.columns.contractPeriod}</dt><dd>${fmt(T.contract.periodValue, { period: contractPeriodJa(c), n: result.months.length })}</dd></div>
     <div><dt>${T.breakdown.totalAmount}</dt><dd class="num">${money(c.totalAmount, vm.unit)}</dd></div>
     ${c.note ? html`<div><dt>${T.contract.note}</dt><dd>${c.note}</dd></div>` : null}
+    ${c.documentPath ? html`<div class="yn-facts-wide"><dt>${T.contract.documentPath}</dt><dd>${docPathView(c.documentPath, c.projectName || c.customerName)}</dd></div>` : null}
   </dl>`);
 }
 ```
