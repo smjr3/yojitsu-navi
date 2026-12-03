@@ -68,7 +68,7 @@ describe("normalizeName", () => {
   });
 });
 
-/** ランダムな契約群と作業ログ、単価を持つ Dataset */
+/** ランダムな契約群と作業時間、単価を持つ Dataset */
 const datasetArb: fc.Arbitrary<Dataset> = fc
   .record({
     contracts: fc.array(contractArb, { minLength: 0, maxLength: 6 }),
@@ -119,7 +119,7 @@ describe("Model の不変条件", () => {
             expect(cm.hours).toBeCloseTo(cm.worklogs.reduce((a, w) => a + w.hours, 0), 6);
             expect(Number.isInteger(cm.cost)).toBe(true);
             expect(cm.grossProfit).toBe(cm.budget - cm.cost);
-            // 作業ログ単位の丸めは行単位の丸めと最大 0.5 円/件 ずれうる
+            // 作業時間の行単位の丸めは行単位の丸めと最大 0.5 円/件 ずれうる
             const entrySum = cm.worklogs.reduce((a, w) => a + w.amount, 0);
             expect(Math.abs(entrySum - cm.cost)).toBeLessThanOrEqual(0.5 * cm.worklogs.length + 0.5 * cm.costLines.length);
           }
@@ -137,7 +137,7 @@ describe("Model の不変条件", () => {
     );
   });
 
-  it("整数時間なら作業ログ単位の金額合計も原価と一致", () => {
+  it("整数時間なら作業時間の行単位の金額合計も原価と一致", () => {
     const intDatasetArb = datasetArb.map((ds) => ({ ...ds, worklogs: ds.worklogs.map((w) => ({ ...w, hours: Number.isFinite(w.hours) ? Math.round(w.hours) : w.hours })) }));
     fc.assert(
       fc.property(intDatasetArb, asOfArb, (ds, asOf) => {

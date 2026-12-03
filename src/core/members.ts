@@ -43,7 +43,7 @@ interface CellAcc {
   assignmentCount: number;
   actualHours: number;
   actualCost: number;
-  /** 作業ログ側の名前（マスタに無いメンバーの表示用） */
+  /** 作業時間側の名前（マスタに無いメンバーの表示用） */
   worklogName: string | null;
 }
 
@@ -106,7 +106,7 @@ export function buildMemberMonths(
     }
   }
 
-  // 契約外（§50.3）: 計画 = 契約外予定、実績 = 契約外の作業ログ（種別ごと）
+  // 契約外（§50.3）: 計画 = 契約外予定、実績 = 契約外の作業時間（種別ごと）
   const outsideCell = (memberId: string, month: YearMonth, type: string): CellAcc => {
     // 表記ゆれ（全角・半角、大文字・小文字）は同じ種別として 1 行にまとめる（検証・リソース計画と同じ正規化）。表示名は最初の表記
     const acc = cellOf(memberId, month, outsideRowId(normalizeName(type)));
@@ -208,7 +208,7 @@ export function buildMemberMonths(
 /** buildMemberMonths の契約外の入力（§50.3） */
 export interface MemberOutsideInput {
   plans?: readonly OutsidePlan[];
-  /** 契約外の作業ログの時間（メンバー・月・種別ごと） */
+  /** 契約外の作業時間の時間（メンバー・月・種別ごと） */
   actuals?: ReadonlyArray<{ memberId: string; memberName: string; month: YearMonth; type: string; hours: number }>;
 }
 

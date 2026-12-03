@@ -130,7 +130,7 @@ test("メンバー別: 一覧の件数からメンバー詳細の節へ。ベル
   await sec.locator(".yn-notice-copy").click();
   await expect(sec.locator(".yn-notice-copy")).toHaveText(T.notices.copied);
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text).toMatch(/^.+さん、次の作業実績の確認をお願いします。\n/);
+  expect(text).toMatch(/^.+さん、次の作業時間の確認をお願いします。\n/);
   expect(text).toMatch(/・「防災情報システム運用」は\d+年\d+月で終了しています（.+）\n　10月\d+日　監視・運用　1\.5h/);
 });
 

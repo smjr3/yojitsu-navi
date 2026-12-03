@@ -1,7 +1,7 @@
 /**
  * メンバー（所属・役職）の取り込みアダプタ: config.memberSource
  *
- * 作業実績の http アダプタと同じ仕組み（./http-source.ts）で、人事系の元データから
+ * 作業時間の http アダプタと同じ仕組み（./http-source.ts）で、人事系の元データから
  * memberId, name, kind, title, division, department, section を取得する。team_id は取り込まない。
  *
  *   adapter "csv"   人事の CSV を置く運用。memberSource.csv.path（rootDir 相対）、encoding 既定 auto

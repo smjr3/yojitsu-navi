@@ -30,7 +30,7 @@ export function createContext(root: string = ROOT_DIR): OutputContext {
   return ctx;
 }
 
-/** 画面が読む Model（作業ログ明細は除く。明細は data/worklogs/[contractId].json で遅延取得） */
+/** 画面が読む Model（作業時間の明細は除く。明細は data/worklogs/[contractId].json で遅延取得） */
 function modelOutput(ctx: OutputContext) {
   const model = ctx.model();
   return {
@@ -44,9 +44,9 @@ function modelOutput(ctx: OutputContext) {
     unmappedByMember: undefined,
     // 工数の明細（§30）は data/work-hours.json で別に配る（工数・詳細画面の作業種別の内訳だけが読む）
     workRows: [],
-    /** 作業ログ明細の取得先（契約IDごと）。画面側は相対パスで fetch する */
+    /** 作業時間の明細の取得先（契約IDごと）。画面側は相対パスで fetch する */
     worklogDetailPath: "data/worklogs/{contractId}.json",
-    /** 入力の指紋（ビルド後の検証と、作業ログ明細の取得でブラウザの古いキャッシュを避けるのに使う） */
+    /** 入力の指紋（ビルド後の検証と、作業時間の明細の取得でブラウザの古いキャッシュを避けるのに使う） */
     _build: buildStamp(),
   };
 }
@@ -109,7 +109,7 @@ function memberDaysOutput(ctx: OutputContext) {
   return { ...encodeMemberDays(ctx.model(), { assignments: d.assignments, outsidePlans: d.outsidePlans ?? [] }), _build: buildStamp() };
 }
 
-/** 工数の明細（SPEC §30.2）と、稼働実績で比べる運用保守の計画（§150。member-months.json を読まずに済むように小さく詰める） */
+/** 工数の明細（SPEC §30.2）と、作業時間で比べる運用保守の計画（§150。member-months.json を読まずに済むように小さく詰める） */
 function workHoursOutput(ctx: OutputContext) {
   const model = ctx.model();
   return { asOf: model.meta.asOf, ...encodeWorkRows(model.workRows, workPlanRows(model.memberMonths)), _build: buildStamp() };

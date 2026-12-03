@@ -49,7 +49,7 @@ const state = Generators.observe((notify) => {
 ```
 
 ```js
-// 上部のタブ（全体・顧客・案件・メンバー・稼働実績）とリソース計画へは、このチームで絞ったまま移る（§136）
+// 上部のタブ（全体・顧客・案件・メンバー・作業時間）とリソース計画へは、このチームで絞ったまま移る（§136）
 if (vm && vm.exists !== false) {
   const tabs = ["./", "./customers", "./contracts", "./members", "./workload"];
   for (const a of document.querySelectorAll(".yn-topbar a.yn-tab, .yn-topbar a.yn-tool")) {
@@ -264,7 +264,7 @@ if (vm?.exists) {
 ```
 
 ```js
-// メンバー別原価（作業実績軸: このチームの契約に工数を付けた人。所属チームが別でも含める）
+// メンバー別原価（作業時間の軸: このチームの契約に工数を付けた人。所属チームが別でも含める）
 if (vm?.exists) {
   const { period, unit, tree } = vm;
   const inCount = vm.totals.contractCount;

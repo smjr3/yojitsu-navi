@@ -330,7 +330,7 @@ body {
   color: var(--yn-warn-text);
   font-weight: 600;
 }
-/* 上段に入らない幅では出さない（ページ見出しの下の「作業実績の取得」で見られる） */
+/* 上段に入らない幅では出さない（ページ見出しの下の「作業時間の取得」で見られる） */
 @media (max-width: 879px), (min-width: 1024px) and (max-width: 1279px) {
   .yn-filter-fetched {
     display: none;
@@ -3049,7 +3049,7 @@ li.is-jumped,
   }
 }
 
-/* 計算根拠ダイアログ: 長い明細（作業ログなど）は表の中でスクロールし、列見出しを残す */
+/* 計算根拠ダイアログ: 長い明細（作業時間など）は表の中でスクロールし、列見出しを残す */
 .yn-dialog .yn-table-wrap-inline {
   max-height: 60vh;
   overflow: auto;
@@ -4282,7 +4282,7 @@ html:has(dialog.yn-dialog[open]) {
   background: var(--yn-warn-bg);
   color: var(--yn-warn-text);
 }
-/* 「今月の残り」は右上に置くので、ヘッダーの「作業実績の取得」は外す（各画面の見出しの下にも出ている） */
+/* 「今月の残り」は右上に置くので、ヘッダーの「作業時間の取得」は外す（各画面の見出しの下にも出ている） */
 .yn-topbar.has-my-hours .yn-filter-fetched {
   display: none;
 }
@@ -4633,7 +4633,7 @@ html:has(dialog.yn-dialog[open]) {
   margin-top: 10px;
   white-space: nowrap;
 }
-/* 下の入口（データ確認・作業実績の登録）を横に並べる。狭ければ折り返す */
+/* 下の入口（データ確認・作業時間の登録）を横に並べる。狭ければ折り返す */
 .yn-notice-links {
   display: flex;
   flex-wrap: wrap;
@@ -6469,7 +6469,7 @@ summary:has(> .yn-disc)::-webkit-details-marker {
   }
 }
 
-/* 稼働実績（§150）: 計画との差の色は リソース計画・体制図と同じ（黄＝計画より多い、赤紫＝計画なし。§131） */
+/* 作業時間（§150）: 計画との差の色は リソース計画・体制図と同じ（黄＝計画より多い、赤紫＝計画なし。§131） */
 .yn-table td.yn-gap-over {
   background: var(--yn-warn-bg);
   color: var(--yn-warn-text);
@@ -6515,7 +6515,7 @@ summary:has(> .yn-disc)::-webkit-details-marker {
   }
 }
 
-/* 稼働実績の 時間｜人月（ページ全体に効くので KPI の上。SPEC §163） */
+/* 作業時間の 時間｜人月（ページ全体に効くので KPI の上。SPEC §163） */
 .yn-work-measure {
   margin: 4px 0 12px;
 }

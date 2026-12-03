@@ -9,13 +9,13 @@ export interface StatusContext {
   config: Pick<Config, "closingBusinessDay">;
   holidays: HolidayLookup;
   /**
-   * 作業実績を最後に取り込んだ日（日本時間）。確定日より前に取り込んだきりの月は、今日が確定日を過ぎても速報のまま（§8）。
+   * 作業時間を最後に取り込んだ日（日本時間）。確定日より前に取り込んだきりの月は、今日が確定日を過ぎても速報のまま（§8）。
    * 省略・null なら今日（asOf）だけで決める
    */
   dataThrough?: ISODate | null;
 }
 
-/** 作業実績の取得日時（ISO 8601）→ 日本時間の日付。読めなければ null */
+/** 作業時間の取得日時（ISO 8601）→ 日本時間の日付。読めなければ null */
 export function dataThroughOf(worklogFetchedAt: string | null | undefined): ISODate | null {
   if (!worklogFetchedAt) return null;
   const at = new Date(worklogFetchedAt);

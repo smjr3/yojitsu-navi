@@ -1,5 +1,5 @@
 /**
- * 計算根拠パネル（<dialog>）: 実績の内訳、作業ログの遅延読み込み、予算の月割り、消化率、着地見込み、キーボード操作
+ * 計算根拠パネル（<dialog>）: 実績の内訳、作業時間の遅延読み込み、予算の月割り、消化率、着地見込み、キーボード操作
  */
 import { test, expect, gotoPage, kpiValue, dialog, dialogRow, tableByCaption, headerIndex, col, cell, cellText, parseNumber } from "./helpers/app.js";
 import { DEFAULT_UNIT, contractResult, contractsInPeriod, fiscalPeriod, formatPercent, getModel, totalsFor, yen, cellYen } from "./helpers/core.js";
@@ -43,7 +43,7 @@ test("実績 KPI の内訳: 案件ごとの実績の合計が表示値と一致�
   await expect(rows.first().locator("a")).toHaveAttribute("href", /contract\?/);
 });
 
-test("月の実績の内訳から作業ログを遅延読み込みする（C008 2026-10）", async ({ page }) => {
+test("月の実績の内訳から作業時間を遅延読み込みする（C008 2026-10）", async ({ page }) => {
   const worklogUrls: string[] = [];
   page.on("response", (res) => {
     if (/\/data\/worklogs\//.test(res.url())) worklogUrls.push(`${res.status()} ${res.url()}`);
@@ -70,9 +70,9 @@ test("月の実績の内訳から作業ログを遅延読み込みする（C008 
   for (let i = 0; i < cm.costLines.length; i++) lineSum += parseNumber(await cellText(lines.nth(i), col(lh, "金額"))) ?? NaN;
   expect(lineSum).toBe(cm.cost);
   // まだ明細は読まれていない
-  expect(worklogUrls, "開く前は作業ログを取得しない").toEqual([]);
+  expect(worklogUrls, "開く前は作業時間を取得しない").toEqual([]);
   await expect(d.locator(".yn-bd-lazy table")).toHaveCount(0);
-  const loadBtn = d.getByRole("button", { name: "作業ログを読み込む" });
+  const loadBtn = d.getByRole("button", { name: "作業時間を読み込む" });
   await expect(loadBtn).toBeVisible();
   const resPromise = page.waitForResponse((res) => /\/data\/worklogs\/C008\.json$/.test(res.url()));
   await loadBtn.click();
@@ -89,7 +89,7 @@ test("月の実績の内訳から作業ログを遅延読み込みする（C008 
   const wh = await headerIndex(wl);
   const total = entries.reduce((s, w) => s + w.amount, 0);
   expect(await cellText(foot, col(wh, "金額"))).toBe(yen(total, "yen"));
-  expect(total, "作業ログの金額合計 = 月の実績").toBe(cm.cost);
+  expect(total, "作業時間の金額合計 = 月の実績").toBe(cm.cost);
   // 行の金額の合計も一致
   const rows = wl.locator("tbody tr");
   let rowSum = 0;

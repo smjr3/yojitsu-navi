@@ -56,7 +56,7 @@ test("固定しないビルド: 今日は日本時間の今日。取り込みが
   await expect(meta.locator("time").first()).toHaveText(today!);
   // 取り込みは AS_OF のまま（2 日以上前）→ 止まっている
   await expect(meta.locator("> div.is-stale")).toHaveCount(1);
-  await expect(meta.locator("> div.is-stale")).toContainText("作業実績の取得");
+  await expect(meta.locator("> div.is-stale")).toContainText("作業時間の取得");
   // 今月の進捗: 残りの営業日は今日から数える。グラフに今日の線
   const daily = page.locator("#yn-daily");
   await expect(page.locator("#yn-daily-left")).toContainText(`残り ${bizDaysFrom(today!)} 営業日`);
@@ -85,13 +85,13 @@ test("固定したビルド（テスト・試用版）は、ブラウザの時�
   await expect(page.locator(".yn-meta > div.is-stale")).toHaveCount(0);
 });
 
-test("固定しないビルド: 案件の作業ログの状態も今日で決まる（工数の確定日を過ぎた月は「確定」）", async ({ page }) => {
+test("固定しないビルド: 案件の作業時間の状態も今日で決まる（工数の確定日を過ぎた月は「確定」）", async ({ page }) => {
   // AS_OF の月が確定する翌月 10 日（確定日 = 翌月の第 n 営業日。10 日なら過ぎている）
   const today = `${addMonths(AS_OF.slice(0, 7), 1)}-10`;
   await openAsProduction(page, today);
   await page.setViewportSize({ width: 1280, height: 900 });
   await gotoPage(page, "/contract?id=C008");
-  await page.getByRole("button", { name: "作業ログを読み込む" }).click();
+  await page.getByRole("button", { name: "作業時間を読み込む" }).click();
   const cells = page.locator(".yn-worklog-holder tbody td");
   await expect(cells.filter({ hasText: /^確定$/ }).first()).toBeVisible();
   await expect(cells.filter({ hasText: /^速報$/ })).toHaveCount(0);

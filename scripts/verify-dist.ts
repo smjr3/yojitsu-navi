@@ -7,10 +7,10 @@
  *   - ローダの出力（dist/_file/data/*.json、dist/data/worklogs/*.json）がすべて JSON として読める
  *   - 集計の出力の _build.inputHash が今の入力の指紋と一致する（古いキャッシュの混入がない）
  *   - ローダの出力の記録（.yojitsu-outputs.json。scripts/lib/prebuild.ts）が今の指紋のもので、全出力の中身のハッシュが記録と一致する
- *     （作業ログ明細は増分ビルドで変わらなければ書き換えないので、指紋を持たない。古い明細の混入はこちらで見つける。SPEC §102）
+ *     （作業時間の明細は増分ビルドで変わらなければ書き換えないので、指紋を持たない。古い明細の混入はこちらで見つける。SPEC §102）
  *   - 計算基準日がすべて同じ（ビルドが日付をまたいでも混ざらない）
  *   - 必須の出力（model / member-months / masters / dataset-issues）がちょうど 1 つずつある
- *   - 契約の件数が contracts.csv と一致し、契約ごとの作業ログ明細が過不足なくある
+ *   - 契約の件数が contracts.csv と一致し、契約ごとの作業時間の明細が過不足なくある
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
@@ -100,7 +100,7 @@ export function verifyDist(rootDir: string, fp: Fingerprint, distDir: string = j
     if (hits.length > 1) problems.push(`dist/_file/data/${name}.*.json が ${hits.length} 個あります（古い出力が混ざっています）`);
   }
 
-  // 契約の件数と作業ログ明細
+  // 契約の件数と作業時間の明細
   const { dataset } = loadDataset(rootDir);
   const ids = [...new Set(dataset.contracts.map((c) => c.contractId))];
   const modelPath = files.find((p) => /^model\.[0-9a-f]{8}\.json$/.test(basename(p)));
@@ -117,7 +117,7 @@ export function verifyDist(rootDir: string, fp: Fingerprint, distDir: string = j
   const actual = existsSync(wlDir) ? readdirSync(wlDir).filter((n) => n.endsWith(".json")) : [];
   for (const [name, id] of expected) {
     if (!actual.includes(name)) {
-      problems.push(`契約 ${id} の作業ログ明細 dist/data/worklogs/${name} がありません`);
+      problems.push(`契約 ${id} の作業時間の明細 dist/data/worklogs/${name} がありません`);
       continue;
     }
     const p = join(wlDir, name);

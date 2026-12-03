@@ -1,10 +1,10 @@
 /**
  * 今月の進捗（日別の速報。SPEC §61）
  *
- * - 対象の月 = asOf の月。作業ログの日付ごとに、案件ごとの実績額・時間を持つ（速報。確定を待たない）
+ * - 対象の月 = asOf の月。作業時間の日付ごとに、案件ごとの実績額・時間を持つ（速報。確定を待たない）
  * - 月の上限 = 月の予算（目標があれば呼び出し側で予算 ×（1 − 目標の残予算率）にして渡す）
  * - 目安 = 月の上限を営業日で按分した累計（土日・祝日は増えない）
- * - 経過した営業日 = 「実績のある最終日」（データ全体で作業ログがある最後の日。asOf を超えない）までの営業日
+ * - 経過した営業日 = 「実績のある最終日」（データ全体で作業時間がある最後の日。asOf を超えない）までの営業日
  * - 残りの営業日 = 今日（画面を開いた人の今日。§75）から月末までの営業日。ただし実績のある最終日より後だけ数える
  *   （取り込みが止まっても、残りの日数は今日で数える）
  * - このペースの月末 = 実績 + これまでの営業日 1 日あたりの平均 × 実績がまだ無い営業日（実績のある最終日より後）
@@ -22,7 +22,7 @@ import type { Holiday, ISODate, Model, YearMonth } from "./types.js";
 export interface DailyFile {
   asOf: ISODate;
   month: YearMonth;
-  /** 作業ログがある最後の日（月内。無ければ null） */
+  /** 作業時間がある最後の日（月内。無ければ null） */
   lastDate: ISODate | null;
   days: Record<string, Array<[number, number, number]>>;
   /** members[contractId][memberId] = [日, 時間][]（チーム詳細のメンバー×日の表） */
@@ -73,7 +73,7 @@ export interface DailyProgress {
   points: DailyPoint[];
 }
 
-/** Model（作業ログ明細つき）から asOf の月の日別実績を詰める。金額は丸める前の hours × 単価（合計は月の実績と丸めの差だけずれる） */
+/** Model（作業時間の明細つき）から asOf の月の日別実績を詰める。金額は丸める前の hours × 単価（合計は月の実績と丸めの差だけずれる） */
 export function encodeDaily(model: Model): DailyFile {
   const month = model.meta.asOfMonth;
   const asOf = model.meta.asOf;
@@ -226,7 +226,7 @@ export interface DailyMemberRow {
 
 /**
  * 対象の案件の、メンバーごとの今月の日別の時間と計画（チーム詳細のメンバー×日の表）。
- * 作業実績か今月の計画がある人を、計画の多い順（同じなら時間の多い順）に返す。
+ * 作業時間か今月の計画がある人を、計画の多い順（同じなら時間の多い順）に返す。
  */
 export function dailyMembers(
   model: Pick<Model, "contracts">,

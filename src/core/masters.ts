@@ -202,7 +202,7 @@ export function memberMonthKey(memberId: string, month: YearMonth): string {
   return `${memberId}|${month}`;
 }
 
-/** 計画（アサイン・運用保守以外の予定）か作業実績がある「メンバー|月」（§35） */
+/** 計画（アサイン・運用保守以外の予定）か作業時間がある「メンバー|月」（§35） */
 export function workedMonthKeys(dataset: {
   assignments?: readonly Pick<Assignment, "memberId" | "startMonth" | "endMonth" | "allocation">[];
   outsidePlans?: readonly Pick<OutsidePlan, "memberId" | "startMonth" | "endMonth" | "personMonths">[];

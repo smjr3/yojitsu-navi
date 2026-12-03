@@ -1,6 +1,6 @@
 /**
  * 閲覧画面に ID を出さない（SPEC §139）
- * - 社員番号・チーム ID・案件 ID・正式な案件 ID は、閲覧画面（本文・ホバー・読み上げ・計算根拠のダイアログ・作業ログ）に出さない。
+ * - 社員番号・チーム ID・案件 ID・正式な案件 ID は、閲覧画面（本文・ホバー・読み上げ・計算根拠のダイアログ・作業時間）に出さない。
  *   人・組織・案件は氏名・組織名・「顧客 / 案件名」で出す
  * - 取り込み・照合に ID が要る画面（マスタ編集・データ確認・設定）は対象外
  */
@@ -36,9 +36,9 @@ async function idLines(page: Page, scope: string, re: RegExp): Promise<string[]>
   return texts.flatMap((t) => t.split("\n")).filter((l) => re.test(l)).map((l) => l.trim().slice(0, 120));
 }
 
-/** 「作業ログを読み込む」「すべて表示」を押して、隠れている行も出す */
+/** 「作業時間を読み込む」「すべて表示」を押して、隠れている行も出す */
 async function expandAll(page: Page, scope: string): Promise<void> {
-  for (const b of await page.locator(scope).getByRole("button", { name: /作業ログを読み込む|すべて表示/ }).all()) {
+  for (const b of await page.locator(scope).getByRole("button", { name: /作業時間を読み込む|すべて表示/ }).all()) {
     if (await b.isVisible()) await b.click().catch(() => {});
   }
   await page.waitForTimeout(300);
@@ -53,7 +53,7 @@ for (const path of PAGES) {
     await gotoPage(page, path);
     await expandAll(page, "#observablehq-main");
     expect(await idLines(page, "#observablehq-main", re), "本文・ホバー").toEqual([]);
-    // 計算根拠のダイアログ（数字のボタン）。作業ログの明細も読み込む
+    // 計算根拠のダイアログ（数字のボタン）。作業時間の明細も読み込む
     const buttons = page.locator("#observablehq-main .yn-kpi-value, #observablehq-main td button");
     const n = Math.min(await buttons.count(), 30);
     const hits = new Set<string>();
@@ -74,14 +74,14 @@ for (const path of PAGES) {
   });
 }
 
-test("案件詳細の作業ログ: メンバーは氏名で、社員番号の列も無い", async ({ page }) => {
+test("案件詳細の作業時間: メンバーは氏名で、社員番号の列も無い", async ({ page }) => {
   await gotoPage(page, "/contract?id=C011");
-  await page.getByRole("button", { name: "作業ログを読み込む" }).click();
+  await page.getByRole("button", { name: "作業時間を読み込む" }).click();
   const table = page.locator(".yn-worklog table").first();
   await expect(table).toBeVisible();
   await page.locator(".yn-worklog").getByRole("button", { name: /すべて表示/ }).click();
   await expect(table.locator("thead")).not.toContainText("社員番号");
-  // マスタに無い人（M099）は作業実績の氏名
+  // マスタに無い人（M099）は作業時間の氏名
   await expect(table.locator("tbody")).toContainText("臨時 太郎");
   // 「列」で選べる列にも社員番号は無い
   await page.locator(".yn-worklog .yn-cols-btn").click();

@@ -20,7 +20,7 @@ src/
   data/
     _shared.ts                   データローダ共通（data/ を読んで buildModel。asOf = YOJITSU_AS_OF か今日(JST)。画面で開いた人の今日に置き換える（SPEC §75）。出力は emitJson で検査。docs/DATA_LOADERS.md）
     model.json.ts                画面が読む Model。ContractMonth.worklogs を空にして軽量化（約 3.1 MB / 5 倍のダミーデータ）
-    worklogs/[contractId].json.js 契約ごとの作業ログ明細（遅延取得用）。observablehq.config.js の dynamicPaths で列挙
+    worklogs/[contractId].json.js 契約ごとの作業時間の明細（遅延取得用）。observablehq.config.js の dynamicPaths で列挙
     dataset-issues.json.ts       データ確認ページ用: CSV 読み込みの問題 + validateDataset（validate-data.ts と同じ内容）
   components/                    フレームワーク非依存の ESM（htl の html`` で DOM を組む。表の行・マスなど数の多い部品は dom.js の h() で直接作る。SPEC §107）
     format.js      金額・割合・時間・月・日時の書式。単位 "m"（百万円）| "k"（千円）| "yen" を core の MoneyUnit に変換。`withBareMoney` の中では金額を数字だけにする（表の金額の列。§169）
@@ -28,7 +28,7 @@ src/
     analysis.js    scope（期間×チーム）の決定、前年同期比、契約行／チーム行の組み立て、見込み額の月割り
     layout.js      ページヘッダ（基準日・取得日時・速報バッジ・パンくず）、空／エラー／読み込み状態、loadJson
     kpi.js         KPI タイル（値・ラベル・比較・状態チップ）
-    breakdown.js   計算根拠パネル（<dialog>）と各 spec の組み立て、作業ログ明細の遅延取得
+    breakdown.js   計算根拠パネル（<dialog>）と各 spec の組み立て、作業時間の明細の遅延取得
     table.js       一覧表（並べ替え・固定ヘッダ・右寄せ・状態チップ・行クリック・Excel 出力・木構造）
     charts.js      Observable Plot のグラフ（月次推移）、凡例、表の双子、消化率メーター
     chart-zoom.js  グラフの枠（凡例＋「拡大」ボタン＋幅に合わせた再描画）と拡大表示のダイアログ（全グラフ共通。SPEC §33）
@@ -45,7 +45,7 @@ src/
 
 左サイドバーは使わない（`sidebar: false`）。`observablehq.config.js` の `header()` が全ページ共通のヘッダを出す。 head には画面の切り替えの先読み（Speculation Rules。マスタ編集・設定は対象外。裏で作る間も計算を進め、表示の状態が変わっていたら表示するときに作り直す。SPEC §108）も入れている。
 
-- 1 段目: ロゴ ＋ **画面タブ**（`NAV`: 全体・チーム・顧客・案件・メンバー・稼働実績。現在のページは `aria-current="page"`）＋ 右上に **作業実績の取得日時**（上段に入る幅だけ。§66）・**表示単位**（`#yn-unit-slot`）と **業務リンク**（`TOOLS`: リソース計画。よく使うので大きめのボタン）、設定・**その他「⋯」**（`MORE`: マスタ編集・使い方・データ確認・計算ルール。目立たせない。申請中の件数（未マージの MR）は「⋯」の右上とメニューのマスタ編集に出す。§45・§47・§52）のアイコン。単位・リソース計画・アイコンは同じ高さ（`--yn-topbar-ctl-h`。§66）
+- 1 段目: ロゴ ＋ **画面タブ**（`NAV`: 全体・チーム・顧客・案件・メンバー・作業時間。現在のページは `aria-current="page"`）＋ 右上に **作業時間の取得日時**（上段に入る幅だけ。§66）・**表示単位**（`#yn-unit-slot`）と **業務リンク**（`TOOLS`: リソース計画。よく使うので大きめのボタン）、設定・**その他「⋯」**（`MORE`: マスタ編集・使い方・データ確認・計算ルール。目立たせない。申請中の件数（未マージの MR）は「⋯」の右上とメニューのマスタ編集に出す。§45・§47・§52）のアイコン。単位・リソース計画・アイコンは同じ高さ（`--yn-topbar-ctl-h`。§66）
 - 2 段目: **固定フィルタバー**（`#yn-filterbar-slot`）。ページが `mountFilterBar()` を呼んだときだけ表示。期間（開始月・終了月の選択＋カレンダーでの日付指定＋プリセット「今年度・今月・先月・今後3か月・直近12か月・前年度」。データは月単位なので、カレンダーで選んだ日付はその日が属する月として扱う）・チーム・着地見込みを 1 行に並べ（1366px 未満で収まらないときは期間を 1 行目、チームと着地見込みを 2 行目にまとめる。着地見込みだけを次の行に落とさない。§66）、ヘッダごと `position: sticky` で上端に残る。フィルタの無いページ（使い方・計算ルール・データ確認）では出ない
 - ファビコンは全ページ共通の `src/icons/`（SVG・32px PNG・iPhone 用 180px PNG。元は `src/components/favicon.js`。§89）
 - href は `/teams` のように `/` 始まりで書けば Framework がページごとの相対パスに書き換える（GitLab Pages のサブパス配信でも動く）
@@ -61,7 +61,7 @@ flowchart LR
   top["/ 全体<br>全体は今どうか"] --> list["一覧<br>どれが悪いか"]
   list --> detail["詳細<br>なぜ悪いか"]
   detail --> bd["計算根拠<br>この数字はどう出たか"]
-  detail --> wl["作業ログ<br>誰がいつ何をしたか"]
+  detail --> wl["作業時間<br>誰がいつ何をしたか"]
 ```
 
 | ページ | 問い | 構成 |
@@ -70,10 +70,10 @@ flowchart LR
 | `/teams` チーム一覧 | どの組織が悪いか・どんな体制か | 組織木（折りたたみ可、上位は配下の合計）＋ 未設定。行クリックでチーム詳細へ。見出しの下の左の「表 / 体制図」の切り替え（SPEC §144）で、月を選んで組織・メンバー・応援／ヘルプと負荷の色を見る（表示だけ。SPEC §76） |
 | `/team?id=` チーム詳細（タブには出さない。「チーム」タブが選択状態） | このチームはなぜ悪いか | パンくず → KPI 5 枚 → 月次推移 → 配下のチーム → 案件一覧 → メンバー別実績 → 組織の変遷 |
 | `/contracts` 案件一覧 | どの契約が悪いか・いつ終わるか | 並べ替え可能な一覧 ＋ 絞り込み（超過見込み／消化率超過／速報含む／終了が近い／期間外も表示／検索）＋ 合計行。開くと期間の帯の表示（`contract-timeline.js`、§132・§177）。「期間｜表」の表は `view=table` |
-| `/contract?id=` 案件詳細 | この契約はなぜ悪いか | 基本情報 → KPI → 月次推移 → 月ごとの予実 → メンバー別実績 → 方式ごとの着地比較 → 作業ログ（遅延読み込み） |
+| `/contract?id=` 案件詳細 | この契約はなぜ悪いか | 基本情報 → KPI → 月次推移 → 月ごとの予実 → メンバー別実績 → 方式ごとの着地比較 → 作業時間（遅延読み込み） |
 | `/rules` 計算ルール | 数値はどう計算されているか | SPEC を人向けに。config.json の値を `${...}` で差し込む。目次・見出しの id は使い方と同じ |
 | `/guide` 使い方 | どう見て、どう操作するか | 利用者向けのマニュアル。本文は `src/i18n/guide.txt`、組み立ては計算ルールと共通の `src/prose-page.js`。外部の文書へ誘導しない（§47）。1024px 以上は目次を本文の左に固定、本文・表・図は残りの幅いっぱい（§171） |
-| `/data-check` データ確認 | 数値の精度を下げている要因は何か | 未紐付け・キーワードに合致しない作業・未登録の作業コード（この 3 つは「作業した人」の列と「案件ごと／人ごと」の切り替え。§100）・作業名が変わった作業コード（§92）・正式な案件IDの無い案件・マスタに無い正式な案件（§98。一覧を取り込んだときだけ。正式な案件IDの無い案件の候補なら「同じ案件名の案件」。§103.3）・単価なし（人ごと）・マスタに無いメンバー（KPI に人数）・除外・警告一覧・検証結果。上に件数付きの目次、項目は見出しで開閉、表は先頭 10 行＋「すべて表示」（§127。作業種別の内訳・作業ログ・計画とのずれも同じ） |
+| `/data-check` データ確認 | 数値の精度を下げている要因は何か | 未紐付け・キーワードに合致しない作業・未登録の作業コード（この 3 つは「作業した人」の列と「案件ごと／人ごと」の切り替え。§100）・作業名が変わった作業コード（§92）・正式な案件IDの無い案件・マスタに無い正式な案件（§98。一覧を取り込んだときだけ。正式な案件IDの無い案件の候補なら「同じ案件名の案件」。§103.3）・単価なし（人ごと）・マスタに無いメンバー（KPI に人数）・除外・警告一覧・検証結果。上に件数付きの目次、項目は見出しで開閉、表は先頭 10 行＋「すべて表示」（§127。作業種別の内訳・作業時間・計画とのずれも同じ） |
 
 すべての一覧の数値列は同じ順序: **予算・実績・残予算・残予算率・消化率・着地差**（`table.js` の `standardColumns()`）。
 赤は **消化率 > 閾値** と **着地が超過** の 2 つだけ（色 ＋ ▲ ＋ 文字）。黄色は使わない。速報は点線のチップ、確定は ●。
@@ -123,21 +123,21 @@ sequenceDiagram
   participant L as ローダ
   participant P as 画面（ブラウザ）
   B->>L: data/ を読んで buildModel
-  L-->>B: model.json（明細なし）・契約ごとの作業ログ
+  L-->>B: model.json（明細なし）・契約ごとの作業時間
   P->>P: model.json を読み、今日（日本時間）に置き換える
   P->>P: 集計して描く
-  P->>L: 計算根拠で作業ログを開いたときだけ<br>data/worklogs/契約.json を取る
+  P->>L: 計算根拠で作業時間を開いたときだけ<br>data/worklogs/契約.json を取る
 ```
 
 1. `npm run build` → `src/data/model.json.ts` が `data/` を読み `buildModel()`。`asOf` は `YOJITSU_AS_OF`（テスト・試用版で固定したい場合）か今日（JST）。固定しないビルドは、画面が `model.json` を読んだ直後に開いた人の今日（JST）へ置き換える（`loadModel`→`rebaseModel`。SPEC §75）。
 2. `model.json` には `worklogs` 明細を含めない（`costLines` までは含む）。明細は `src/data/worklogs/[contractId].json.js` が契約ごとに出力し、`observablehq.config.js` の `dynamicPaths` が `data/contracts.csv` の契約ID から `/data/worklogs/<id>.json` を列挙する。
 3. 画面は `breakdown.js` の `fetchWorklogs(id)` で必要なときだけ取得する。ビルド済みサイトでは `/data/worklogs/<id>.json`、`npm run dev` では `/_file/data/worklogs/<id>.json` で配信されるので順に試す（プレビューでは最初の 404 がコンソールに出るが動作に影響なし）。契約 ID はパスに入れる前に `encodeURIComponent` する（`dynamicPaths` 側も同じ。ローダは `decodeURIComponent` で元に戻す）ので、`/` や空白を含む ID でも列挙から漏れない。Excel のファイル名も `safeFileName()` で `\ / : * ? " < > |` を `_` に置換する。
-4. 生成物の大きさ（ダミーデータ）: `model.json` 540 KB、`dataset-issues.json` 6 KB、作業ログ明細は契約ごとに 1 KB〜650 KB（合計約 4.3 MB、`dist/` 全体 6.3 MB）。
+4. 生成物の大きさ（ダミーデータ）: `model.json` 540 KB、`dataset-issues.json` 6 KB、作業時間の明細は契約ごとに 1 KB〜650 KB（合計約 4.3 MB、`dist/` 全体 6.3 MB）。
 
 ## 計算根拠パネル（breakdown.js）
 
 数値は `numberButton(text, spec)` で描く（`<button class="yn-num">`）。`spec` は `{title, formula[], rows[{label,value,note}], sections[{title,text,table,lazy}], note}`。関数を渡すと開いたときに計算する（表の全セルで事前計算しない）。
-spec の組み立て関数: `budgetMonthSpec` / `budgetAggregateSpec` / `costMonthSpec`（実績行 → 作業ログを遅延読み込み）/ `costAggregateSpec` / `grossProfitSpec` / `marginSpec` / `burnRateSpec` / `forecastSpec`（方式・月・平均・アサイン明細）/ `forecastTotalsSpec` / `hoursSpec`。
+spec の組み立て関数: `budgetMonthSpec` / `budgetAggregateSpec` / `costMonthSpec`（実績行 → 作業時間を遅延読み込み）/ `costAggregateSpec` / `grossProfitSpec` / `marginSpec` / `burnRateSpec` / `forecastSpec`（方式・月・平均・アサイン明細）/ `forecastTotalsSpec` / `hoursSpec`。
 表（`renderTable`、`.yn-bd-table`）: 先頭列は `td.yn-primary-cell`（見出しと同じく `position: sticky`、最大 260px で「…」）、2 列目以降の文字の列は `td.yn-cell-clip`（§106 と同じ上限）。どちらも全文を `title` に入れる。いちばん長い文字の列（12 文字超）は `is-grow`（`width: 100%; max-width: 0; min-width: 12em`）で表の余った幅を受け取る。ダイアログは `.yn-bd-dialog` で最大 1040px（1280px で 7 列が横スクロール無しで収まる）。ダイアログは `#observablehq-main` の外なので、Framework の既定 `table { max-width: 640px }` を `.yn-dialog table` で外している（外さないと表が幅いっぱいに広がらない）。
 `<dialog>` は 1 つを使い回す。`showModal()` なので Esc で閉じる・フォーカスがダイアログ内に閉じる・閉じたら元のボタンに戻るのはブラウザ標準。
 
@@ -226,11 +226,11 @@ flowchart LR
 ## チーム詳細（`/team?id=`）— 決定事項
 
 - 部品は `components/team-detail.js`（`summaryKpis` = 全体サマリーと同じ KPI 5 枚、`memberCostSpec` = メンバー別実績の根拠、`orgChangeText`）。計算は `core/team-detail.ts`。`index.md` の KPI 組み立てとは重複しているが、既存ページには手を入れていない（共通化は将来）。
-- 母集団は `contractsForTeam(model, id, tree)`。組織の基準月は `treeMonthFor`（= `min(期間の終了月, asOf 月)`）。`team` の絞り込み状態（`state.team`）は無視し、`?id=` だけを見る。フィルタ行は 期間・方式・単位。上部のタブ（全体・顧客・案件・メンバー・稼働実績）と右上の「リソース計画」のリンクは、このチームで絞った URL（`team=` / `?team=`）に書き換える（開いただけでは保存してある絞り込みを変えない。SPEC §136）。
+- 母集団は `contractsForTeam(model, id, tree)`。組織の基準月は `treeMonthFor`（= `min(期間の終了月, asOf 月)`）。`team` の絞り込み状態（`state.team`）は無視し、`?id=` だけを見る。フィルタ行は 期間・方式・単位。上部のタブ（全体・顧客・案件・メンバー・作業時間）と右上の「リソース計画」のリンクは、このチームで絞った URL（`team=` / `?team=`）に書き換える（開いただけでは保存してある絞り込みを変えない。SPEC §136）。
 - 空状態: 基準月の組織に無い ID（履歴にあるが未発効・廃止、履歴にも無い、ID 未指定、`constructor` など）は「このチームは選択期間の組織にありません」＋チーム一覧へのリンク。ID 未指定は「チームIDが指定されていません」。
 - 案件一覧は期間内の契約だけ（期間外の件数は注記）。列は `standardColumns()` で他画面と同じ。「案件一覧で絞り込む」（`/contracts?team=`）がここから案件一覧への入口。チーム一覧・全体サマリーの行クリックはこのページへ。
 - 配下のチームは直下の子のみ（孫は子の行に合算）。子が無い・未設定では出さない。
-- メンバー別実績は作業実績軸（所属が別でも含む）。所属がこのチーム（配下・上位を含む。`ownTeamScope`）の外の作業が 1 時間でもあり、今の所属（期間内で最後に作業した月の所属）のまま応援した作業があれば「応援」チップ（異動してきた人には付けない。`supportAtLast`、SPEC §136）、所属チームの無い人（他部署）・メンバーマスタに無い人の作業があれば「ヘルプ」チップ（枠線だけ。SPEC §72）。所属は当時の `memberTeamId`、所属チームの無い月は部・課、マスタに無ければ「マスタ未登録」。数値は「時間」「実績」とも実績行（月×契約）の根拠を開く。未設定では「応援」は付けない（「ヘルプ」は付ける）。KPI の実績の下に「うち応援 ○・ヘルプ ○」（どちらも無ければ出さない）。案件詳細のメンバー別の実績も同じ部品（`originChips` / `originOrgText` / `withOrigin`）で、担当組織は主担当チーム。
+- メンバー別実績は作業時間の軸（所属が別でも含む）。所属がこのチーム（配下・上位を含む。`ownTeamScope`）の外の作業が 1 時間でもあり、今の所属（期間内で最後に作業した月の所属）のまま応援した作業があれば「応援」チップ（異動してきた人には付けない。`supportAtLast`、SPEC §136）、所属チームの無い人（他部署）・メンバーマスタに無い人の作業があれば「ヘルプ」チップ（枠線だけ。SPEC §72）。所属は当時の `memberTeamId`、所属チームの無い月は部・課、マスタに無ければ「マスタ未登録」。数値は「時間」「実績」とも実績行（月×契約）の根拠を開く。未設定では「応援」は付けない（「ヘルプ」は付ける）。KPI の実績の下に「うち応援 ○・ヘルプ ○」（どちらも無ければ出さない）。案件詳細のメンバー別の実績も同じ部品（`originChips` / `originOrgText` / `withOrigin`）で、担当組織は主担当チーム。
 - 組織の変遷は期間内に変更があるときだけセクションごと出す（未設定は出さない）。内容は `core/team-detail.ts` の `teamOrgChanges`。
 
 ## 顧客別（SPEC §17）決定事項
@@ -275,12 +275,12 @@ core の index.ts には足していない（並行開発の衝突を避ける�
 | 箇所 | 曖昧点 | 決定 |
 |---|---|---|
 | §19.1「過去月」 | どこまでが過去か | **データの最小月（`meta.minMonth`）〜計算基準月（`meta.asOfMonth`、速報月を含む）**。実績が画面に出ている月を過去とする |
-| §19.1 影響月数 | 何を比べるか | 履歴マスタはキー列（member_id / key / team_id）ごとに「月 m の有効レコード（§5、同じ適用開始月は後の行）」の値を、アサインはメンバー×契約ごとに「月 m に掛かる行の allocation の集合」を編集前後で比べ、違う月を数える。キーを変えたら旧・新の両方。その月に工数があって実績が本当に変わるかまでは見ない（画面に作業実績を持たないため） |
+| §19.1 影響月数 | 何を比べるか | 履歴マスタはキー列（member_id / key / team_id）ごとに「月 m の有効レコード（§5、同じ適用開始月は後の行）」の値を、アサインはメンバー×契約ごとに「月 m に掛かる行の allocation の集合」を編集前後で比べ、違う月を数える。キーを変えたら旧・新の両方。その月に工数があって実績が本当に変わるかまでは見ない（画面に作業時間を持たないため） |
 | §19.1 確認ダイアログ | どの操作で出すか | 既存行の修正・削除は **常に** 確認（変わる値と影響月数）。追加は過去に影響するときだけ確認、未来の追加はそのまま反映。ブラウザ標準の `confirm()` は使わず `<dialog>`（Esc で閉じる・フォーカスが戻る） |
 | §19.1 追加の位置 | 行をどこに入れるか | ファイル末尾（同じキー・同じ適用開始月なら後の行が有効、の規則と一致し、差分も末尾の行だけになる）。台帳の「＋ 変更」は対象の最新の行を写し、適用開始月を基準月の翌月（最新の履歴がそれより後ならその翌月）にする |
 | §19.1 書き出し | 未変更行の保持 | 元のレコードのテキスト（引用符の付け方・空白まで）をそのまま使う。変更・追加した行だけ「カンマ・`"`・改行を含むときだけ引用符」で書く。改行は LF、BOM なし、末尾改行 1 つ、列順は元ファイルのヘッダ順（必須列が無ければ末尾に足す）。空行・空白だけの行は書かない（読み込みでも捨てられる行）。元が CRLF / BOM 付き / Shift_JIS なら全行が変わるので画面で注記する |
 | §19.1 入力 | 値の正規化 | 入力値は前後の空白を除く（CSV 読み込みも trim するため）。数値・月の形式チェックはダイアログで止めず、`validateEdited`（§14 と同じ検証）のエラーとして行に出す（CI と同じ文言）。必須の未入力だけはダイアログで止める |
-| §19.1 検証 | 作業実績 | 画面には作業実績を持たないので `worklogs: []` で検証する（未紐付け・単価なしの警告は保存後の「データ確認」で見る）。編集対象外のファイル（contracts 等）のエラーも保存を止める |
+| §19.1 検証 | 作業時間 | 画面には作業時間を持たないので `worklogs: []` で検証する（未紐付け・単価なしの警告は保存後の「データ確認」で見る）。編集対象外のファイル（contracts 等）のエラーも保存を止める |
 | §19.2 既定 | config.json | `mode: "download"`、gitlab の値は空。`mode: "gitlab"` でも `apiBaseUrl` か `projectId` が空なら download |
 | §19.2 認証 | ヘッダ | `PRIVATE-TOKEN`。最初に `GET /user` でトークンを確かめ、username をブランチ名に使う。ブランチ名の日時は JST、user は英数・`._-` 以外を `-` |
 | §19.2 401 | トークン | 無効・期限切れなので sessionStorage から消し、再入力を促す |
@@ -306,7 +306,7 @@ core の index.ts には足していない（並行開発の衝突を避ける�
 | §116 計画なしの人 | リソース計画の表 | 判定は `emptyMonthIdx`（core の `planNeededMonths` × 今月以降 × 月の合計 0。人ごと）。名前の横に `.yn-chip-empty`、月のセルに `is-empty`（「なし」・点線）、絞り込みは `data-fk="plan:empty-only"`（`aria-pressed`。`plan-list` に `emptyOnly` で覚える。該当者が 0 人になると外す）。色は `--yn-empty-text/-bg`（赤紫。黄＝1.0 超・青＝1.0 未満・赤＝目標・紫＝運用保守以外のグラフと分ける） |
 | §110 目標の警告 | リソース計画の表・グラフの上 | `planAlertsEl`（計算は `core/planTargets.ts`）。未達見込みの目標を 1 件 1 行（`h()` で作る）、3 件まで＋「ほか n件」。月の見出しに `.yn-me-plan-target-mark`。描き直しが多いので `planTargetAlertsFor` で組織・組織の月・`validation` が同じなら前の結果を使う。390px では 1 件が折り返して 3 行になる |
 | §122 金額と目標の上限 | リソース計画のグラフ・セルの編集欄 | グラフの単位の切り替え `.yn-me-plan-chart-mode`（`data-fk="plan:chart:pm|amount"`、`chartFigure` の `controls` に渡すので拡大表示には出ない。localStorage `yojitsu-navi:plan-chart`、人月は消す）。金額は `planAmountChart`（`work.js`）: 顧客 5 社まで dataviz の分類色（青・橙・赤・紫は予算・実績・超過・目標と紛れるので使わない。§131・§140。5 社目は茶）、6 社目以降は「その他」の灰色。予算は青の実線（凡例の先頭）、目標の上限は紫の破線（§140）、超える月は「上限超」（1 か月 72px 未満は「超」）。データは `planAmountFor` で組織・組織の月・表示する月・`validation` が同じなら前の結果。検索・列の絞り込みには連動しない（組織の担当案件の額）。セルの編集欄の余力は `.yn-plan-pop-room`（行の下に右寄せ、超えたら `is-over` で赤の太字）。作業を追加の行は選んだ案件に目標があるときだけ `is-new` を出す |
-| §113 今月の残り | ヘッダー右上・メンバー詳細 | カードは `myHoursCard`（`components/my-hours.js`。ヘッダーの head のスクリプトでも使うので素の DOM で書き、外の変数を参照しない）。ヘッダーのボタンは `.yn-tools` の先頭に足し、`.yn-topbar.has-my-hours` で「作業実績の取得」を隠す。吹き出しは 640px 以上はボタンの右端に合わせ、それ未満は `position: fixed` で画面の幅（左右 8px）、縦はボタンの下（開くときに `--yn-my-hours-top` を入れる）。案件名は折り返す |
+| §113 今月の残り | ヘッダー右上・メンバー詳細 | カードは `myHoursCard`（`components/my-hours.js`。ヘッダーの head のスクリプトでも使うので素の DOM で書き、外の変数を参照しない）。ヘッダーのボタンは `.yn-tools` の先頭に足し、`.yn-topbar.has-my-hours` で「作業時間の取得」を隠す。吹き出しは 640px 以上はボタンの右端に合わせ、それ未満は `position: fixed` で画面の幅（左右 8px）、縦はボタンの下（開くときに `--yn-my-hours-top` を入れる）。案件名は折り返す |
 | §157 確認が必要な実績のベル | ヘッダー右上 | 吹き出しは `noticeBell`（`components/notice-bell.js`。`runMyHours` が本人とデータを読んだあとに呼ぶので、同じく素の DOM で外の変数を参照しない）。`.yn-icon-tools` の先頭（歯車の左）に足す。通知 0 件なら出さない。吹き出しの位置・幅は「今月の残り」と同じで、片方を開くともう片方は閉じる。チームのメンバーは `details` で畳み、印は `.yn-disc`。ベルの中は日付 3 日まで（`BELL_DAYS`）でボタンを置かない。メンバー別（一覧の列・メンバー詳細の節 `#yn-member-notices`）は同じ関数を `me.only` で呼び、その人の行とコピーのボタン（`navigator.clipboard`、使えなければ `execCommand("copy")`）を受け取る |
 | 単価の表示 | 単位 | 金額の表示単位（円／千円／百万円）の切替に関係なく、CSV の値（円）をそのまま表示・入力する |
 
@@ -356,7 +356,7 @@ core の index.ts には足していない（並行開発の衝突を避ける�
 | 既定の並び | 差額の昇順（計画より実績が多い人が先頭） |
 | チーム絞り込み | 所属チーム（基準月の値、配下を含む）。「未設定」は所属チームが空か基準月の組織に無いメンバー。絞り込みは「全員を集計 → 該当 ID で `aggregateMembers(memberIds)` を呼び直す」（合計もコア） |
 | 検索 | 名前・ID・役職・所属チームを `normalizeName` で部分一致（`onTextInput()` で 150ms デバウンス・変換中は反映しない、URL の `q` を初期値に）。合計行は表示中のメンバーで `aggregateMembers` を呼び直す |
-| 根拠パネル | `memberPlanSpec`（契約×月ごとの 配分・計画時間・単価・単価の出どころ・計画額）、`memberActualSpec`（契約×月の実績行 → 作業ログを遅延読み込み。契約ごとの `fetchWorklogs` をメンバーで絞る）、`memberVarianceSpec`、`memberUtilizationSpec`、`memberTotalsSpec`（合計行・一覧の KPI）。時間の列も同じ spec を `measure: "hours"` で使う。単位が百万円（`"m"`）のときは根拠パネルだけ円で出す（1 人の金額は小さいため） |
+| 根拠パネル | `memberPlanSpec`（契約×月ごとの 配分・計画時間・単価・単価の出どころ・計画額）、`memberActualSpec`（契約×月の実績行 → 作業時間を遅延読み込み。契約ごとの `fetchWorklogs` をメンバーで絞る）、`memberVarianceSpec`、`memberUtilizationSpec`、`memberTotalsSpec`（合計行・一覧の KPI）。時間の列も同じ spec を `measure: "hours"` で使う。単位が百万円（`"m"`）のときは根拠パネルだけ円で出す（1 人の金額は小さいため） |
 | 詳細の月表 | 期間全体の各月。未来の月は実績・稼働率・差額を「—」（根拠ボタンなし）、計画は表示。合計行は経過月の合計（ラベルに期間を明記） |
 | 詳細の契約別 | 経過月。アサインの無い契約は「アサインなし」、アサイン期間外の月に作業があれば「アサイン外 Nh」（ニュートラル）。行クリックで案件詳細 |
 | 遷移 | 一覧の行 → 詳細、詳細の契約行 → 案件詳細、案件詳細「メンバー別の実績」の行 → メンバー詳細（`rowHref` を追加しただけ） |
@@ -366,7 +366,7 @@ core の index.ts には足していない（並行開発の衝突を避ける�
 
 ## 閲覧画面のレビュー指摘の反映（M3・M5・L1・L2・L3・L4・L6・L9）— 決定事項
 
-- **明細の金額は円（M5, SPEC §12）**: table.js に列 `type: "moneyYen"` を追加。選択単位に関係なく円で描き、見出しに「（円）」を付ける（Excel の列名も同じ「…（円）」・金額は円の整数）。集計行・KPI・月次推移は従来の `type: "money"`（選択単位に従う）。適用先: 案件詳細の作業ログ（単価・金額）とメンバー別の実績、チーム詳細のメンバー別の実績、メンバー詳細の月ごと・契約別の計画額/実績/差額と単価の変遷。
+- **明細の金額は円（M5, SPEC §12）**: table.js に列 `type: "moneyYen"` を追加。選択単位に関係なく円で描き、見出しに「（円）」を付ける（Excel の列名も同じ「…（円）」・金額は円の整数）。集計行・KPI・月次推移は従来の `type: "money"`（選択単位に従う）。適用先: 案件詳細の作業時間（単価・金額）とメンバー別の実績、チーム詳細のメンバー別の実績、メンバー詳細の月ごと・契約別の計画額/実績/差額と単価の変遷。
 - **メンバー一覧の行は「集計行」（M5）**: メンバー×期間の計画/実績/差額は 1 人の期間合計で、百万円でも 0.0 だらけにならない（既定期間で 0.1〜数百万円）ので、契約・チーム・顧客の一覧と同じく選択単位に従う。0.0 で読めなくなる粒度（1 か月×1 契約など）はメンバー詳細の明細（円）で見る。
 - **差額に添える文は丸め後で判定**（`format.js` の `varianceNote`）。「±0.0百万円」なのに「計画より実績が少ない」と出さない。
 - **根拠パネルは常に円（M3）**: チーム詳細のメンバー別実績の根拠（`memberCostSpec`）も、実績合計・実績行・合計を円で出す。
@@ -409,7 +409,7 @@ core の index.ts には足していない（並行開発の衝突を避ける�
 
 列幅（SPEC §77）: `dataTable` の各見出しに `.yn-col-resizer`（`bindColResizer` は `src/components/col-resize.js` でマスタ編集と共通）。境目は右隣の見出しにまたがるので、見出しの `z-index` を左ほど大きくしている（先頭の列は最前面）。幅は `localStorage` `yojitsu-navi:col-width:<path>:<caption>`。描き直しのたびに `applyColWidths()` で全行のセルに幅を当てる。
 
-開く行（SPEC §150）: `dataTable` の `subRows(row)` は `tree` を使わない表で、`row.hasSub` の行の先頭に開閉（`.yn-disc`）を付け、開くと返した行をすぐ下に `is-sub yn-depth-1` で出す（キーは `親キー\u0000子キー`。先頭 10 行の切り詰めの後に足す）。稼働実績の案件 → 人ごと・顧客／メンバー → 案件ごとに使う。稼働実績のグラフの色は `workColors(dark, "actual"|"plan")`（実績は 運用保守 = 橙・運用保守以外 = 茶・計画の線 = 青、リソース計画の人月グラフは 青・薄い青）。
+開く行（SPEC §150）: `dataTable` の `subRows(row)` は `tree` を使わない表で、`row.hasSub` の行の先頭に開閉（`.yn-disc`）を付け、開くと返した行をすぐ下に `is-sub yn-depth-1` で出す（キーは `親キー\u0000子キー`。先頭 10 行の切り詰めの後に足す）。作業時間の案件 → 人ごと・顧客／メンバー → 案件ごとに使う。作業時間のグラフの色は `workColors(dark, "actual"|"plan")`（実績は 運用保守 = 橙・運用保守以外 = 茶・計画の線 = 青、リソース計画の人月グラフは 青・薄い青）。
 
 列の表示・並び順（SPEC §106）: `src/components/column-prefs.js`（`columnsButton`・`arrangeColumns`）。`dataTable` はツールバー右の `.yn-table-actions` に「列」（`.yn-cols-btn`）と Excel 出力を並べ、`visibleCols` を設定から作り直して `renderHead()`/`renderBody()`。マスタ編集の台帳は `drawPanel()` の値の列を並べ替え、描き直しでも一覧を開いたまま（ボタンは `data-fk="cols:<ファイル>"` で付け直す）。設定は `localStorage` `yojitsu-navi:columns:<path>:<caption>`（台帳は `masters:<ファイル>`）。文字だけの列のセルは `.yn-cell-clip`（上限の幅で「…」、title に全文）。 列の `optional: true` は選べる列（既定で出さない。`prefs.shown`）、`exportAlways: true` は画面で隠していても Excel に出す。予実の行の選べる列は `totalsExtraColumns()`（`standardColumns` が足す）、案件の行は `contractInfoColumns()`（§106.1）。
 

@@ -108,7 +108,7 @@ const installs = (jobs: string[]) => jobs.filter((j) => !(Array.isArray((CI[j] a
 
 describe("変わったファイルを見て要るジョブだけを選ぶ（SPEC §102.3）", () => {
   it.each([
-    ["作業実績の自動取り込み", ["data/worklogs/2026-10.csv", "data/worklogs/_meta.json"], ["validate"]],
+    ["作業時間の自動取り込み", ["data/worklogs/2026-10.csv", "data/worklogs/_meta.json"], ["validate"]],
     ["マスタ編集の保存", ["data/masters/rates.csv"], ["validate"]],
     ["案件の一覧の取り込み", ["data/projects.csv", "data/contracts.csv", "data/_projects-meta.json"], ["validate"]],
     ["config.json", ["config.json"], ["validate"]],
@@ -128,7 +128,7 @@ describe("変わったファイルを見て要るジョブだけを選ぶ（SPEC
   });
 
   it.each([
-    ["作業実績の自動 MR のマージ", ["data/worklogs/2026-10.csv"], ["pages"]],
+    ["作業時間の自動 MR のマージ", ["data/worklogs/2026-10.csv"], ["pages"]],
     ["パッケージの更新のマージ", ["src/index.md", "package-lock.json"], ["pages"]],
     ["プロジェクト独自の CI の設定", [".gitlab-ci.local.yml"], ["pages"]],
     ["文書だけ", ["README.md", "docs/OPERATIONS.md"], null],

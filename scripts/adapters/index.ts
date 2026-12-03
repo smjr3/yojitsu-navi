@@ -1,11 +1,11 @@
 /**
- * 作業実績アダプタの登録簿
+ * 作業時間のアダプタの登録簿
  *
  * config.json の worklogSource.adapter の値でアダプタを選ぶ。
  *
  * ## 新しいアダプタの追加手順
  * 1. scripts/adapters/<name>.ts を作り、`WorklogAdapter`（types.ts）を実装した定数を export する。
- *    - fetch({from, to, config, env}) は期間内の作業実績を Worklog[] で返すだけ。ファイルは書かない。
+ *    - fetch({from, to, config, env}) は期間内の作業時間を Worklog[] で返すだけ。ファイルは書かない。
  *    - 認証情報は env（環境変数）から受け取り、config.json には書かない。ログにも出さない。
  *    - 取得元の列名の違いは config.worklogSource.http.columns のような設定で吸収する。
  * 2. 下の ADAPTERS に追加する。

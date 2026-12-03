@@ -12,7 +12,7 @@ GitLab 側の構成・権限はこの文書の「推奨構成」に合わせて�
    └─ プロジェクト yojitsu-navi（Private）    … コード・データ（CSV）・CI・Pages を 1 つにまとめる
       ├─ main                               … 保護ブランチ（直接プッシュ = No one、マージ = Maintainers）。Pages に公開
       ├─ masters/<日時>-<ユーザー>           … マスタ編集・リソース計画の保存で画面が作る MR のブランチ（マージで自動削除）
-      └─ data/<種類>-<日時>                  … 作業実績・人事の定期取り込みが作る MR のブランチ（自動マージ）
+      └─ data/<種類>-<日時>                  … 作業時間・人事の定期取り込みが作る MR のブランチ（自動マージ）
 ```
 
 変更がどの道を通って公開されるか:
@@ -38,7 +38,7 @@ flowchart LR
 | `data/masters/`（members・rates・teams）・`data/contracts.csv`・`data/targets.csv`・`data/holidays.csv`・`data/settings.csv` | メンバー・単価・組織・案件（期間・金額・担当チーム・メモ）・目標・祝日・環境の設定（作業時間の登録先・ほかのシステムへのリンク・金額の単位の既定。SPEC §175） | 編集者・リーダー | 画面 `/masters` で編集 → 保存で MR → リーダーがマージ |
 | `data/assignments.csv`・`data/outside-plans.csv` | リソース計画・運用保守以外の予定 | 編集者・リーダー | 画面 `/plan` で編集（同上） |
 | `data/mapping.csv`・`task-types.csv`（・`contracts.csv` の行の追加と顧客名・案件名） | 名称の対応・作業種別・案件の行 | 編集者・リーダー | GitLab の画面（Web IDE）でブランチを作って編集 → MR |
-| `data/worklogs/` | 作業実績 | 取り込みの自動処理 | 定期取り込み（本番 API の確認後。下の「将来」） |
+| `data/worklogs/` | 作業時間 | 取り込みの自動処理 | 定期取り込み（本番 API の確認後。下の「将来」） |
 | `config.json` | 計算の設定・取り込み元・マスタ編集の接続先 | 管理者 | MR |
 | `.gitlab-ci.yml`・`src/`・`scripts/` など | 画面・CI | 管理者 | 新しい版のパッケージで `yojitsu-navi update`（下の「新しい版にする」）。プロジェクトで直さない |
 | `.gitlab-ci.local.yml`・`.npmrc` | プロジェクト独自の CI・npm の設定（ランナーのタグ・npm のミラー・証明書） | 管理者 | MR（下の「独自の設定の置き場」。`update` は上書きしない） |
@@ -160,7 +160,7 @@ git push -u origin main
 - `init` は一式を写し、`--gitlab`・`--project` の接続先を `config.json`（`masterEdit.gitlab`）と `git remote` に入れて、`main` に最初のコミットを作ります。省くとその場で聞かれます（空のまま進めても、CI が接続先を自動で補います）。
 - `npm install -g` ができない PC では、`npx --yes ./yojitsu-navi-<版>.tgz init …` でも同じです（以下の `yojitsu-navi …` も `npx --yes ./yojitsu-navi-<版>.tgz …` に読み替え）。
 - `data/` は空（各 CSV は見出しの行だけ。祝日 `holidays.csv` と作業種類 `task-types.csv` は既定のもの）で作ります。本番のデータの入れ方は [DATA.md](DATA.md)。空のままでもビルド・公開はできます（画面は 0 件）。
-- 試すだけならサンプル（架空の会社のデータ。作業実績 約 13 MB）入りで作れます: `yojitsu-navi init <フォルダ> --sample`。本番のプロジェクトでは使わないでください（本番のデータと混ざると集計を誤ります）。
+- 試すだけならサンプル（架空の会社のデータ。作業時間 約 13 MB）入りで作れます: `yojitsu-navi init <フォルダ> --sample`。本番のプロジェクトでは使わないでください（本番のデータと混ざると集計を誤ります）。
 - git の履歴は新しく始まるので、開発元のアカウント名などは入りません。
 - 最後に、CI（`.gitlab-ci.yml`）が使うファイルがそろってコミットされているかを確かめます。足りないと一覧が出て止まります（SPEC §85）。
 
@@ -210,7 +210,7 @@ Runner は **Windows・Linux のどちらでも**動きます（SPEC §79。`.gi
 | `NODE_EXTRA_CA_CERTS` | 独自の証明書で `npm ci` が `SELF_SIGNED_CERT_IN_CHAIN` などになる | 種類 **File** にして独自の CA の PEM を貼る（下の「独自の証明書」） |
 | `NODE_USE_SYSTEM_CA` | 同上。Windows の shell executor で、独自の CA が Windows の証明書ストアに入っている | `1`（下の「独自の証明書」） |
 
-作業実績 API 用の変数（`WORKLOG_API_TOKEN`・`GIT_PUSH_TOKEN` など）は、本番 API の確認が済むまで不要です（下の「将来」）。
+作業時間 API 用の変数（`WORKLOG_API_TOKEN`・`GIT_PUSH_TOKEN` など）は、本番 API の確認が済むまで不要です（下の「将来」）。
 
 #### 独自の証明書
 
@@ -299,9 +299,9 @@ flowchart LR
 
 | 区分 | 置き場 | 中身 |
 |---|---|---|
-| 本番固有 | `config.json` | 作業実績 API の設定（`worklogSource`: 接続先・列名・作業コードの列・ページング `stopWhen`・取得する人 `members`）、人事の取り込み（`memberSource`）、案件管理システムの正式な案件の一覧（`projectSource`）、作業コードの点検（`taskCodeCheck`）、計算の設定 |
-| 本番固有 | `data/masters/members.csv` | メンバーマスタ（作業実績を取得する人もここから作る） |
-| 本番固有 | `data/contracts.csv`・`data/mapping.csv` など `data/` 以下 | 手入力の契約情報（期間・金額・担当チーム）・対応表・計画。取り込んだ作業実績 |
+| 本番固有 | `config.json` | 作業時間 API の設定（`worklogSource`: 接続先・列名・作業コードの列・ページング `stopWhen`・取得する人 `members`）、人事の取り込み（`memberSource`）、案件管理システムの正式な案件の一覧（`projectSource`）、作業コードの点検（`taskCodeCheck`）、計算の設定 |
+| 本番固有 | `data/masters/members.csv` | メンバーマスタ（作業時間を取得する人もここから作る） |
+| 本番固有 | `data/contracts.csv`・`data/mapping.csv` など `data/` 以下 | 手入力の契約情報（期間・金額・担当チーム）・対応表・計画。取り込んだ作業時間 |
 | 本番固有 | `.gitlab-ci.local.yml` | Runner のタグ・独自のジョブ・変数 |
 | 本番固有 | `.gitignore` の目印「`# プロジェクトで足したもの…`」の下の行 | プロジェクトで git から外すもの（証明書の鍵・独自のツールの出力など）。`update` は新しい版の後ろに残す |
 | 本番固有 | `.npmrc`、CI/CD 変数 `NPM_CONFIG_REGISTRY`・`NPM_AUTH_TOKEN` | npm のミラーと認証 |
@@ -432,14 +432,14 @@ yojitsu-navi update --keep-local   # プロジェクトで変えたファイル�
 
 ### サンプルのデータを消す
 
-`update` は `data/` にサンプルと同じ中身のまま残っているファイルを一覧で出します（消しはしません）。消すのは `yojitsu-navi reset-data` で行えます。0.2.0 以前の `init` はサンプル入りで作っていたので、本番のデータに入れ替えたつもりでも、取り込んでいない月の作業実績（`data/worklogs/<年月>.csv`）などがサンプルのまま残っていることがあります。本番のデータと混ざると集計を誤るので、一覧のファイルは次のように直して MR にします。
+`update` は `data/` にサンプルと同じ中身のまま残っているファイルを一覧で出します（消しはしません）。消すのは `yojitsu-navi reset-data` で行えます。0.2.0 以前の `init` はサンプル入りで作っていたので、本番のデータに入れ替えたつもりでも、取り込んでいない月の作業時間（`data/worklogs/<年月>.csv`）などがサンプルのまま残っていることがあります。本番のデータと混ざると集計を誤るので、一覧のファイルは次のように直して MR にします。
 
 - `data/worklogs/` の月のファイル・`_meta.json`: 消す（取り込みで作り直されます。過去の月は Run pipeline で `FETCH_FROM`・`FETCH_TO` を入れて取り直す。[OPERATIONS.md](OPERATIONS.md)）
 - そのほかの CSV（`contracts.csv`・`masters/members.csv` など）: 本番のものに置き換える。まだ無いものは見出しの行だけを残す（消すとビルドが止まるものがあります）
 
 ```sh
 yojitsu-navi reset-data --dry-run   # 何も変えずに、直すファイルと直し方の一覧を出す
-yojitsu-navi reset-data             # 上のとおりに直す（作業実績の月のファイル・_meta.json は消し、ほかの CSV は見出しの行だけにする）
+yojitsu-navi reset-data             # 上のとおりに直す（作業時間の月のファイル・_meta.json は消し、ほかの CSV は見出しの行だけにする）
 ```
 
 `reset-data` が変えるのは、パッケージのサンプルと中身が同じファイルだけです（本番のデータに置き換えたもの・プロジェクトで直したもの・`config.json` は触りません）。変える前のファイルは `.yojitsu-navi-backup/<日時>/` に写します。コミットはしないので、本番のデータを入れて `npm run validate` で確かめてから MR にします。
@@ -517,9 +517,9 @@ yojitsu-navi reset-data             # 上のとおりに直す（作業実績の
 | `gitlab:setup` が「保護ブランチを読めません」 | トークンの人が Maintainer 未満。Owner か Maintainer のトークンで実行 |
 | 一部の画面だけ 404 | 公開直後の反映待ちのことがある。数分おいて再読み込み |
 
-## 将来: 作業実績の定期取り込み（今は設定しない）
+## 将来: 作業時間の定期取り込み（今は設定しない）
 
-`.gitlab-ci.yml` には、スケジュール実行時だけ動く `fetch-worklogs`（作業実績 API）・`fetch-members`（人事データ、既定は無効）・`fetch-projects`（案件管理システムの正式な案件の一覧、既定は無効。CI/CD 変数 `PROJECT_FETCH_ENABLED=1`・`PROJECT_API_TOKEN`。SPEC §98）のジョブがすでに入っています。
+`.gitlab-ci.yml` には、スケジュール実行時だけ動く `fetch-worklogs`（作業時間 API）・`fetch-members`（人事データ、既定は無効）・`fetch-projects`（案件管理システムの正式な案件の一覧、既定は無効。CI/CD 変数 `PROJECT_FETCH_ENABLED=1`・`PROJECT_API_TOKEN`。SPEC §98）のジョブがすでに入っています。
 スケジュールを登録しない限り動かないので、今は何もしなくて構いません。
 
 本番 API の仕様（列名・認証）を dry-run で確認したあとに、次を行います。

@@ -2,7 +2,7 @@
  * グラフの単位の切り替え（SPEC §130）: 月ごとの値を 日・週・四半期・年度 にまとめ直す。
  *
  * - 四半期・年度: 月の値を足すだけ（年度の開始月から 3 か月ずつ・12 か月ずつ）
- * - 日・週: 実績（金額・時間）は作業実績の日ごとの値を、その月の実績に合うように割り振る（data/daily-history.json）。
+ * - 日・週: 実績（金額・時間）は作業時間の日ごとの値を、その月の実績に合うように割り振る（data/daily-history.json）。
  *   予算・見込み・計画は月の値を、その月の営業日（営業日の無い月は暦日。§118・§123 と同じ）に均等に配る。
  *   週は月曜始まり。期間の端の週は期間の中の日だけ数える
  * - どの単位でも、まとめた値を足せば月の値と同じになる（月の合計は変えない）
@@ -94,17 +94,17 @@ export function dayUnitRange(period: { from: YearMonth; to: YearMonth }, asOfMon
 // 日ごとの実績（data/daily-history.json）
 // ---------------------------------------------------------------------------
 
-/** data/daily-history.json。contracts[contractId][YYYY-MM] = [日, 実績額（円・小数）, 時間][]（作業実績のある日だけ） */
+/** data/daily-history.json。contracts[contractId][YYYY-MM] = [日, 実績額（円・小数）, 時間][]（作業時間のある日だけ） */
 export interface DailyHistoryFile {
   asOf: ISODate;
-  /** 作業ログがある最後の日（asOf を超えない） */
+  /** 作業時間がある最後の日（asOf を超えない） */
   lastDate: ISODate | null;
   contracts: Record<string, Record<YearMonth, Array<[number, number, number]>>>;
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-/** Model（作業ログ明細つき）から案件・月・日ごとの実績を詰める。asOf より後の日は入れない */
+/** Model（作業時間の明細つき）から案件・月・日ごとの実績を詰める。asOf より後の日は入れない */
 export function encodeDailyHistory(model: Model): DailyHistoryFile {
   const asOf = model.meta.asOf;
   const contracts: DailyHistoryFile["contracts"] = {};
@@ -148,8 +148,8 @@ export function spreadMonth(total: number, month: YearMonth, weights: ReadonlyAr
 }
 
 /**
- * 対象の案件の日ごとの実績（金額・時間）。各案件・月の実績（ContractMonth.cost / hours）を作業実績の日ごとの割合で配る。
- * 日ごとの値が無い月（作業実績以外の原価だけなど）は、その月の営業日のうち asOf までの日に均等に配る
+ * 対象の案件の日ごとの実績（金額・時間）。各案件・月の実績（ContractMonth.cost / hours）を作業時間の日ごとの割合で配る。
+ * 日ごとの値が無い月（作業時間以外の原価だけなど）は、その月の営業日のうち asOf までの日に均等に配る
  */
 export function contractDailyActuals(
   model: Pick<Model, "contracts" | "holidays" | "meta">,
@@ -428,7 +428,7 @@ function bucketMeta(unit: ChartUnit, date: ISODate, startMonth: number): string 
 }
 
 /**
- * メンバーの時間を まとめ直す。四半期・年度は月を足す。日・週は、実績を作業実績の日ごとの割合で、計画を計画の日ごとの重み
+ * メンバーの時間を まとめ直す。四半期・年度は月を足す。日・週は、実績を作業時間の日ごとの割合で、計画を計画の日ごとの重み
  * （無ければ営業日に均等）で配る。月ごとの計画・実績の内訳（運用保守／運用保守以外）は parts で渡す
  */
 export function bucketMemberHours(
@@ -590,10 +590,10 @@ export function encodeMemberDays(
 }
 
 // ---------------------------------------------------------------------------
-// 稼働実績の月次推移（運用保守・運用保守以外の時間と運用保守の計画。§150）
+// 作業時間の月次推移（運用保守・運用保守以外の時間と運用保守の計画。§150）
 // ---------------------------------------------------------------------------
 
-/** 稼働実績の 1 か月分（core の workMonthlySeries ＋ 運用保守の計画） */
+/** 作業時間の 1 か月分（core の workMonthlySeries ＋ 運用保守の計画） */
 export interface WorkSeriesMonth {
   month: YearMonth;
   status: MonthStatus;
@@ -618,8 +618,8 @@ export interface WorkBucket {
 }
 
 /**
- * 稼働実績を まとめ直す（§150）。月・四半期・年度は月の値を足す。日・週は、メンバーごとの月の時間（monthHours）を
- * 作業実績の日ごとの割合（data/member-days.json）で配り、計画は月の値をその月の営業日に均等に配る（メンバー詳細 §130 と同じ）
+ * 作業時間を まとめ直す（§150）。月・四半期・年度は月の値を足す。日・週は、メンバーごとの月の時間（monthHours）を
+ * 作業時間の日ごとの割合（data/member-days.json）で配り、計画は月の値をその月の営業日に均等に配る（メンバー詳細 §130 と同じ）
  */
 export function bucketWork(
   series: readonly WorkSeriesMonth[],

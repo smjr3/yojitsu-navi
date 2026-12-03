@@ -18,7 +18,7 @@ async function submitDialog(page: Page, dialog: Locator): Promise<void> {
 test("データ確認: 契約期間外の実績は契約期間と実績の期間を並べ、案件を開くとマスタ編集で検索した状態", { tag: "@smoke" }, async ({ page }) => {
   await gotoPage(page, "/data-check");
   // 未紐付けの一覧からは分ける
-  const unmapped = tableByCaption(page, "未紐付けの作業実績");
+  const unmapped = tableByCaption(page, "未紐付けの作業時間");
   await expect(unmapped.locator("tbody", { hasText: "契約期間外" })).toHaveCount(0);
   const table = tableByCaption(page, "契約期間外の実績");
   const head = await headerIndex(table);

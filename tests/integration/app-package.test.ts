@@ -255,7 +255,7 @@ describe("init", () => {
     expect(manifest.version).toBe(pkgJson.version);
     expect(Object.keys(manifest.files)).toContain(".gitignore");
     expect(r.stdout).toContain("git push -u origin main");
-    // data/ はサンプルなし（見出しの行だけ・作業実績なし。SPEC §93）
+    // data/ はサンプルなし（見出しの行だけ・作業時間なし。SPEC §93）
     expect(existsSync(join(dir, "data", "worklogs"))).toBe(false);
     expect(readFileSync(join(dir, "data", "contracts.csv"), "utf-8").trimEnd().split("\n")).toHaveLength(1);
     expect(r.stdout).toContain("data/ は空です");
@@ -887,7 +887,7 @@ describe("upgrade・reset-data・update の出力（SPEC §94）", () => {
     expect(readFileSync(file, "utf-8")).toContain(".yojitsu-navi.json がありません");
   }, scaled(60_000));
 
-  it("reset-data: サンプルと同じファイルだけを空にする（作業実績の月は消し、CSV は見出しの行だけ）。--dry-run は何も変えない", () => {
+  it("reset-data: サンプルと同じファイルだけを空にする（作業時間の月は消し、CSV は見出しの行だけ）。--dry-run は何も変えない", () => {
     const sample = { "data/contracts.csv": "id\nC1\n", "data/mapping.csv": "code,id\nX,C1\n", "data/worklogs/2026-01.csv": "d,h\n1,2\n", "data/worklogs/_meta.json": "{}\n" };
     const pkg = fakePackage("v94-reset-pkg", "1.0.0", { ...v1, "data/contracts.csv": "id\n", "data/mapping.csv": "code,id\n" }, false, sample);
     const dir = join(work, "v94-reset");

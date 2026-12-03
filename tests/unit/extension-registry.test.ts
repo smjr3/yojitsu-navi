@@ -1,7 +1,7 @@
 /**
  * 機能を足すときの登録漏れの検査（SPEC §158、docs/EXTENDING.md）
  *
- * 新しい画面・マスタ（画面で編集するデータ）・データのファイル・作業実績の取り込み元を足したとき、
+ * 新しい画面・マスタ（画面で編集するデータ）・データのファイル・作業時間の取り込み元を足したとき、
  * 決まった場所への登録を忘れると「一部の画面だけ動かない」「保存はできるが検証されない」などになる。
  * 足し忘れをここで止める（直す場所は失敗の文に書く）。
  */
@@ -92,7 +92,7 @@ describe("マスタ（画面で編集するデータ）の登録", () => {
   });
 });
 
-describe("作業実績の取り込み元（アダプタ）の登録", () => {
+describe("作業時間の取り込み元（アダプタ）の登録", () => {
   it("scripts/adapters/index.ts の ADAPTERS と、config.json の検査（config-schema.mjs）で選べる名前が同じ", () => {
     const schema = CONFIG_SCHEMA as { props: { worklogSource: { props: { adapter: { enum: string[] } } } } };
     expect(Object.keys(ADAPTERS).sort()).toEqual([...schema.props.worklogSource.props.adapter.enum].sort());

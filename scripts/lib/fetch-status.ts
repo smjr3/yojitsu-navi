@@ -1,10 +1,10 @@
 /**
  * 取り込みの失敗の記録（Node 側専用。SPEC §87）
  *
- * 取り込み（作業実績・人事）が途中で失敗したときは、既存の CSV を書き換えずに失敗だけを記録する。
+ * 取り込み（作業時間・人事）が途中で失敗したときは、既存の CSV を書き換えずに失敗だけを記録する。
  * 記録はデータ確認画面の「データの検証」に警告として出る（scripts/lib/load.ts → parseDataset）。次に成功すると消える。
  *
- *   作業実績: data/worklogs/_meta.json の lastFailure（fetchedAt は前回成功のまま）
+ *   作業時間: data/worklogs/_meta.json の lastFailure（fetchedAt は前回成功のまま）
  *   人事    : data/masters/_members-meta.json の lastFailure
  *   正式な案件の一覧（§98）: data/_projects-meta.json の lastFailure（fetchedAt は前回成功のまま）
  *
@@ -72,7 +72,7 @@ export function clearFailure(path: string): boolean {
   return true;
 }
 
-/** 作業実績・人事・正式な案件の一覧の失敗の記録をまとめて読む（データ確認画面用） */
+/** 作業時間・人事・正式な案件の一覧の失敗の記録をまとめて読む（データ確認画面用） */
 export function readFetchFailures(rootDir: string, worklogMetaPath: string): FetchFailure[] {
   const out: FetchFailure[] = [];
   const w = readFailure(worklogMetaPath, "worklogs");

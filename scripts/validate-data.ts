@@ -66,7 +66,7 @@ export function buildReport(issues: ValidationIssue[], summary: { contracts: num
   const warnings = all.filter((i) => i.severity === "warning");
   const lines: string[] = [];
   lines.push("== 予実ナビ データ検証 ==");
-  lines.push(`契約 ${summary.contracts} 件 / メンバー ${summary.members} 行 / 作業実績 ${summary.worklogs} 行`);
+  lines.push(`契約 ${summary.contracts} 件 / メンバー ${summary.members} 行 / 作業時間 ${summary.worklogs} 行`);
   lines.push("");
 
   const section = (title: string, list: ValidationIssue[]) => {

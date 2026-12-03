@@ -88,7 +88,7 @@ export function isShipped(path, tests) {
 
 /**
  * 空の data/ に入れる中身（サンプルを除いたもの）。null なら入れない。
- * CSV は見出しの行だけ（列の形は残す）、作業実績（data/worklogs/）は入れない。祝日・作業種類はそのまま
+ * CSV は見出しの行だけ（列の形は残す）、作業時間（data/worklogs/）は入れない。祝日・作業種類はそのまま
  * @param {string} path data/ から始まるパス
  * @param {Buffer} buf サンプルの中身
  */

@@ -320,7 +320,7 @@ if (vm) {
 ```
 
 ```js
-// メンバー別の実績（§74）。誰がこの顧客の案件にどれだけ作業したか（作業実績軸。所属チームが別の人・他部署の人も含める）
+// メンバー別の実績（§74）。誰がこの顧客の案件にどれだけ作業したか（作業時間の軸。所属チームが別の人・他部署の人も含める）
 if (vm) {
   const { scope, unit, tree } = vm;
   const teamName = (id) => tree[id]?.name ?? model.teams.find((t) => t.teamId === id)?.name ?? id;

@@ -1,6 +1,6 @@
 /**
  * データ確認で「誰の作業か」を見る・マスタに無い人に気づく（SPEC §100）
- * 稼働実績の顧客別で、案件の無い顧客に「案件なし」を付ける
+ * 作業時間の顧客別で、案件の無い顧客に「案件なし」を付ける
  */
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, gotoPage, useDarkTheme, tableByCaption, dataRows, headerIndex, col, cellText, showAllRows } from "./helpers/app.js";
@@ -14,9 +14,9 @@ async function showColumn(page: Page, table: Locator, key: string) {
   await expect(table.locator(`thead th[data-key="${key}"]`)).toHaveCount(1);
 }
 
-const UNMAPPED = "未紐付けの作業実績";
+const UNMAPPED = "未紐付けの作業時間";
 
-test("未紐付けの作業実績に作業した人が出て、人ごとに切り替えられる", { tag: "@smoke" }, async ({ page }) => {
+test("未紐付けの作業時間に作業した人が出て、人ごとに切り替えられる", { tag: "@smoke" }, async ({ page }) => {
   await gotoPage(page, "/data-check");
   const table = tableByCaption(page, UNMAPPED);
   const head = await headerIndex(table);
@@ -92,7 +92,7 @@ test("単価のないメンバーは人ごとに 1 行（月ごとは時間の�
   await expect(page.locator("dialog[open]").getByRole("columnheader", { name: "月" })).toBeVisible();
 });
 
-test("稼働実績の顧客別: 案件の無い顧客に「案件なし」、顧客名の無い作業は「顧客名なし」", async ({ page }) => {
+test("作業時間の顧客別: 案件の無い顧客に「案件なし」、顧客名の無い作業は「顧客名なし」", async ({ page }) => {
   await gotoPage(page, "/workload?axis=customer");
   const table = page.locator("table").filter({ has: page.getByRole("columnheader", { name: /^顧客/ }) }).first();
   await showAllRows(table); // 先頭 10 行だけ出す（§150）

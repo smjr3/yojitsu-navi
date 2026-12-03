@@ -14,13 +14,13 @@ test("国際送金の案件で_保守対応の付かない作業が一覧に出�
   const head = await headerIndex(table);
   const n = Math.min(await rows.count(), 10);
   for (let i = 0; i < n; i++) {
-    expect(await cellText(rows.nth(i), col(head, "案件名（作業実績側）"))).toMatch(/国際送金|外為/);
+    expect(await cellText(rows.nth(i), col(head, "案件名（作業時間側）"))).toMatch(/国際送金|外為/);
     expect(await cellText(rows.nth(i), col(head, "作業名"))).not.toContain("_保守対応");
     expect(await cellText(rows.nth(i), col(head, "扱い"))).not.toBe("");
   }
-  // 「未紐付けの作業実績」「契約期間外の実績」（§103）の次に置く
+  // 「未紐付けの作業時間」「契約期間外の実績」（§103）の次に置く
   const headings = await page.locator("h2.yn-section-title").allTextContents();
-  expect(headings.indexOf("契約期間外の実績")).toBe(headings.indexOf("未紐付けの作業実績") + 1);
+  expect(headings.indexOf("契約期間外の実績")).toBe(headings.indexOf("未紐付けの作業時間") + 1);
   expect(headings.indexOf(TITLE)).toBe(headings.indexOf("契約期間外の実績") + 1);
 });
 

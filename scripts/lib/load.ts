@@ -2,7 +2,7 @@
  * data/ 配下の CSV と config.json を読み、計算コアの parseDataset に渡す（Node 側専用）
  *
  * - 文字コードは自動判定（UTF-8 / UTF-8 BOM / Shift_JIS）
- * - data/worklogs/ が無い・空でも落とさず、作業実績 0 件として扱う
+ * - data/worklogs/ が無い・空でも落とさず、作業時間 0 件として扱う
  * - data/worklogs/_meta.json の fetchedAt を worklogFetchedAt に入れる
  * - 取り込みの失敗の記録（_meta.json・_members-meta.json・_projects-meta.json の lastFailure。§87・§98）を fetchFailures に入れる
  */
@@ -47,7 +47,7 @@ export function loadConfig(rootDir: string): Config {
   return JSON.parse(text) as Config;
 }
 
-/** 作業実績ディレクトリ（config.worklogSource.csv.path、既定 data/worklogs） */
+/** 作業時間ディレクトリ（config.worklogSource.csv.path、既定 data/worklogs） */
 export function worklogDir(rootDir: string, config: Config): string {
   return join(rootDir, config.worklogSource.csv?.path || "data/worklogs");
 }
@@ -61,7 +61,7 @@ export function listWorklogFiles(dir: string): Array<{ month: string; path: stri
     .map((f) => ({ month: f.slice(0, 7), path: join(dir, f), name: f }));
 }
 
-/** 作業実績フォルダの CSV のうち、名前が YYYY-MM.csv でないため読まないもの（「2026-10 (1).csv」など） */
+/** 作業時間のフォルダの CSV のうち、名前が YYYY-MM.csv でないため読まないもの（「2026-10 (1).csv」など） */
 export function skippedWorklogFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)

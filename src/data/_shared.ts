@@ -65,7 +65,7 @@ export function buildModelFromData(parsed: ParsedDataset = loadParsed()): Model 
   return buildModel(parsed.dataset, { asOf: resolveAsOf(), asOfFixed: isAsOfFixed(process.env) });
 }
 
-/** 画面用に worklogs（元の作業ログ）を落とした ContractResult */
+/** 画面用に worklogs（元の作業時間）を落とした ContractResult */
 export function stripWorklogs(r: ContractResult): ContractResult {
   return {
     ...r,
@@ -85,7 +85,7 @@ export function emitJson(produce: () => unknown): void {
   emitText(() => serializeChecked(produce()));
 }
 
-/** 検査済みの JSON 文字列をそのまま出す版（作業ログ明細の作り置き用） */
+/** 検査済みの JSON 文字列をそのまま出す版（作業時間の明細の作り置き用） */
 export function emitText(produce: () => string): void {
   let text: string;
   try {
@@ -104,7 +104,7 @@ export function emitText(produce: () => string): void {
 }
 
 // ---------------------------------------------------------------------------
-// 作業ログ明細（契約ごと）の作り置き
+// 作業時間の明細（契約ごと）の作り置き
 //
 // dynamicPaths の契約ごとのローダは契約の数だけ別プロセスで動く。毎回 Model を作り直すと
 // 契約 100 件で数分かかるので、最初の 1 回で全契約分を作ってキャッシュの中に置き、2 回目以降はそれを読む。
@@ -123,7 +123,7 @@ export interface WorklogDetail {
   _build: { asOf: string };
 }
 
-/** 契約 1 件分の作業ログ明細 */
+/** 契約 1 件分の作業時間の明細 */
 export function worklogDetailOf(model: Model, contractId: string): WorklogDetail {
   const result = model.contracts.find((r) => r.contract.contractId === contractId);
   const base = { contractId, asOf: model.meta.asOf, worklogFetchedAt: model.meta.worklogFetchedAt, _build: { asOf: resolveAsOf() } };
@@ -183,6 +183,6 @@ export function publishMemoDir(temp: string, dir: string): void {
   } catch (error) {
     rmSync(temp, { recursive: true, force: true });
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`作業ログ明細の作り置きを置けませんでした（${dir}）: ${reason}。このフォルダを消してからやり直してください`);
+    throw new Error(`作業時間の明細の作り置きを置けませんでした（${dir}）: ${reason}。このフォルダを消してからやり直してください`);
   }
 }

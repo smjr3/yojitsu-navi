@@ -273,7 +273,7 @@ function checkInvariants(seed: number, dataset: Dataset, asOf: string, model: Mo
       expect(cm.businessDays >= 0 && cm.businessDays <= 23, tag).toBe(true);
       for (const w of cm.worklogs) {
         expect(w.contractId, tag).toBe(c.contractId);
-        expect(w.date.slice(0, 7), `${tag} 作業ログの月 ${w.date} が ${cm.month} に入っている`).toBe(cm.month);
+        expect(w.date.slice(0, 7), `${tag} 作業時間の月 ${w.date} が ${cm.month} に入っている`).toBe(cm.month);
         expect(cm.month >= c.startMonth && cm.month <= c.endMonth, tag).toBe(true);
         expect(w.hours > 0, tag).toBe(true);
       }
@@ -305,12 +305,12 @@ function checkInvariants(seed: number, dataset: Dataset, asOf: string, model: Mo
     }
   }
 
-  // 紐付いた作業ログの総数 = 契約月に載った作業ログの総数（二重計上・取りこぼし無し）
+  // 紐付いた作業時間の総数 = 契約月に載った作業時間の総数（二重計上・取りこぼし無し）
   const placed = model.contracts.reduce((a, r) => a + r.months.reduce((b, m) => b + m.worklogs.length, 0), 0);
   const unmappedCount = model.unmapped.reduce((a, g) => a + g.count, 0);
   const excludedCount = model.warnings.find((w) => w.code === "EXCLUDED_NO_CUSTOMER")?.count ?? 0;
   const ignored = dataset.worklogs.filter((w) => !(typeof w.hours === "number" && Number.isFinite(w.hours) && w.hours > 0) || !isValidISODate(w.date)).length;
-  expect(placed + unmappedCount + excludedCount + ignored, `${tag} 作業ログの行数が保存される`).toBe(dataset.worklogs.length);
+  expect(placed + unmappedCount + excludedCount + ignored, `${tag} 作業時間の行数が保存される`).toBe(dataset.worklogs.length);
 
   // チーム階層
   for (const [id, node] of Object.entries(model.teamTree)) {

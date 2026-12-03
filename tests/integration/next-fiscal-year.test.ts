@@ -83,7 +83,7 @@ describe("基準日を翌年度（2027-10-27）にしても同じ形で通る", 
 
 describe("年度の初め（2028-05-15）でも通る", () => {
   const early = build("2028-05-15");
-  it("今年度は 2028、作業実績は前年度 4 月から基準日まで", () => {
+  it("今年度は 2028、作業時間は前年度 4 月から基準日まで", () => {
     expect(hasErrors(early.issues)).toBe(false);
     expect(early.model.meta.fiscalYear).toBe(2028);
     const months = [...new Set(early.dataset.worklogs.map((w) => w.date.slice(0, 7)))].sort();

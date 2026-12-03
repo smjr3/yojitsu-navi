@@ -168,7 +168,7 @@ export interface DatasetFiles {
   worklogs: string[];
   /** worklogs と同じ順のファイル名（警告にファイル名・行番号を出すため。無ければ worklogs[i]） */
   worklogNames?: string[];
-  /** 作業実績フォルダにあったが、ファイル名が YYYY-MM.csv でないため読まなかったファイル */
+  /** 作業時間のフォルダにあったが、ファイル名が YYYY-MM.csv でないため読まなかったファイル */
   skippedWorklogFiles?: string[];
   worklogFetchedAt?: string;
   /** 前回の取り込みの失敗（§87。_meta.json の lastFailure） */
@@ -557,7 +557,7 @@ export function parseTaskMatch(value: string | null | undefined): "exact" | "con
   return null;
 }
 
-/** 作業実績の日付: YYYY/MM/DD・YYYY/M/D・YYYY-M-D も受け付けて YYYY-MM-DD に揃える（それ以外はそのまま返し、検証で不正になる） */
+/** 作業時間の日付: YYYY/MM/DD・YYYY/M/D・YYYY-M-D も受け付けて YYYY-MM-DD に揃える（それ以外はそのまま返し、検証で不正になる） */
 export function normalizeWorklogDate(value: string): string {
   const m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(value.trim());
   if (!m) return value;

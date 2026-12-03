@@ -47,7 +47,7 @@ describe("ダミーデータのチーム詳細", () => {
     }
   });
 
-  it("上位チームのメンバー別原価は、直下の子の人の原価を含む（作業実績の和集合）", () => {
+  it("上位チームのメンバー別原価は、直下の子の人の原価を含む（作業時間の和集合）", () => {
     const tree = teamTreeForMonth({ teams: model.teams }, "2026-10");
     const ids = (id: string) => contractsForTeam(model, id, tree).map((c) => c.contractId);
     const parent = new Map(teamMemberCosts(model, ids("D2"), FY).map((r) => [r.memberId, r.amount]));

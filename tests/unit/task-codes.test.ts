@@ -219,7 +219,7 @@ describe("Dataset・Model（§92）", () => {
     worklogNames: ["2026-04.csv"],
   });
 
-  it("作業実績の task_code、mapping.csv の task_code・start_month・end_month を読む（どれも省略可）", () => {
+  it("作業時間の task_code、mapping.csv の task_code・start_month・end_month を読む（どれも省略可）", () => {
     const r = parseDataset(
       files(
         "worklog_customer_name,worklog_project_name,contract_id,task_code,start_month,end_month\n,,C1,W-01,,2026-03\n,,C2,W-01,2026-04,\nABC,基幹,C2,,,\n",

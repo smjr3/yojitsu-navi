@@ -22,7 +22,7 @@
 #                ジョブを分けないので、ジョブの待ち・取り直しと dist/ の受け渡し（成果物の上げ下ろし）が無い（SPEC §128）
 #   依存（node_modules）は、Runner が作業フォルダを使い回すときは消さずに残し、package-lock.json・Node の版・OS が同じなら
 #   npm ci を飛ばす（GIT_CLEAN_FLAGS と scripts/ci/install.mjs。SPEC §128）。CI/CD 変数 YOJITSU_FRESH_INSTALL=1 で必ず入れ直す
-#   - fetch-worklogs : スケジュール実行時のみ。作業実績 API から直近 N か月を取り直し、
+#   - fetch-worklogs : スケジュール実行時のみ。作業時間 API から直近 N か月を取り直し、
 #                      data/worklogs/ の変更を MR にして自動マージする（main は直接プッシュ不可のため。
 #                      MR では validate だけが動き、マージで既定ブランチの pages（ビルドと公開）まで流れる）
 #
@@ -30,12 +30,12 @@
 # 設定の確認・適用は `npm run gitlab:setup`（scripts/gitlab-setup.ts）
 #
 # 必要な CI/CD 変数（Settings > CI/CD > Variables、Masked 推奨）:
-#   WORKLOG_API_TOKEN   作業実績 API の認証トークン（http アダプタが使う。ログには出ない）
+#   WORKLOG_API_TOKEN   作業時間 API の認証トークン（http アダプタが使う。ログには出ない）
 #   MEMBER_FETCH_ENABLED（任意）"1" にするとスケジュール実行で fetch-members（所属・役職の取り込み）も動く。既定は無効
 #   MEMBER_API_TOKEN    （任意）人事 API の認証トークン（memberSource.adapter = http のとき）
 #   PROJECT_FETCH_ENABLED（任意）"1" にするとスケジュール実行で fetch-projects（正式な案件の一覧の取り込み。§98）も動く。既定は無効
 #   PROJECT_API_TOKEN   （任意）外部の案件管理 API の認証トークン（projectSource.adapter = http のとき）
-#   FETCH_FROM / FETCH_TO / FETCH_MEMBERS（任意。Run pipeline で入れる。CI/CD 変数には登録しない）過去の作業実績の取り直し（§87）
+#   FETCH_FROM / FETCH_TO / FETCH_MEMBERS（任意。Run pipeline で入れる。CI/CD 変数には登録しない）過去の作業時間の取り直し（§87）
 #   FETCH_MODE          （任意。Run pipeline で入れる。CI/CD 変数には登録しない）initial = 初回の取り込み（今年度の初めから今月まで。§96）
 #   GIT_PUSH_TOKEN      data/ の取り込み結果を MR で反映するための Project Access Token
 #                       （role: Maintainer = 自動マージに必要、scope: write_repository。Protected + Masked）
@@ -311,7 +311,7 @@ pages:
     url: $CI_PAGES_URL
 
 # --------------------------------------------------------------------------
-# fetch-worklogs: スケジュール実行（例: 平日 06:00）で作業実績を取り直し、MR で反映する
+# fetch-worklogs: スケジュール実行（例: 平日 06:00）で作業時間を取り直し、MR で反映する
 #   Settings > CI/CD > Schedules で cron を登録する（対象ブランチ = 既定ブランチ）
 # --------------------------------------------------------------------------
 fetch-worklogs:

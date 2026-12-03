@@ -88,7 +88,7 @@ describe("buildModel: 作業名のキーワードで運用保守を抜き出す�
     expect(apr.hours).toBe(3.5);
     expect(apr.cost).toBe(3.5 * 5000);
   });
-  it("合わない作業は運用保守以外として稼働実績に残り、関連案件が付く", () => {
+  it("合わない作業は運用保守以外として作業時間に残り、関連案件が付く", () => {
     const outside = model.workRows.filter((r) => r.category === "outside");
     expect(outside.reduce((s, r) => s + r.hours, 0)).toBe(9);
     expect(outside.every((r) => r.contractId === "C1" && r.amount === null)).toBe(true);

@@ -153,7 +153,7 @@ describe("不備で除外した契約を指すマッピング", () => {
   });
 });
 
-describe("parseDataset: 作業実績の取り込み", () => {
+describe("parseDataset: 作業時間の取り込み", () => {
   const base = async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");

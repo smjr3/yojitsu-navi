@@ -304,7 +304,7 @@ export function init(o) {
   const withDeps = copyCache(pkgDir, dir);
   writeManifest(dir, version, [...files.keys()].map((f) => [f, readFileSync(join(dir, f))]));
   log(`予実ナビ ${version} を ${dir} に作りました（${files.size} ファイル${withDeps ? "、依存込み" : ""}）`);
-  log(o.sample ? "data/ にはサンプル（架空の会社のデータ）が入っています。本番のデータを入れる前に、作業実績（data/worklogs/）を含めて置き換えてください" : "data/ は空です（見出しの行だけ）。docs/DATA.md を見て本番のデータを入れてください（試すだけなら init --sample でサンプル入りを作れます）");
+  log(o.sample ? "data/ にはサンプル（架空の会社のデータ）が入っています。本番のデータを入れる前に、作業時間（data/worklogs/）を含めて置き換えてください" : "data/ は空です（見出しの行だけ）。docs/DATA.md を見て本番のデータを入れてください（試すだけなら init --sample でサンプル入りを作れます）");
   if (gitlab) log(`接続先: ${gitlab.webUrl} の ${gitlab.projectId}`);
 
   let repo = false;
@@ -592,7 +592,7 @@ export function update(o) {
   const added = writes.filter((w) => w.kind === "added").map((w) => w.f);
   const overwritten = take.map((c) => c.f).sort();
   const listConflicts = (cs) => cs.map((c) => `  ${c.f}（${CONFLICT_LABEL[c.type]}）`).join("\n");
-  // 作業実績（data/worklogs/）は空の data/ に入っていないので、ここには出てこない（念のため除く）
+  // 作業時間（data/worklogs/）は空の data/ に入っていないので、ここには出てこない（念のため除く）
   const newData = notAdded.filter((f) => !f.startsWith("data/worklogs/"));
   let missing = [];
   let localConfig = null;
@@ -871,7 +871,7 @@ export function resetData(o) {
   log(`サンプルのまま残っていたデータを直しました: ${plan.length} ファイル（前のものは ${result.backup || BACKUP_DIR}/ に写しました）:\n${lines}`);
   log("");
   log("次に行うこと: 本番のデータを入れ、npm run validate で確かめてから MR にする（git add data && git commit）");
-  if (result.removed.length) log("消した作業実績の月は、取り込みで作り直されます（過去の月は Run pipeline で FETCH_FROM・FETCH_TO を入れて取り直す。docs/OPERATIONS.md）");
+  if (result.removed.length) log("消した作業時間の月は、取り込みで作り直されます（過去の月は Run pipeline で FETCH_FROM・FETCH_TO を入れて取り直す。docs/OPERATIONS.md）");
   return result;
 }
 

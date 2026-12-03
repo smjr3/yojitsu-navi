@@ -491,7 +491,7 @@ if (model) {
     sec.body.append(
       dataTable({
         columns: [
-          // マスタに無い人は作業実績の名前が空のこともあるので、社員番号も出しておく（名前が先）
+          // マスタに無い人は作業時間の名前が空のこともあるので、社員番号も出しておく（名前が先）
           { key: "memberName", label: T.dataCheck.colName, type: "text", empty: T.dataCheck.empty },
           { key: "memberId", label: T.members.colMemberId, type: "text", empty: T.dataCheck.empty },
           { key: "hours", label: T.columns.hours, type: "hours" },
@@ -592,7 +592,7 @@ if (model) {
 ```
 
 ```js
-// ほかの画面から節を指して開いたとき（稼働実績の「マスタに無い人」など。§150）、節は後から描くので描いた後にその節まで送る
+// ほかの画面から節を指して開いたとき（作業時間の「マスタに無い人」など。§150）、節は後から描くので描いた後にその節まで送る
 if (sections) {
   const id = decodeURIComponent(location.hash.slice(1));
   if (id && [...sections.values()].some((x) => x.id === id)) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));

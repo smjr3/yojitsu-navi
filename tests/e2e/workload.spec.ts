@@ -36,9 +36,9 @@ test.describe("工数 /workload", () => {
     expect(totals.contractHours).toBeGreaterThan(0);
   });
 
-  test("KPI が core と一致し、タブ「稼働実績」が選択される", { tag: "@smoke" }, async ({ page }) => {
+  test("KPI が core と一致し、タブ「作業時間」が選択される", { tag: "@smoke" }, async ({ page }) => {
     await gotoPage(page, `/workload?from=${FY.from}&to=${FY.to}`);
-    await expect(page.getByRole("link", { name: "稼働実績", exact: true }).first()).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: "作業時間", exact: true }).first()).toHaveAttribute("aria-current", "page");
     await expect(kpiValue(page, 0)).toHaveText(hText(totals.contractHours));
     await expect(kpiValue(page, 1)).toHaveText(hSigned(compareWorkPlan(plansFy, inFy, judged).diffHours));
     await expect(kpiValue(page, 2)).toHaveText(hText(totals.outsideHours));
@@ -56,7 +56,7 @@ test.describe("工数 /workload", () => {
     await gotoPage(page, `/workload?from=${FY.from}&to=${FY.to}`);
     const btn = (u: string) => page.locator(`.yn-work-measure button[data-measure="${u}"]`);
     await expect(btn("hours")).toHaveAttribute("aria-pressed", "true");
-    const table = tableByCaption(page, "所属チームごとの稼働実績");
+    const table = tableByCaption(page, "所属チームごとの作業時間");
     await expect(table.locator("thead")).toContainText("運用保守（時間）");
     // セルに単位を繰り返さない
     await expect(table.locator("tbody")).not.toContainText("人月");
@@ -73,7 +73,7 @@ test.describe("工数 /workload", () => {
     const rootTeamIds = Object.values(tree).filter((n) => n.parentTeamId === null).map((n) => n.teamId);
     const g = aggregateWork(model, inFy, { period: FY, axis: "team", tree, rootTeamIds, unassignedLabel: "未所属" })[0]!;
     expect(await cellText(table.locator(`tbody tr[data-key="${g.key}"]`), col(h, "運用保守"))).toBe(pmText(g.totals.contractHours).replace("人月", ""));
-    await expect(page.locator('[aria-label="所属チームごとの稼働実績の分布（運用保守と運用保守以外の人月の横積み上げ棒）"]')).toBeVisible();
+    await expect(page.locator('[aria-label="所属チームごとの作業時間の分布（運用保守と運用保守以外の人月の横積み上げ棒）"]')).toBeVisible();
     // 覚える（時間に戻しておく）
     await page.reload();
     await expect(btn("pm")).toHaveAttribute("aria-pressed", "true");
@@ -86,11 +86,11 @@ test.describe("工数 /workload", () => {
     const tree = treeAt(FY.to < model.meta.asOfMonth ? FY.to : model.meta.asOfMonth);
     const rootTeamIds = Object.values(tree).filter((n) => n.parentTeamId === null).map((n) => n.teamId);
     const groups = aggregateWork(model, inFy, { period: FY, axis: "team", tree, rootTeamIds, unassignedLabel: "未所属" });
-    const table = tableByCaption(page, "所属チームごとの稼働実績");
+    const table = tableByCaption(page, "所属チームごとの作業時間");
     const h = await headerIndex(table);
     await expect(dataRows(table)).toHaveCount(groups.length);
     // 分布のグラフ: 末端の組織だけを並べる（上位は配下の合計で二重になるため）
-    const chart = page.locator('[aria-label="所属チームごとの稼働実績の分布（運用保守と運用保守以外の時間の横積み上げ棒）"]');
+    const chart = page.locator('[aria-label="所属チームごとの作業時間の分布（運用保守と運用保守以外の時間の横積み上げ棒）"]');
     await expect(chart).toBeVisible();
     // 末端が 20 を超えるときは合計の多い上位 20 件（長い名前は … で切れるので先頭 6 文字で照合）
     const leafGroups = groups.filter((g) => !g.hasChildren);
@@ -119,7 +119,7 @@ test.describe("工数 /workload", () => {
     await expect(axisBtn(page, "customer")).toHaveAttribute("aria-pressed", "true");
     expect(query(page).get("axis")).toBe("customer");
     const byCustomer = aggregateWork(model, inFy, { period: FY, axis: "customer", unassignedLabel: "-" });
-    const table = tableByCaption(page, "顧客ごとの稼働実績");
+    const table = tableByCaption(page, "顧客ごとの作業時間");
     // 先頭 10 行だけ出している（§127・§150）
     await expect(dataRows(table)).toHaveCount(Math.min(byCustomer.length, 10));
     await showAllRows(table);
@@ -132,7 +132,7 @@ test.describe("工数 /workload", () => {
     await axisBtn(page, "member").click();
     expect(query(page).get("axis")).toBe("member");
     const byMember = aggregateWork(model, inFy, { period: FY, axis: "member", unassignedLabel: "-" });
-    const mt = tableByCaption(page, "メンバーごとの稼働実績");
+    const mt = tableByCaption(page, "メンバーごとの作業時間");
     await showAllRows(mt);
     await expect(dataRows(mt)).toHaveCount(shownMembers(byMember).length);
     const h = await headerIndex(mt);
@@ -167,7 +167,7 @@ test.describe("工数 /workload", () => {
     await expect(page.locator(".yn-kpi").nth(3)).toContainText(`うち応援・ヘルプ ${guests.size}人`);
     // メンバー別: 応援・ヘルプの人に印
     await axisBtn(page, "member").click();
-    const mt = tableByCaption(page, "メンバーごとの稼働実績");
+    const mt = tableByCaption(page, "メンバーごとの作業時間");
     await showAllRows(mt);
     for (const [id, origin] of guests) {
       const r = mt.locator(`tbody tr[data-key="${id}"]`);

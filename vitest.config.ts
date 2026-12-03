@@ -15,7 +15,7 @@ export default defineConfig({
     // 別プロセスを使うテスト（結合テスト）があるので、ワーカーは子プロセス（forks。Vitest の既定）を明示する
     pool: "forks",
     ...(maxWorkers ? { maxWorkers } : {}),
-    // 結合テストは実運用規模（作業実績 約 10 万行）のダミーデータを何度も読むので、並列実行の負荷で 5 秒を超えることがある
+    // 結合テストは実運用規模（作業時間 約 10 万行）のダミーデータを何度も読むので、並列実行の負荷で 5 秒を超えることがある
     testTimeout: scaled(30_000),
     hookTimeout: scaled(60_000),
     teardownTimeout: scaled(10_000),

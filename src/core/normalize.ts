@@ -50,7 +50,7 @@ function hasBoundary(value: string, suffix: string, neighborIndex: number): bool
 
 /**
  * 覚えておく結果の上限（normalizeName・isValidISODate 共通。SPEC §129）。超えたら全部捨てて作り直す。
- * 名称・日付は同じ値が作業実績の行数ぶん繰り返すので、実際に覚えるのは数百〜数千件
+ * 名称・日付は同じ値が作業時間の行数ぶん繰り返すので、実際に覚えるのは数百〜数千件
  */
 export const MEMO_MAX = 50000;
 const nameMemo = new Map<string, string>();
