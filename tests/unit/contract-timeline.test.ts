@@ -70,9 +70,12 @@ describe("monthBars", () => {
     { month: m(0), status: "preliminary", budget: 100, cost: 20 },
     { month: m(1), status: "future", budget: 100, cost: 0 },
   ];
-  it("確定した月・予算のある月・見えている範囲だけ。超過の印", () => {
+  it("確定した月と今月の速報・予算のある月・見えている範囲だけ。超過の印", () => {
     const bars = monthBars(months, { from: m(-2), to: m(1) });
-    expect(bars).toEqual([{ month: m(-2), ratio: 1.5, over: true, budget: 100, cost: 150 }]);
+    expect(bars).toEqual([
+      { month: m(-2), ratio: 1.5, over: true, budget: 100, cost: 150, prelim: false },
+      { month: m(0), ratio: 0.2, over: false, budget: 100, cost: 20, prelim: true },
+    ]);
   });
 });
 
@@ -80,12 +83,12 @@ describe("まとめ方・並べ方の保存", () => {
   it("保存して読める。壊れた値・読めないときは既定", () => {
     const store = new Map<string, string>();
     const s = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
-    expect(loadTimelinePrefs(s)).toEqual({ group: "customer", sort: "end" });
-    saveTimelinePrefs({ group: "team", sort: "amount" }, s);
-    expect(loadTimelinePrefs(s)).toEqual({ group: "team", sort: "amount" });
+    expect(loadTimelinePrefs(s)).toEqual({ group: "customer", sort: "end", labelW: null });
+    saveTimelinePrefs({ group: "team", sort: "amount", labelW: 400 }, s);
+    expect(loadTimelinePrefs(s)).toEqual({ group: "team", sort: "amount", labelW: 400 });
     store.set("yojitsu-navi:contract-timeline", "{bad");
-    expect(loadTimelinePrefs(s)).toEqual({ group: "customer", sort: "end" });
-    expect(loadTimelinePrefs({ getItem: () => { throw new Error("x"); } })).toEqual({ group: "customer", sort: "end" });
+    expect(loadTimelinePrefs(s)).toEqual({ group: "customer", sort: "end", labelW: null });
+    expect(loadTimelinePrefs({ getItem: () => { throw new Error("x"); } })).toEqual({ group: "customer", sort: "end", labelW: null });
     expect(() => saveTimelinePrefs({ group: "team", sort: "end" }, { setItem: () => { throw new Error("x"); } })).not.toThrow();
   });
 });

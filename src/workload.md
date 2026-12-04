@@ -662,6 +662,7 @@ if (vm) {
       config: model.config,
       hint: fmt(T.work.sectionHintAll, { period: periodJa(vm.period) }),
       exportName: `workload_tasks_${vm.period.from}_${vm.period.to}`,
+      detail: { model, period: vm.period },
     }),
   );
 }

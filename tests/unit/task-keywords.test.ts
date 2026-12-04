@@ -103,6 +103,13 @@ describe("buildModel: 作業名のキーワードで運用保守を抜き出す�
       ["outside", "定例", 1],
     ]);
   });
+  it("作業時間の明細には内訳と違う表記のときだけ taskLabel が付く（内訳から日ごとをたどる。§187）", () => {
+    expect(apr.worklogs.map((w) => [w.task, w.taskLabel])).toEqual([
+      ["【保守】月次定例", "定例"],
+      ["【保守】障害一次対応", "障害"],
+      ["【保守】更改の提案", undefined],
+    ]);
+  });
   it("メンバー別の運用保守以外の種別は分類表の group、無ければ「その他」", () => {
     const m = model.memberMonths.find((x) => x.memberId === "M1" && x.month === "2026-04")!;
     const types = m.byContract.filter((r) => r.outsideType !== undefined).map((r) => [r.outsideType, r.actualHours]);

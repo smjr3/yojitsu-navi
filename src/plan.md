@@ -48,8 +48,9 @@ if (model && mastersData?.error) {
       minMonth: model.meta.minMonth,
       views: PLAN_VIEWS,
       // URL に組織が無ければ、ほかの画面で選んでいる組織を引き継ぐ（メンバー指定のときはその人の組織）
-      initialTeam: params.get("team") || (params.get("member") ? null : ((t) => (t && t !== UNASSIGNED_TEAM_ID ? t : null))(savedState(model).team)),
+      initialTeam: params.get("team") || (params.get("member") || params.get("contract") ? null : ((t) => (t && t !== UNASSIGNED_TEAM_ID ? t : null))(savedState(model).team)),
       initialMember: params.get("member") || null,
+      initialContract: params.get("contract") || null,
       initialJump: params.get("jump"),
     }),
   );

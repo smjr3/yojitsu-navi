@@ -11,9 +11,9 @@ title: 案件一覧
 ```js
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
-import { aggregate, forecastTotals, normalizeName } from "./core/index.js";
+import { aggregate, forecastTotals, normalizeName, customerKey } from "./core/index.js";
 import { UNASSIGNED_TEAM_ID } from "./core/index.js";
-import { customerGroups } from "./components/customers.js";
+import { customerGroups, customerHref } from "./components/customers.js";
 import { createStore } from "./components/state.js";
 import { onTextInput } from "./components/text-input.js";
 import { scopeFor, contractRow } from "./components/analysis.js";
@@ -297,7 +297,19 @@ if (vm) {
   if (rows.length === 0) {
     display(emptyState({ title: T.contracts.emptyTitle, text: T.contracts.emptyText, icon: "○" }));
   } else if (isTimeline) {
-    display(contractTimeline({ rows, period: scope.period, asOf: model.meta.asOf, unit, href: (r) => store.href("./contract", {}, { id: r.contractId }) }));
+    // 顧客・チームの名前も詳細へ（§187）
+    const teamHref = (id) => (id === UNASSIGNED_TEAM_ID ? null : store.href("./team", {}, { id }));
+    display(
+      contractTimeline({
+        rows,
+        period: scope.period,
+        asOf: model.meta.asOf,
+        unit,
+        href: (r) => store.href("./contract", {}, { id: r.contractId }),
+        teamHref,
+        groupHref: (group, key) => (group === "customer" ? customerHref(store, customerKey(key)) : teamHref(key)),
+      }),
+    );
   } else {
     display(
       dataTable({

@@ -13,7 +13,7 @@ import { maxFractionFormat } from "./format.js";
 import { T, fmt } from "../i18n/index.js";
 import { BUDGET_LINE_WIDTH, chartColors, chartLegend } from "./charts.js";
 import { chartFigure } from "./chart-zoom.js";
-import { memberInfoColumns } from "./analysis.js";
+import { memberInfoColumns, memberNameAt } from "./analysis.js";
 import { statTile } from "./kpi.js";
 import { sectionTitle } from "./layout.js";
 import { dataTable } from "./table.js";
@@ -45,7 +45,8 @@ export function dailyFor(model, daily, contractIds, period, target = null) {
   if (period.from > month || period.to < month) return null;
   const p = dailyProgress(model, file, contractIds, { today: model.meta.asOf, ...(target ? { capRatio: 1 - target.remainingRate } : {}) });
   // daily は実際に使ったファイル（メンバー×日の表も同じものを使う）
-  return p && { ...p, target, daily: file };
+  // contractIds・model は表の日の数字の内訳（§187）に使う
+  return p && { ...p, target, daily: file, contractIds, model };
 }
 
 /** 範囲の言葉（今月の進捗なら「今月」「月末」。§130） */
@@ -231,10 +232,22 @@ export function dailyTable(p, { unit, exportName }) {
   const rows = p.points
     .filter((d) => d.cumulative !== null)
     .map((d) => ({ key: d.date, date: d.date, day: d.day, off: !d.businessDay, amount: d.amount, hours: d.hours, cumulative: d.cumulative, pace: d.pace }));
+  // 今月の表の日の数字は、その日の 人 × 案件 の時間（チーム詳細の日のセルと同じ内訳。§187）
+  const daySpec =
+    !isRange && p.daily && p.model && p.contractIds
+      ? (r) =>
+          teamDaySpec({
+            model: p.model,
+            dateLabel: fmt(T.daily.tipDateValue, { month: monthJa(p.month), d: r.day, off: r.off ? T.daily.offDay : "" }),
+            hours: r.hours,
+            lines: dayHoursLines(p.daily, p.contractIds, r.day),
+            nameOf: (id) => memberNameAt(p.model, id, p.month),
+          })
+      : undefined;
   const columns = [
     { key: "date", label: T.daily.colDate, type: "text", render: (r) => (isRange ? `${dateJa(r.date)}${r.off ? T.daily.offDay : ""}` : fmt(T.daily.colDateValue, { d: r.day, off: r.off ? T.daily.offDay : "" })), sortValue: (r) => r.date, exportValue: (r) => r.date },
-    { key: "amount", label: T.daily.colAmount, type: "money", render: (r, u) => money(r.amount, u) },
-    { key: "hours", label: T.columns.hours, type: "hours" },
+    { key: "amount", label: T.daily.colAmount, type: "money", render: (r, u) => money(r.amount, u), breakdown: daySpec },
+    { key: "hours", label: T.columns.hours, type: "hours", breakdown: daySpec },
     { key: "cumulative", label: T.daily.colCumulative, type: "money", render: (r, u) => money(r.cumulative, u) },
     { key: "pace", label: T.daily.colPace, type: "money", render: (r, u) => money(r.pace, u) },
   ];

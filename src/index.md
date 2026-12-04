@@ -199,7 +199,7 @@ if (vm) {
   } else {
     const columns = [
       { key: "name", label: T.columns.team, type: "text" },
-      ...teamCountColumns(),
+      ...teamCountColumns((r) => bd.budgetAggregateSpec({ model, contractIds: r.contractIds, period: scope.period, unit, label: T.columns.contractCount })),
       ...standardColumns({ costTypes: model.config.costTypes,
         forecastLabel: T.columns.forecastGrossProfit,
         breakdowns: {

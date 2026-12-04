@@ -28,9 +28,10 @@ import { withTargets, burnMeter } from "./components/charts.js";
 import { monthlyFigure } from "./components/series-figure.js";
 import { lazyJson } from "./components/chart-units.js";
 import { dataTable, PREVIEW_ROWS } from "./components/table.js";
+import { worklogSection } from "./components/worklog-explorer.js";
 import * as bd from "./components/breakdown.js";
 import { targetSection } from "./components/targets.js";
-import { originChips, originOrgText, withOrigin } from "./components/team-detail.js";
+import { memberCostSpec, originChips, originOrgText, originOrgCell, withOrigin } from "./components/team-detail.js";
 import { EMPTY_VALUE, contractPeriodJa, money, formatPercent, formatHours, monthJa, monthSpanJa, periodJa, methodLabel, methodDescription, STATUS_LABELS, fiscalYearLabel, profitLabel, integer } from "./components/format.js";
 ```
 
@@ -109,13 +110,13 @@ if (vm) {
       title: `${c.customerName} / ${c.projectName}`,
       breadcrumbs: [{ label: T.app.pages.index, href: store.href("./") }, { label: T.app.pages.contracts, href: store.href("./contracts") }, { label: c.projectName || c.customerName }],
       includesPreliminary: vm.totals.includesPreliminary,
-      extra: html`<a class="yn-btn yn-btn-sm" href=${store.href("./contracts", { team: c.teamId ?? "" })}>${T.contract.sameTeam}</a>`,
+      extra: html`<a class="yn-btn yn-btn-sm" href=${store.href("./contracts", { team: c.teamId ?? "" })}>${T.contract.sameTeam}</a> <a class="yn-btn yn-btn-sm" id="yn-contract-plan-link" href=${`./plan?contract=${encodeURIComponent(c.contractId)}`}>${T.contract.toPlan}</a>`,
     }),
   );
   display(html`<dl class="yn-facts" aria-label=${T.contract.factsLabel}>
     <div><dt>${model.config.labels?.customer ?? T.customers.colCustomer}</dt><dd><a href=${customerHref(store, customerKey(c.customerName))}>${c.customerName}</a></dd></div>
     <div><dt>${model.config.labels?.project ?? T.contracts.colProject}</dt><dd>${c.projectName}</dd></div>
-    <div><dt>${fmt(T.contract.mainTeam, { team: model.config.labels?.team ?? T.columns.team })}</dt><dd>${c.teamId ? html`<a href=${store.href("./contracts", { team: c.teamId })}>${vm.teamLabel}</a>` : html`<span class="yn-chip yn-chip-neutral">${T.numbers.unassignedTeam}</span>`}</dd></div>
+    <div><dt>${fmt(T.contract.mainTeam, { team: model.config.labels?.team ?? T.columns.team })}</dt><dd>${c.teamId ? html`<a href=${store.href("./team", {}, { id: c.teamId })}>${vm.teamLabel}</a>` : html`<span class="yn-chip yn-chip-neutral">${T.numbers.unassignedTeam}</span>`}</dd></div>
     <div><dt>${T.columns.contractPeriod}</dt><dd>${fmt(T.contract.periodValue, { period: contractPeriodJa(c), n: result.months.length })}</dd></div>
     <div><dt>${T.breakdown.totalAmount}</dt><dd class="num">${money(c.totalAmount, vm.unit)}</dd></div>
     ${c.note ? html`<div><dt>${T.contract.note}</dt><dd>${c.note}</dd></div>` : null}
@@ -247,8 +248,9 @@ if (vm) {
     { key: "cost", label: T.columns.cost, type: "money", render: (r, u) => fcCell(r, money(r.cost, u), true), breakdown: (r) => (r.isForecast ? bd.forecastSpec({ forecast, contract: c, unit, config: model.config, model, subtitle: fmt(T.contract.forecastMonthSubtitle, { month: monthJa(r.month), remaining: money(forecast.breakdown.remainingCost, unit), n: forecast.breakdown.remainingMonths.length }) }) : bd.costMonthSpec({ contract: c, cm: r.cm, unit, model })) },
     { key: "grossProfit", label: T.columns.grossProfit, type: "money", render: (r, u) => fcCell(r, money(r.grossProfit, u)), breakdown: (r) => bd.grossProfitSpec({ budget: r.budget, cost: r.cost, unit, subtitle: `${c.customerName} / ${c.projectName} ${monthJa(r.month)}${r.isForecast ? T.contract.forecastSuffix : ""}` }) },
     { key: "grossMargin", label: T.columns.grossMargin, type: "percent", render: (r) => fcCell(r, formatPercent(r.grossMargin)), breakdown: (r) => bd.marginSpec({ budget: r.budget, cost: r.cost, grossMargin: r.grossMargin, unit, subtitle: `${c.customerName} / ${c.projectName} ${monthJa(r.month)}${r.isForecast ? T.contract.forecastSuffix : ""}` }) },
-    { key: "hours", label: T.columns.hours, type: "hours", hideNarrow: true },
-    { key: "members", label: T.contract.colMembers, type: "int", hideOnPhone: true, hideNarrow: true, render: (r) => (r.rateMissing ? html`${integer(r.members)} <span class="yn-muted" title=${T.contract.membersRateMissingTitle}>${T.contract.membersRateMissing}</span>` : integer(r.members)) },
+    // 時間・作業者数も押すと、その月の人ごとの実績（§187）
+    { key: "hours", label: T.columns.hours, type: "hours", hideNarrow: true, breakdown: (r) => bd.costMonthSpec({ contract: c, cm: r.cm, unit, model }) },
+    { key: "members", label: T.contract.colMembers, type: "int", hideOnPhone: true, hideNarrow: true, render: (r) => (r.rateMissing ? html`${integer(r.members)} <span class="yn-muted" title=${T.contract.membersRateMissingTitle}>${T.contract.membersRateMissing}</span>` : integer(r.members)), breakdown: (r) => bd.costMonthSpec({ contract: c, cm: r.cm, unit, model }) },
     { key: "businessDays", label: T.contract.colBusinessDays, type: "int", hideOnPhone: true, hideNarrow: true },
   ];
   // 合計行は KPI と同じコアの Totals（期間の予算合計、原価・粗利は実績月のみ）。合計行の数値に根拠ボタンは付けない
@@ -276,12 +278,13 @@ if (vm) {
   display(sectionTitle(T.team.membersTitle, fmt(T.contract.membersHint, { period: periodJa(vm.period) })));
   const columns = [
     { key: "memberName", label: T.breakdown.colMember, type: "text", memberTip: (r) => r.memberId, render: (r) => html`${r.memberName}${r.rateMissing ? html` ${statusChip("neutral", T.breakdown.rateMissing, T.team.rateMissingTitle)}` : ""}${originChips(r, T.contract.supportTitle)}`, sortValue: (r) => r.memberName },
-    { key: "teams", label: T.team.colTeamAtTime, type: "text", hideOnPhone: true },
+    { key: "teams", label: T.team.colTeamAtTime, type: "text", hideOnPhone: true, render: (r) => originOrgCell(r, teamName) },
     // 役職・区分・所属組織（「列」で選べる。§124）
     ...memberInfoColumns(model, treeMonthFor(model, vm.period)),
-    { key: "hours", label: T.columns.hours, type: "hours" },
+    // 時間・実績は押すと月ごとの実績行（チーム詳細・顧客詳細と同じ。§187）
+    { key: "hours", label: T.columns.hours, type: "hours", breakdown: (r) => memberCostSpec({ model, contractIds: [c.contractId], period: vm.period, unit, member: r, subtitle: `${periodJa(vm.period)} ・ ${c.customerName} / ${c.projectName}` }) },
     { key: "rateText", label: T.breakdown.colRate, type: "text", align: "num", sortValue: (r) => Math.max(...r.rates), hideOnPhone: true, exportLabel: T.contract.rateExportLabel, exportValue: (r) => (r.rates.length === 1 ? r.rates[0] : r.rates.join(" / ")) },
-    { key: "amount", label: T.columns.cost, type: "moneyYen" },
+    { key: "amount", label: T.columns.cost, type: "moneyYen", breakdown: (r) => memberCostSpec({ model, contractIds: [c.contractId], period: vm.period, unit, member: r, subtitle: `${periodJa(vm.period)} ・ ${c.customerName} / ${c.projectName}` }) },
     { key: "share", label: T.team.colShare, type: "percent" },
     { key: "months", label: T.team.colWorkMonths, type: "int", hideOnPhone: true },
   ];
@@ -308,6 +311,7 @@ if (vm && workRows) {
       config: model.config,
       hint: fmt(T.work.sectionHintContract, { period: periodJa(vm.period) }),
       exportName: `contract_${c.contractId}_tasks_${vm.period.from}_${vm.period.to}`,
+      detail: { model, period: vm.period },
     }),
   );
 }
@@ -354,61 +358,10 @@ if (vm) {
 ```
 
 ```js
-const worklogSection = (() => {
-  if (!vm) return null;
-  const { contract: c, months, unit } = vm;
-  const holder = html`<div class="yn-worklog-holder"></div>`;
-  const loadBtn = html`<button type="button" class="yn-btn">${T.breakdown.loadWorklogs}</button>`;
-  const status = html`<p class="yn-note" aria-live="polite" hidden></p>`;
-  async function load() {
-    loadBtn.disabled = true;
-    loadBtn.textContent = T.common.loading;
-    try {
-      const data = await bd.fetchWorklogs(c.contractId);
-      // 状態は明細のファイル（ビルドした日の状態）ではなく、今日に置き換えた Model の月から取る（SPEC §75）
-      const statusOf = new Map(months.map((m) => [m.month, m.status]));
-      // 氏名はメンバーマスタから（取得元の氏名の列が社員番号でも氏名で出す。SPEC §139）
-      const nameOf = worklogMemberNamer(model);
-      const entries = data.months.filter((m) => statusOf.has(m.month)).flatMap((m) => m.worklogs.map((w) => ({ ...w, memberName: nameOf(w), month: m.month, status: statusOf.get(m.month) })));
-      status.hidden = false;
-      status.textContent = fmt(T.contract.worklogStatus, { n: integer(entries.length), period: periodJa(vm.period), fetchedAt: data.worklogFetchedAt ?? "—" });
-      loadBtn.remove();
-      holder.replaceChildren(worklogExplorer(entries, unit, c.contractId));
-    } catch (error) {
-      status.hidden = false;
-      status.textContent = fmt(T.contract.worklogFailed, { error: error?.message ?? error });
-      status.setAttribute("role", "alert");
-      loadBtn.disabled = false;
-      loadBtn.textContent = T.contract.retry;
-    }
-  }
-  loadBtn.addEventListener("click", load);
-  return html`<section>${sectionTitle(T.contract.worklogTitle, `${T.contract.worklogHint}${T.contract.worklogLazyNote}`)}${status}${loadBtn}${holder}</section>`;
-})();
-
-function worklogExplorer(entries, unit, id) {
-  // 月・メンバー・作業内容などの絞り込みは表の見出しから（SPEC §70。日付は以降〜以前・年のボタン。§109）
-  const columns = [
-    { key: "date", label: T.breakdown.colDate, type: "text" },
-    { key: "memberName", label: T.breakdown.colMember, type: "text", render: (r) => r.memberName, memberTip: (r) => r.memberId },
-    { key: "task", label: T.breakdown.colTask, type: "text" },
-    { key: "hours", label: T.columns.hours, type: "hours" },
-    { key: "hourlyRate", label: T.breakdown.colRate, type: "moneyYen" },
-    { key: "amount", label: T.breakdown.colAmount, type: "moneyYen" },
-    { key: "status", label: T.columns.status, type: "text", render: (r) => STATUS_LABELS[r.status], exportValue: (r) => STATUS_LABELS[r.status] ?? "", hideOnPhone: true },
-    // 「列」で選べる列（§106.1）
-    { key: "month", label: T.charts.colMonth, type: "text", optional: true },
-    { key: "taskCode", label: T.dataCheck.colTaskCode, type: "text", optional: true },
-  ];
-  const rows = entries.map((e, i) => ({ ...e, key: i }));
-  const summary = (shown) => {
-    const sum = shown.reduce((s, r) => ({ hours: s.hours + r.hours, amount: s.amount + r.amount }), { hours: 0, amount: 0 });
-    return { name: fmt(T.contracts.totalRow, { n: integer(shown.length) }), hours: sum.hours, amount: sum.amount, date: null, memberName: null, task: null, hourlyRate: null, status: null };
-  };
-  return html`<div class="yn-worklog">${dataTable({ columns, rows, unit, caption: T.contract.worklogCaption, exportName: `contract_${id}_worklogs`, order: thenBy(keyOrder((r) => r.date), peopleOrder(model, model.meta.asOfMonth)), sort: { key: "date", dir: "asc" }, maxHeight: 480, previewRows: PREVIEW_ROWS, summary })}</div>`;
-}
+// 作業時間（元データ）。メンバー詳細・チーム詳細と同じ部品（§187）
+const worklogSectionEl = vm ? worklogSection({ model, contractIds: [vm.contract.contractId], period: vm.period, unit: vm.unit, exportName: `contract_${vm.contract.contractId}_worklogs` }) : null;
 ```
 
 ```js
-if (worklogSection) display(worklogSection);
+if (worklogSectionEl) display(worklogSectionEl);
 ```

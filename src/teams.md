@@ -150,7 +150,7 @@ if (vm && viewState.view === "table") {
     { key: "name", label: T.columns.team, type: "text" },
     { key: "level", label: T.columns.level, type: "text", hideNarrow: true },
     { key: "leader", label: T.columns.leader, type: "text", hideNarrow: true },
-    ...teamCountColumns(),
+    ...teamCountColumns((r) => bd.budgetAggregateSpec({ model, contractIds: r.contractIds, period: scope.period, unit, label: T.columns.contractCount })),
     ...standardColumns({ costTypes: model.config.costTypes,
       forecastLabel: T.columns.forecastGrossProfit,
       breakdowns: {
