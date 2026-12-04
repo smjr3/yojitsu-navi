@@ -9,7 +9,8 @@
 import { describe, expect, it } from "vitest";
 import { parseDataset } from "../../src/core/csv.js";
 import { computeMonthCost, createLaborProvider, indexWorklogs } from "../../src/core/cost.js";
-import { createMasterIndex, leftDateOf, memberAt, monthPresenceAt, monthRateFor, rateFor, scopeShareAt } from "../../src/core/masters.js";
+import { createMasterIndex, isWorkingAt, leftDateOf, memberAt, monthPresenceAt, monthRateFor, rateFor, scopeShareAt } from "../../src/core/masters.js";
+import { buildMemberMonths } from "../../src/core/members.js";
 import { validateDataset } from "../../src/core/validate.js";
 import { impactOfChange, parseMasterDoc, planSourcesFromDocs } from "../../src/core/masterEdit.js";
 import { planView } from "../../src/core/plan.js";
@@ -238,5 +239,21 @@ describe("Codex レビュー 4（§186）", () => {
     expect(leftDateOf(rows)).toBe("2026-07-20");
     // 並びが日付の順でなくても
     expect(leftDateOf([rows[0]!, rows[3]!, rows[1]!, rows[2]!])).toBe("2026-07-20");
+  });
+});
+
+describe("Codex レビュー 5（§186）", () => {
+  it("運用保守以外の実績の額も作業時間の日付の単価", () => {
+    const m = createMasterIndex(dataset({ members: [member({ memberId: "M1", title: "一般" })], rates: [rate("一般", 5000, "2025-04"), { key: "一般", hourlyRate: 6000, effectiveFrom: "2026-07", effectiveDate: DAY }] }));
+    const out = buildMemberMonths([], [], m, () => 160, { actuals: [{ memberId: "M1", memberName: "M1", month: "2026-07", type: "会議", hours: 8, date: "2026-07-10" }] });
+    expect(out[0]!.byContract[0]!.actualCost).toBe(40000);
+  });
+
+  it("前月も月末も不在で、月の中だけ在籍した月は稼働", () => {
+    const idx = createMasterIndex(dataset({ members: [member({ memberId: "M1", effectiveFrom: "2026-06", status: "left" }), member({ memberId: "M1", effectiveFrom: "2026-07", effectiveDate: "2026-07-10" }), member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-20" })] }));
+    const at = (id: string, d: string) => idx.members.at(id, d);
+    expect(isWorkingAt(at, "M1", "2026-07", () => false)).toBe(true);
+    expect(monthPresenceAt(at, "M1", "2026-07", [])).toEqual({ present: 6, total: 23 });
+    expect(isWorkingAt(at, "M1", "2026-08", () => false)).toBe(false);
   });
 });

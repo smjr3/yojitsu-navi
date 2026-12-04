@@ -138,7 +138,7 @@ export function isActiveAt(index: MasterIndex, memberId: string, month: YearMont
  * その日が月の 2 日以降なら、その月は（前月に在籍していれば）稼働。計画・実績の有無は見ない（worked は互換のために残す引数で使わない）
  */
 export function isWorkingAt(
-  at: (memberId: string, month: YearMonth) => MemberRecord | null | undefined,
+  at: (memberId: string, monthOrDate: YearMonth | string) => MemberRecord | null | undefined,
   memberId: string,
   month: YearMonth,
   worked: (memberId: string, month: YearMonth) => boolean,
@@ -147,12 +147,15 @@ export function isWorkingAt(
   if (!rec) return false;
   if (!isLeftRecord(rec)) return true;
   if (rec.effectiveFrom !== month) return false;
-  const prev = at(memberId, addMonths(month, -1));
-  if (!prev || isLeftRecord(prev)) return false;
-  // 不在になる日（§119）より前に在籍していれば稼働。日付の無い行・月の初日からなら計画・実績があっても稼働しない（§185）
+  // 月末に不在でも、月の中に在籍していた日があれば稼働（不在になる日 §119 より前・月の中で戻ってまた不在 §186）。
+  // 日付の無い行・月の初日からなら計画・実績があっても稼働しない（§185）
   void worked;
-  const date = effectiveDateOf(rec);
-  return !!date && date > `${month}-01`;
+  const end = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  for (let d = 1; d <= end; d++) {
+    const r = at(memberId, `${month}-${String(d).padStart(2, "0")}`);
+    if (r && !isLeftRecord(r)) return true;
+  }
+  return false;
 }
 
 /** 行が効く日（§119・§186）。日付の無い行は適用開始月の 1 日（§185。画面の表示はいつも月日） */

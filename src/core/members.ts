@@ -124,6 +124,8 @@ export function buildMemberMonths(
   for (const a of outside.actuals ?? []) {
     const acc = outsideCell(a.memberId, a.month, a.type);
     acc.actualHours += a.hours;
+    // 実績の額は作業時間の日付の単価（§186。案件の実績と同じ）。日付の無い入力は月末の時点
+    acc.actualCost += a.hours * rateFor(masters, a.memberId, a.date ?? a.month).hourlyRate;
     acc.worklogName ??= a.memberName;
   }
 
@@ -159,7 +161,7 @@ export function buildMemberMonths(
           plannedHours: ph,
           plannedCost: pc,
           actualHours: acc.actualHours,
-          actualCost: roundYen(acc.actualHours * rate.hourlyRate),
+          actualCost: roundYen(acc.actualCost),
         });
         continue;
       }
@@ -210,7 +212,7 @@ export function buildMemberMonths(
 export interface MemberOutsideInput {
   plans?: readonly OutsidePlan[];
   /** 契約外の作業時間の時間（メンバー・月・種別ごと） */
-  actuals?: ReadonlyArray<{ memberId: string; memberName: string; month: YearMonth; type: string; hours: number }>;
+  actuals?: ReadonlyArray<{ memberId: string; memberName: string; month: YearMonth; type: string; hours: number; date?: string }>;
 }
 
 // ---------------------------------------------------------------------------

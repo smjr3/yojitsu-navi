@@ -193,7 +193,7 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
     // メンバー別の計画と実績（§18.1）
     memberMonths: buildMemberMonths(results, dataset.assignments, masters, monthHours, {
       plans: dataset.outsidePlans ?? [],
-      actuals: outsideIn.map((o) => ({ memberId: o.worklog.memberId, memberName: o.worklog.memberName, month: o.month, type: classifier.classifyWorklog(o.worklog).group, hours: o.worklog.hours })),
+      actuals: outsideIn.map((o) => ({ memberId: o.worklog.memberId, memberName: o.worklog.memberName, month: o.month, type: classifier.classifyWorklog(o.worklog).group, hours: o.worklog.hours, date: o.worklog.date })),
     }, holidays),
     // 運用保守以外の日ごとの時間（§130。data/member-days.json 用）
     outsideDays: outsideDaysOf(outsideIn),
