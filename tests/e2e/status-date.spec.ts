@@ -95,17 +95,18 @@ test("マスタ編集: 月の初日から不在にすると日付も書き、計
 });
 
 test("マスタ編集: 月だけの不在の行を開いてそのまま確定すると初日の日付が入る（§185）", async ({ page }) => {
+  // ダミーデータ: M178 は 7 月から育休（一時不在）で、日付の無い行
+  const MONTH_ONLY = "M178";
   await gotoPage(page, "/masters");
-  await page.getByLabel("終了した人も表示").check();
   const d = page.locator("dialog.yn-me-dialog[open]");
-  const row = page.locator("tr.yn-me-group").filter({ hasText: "終了" }).filter({ hasNotText: "日から" }).first();
-  const id = await row.getAttribute("data-group");
-  expect(id).toBeTruthy();
-  await row.locator("button", { hasText: /^修正$/ }).click();
-  await expect(d.locator('[name="effective_from"]')).toHaveValue(/-01$/);
+  // 日付の無い行も月の 1 日として月日で出す
+  await expect(group(page, MONTH_ONLY)).toContainText("7月1日から");
+  await group(page, MONTH_ONLY).locator("button", { hasText: /^修正$/ }).click();
+  await expect(d.locator('[name="effective_from"]')).toHaveValue("2026-07-01");
   await d.locator('[data-role="submit"]').click();
   await expect(d).toHaveCount(0);
-  await expect(group(page, id!)).toContainText("1日から");
+  // 保存した行（下書き）に初日の日付が入る
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("yojitsu-navi:masters-draft:v1") ?? "")).toContain("2026-07-01");
 });
 
 test("390px・ダークで横にはみ出さない", async ({ page }) => {
