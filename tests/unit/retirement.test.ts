@@ -1,7 +1,7 @@
 /**
  * 不在（退職・休職など。理由は問わない。SPEC §35）: members.csv の任意列 status
  *   - CSV の読み方（空・在籍 = 在籍、それ以外は何が書いてあっても不在）
- *   - 不在になった月は計画か実績があれば稼働とみなす
+ *   - 不在になる日（日付の無い行は月の 1 日。§185）から稼働しない
  *   - 検証（不在になった月より後の作業時間・アサインは警告）
  *   - 実績の計算は変えない（退職後の作業も単価は退職の行の役職で数える）
  *   - リソース計画（退職した月から所属に数えない・退職後の配分を知らせる）
@@ -79,11 +79,11 @@ describe("在籍の判定", () => {
     expect(isLeftRecord(null)).toBe(false);
   });
 
-  it("isWorkingAt: 不在になった月は計画か実績があれば稼働。翌月からは稼働しない", () => {
+  it("isWorkingAt: 日付の無い不在の行は月の 1 日から稼働しない（計画・実績があっても。§185）", () => {
     const at = (id: string, m: string) => memberAt(idx, id, m);
     expect(isWorkingAt(at, "M1", "2026-03", () => false)).toBe(true);
     expect(isWorkingAt(at, "M1", "2026-04", () => false)).toBe(false);
-    expect(isWorkingAt(at, "M1", "2026-04", () => true)).toBe(true);
+    expect(isWorkingAt(at, "M1", "2026-04", () => true)).toBe(false);
     expect(isWorkingAt(at, "M1", "2026-05", () => true)).toBe(false);
     // 不在の行が続く 2 つ目の月は不在になった月ではない
     const two = [...members, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left" })];
@@ -115,21 +115,23 @@ describe("検証と計算", () => {
       ],
     });
 
-  it("不在になった月より後の作業時間・アサインは警告（エラーにはしない）。不在になった月は稼働なので警告しない", () => {
+  it("不在になった日（日付の無い行は月の 1 日。§185）からの作業時間・アサインは警告（エラーにはしない）", () => {
     const issues = validateDataset(ds());
     const w = issues.find((i) => i.code === "WORKLOG_AFTER_LEFT")!;
-    expect(w).toMatchObject({ severity: "warning", ref: { memberId: "M1", hours: 1.5 } });
-    expect(w.message).toContain("2026-05-01〜2026-05-01");
-    expect(w.message).toContain("1 件");
-    expect(w.message).toContain("2026-04 から不在");
+    expect(w).toMatchObject({ severity: "warning", ref: { memberId: "M1", hours: 3.5 } });
+    expect(w.message).toContain("2026-04-01〜2026-05-01");
+    expect(w.message).toContain("2 件");
+    expect(w.message).toContain("2026-04-01 から不在");
     const a = issues.find((i) => i.code === "ASSIGNMENT_AFTER_LEFT")!;
     expect(a).toMatchObject({ severity: "warning", row: 2, ref: { memberId: "M1" } });
-    expect(a.message).toContain("2026-05〜2026-06");
+    expect(a.message).toContain("2026-04〜2026-06");
+    expect(a.message).toContain("2026-04-01 から不在");
     expect(issues.some((i) => i.severity === "error")).toBe(false);
   });
 
-  it("不在になった月までのデータなら警告は出ない", () => {
+  it("月の途中から不在なら、その日の前までのデータは警告が出ない", () => {
     const d = ds();
+    d.members = [d.members[0]!, { ...d.members[1]!, statusDate: "2026-04-02" }];
     d.worklogs = d.worklogs.slice(0, 2);
     d.assignments = [assignment({ memberId: "M1", contractId: "C1", startMonth: "2026-01", endMonth: "2026-04", allocation: 0.5 })];
     expect(validateDataset(d).filter((i) => i.code.endsWith("_AFTER_LEFT"))).toEqual([]);
@@ -191,24 +193,24 @@ describe("リソース計画（planView）", () => {
   it("退職後に残った配分は afterLeftMonths で分かる（終了し忘れ）", () => {
     const v = view();
     expect(v.rows.find((r) => r.memberId === "M2")!.afterLeftMonths).toEqual([]);
-    // 不在になった月（10 月）は計画があるので稼働。11 月から
-    expect(v.rows.find((r) => r.memberId === "M4")!.afterLeftMonths).toEqual(["2026-11", "2026-12", "2027-01", "2027-02", "2027-03"]);
+    // 日付の無い不在の行は月の 1 日から（§185）。計画があっても 10 月から
+    expect(v.rows.find((r) => r.memberId === "M4")!.afterLeftMonths).toEqual(["2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03"]);
   });
 
-  it("月ごとの稼働 activeMonths（§58 の人数 × 1.0）: 不在になった月は計画か実績があれば稼働、翌月から外れる。復職すれば戻る", () => {
+  it("月ごとの稼働 activeMonths（§58 の人数 × 1.0）: 不在になった月から外れる（計画・実績があっても。§185）。復職すれば戻る", () => {
     const v = view();
     const active = (id: string) => FY.filter((_, i) => v.rows.find((r) => r.memberId === id)!.activeMonths[i]);
     expect(active("M1")).toEqual(FY);
     // M2: 7 月に退職、計画は 6 月まで → 7 月は数えない
     expect(active("M2")).toEqual(["2026-04", "2026-05", "2026-06"]);
-    // M4: 10 月に退職、10 月に計画あり → 10 月まで
-    expect(active("M4")).toEqual(FY.slice(0, 7));
-    // 実績だけ（model.worklogMonths）・運用保守以外の予定だけでも稼働
+    // M4: 10 月に退職、10 月に計画あり → 9 月まで
+    expect(active("M4")).toEqual(FY.slice(0, 6));
+    // 実績・運用保守以外の予定があっても、日付の無い不在の行の月は稼働しない
     const docs = { teams: parseMasterDoc("teams", TEAMS), members: parseMasterDoc("members", MEMBERS), assignments: parseMasterDoc("assignments", ASSIGN) };
     const withWork = planView(planSourcesFromDocs(docs, CONTRACTS, ["M2|2026-07"]), "T1", FY).rows.find((r) => r.memberId === "M2")!;
-    expect(FY.filter((_, i) => withWork.activeMonths[i])).toEqual(["2026-04", "2026-05", "2026-06", "2026-07"]);
+    expect(FY.filter((_, i) => withWork.activeMonths[i])).toEqual(["2026-04", "2026-05", "2026-06"]);
     const withOutside = planView(planSourcesFromDocs({ ...docs, outside: parseMasterDoc("outside", "member_id,type,start_month,end_month,person_months\nM2,提案,2026-07,2026-07,0.2") }, CONTRACTS), "T1", FY).rows.find((r) => r.memberId === "M2")!;
-    expect(withOutside.activeMonths[3]).toBe(true);
+    expect(withOutside.activeMonths[3]).toBe(false);
     // 不在の行が続いても、不在になった月は最初の月
     const chained = planView(planSourcesFromDocs({ ...docs, members: parseMasterDoc("members", `${MEMBERS}
 M6,産休,employee,一般,,,T1,2026-04,
@@ -222,8 +224,8 @@ M6,産休,employee,一般,,,T1,2026-08,育休`) }, CONTRACTS), "T1", FY).rows.fi
       FY,
     ).rows.find((r) => r.memberId === "M5")!;
     expect(rejoin.leftFrom).toBeNull();
-    // 6 月は計画があるので稼働
-    expect(FY.filter((_, i) => !rejoin.activeMonths[i])).toEqual(["2026-07", "2026-08", "2026-09"]);
+    // 6 月から 9 月は数えない（6 月に計画があっても）
+    expect(FY.filter((_, i) => !rejoin.activeMonths[i])).toEqual(["2026-06", "2026-07", "2026-08", "2026-09"]);
   });
 
   it("計画が入っているべき月 planNeededMonths（§116）: 在籍で組織に所属している月だけ。不在・入社前・応援・他組織へ移った月は対象外", () => {

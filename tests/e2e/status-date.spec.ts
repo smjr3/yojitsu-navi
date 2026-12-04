@@ -91,6 +91,21 @@ test("マスタ編集: 月の初日から不在にすると日付も書き、計
   await expect(d).toHaveCount(0);
   // 台帳に「1日から」（月の途中扱いにならない）
   await expect(page.locator('tr.yn-me-hist[data-parent="M010"]').last()).toContainText(`${Number(first.slice(5, 7))}月1日から`);
+
+});
+
+test("マスタ編集: 月だけの不在の行を開いてそのまま確定すると初日の日付が入る（§185）", async ({ page }) => {
+  await gotoPage(page, "/masters");
+  await page.getByLabel("終了した人も表示").check();
+  const d = page.locator("dialog.yn-me-dialog[open]");
+  const row = page.locator("tr.yn-me-group").filter({ hasText: "終了" }).filter({ hasNotText: "日から" }).first();
+  const id = await row.getAttribute("data-group");
+  expect(id).toBeTruthy();
+  await row.locator("button", { hasText: /^修正$/ }).click();
+  await expect(d.locator('[name="effective_from"]')).toHaveValue(/-01$/);
+  await d.locator('[data-role="submit"]').click();
+  await expect(d).toHaveCount(0);
+  await expect(group(page, id!)).toContainText("1日から");
 });
 
 test("390px・ダークで横にはみ出さない", async ({ page }) => {

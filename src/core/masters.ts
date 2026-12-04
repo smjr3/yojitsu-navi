@@ -122,8 +122,8 @@ export function isActiveAt(index: MasterIndex, memberId: string, month: YearMont
 
 /**
  * 月 m に稼働しているとみなすか（§35）。在籍していれば稼働。
- * 不在した月（前月は在籍）は、その月に計画か実績があれば（worked）稼働とみなす。翌月からは稼働しない。
- * 不在になる日（status_date。§119）を書いた月は、計画・実績に関係なく、その日が月の 2 日以降なら稼働
+ * 不在の行は不在になる日（status_date。§119）から稼働しない。日付の無い行は月の 1 日から（§185）。
+ * その日が月の 2 日以降なら、その月は（前月に在籍していれば）稼働。計画・実績の有無は見ない（worked は互換のために残す引数で使わない）
  */
 export function isWorkingAt(
   at: (memberId: string, month: YearMonth) => MemberRecord | null | undefined,
@@ -137,10 +137,15 @@ export function isWorkingAt(
   if (rec.effectiveFrom !== month) return false;
   const prev = at(memberId, addMonths(month, -1));
   if (!prev || isLeftRecord(prev)) return false;
-  // 不在になる日を書いた月（§119）: その日より前に在籍していれば稼働。月の初日からなら計画・実績があっても稼働しない
+  // 不在になる日（§119）より前に在籍していれば稼働。日付の無い行・月の初日からなら計画・実績があっても稼働しない（§185）
+  void worked;
   const date = statusDateOf(rec);
-  if (date) return date > `${month}-01`;
-  return worked(memberId, month);
+  return !!date && date > `${month}-01`;
+}
+
+/** 在籍・不在が切り替わる日（§119）。日付の無い行は適用開始月の 1 日（§185。画面の表示はいつも月日） */
+export function statusStartDateOf(rec: Pick<MemberRecord, "statusDate" | "effectiveFrom">): string {
+  return statusDateOf(rec) ?? `${rec.effectiveFrom}-01`;
 }
 
 /** 行の在籍・不在が切り替わる日（§119。status_date）。適用開始月の中の正しい日付だけ。それ以外（空・形式違い・別の月）は null（月の初めから） */
@@ -234,11 +239,12 @@ export function leftMonthOf(records: readonly Pick<MemberRecord, "status" | "eff
   return from;
 }
 
-/** 不在になった日（§119）。leftMonthOf の月の不在の行に status_date があればその日、無ければ null（月の初めから） */
+/** 不在になった日（§119）。leftMonthOf の月の不在の行に status_date があればその日、無ければその月の 1 日（§185）。不在していなければ null */
 export function leftDateOf(records: readonly Pick<MemberRecord, "status" | "effectiveFrom" | "statusDate">[]): string | null {
   const month = leftMonthOf(records);
   if (!month) return null;
-  return statusDateOf(records.find((r) => r.effectiveFrom === month && isLeftRecord(r)) ?? null);
+  const rec = records.find((r) => r.effectiveFrom === month && isLeftRecord(r));
+  return rec ? statusStartDateOf(rec) : null;
 }
 
 /** 月 m に有効なメンバーレコード */

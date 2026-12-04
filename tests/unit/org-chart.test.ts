@@ -21,7 +21,7 @@ const ds = dataset({
     member({ memberId: "M2", title: "SE", teamId: "T1", effectiveFrom: "2026-08" }),
     member({ memberId: "M3", title: "SE", teamId: null, effectiveFrom: "2026-04" }), // 他部署
     member({ memberId: "M4", title: "SE", teamId: "T2", effectiveFrom: "2026-04" }),
-    member({ memberId: "M4", title: "SE", teamId: "T2", effectiveFrom: "2026-07", status: "left" }), // 7月から不在（7月は実績あり）
+    member({ memberId: "M4", title: "SE", teamId: "T2", effectiveFrom: "2026-07", status: "left", statusDate: "2026-07-16" }), // 7月16日から不在（7月の前半は在籍）
     member({ memberId: "M5", title: "課長", teamId: "R", effectiveFrom: "2026-04" }),
   ],
   rates: [rate("SE", 1000), rate("課長", 2000)],
@@ -79,10 +79,10 @@ describe("orgChartAt (SPEC §76 体制図)", () => {
     // 抜けた人は最後に並び、人数に数えない
     expect(c.nodes.T2!.members.at(-1)!.change).toBe("left");
     expect(c.nodes.T2!.headcount).toBe(0);
-    expect(c.nodes.T2!.prevHeadcount).toBe(2); // M2（異動）と M4（7月は不在した月で稼働）
+    expect(c.nodes.T2!.prevHeadcount).toBe(2); // M2（異動）と M4（7月は 16 日まで在籍）
   });
 
-  it("不在した月は計画・実績があれば稼働（leaving）、翌月は抜けた人（不在）", () => {
+  it("月の途中から不在の月は稼働（leaving）、翌月は抜けた人（不在）", () => {
     const jul = orgChartAt(model, "2026-07").nodes.T2!.members.find((p) => p.memberId === "M4")!;
     expect(jul).toMatchObject({ change: null, leaving: true });
     const aug = orgChartAt(model, "2026-08").nodes.T2!.members.find((p) => p.memberId === "M4")!;

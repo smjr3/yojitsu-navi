@@ -11,7 +11,7 @@ import { mapWorklogs } from "./mapping.js";
 import { createTaskNameExtractor } from "./taskFromName.js";
 import { projectMatcherFor, validateProjectAliases } from "./projectFromTask.js";
 import { findTaskCodeIssues, taskCodeWarnings, validateMappingPeriods } from "./taskCodes.js";
-import { createMasterIndex, isLeftRecord, isWorkingAt, memberAt, statusDateOf, memberMonthKey, rateFor, teamTreeAt, workedMonthKeys } from "./masters.js";
+import { createMasterIndex, isLeftRecord, isWorkingAt, memberAt, statusDateOf, statusStartDateOf, memberMonthKey, rateFor, teamTreeAt, workedMonthKeys } from "./masters.js";
 import type { Dataset, YearMonth } from "./types.js";
 import { HolidaySet } from "./holidays.js";
 import { periodBounds, periodDateErrors, periodShareAt, periodText } from "./periodDates.js";
@@ -353,13 +353,13 @@ function validateMembers(dataset: Dataset, teamIds: ReadonlySet<string>, push: I
   }
 }
 
-/** 不在した月より後に残っているアサイン（§35。終了月の直し忘れ。不在した月は計画があれば稼働とみなす）。計画の人月・着地見込みに入ってしまうので警告。メンバーごとにまとめる */
+/** 不在になった日より後に残っているアサイン（§35。終了の直し忘れ。日付の無い不在の行は月の 1 日から §185）。計画の人月・着地見込みに入ってしまうので警告。メンバーごとにまとめる */
 function validateAssignmentsAfterLeft(dataset: Dataset, push: IssueSink): void {
   const file = "assignments.csv";
   const masters = createMasterIndex(dataset);
   const at = (id: string, m: YearMonth) => memberAt(masters, id, m);
   const worked = workedMonthKeys(dataset);
-  const hit = new Map<string, { rows: number[]; first: YearMonth; last: YearMonth; leftFrom: YearMonth }>();
+  const hit = new Map<string, { rows: number[]; first: YearMonth; last: YearMonth; leftFrom: string }>();
   dataset.assignments.forEach((a, i) => {
     if (!isValidYearMonth(a.startMonth) || !isValidYearMonth(a.endMonth) || a.startMonth > a.endMonth || !(a.allocation > 0)) return;
     for (const m of monthRange(a.startMonth, a.endMonth)) {
@@ -370,7 +370,7 @@ function validateAssignmentsAfterLeft(dataset: Dataset, push: IssueSink): void {
         if (!acc.rows.includes(rowOf(i))) acc.rows.push(rowOf(i));
         if (m < acc.first) acc.first = m;
         if (m > acc.last) acc.last = m;
-      } else hit.set(a.memberId, { rows: [rowOf(i)], first: m, last: m, leftFrom: rec!.effectiveFrom });
+      } else hit.set(a.memberId, { rows: [rowOf(i)], first: m, last: m, leftFrom: statusStartDateOf(rec!) });
     }
   });
   for (const [memberId, h] of [...hit].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
@@ -378,7 +378,7 @@ function validateAssignmentsAfterLeft(dataset: Dataset, push: IssueSink): void {
   }
 }
 
-/** 不在した月より後に付いた作業時間（§35。不在した月の実績は稼働として扱う）。実績には数える（単価は不在の行の役職）が、入力の誤りの可能性が高いので警告。メンバーごとにまとめる */
+/** 不在になった日より後に付いた作業時間（§35。日付の無い不在の行は月の 1 日から §185）。実績には数える（単価は不在の行の役職）が、入力の誤りの可能性が高いので警告。メンバーごとにまとめる */
 function validateWorkAfterLeft(dataset: Dataset, push: IssueSink): void {
   const file = "worklogs";
   const masters = createMasterIndex(dataset);
@@ -400,7 +400,7 @@ function validateWorkAfterLeft(dataset: Dataset, push: IssueSink): void {
       acc.count++;
       if (w.date < acc.first) acc.first = w.date;
       if (w.date > acc.last) acc.last = w.date;
-    } else hit.set(w.memberId, { memberId: w.memberId, memberName: rec?.name || w.memberName, leftFrom: leftDate ?? rec!.effectiveFrom, hours: w.hours, first: w.date, last: w.date, count: 1 });
+    } else hit.set(w.memberId, { memberId: w.memberId, memberName: rec?.name || w.memberName, leftFrom: leftDate ?? statusStartDateOf(rec!), hours: w.hours, first: w.date, last: w.date, count: 1 });
   }
   for (const h of [...hit.values()].sort((a, b) => (a.memberId < b.memberId ? -1 : 1))) {
     const hours = Math.round(h.hours * 100) / 100;

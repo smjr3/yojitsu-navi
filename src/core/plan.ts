@@ -10,7 +10,7 @@ import { addMonths, isValidYearMonth, monthRange } from "./calendar.js";
 import { parseNumberCell } from "./csv.js";
 import type { HolidayLookup } from "./calendar.js";
 import { endDateOf, firstDayOf, lastDayOf, periodBounds, periodShareAt, startDateOf } from "./periodDates.js";
-import { createEffectiveIndex, isLeftRecord, isWorkingAt, leaveKindOf, memberMonthKey, monthPresenceAt, statusDateOf, teamTreeAt, workedMonthKeys, type MonthPresence } from "./masters.js";
+import { createEffectiveIndex, isLeftRecord, isWorkingAt, leaveKindOf, memberMonthKey, monthPresenceAt, statusDateOf, statusStartDateOf, teamTreeAt, workedMonthKeys, type MonthPresence } from "./masters.js";
 import type { LeaveKind, MemberRecord, OutsidePlan, TeamNode, TeamRecord, YearMonth } from "./types.js";
 
 /** 画面で編集中のアサイン 1 行（rowId はマスタ編集の行 id） */
@@ -57,13 +57,13 @@ export interface PlanMemberRow {
   assignments: PlanAssignment[];
   /** 不在した月（§35。期間の最終月までに不在（退職・休職など）になっていれば その月、在籍中なら null） */
   leftFrom: YearMonth | null;
-  /** 不在になった日（§119。leftFrom の月の不在の行の status_date）。無ければ null（月の初めから） */
+  /** 不在になった日（§119。leftFrom の月の不在の行の status_date。無ければその月の 1 日 §185）。在籍中なら null */
   leftDate: string | null;
   /** 不在の種類（§155。期間の最終月までの最後の不在の行）。在籍中なら null */
   leftKind: LeaveKind | null;
   /** 不在した月より後に配分が残っている月（§35。アサインの終了し忘れ） */
   afterLeftMonths: YearMonth[];
-  /** months と同じ順の稼働（その月の台帳の行があり、不在していない。不在した月も計画か実績があれば稼働。復職後は在籍に戻る。§58 の人数 × 1.0） */
+  /** months と同じ順の稼働（その月の台帳の行があり、不在していない。月の途中から不在の月は稼働（§185）。復職後は在籍に戻る。§58 の人数 × 1.0） */
   activeMonths: boolean[];
   /**
    * months と同じ順の稼働できる量（人月。§119）。稼働する月は 1、在籍・不在が切り替わる日のある月は在籍の営業日の割合、稼働しない月は 0。
@@ -172,7 +172,7 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
       if (isLeftRecord(rec)) {
         if (leftFrom === null) {
           leftFrom = rec!.effectiveFrom;
-          leftDate = statusDateOf(rec);
+          leftDate = statusStartDateOf(rec!);
         }
         leftKind = leaveKindOf(rec);
       } else if (rec) {

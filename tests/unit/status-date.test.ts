@@ -71,9 +71,9 @@ describe("稼働の判定と在籍の営業日", () => {
     expect(isWorkingAt(mid, "M1", "2026-08", () => true)).toBe(false);
     const first = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", statusDate: "2026-07-01" })]);
     expect(isWorkingAt(first, "M1", "2026-07", () => true)).toBe(false);
-    // 日付なしは従来どおり（計画か実績があれば稼働）
+    // 日付なしは月の 1 日から（§185。計画・実績があっても稼働しない）
     const plain = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left" })]);
-    expect(isWorkingAt(plain, "M1", "2026-07", () => true)).toBe(true);
+    expect(isWorkingAt(plain, "M1", "2026-07", () => true)).toBe(false);
     expect(isWorkingAt(plain, "M1", "2026-07", () => false)).toBe(false);
   });
 
@@ -102,9 +102,9 @@ describe("稼働の判定と在籍の営業日", () => {
     expect(workingShareAt(leave, "M1", "2026-08", () => true, [])).toBe(0);
   });
 
-  it("leftDateOf: 不在になった月の行の日付", () => {
+  it("leftDateOf: 不在になった月の行の日付。日付の無い行はその月の 1 日（§185）", () => {
     expect(leftDateOf([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", statusDate: LEAVE })])).toBe(LEAVE);
-    expect(leftDateOf([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left" })])).toBeNull();
+    expect(leftDateOf([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left" })])).toBe("2026-07-01");
     expect(leftDateOf([active])).toBeNull();
   });
 

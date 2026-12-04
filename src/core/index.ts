@@ -42,6 +42,7 @@ export {
   leftDateOf,
   monthPresenceAt,
   statusDateOf,
+  statusStartDateOf,
   workingShareAt,
   memberAt,
   rateFor,

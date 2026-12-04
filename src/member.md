@@ -14,7 +14,7 @@ import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import { myHoursCard } from "./components/my-hours.js";
 import { noticeBell } from "./components/notice-bell.js";
-import { periodDatesOf, aggregateMembers, myHoursRows, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberMonthlySeries, statusDateOf, memberRecordsOf, memberBaseMonth } from "./core/index.js";
+import { periodDatesOf, aggregateMembers, myHoursRows, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberMonthlySeries, statusDateOf, statusStartDateOf, memberRecordsOf, memberBaseMonth } from "./core/index.js";
 import { createStore } from "./components/state.js";
 import { teamName, treeAt } from "./components/analysis.js";
 import { contractOrder, keyOrder, textOrder, thenBy } from "./components/order.js";
@@ -128,8 +128,8 @@ if (vm) {
     }),
   );
   const teamText = (id) => (id ? teamName(model, id, vm.tree) : T.members.noTeam);
-  // 不在になった日（§119）があれば日付まで
-  const leftWhen = leftDateOf(records) ? dateJa(leftDateOf(records)) : monthJa(leftMonthOf(records));
+  // 不在になった日（§119。日付の無い行は月の 1 日 §185）
+  const leftWhen = dateJa(leftDateOf(records) ?? `${leftMonthOf(records)}-01`);
   // 一時不在か終了か（§155。最後の行の種類）
   const leftLabel = leaveLabel(leaveKindOf([...records].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : a.effectiveFrom > b.effectiveFrom ? 1 : 0)).at(-1)));
   display(html`<dl class="yn-facts" aria-label=${T.member.factsLabel}>
@@ -147,7 +147,7 @@ if (vm) {
           { key: "team", label: T.members.colTeam, type: "text", get: (r) => teamText(r.teamId) },
           { key: "title", label: T.members.colTitle, type: "text" },
           { key: "kind", label: T.members.colKind, type: "text", get: (r) => (r.kind === "partner" ? T.members.kindPartner : T.members.kindEmployee) },
-          { key: "status", label: T.masterFiles.colStatus, type: "text", get: (r) => `${isLeftRecord(r) ? leaveLabel(leaveKindOf(r)) : T.masters.statusActive}${statusDateOf(r) ? fmt(T.member.statusFrom, { date: dateJa(statusDateOf(r)) }) : ""}` },
+          { key: "status", label: T.masterFiles.colStatus, type: "text", get: (r) => `${isLeftRecord(r) ? leaveLabel(leaveKindOf(r)) : T.masters.statusActive}${isLeftRecord(r) || statusDateOf(r) ? fmt(T.member.statusFrom, { date: dateJa(statusStartDateOf(r)) }) : ""}` },
         ],
         rows: records.map((r, i) => ({ ...r, key: `${r.effectiveFrom}-${i}` })),
         caption: T.member.historyCaption,

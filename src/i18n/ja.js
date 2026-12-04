@@ -364,7 +364,7 @@ export default {
     teamUnknownLeader: "{file} {row} 行目: リーダー {leaderMemberId} は members.csv に存在しません",
     memberIdEmpty: "{file} {row} 行目: member_id が空です",
     memberKindInvalid: "{file} {row} 行目: メンバー {memberId} の区分は employee か partner で指定してください: {value}",
-    assignmentAfterLeft: "{file}: メンバー {memberId} は {leftFrom} から不在ですが、{first}〜{last} のアサインが残っています（行 {rows}）。終了月を {leftFrom} までにしてください",
+    assignmentAfterLeft: "{file}: メンバー {memberId} は {leftFrom} から不在ですが、{first}〜{last} のアサインが残っています（行 {rows}）。終了日を {leftFrom} より前にしてください",
     worklogAfterLeft: "{file}: メンバー {memberId}（{memberName}）は {leftFrom} から不在ですが、不在の期間に作業時間が {count} 件（{hours} 時間、{first}〜{last}）あります。実績には含めています",
     memberUnknownTeam: "{file} {row} 行目: メンバー {memberId} のチーム {teamId} は存在しません",
     gitlabUsernameDuplicate: "{file}: GitLab ユーザー名 {username} が複数のメンバー {members} に付いています。ヘッダーの「今月の残り」はこの人たちに出ません",
@@ -2028,7 +2028,7 @@ export default {
     hintRemainingRate: "%（例: 20。超過を減らす目標は -50）。100 以下",
     hintTargetStart: "空なら終了月を含む年度の最初の月。月ごとの目標は終了月と同じ月",
     statusActive: "在籍",
-    statusHint: "一時不在・終了は適用開始月から在籍しません（その月に計画か実績があれば、その月までは稼働）",
+    statusHint: "一時不在・終了は適用開始日から在籍しません",
     statusTipLabel: "在籍の選び方",
     statusTip: [
       "一時不在: 休職・育休など、また戻ってくる人。一覧からは隠さず、体制図にも元の所属に薄く残します（人数には数えません）。",
