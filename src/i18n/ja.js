@@ -1470,8 +1470,8 @@ export default {
     tokenSoon: "トークンの期限まであと{n}日（{date}）",
     tokenToday: "トークンの期限は今日です（{date}）",
     tokenRenew: "設定で作り直す ›",
-    // 人ごとにまとめてコピー（チャットにそのまま貼る文）
-    copy: "コピー",
+    // 人ごとにまとめてコピー（チャットにそのまま貼る文。§184）
+    copy: "確認依頼をコピー",
     copyLabel: "{name}さんの分を、チャットに貼る文としてコピー",
     copied: "コピーしました",
     copyFailed: "コピーできません",

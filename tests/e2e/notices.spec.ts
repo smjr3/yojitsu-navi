@@ -127,8 +127,17 @@ test("メンバー別: 一覧の件数からメンバー詳細の節へ。ベル
   const panel = page.locator(".yn-notice-panel");
   const ended = panel.locator(".yn-notice-item", { hasText: "防災情報システム運用" });
   await expect(ended.locator(".yn-notice-task")).toHaveText("監視・運用");
-  await sec.locator(".yn-notice-copy").click();
-  await expect(sec.locator(".yn-notice-copy")).toHaveText(T.notices.copied);
+  // §184: コピーは見出しの横ではなく枠の中、最後の行の下の右
+  const copy = panel.locator(".yn-notice-actions .yn-notice-copy");
+  await expect(copy).toHaveText(T.notices.copy);
+  await expect(sec.locator(".yn-notice-copy")).toHaveCount(0);
+  const pb = (await panel.boundingBox())!;
+  const cb = (await copy.boundingBox())!;
+  const lb = (await panel.locator(".yn-notice-item").last().boundingBox())!;
+  expect(cb.y).toBeGreaterThanOrEqual(lb.y + lb.height - 1);
+  expect(pb.x + pb.width - (cb.x + cb.width)).toBeLessThan(40);
+  await copy.click();
+  await expect(copy).toHaveText(T.notices.copied);
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toMatch(/^.+さん、次の作業時間の確認をお願いします。\n/);
   expect(text).toMatch(/・「防災情報システム運用」は\d+年\d+月で終了しています（.+）\n　10月\d+日　監視・運用　1\.5h/);

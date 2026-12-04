@@ -3,7 +3,7 @@
  * - 4 つの入力欄（作業時間の登録先 URL・ほかのシステムへのリンク・金額の単位の既定・1 日の実働時間）に settings.csv の値が入る
  * - 1 日の実働時間は過去の月の計画が変わるので、確かめてから書く（§183）
  * - 変えると「変更」のしるし、読めない値は欄の下に知らせる。CSV の編集にも切り替えられる
- * - 登録先 URL があれば、ベルとメンバー詳細に「作業時間の登録へ」、コピーの文の最後に URL
+ * - 登録先 URL があれば、ベルに「作業時間の登録へ」（メンバー詳細には出さない。§184）、コピーの文の最後に URL
  * - 390px・ダークで横スクロールしない
  */
 import type { Page } from "@playwright/test";
@@ -96,7 +96,7 @@ test("1 日の実働時間（§183）: 7:45 で入れると過去の月への影
   await expect(page.locator(".yn-me-setting-issue")).toHaveText([T.checks.settingInvalidHours.replace(/^settings\.csv: /, "")]);
 });
 
-test("作業時間の登録先: ベルとメンバー詳細にリンク、コピーの文に URL", async ({ page, context }) => {
+test("作業時間の登録先: ベルにリンク（メンバー詳細には無い）、コピーの文に URL", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await useDemoGitLab(page);
   await gotoPage(page, "/");
@@ -107,10 +107,10 @@ test("作業時間の登録先: ベルとメンバー詳細にリンク、コピ
   await expect(link).toHaveAttribute("target", "_blank");
 
   await gotoPage(page, `/member?id=${demoMember}`);
-  const sec = page.locator("#yn-member-notices");
-  await expect(sec.locator(".yn-notice-entry")).toHaveAttribute("href", ENTRY);
-  await sec.locator(".yn-notice-copy").click();
-  await expect(sec.locator(".yn-notice-copy")).toHaveText(T.notices.copied);
+  await expect(page.locator("#yn-member-notices")).toBeVisible();
+  await expect(page.locator(".yn-notice-entry")).toHaveCount(0);
+  await page.locator(".yn-notice-panel .yn-notice-copy").click();
+  await expect(page.locator(".yn-notice-panel .yn-notice-copy")).toHaveText(T.notices.copied);
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text.split("\n").at(-1)).toBe(T.notices.copyEntry.replace("{url}", ENTRY));
 });

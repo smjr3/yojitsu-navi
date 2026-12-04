@@ -174,7 +174,7 @@ describe("noticeBell", () => {
     expect(n.copy.textContent).toBe(L.copied);
     expect(noticeBell(document, notices, { id: "M9", month: "2026-10", months: 3, only: true } as never, L)).toBeNull();
   });
-  it("作業時間の登録先（§175）: URL があればベル・メンバー詳細にリンク、コピーの文の最後に URL。http(s) 以外は使わない", async () => {
+  it("作業時間の登録先（§175）: URL があればベルにリンク（メンバー詳細には出さない。§184）、コピーの文の最後に URL。http(s) 以外は使わない", async () => {
     const url = "https://example.com/worktime";
     const b = noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check", entryUrl: url } as never, L)!;
     const a = b.pop.querySelector<HTMLAnchorElement>(".yn-notice-entry")!;
@@ -183,8 +183,8 @@ describe("noticeBell", () => {
     expect(a.rel).toContain("noopener");
     expect(noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check" }, L)!.pop.querySelector(".yn-notice-entry")).toBeNull();
     expect(noticeBell(document, notices, { id: "M1", name: "一郎", month: "2026-10", months: 3, dataCheckHref: "./data-check", entryUrl: "javascript:alert(1)" } as never, L)!.pop.querySelector(".yn-notice-entry")).toBeNull();
-    const n = noticeBell(document, notices, { id: "M2", name: "二郎", month: "2026-10", months: 3, only: true, entryUrl: url } as never, L) as unknown as { copy: HTMLButtonElement; entry: HTMLAnchorElement };
-    expect(n.entry.getAttribute("href")).toBe(url);
+    const n = noticeBell(document, notices, { id: "M2", name: "二郎", month: "2026-10", months: 3, only: true, entryUrl: url } as never, L) as unknown as { copy: HTMLButtonElement; entry?: unknown };
+    expect(n.entry).toBeUndefined();
     let copied = "";
     Object.defineProperty(navigator, "clipboard", { value: { writeText: (t: string) => ((copied = t), Promise.resolve()) }, configurable: true });
     n.copy.click();
