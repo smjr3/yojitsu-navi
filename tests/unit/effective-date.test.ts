@@ -11,6 +11,8 @@ import { parseDataset } from "../../src/core/csv.js";
 import { computeMonthCost, createLaborProvider, indexWorklogs } from "../../src/core/cost.js";
 import { createMasterIndex, isWorkingAt, leftDateOf, memberAt, monthPresenceAt, monthRateFor, rateFor, scopeShareAt } from "../../src/core/masters.js";
 import { buildMemberMonths } from "../../src/core/members.js";
+import { mergeMembers } from "../../scripts/lib/members-merge.js";
+import { assignmentPlanOf } from "../../src/core/forecast.js";
 import { validateDataset } from "../../src/core/validate.js";
 import { impactOfChange, parseMasterDoc, planSourcesFromDocs } from "../../src/core/masterEdit.js";
 import { planView } from "../../src/core/plan.js";
@@ -255,5 +257,31 @@ describe("Codex レビュー 5（§186）", () => {
     expect(isWorkingAt(at, "M1", "2026-07", () => false)).toBe(true);
     expect(monthPresenceAt(at, "M1", "2026-07", [])).toEqual({ present: 6, total: 23 });
     expect(isWorkingAt(at, "M1", "2026-08", () => false)).toBe(false);
+  });
+});
+
+describe("Codex レビュー 6（§186）", () => {
+  const m = createMasterIndex(dataset({ members: [member({ memberId: "M1", title: "一般" })], rates: [rate("一般", 5000, "2025-04"), { key: "一般", hourlyRate: 10000, effectiveFrom: "2026-07", effectiveDate: DAY }] }));
+  const a = { memberId: "M1", contractId: "C1", startMonth: "2026-07", endMonth: "2026-07", startDate: DAY, allocation: 1 };
+
+  it("計画の単価は、アサインの期間に入る日だけで重み付け（着地見込み・メンバー別）", () => {
+    const plan = assignmentPlanOf({ asOfMonth: "2026-07", config: dataset().config, masters: m, monthHours: () => 184, assignments: [a] }, contract({ contractId: "C1", startMonth: "2026-04", endMonth: "2027-03", totalAmount: 1 }));
+    expect(plan.lines[0]!.hourlyRate).toBe(10000);
+    const c = contract({ contractId: "C1", startMonth: "2026-04", endMonth: "2027-03", totalAmount: 1 });
+    const mm = buildMemberMonths([{ contract: c, months: [] } as never], [a], m, () => 184);
+    // 12 営業日 / 23 × 184h × 10,000
+    expect(mm[0]!.plannedCost).toBe(Math.round((12 / 23) * 184 * 10000));
+  });
+
+  it("応援の人: 一日も組織の範囲にいない月は、役職だけ変わる行があっても 1", () => {
+    const idx = createMasterIndex(dataset({ members: [member({ memberId: "M1", teamId: "T2", effectiveFrom: "2025-04" }), member({ memberId: "M1", title: "主任", teamId: "T2", effectiveFrom: "2026-07", effectiveDate: DAY })] }));
+    expect(scopeShareAt((id, d) => idx.members.at(id, d), "M1", "2026-07", (t) => t === "T1", [])).toBe(1);
+  });
+
+  it("人事データの取り込み: 同じ月の行がファイルで日付の順でなくても、効いている行を直す", () => {
+    const base = { member_id: "M1", kind: "employee", title: "一般", department: "", section: "", status: "" };
+    const rows = [{ ...base, name: "A", team_id: "T2", effective_from: "2026-07", effective_date: "2026-07-20" }, { ...base, name: "A", team_id: "T1", effective_from: "2026-07", effective_date: "2026-07-10" }];
+    const r = mergeMembers(rows, [{ memberId: "M1", name: "B" }], "2026-08");
+    expect(r.rows.at(-1)).toMatchObject({ effective_from: "2026-08", name: "B", team_id: "T2" });
   });
 });

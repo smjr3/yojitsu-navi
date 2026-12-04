@@ -175,6 +175,11 @@ export interface MonthPresence {
   total: number;
 }
 
+/** 月の最後の日（日にち） */
+function monthEndDay(month: YearMonth): number {
+  return new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+}
+
 /** 月の営業日（営業日が無い月は暦日）の YYYY-MM-DD */
 function monthPoolDays(month: YearMonth, holidays: HolidayLookup): string[] {
   const set = toHolidaySet(holidays);
@@ -231,8 +236,17 @@ export function scopeShareAt(
     if (inScope(r.teamId || null)) inDays++;
   }
   // 在籍した日のうちの割合（不在の日割りは monthPresenceAt で掛けるので、ここでは二重に引かない）。
-  // 範囲の外にいた日が無い月は 1。範囲にいたのが営業日でない日だけなら 0
+  // 範囲の外にいた日が無い月・一日も範囲にいない月（応援。役職だけ変わった行など）は 1。範囲にいたのが営業日でない日だけなら 0
   if (presentDays === inDays) return 1;
+  if (inDays === 0) {
+    const end = Number(monthEndDay(month));
+    let ever = false;
+    for (let d = 1; d <= end && !ever; d++) {
+      const r = at(memberId, `${month}-${String(d).padStart(2, "0")}`);
+      ever = !!r && !isLeftRecord(r) && inScope(r.teamId || null);
+    }
+    if (!ever) return 1;
+  }
   return inDays / presentDays;
 }
 
@@ -343,7 +357,7 @@ export function rateFor(index: MasterIndex, memberId: string, month: YearMonth |
  * 月 m の時間単価（計画・見込み用。§186）。月の途中で役職・単価が変わる月は、営業日（営業日の無い月は暦日）の数で重み付けした平均。
  * 変わらない月は rateFor(month) と同じ。出どころ・単価なしの印は月末の時点
  */
-export function monthRateFor(index: MasterIndex, memberId: string, month: YearMonth, holidays: HolidayLookup = []): RateResolution {
+export function monthRateFor(index: MasterIndex, memberId: string, month: YearMonth, holidays: HolidayLookup = [], covers?: (date: string) => boolean): RateResolution {
   const end = rateFor(index, memberId, month);
   // 1 日と月末で、効いている行（メンバー・個人単価・役職単価）が同じなら、その間に変わる行は無い（行は効く日の順）。
   // 値だけで比べると「月の途中で上がって月末までに戻る」を見落とす
@@ -358,7 +372,10 @@ export function monthRateFor(index: MasterIndex, memberId: string, month: YearMo
   const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
   const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
   const biz = days.filter((d) => isBusinessDay(d, set));
-  const pool = biz.length > 0 ? biz : days;
+  const all = biz.length > 0 ? biz : days;
+  // 計画の期間（covers。アサインの開始日・終了日）に入る日だけで重み付け。1 日も無ければ月全体
+  const inside = covers ? all.filter(covers) : all;
+  const pool = inside.length > 0 ? inside : all;
   let sum = 0;
   for (const d of pool) sum += rateFor(index, memberId, d).hourlyRate;
   return { ...end, hourlyRate: sum / pool.length };

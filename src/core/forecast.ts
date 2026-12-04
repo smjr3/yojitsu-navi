@@ -5,7 +5,7 @@
  * 見積りの材料（平均の基礎・リソース計画の明細）は対象の月に依らないので、Model に持たせて画面で対象を変えて計算し直す。
  */
 import { fiscalYearMonths, fiscalYearOf, monthRange, type HolidayLookup } from "./calendar.js";
-import { periodShareAt } from "./periodDates.js";
+import { contractCoversDate, periodShareAt } from "./periodDates.js";
 import { roundYen } from "./cost.js";
 import { monthRateFor, type MasterIndex } from "./masters.js";
 import type { MonthHours } from "./monthHours.js";
@@ -48,7 +48,8 @@ export function assignmentPlanOf(ctx: ForecastContext, contract: Contract): Assi
       for (const a of assignments) {
         if (!(a.startMonth <= month && month <= a.endMonth)) continue;
         if (!Number.isFinite(a.allocation)) continue;
-        const rate = monthRateFor(ctx.masters, a.memberId, month, ctx.holidays ?? []);
+        // 月の途中で単価が変わる月は、アサインの期間に入る営業日の単価で重み付け（§186）
+        const rate = monthRateFor(ctx.masters, a.memberId, month, ctx.holidays ?? [], (d) => contractCoversDate(a, d));
         // 開始日・終了日のある端の月は営業日で日割り（§123）
         const allocation = a.allocation * periodShareAt(a, month, ctx.holidays ?? []);
         const hours = allocation * ctx.monthHours(month);
