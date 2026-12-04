@@ -155,19 +155,20 @@ function pm(v) {
 }
 
 const KIND_LABELS = { employee: T.members.kindEmployee, partner: T.members.kindPartner };
+/** メンバーの行の段（§156）: 在籍 0 → 一時不在 1 → 終了 2 */
+function memberEndRank(rec) {
+  const st = memberStatus(rec.status ?? "");
+  return st.status !== "left" ? 0 : st.leave === "temporary" ? 1 : 2;
+}
 /**
  * 終わった対象を表の最下部へ回す段（§156）。rank が大きいほど後ろ。max の行（終了した人）は既定で隠し、出したときは名前を薄く。
  * column: この列で並べ替えたときは段を外す（その列の並びをそのまま見せる）
+ * rank(rec, ctx): ctx.memberRank(社員番号) = その人のメンバーの段（メンバー一覧と同じ基準月の値。直している途中の値を含む）
  */
 const ENDED_RANK = {
-  members: {
-    column: "status",
-    max: 2,
-    rank: (rec) => {
-      const st = memberStatus(rec.status ?? "");
-      return st.status !== "left" ? 0 : st.leave === "temporary" ? 1 : 2;
-    },
-  },
+  members: { column: "status", max: 2, rank: (rec) => memberEndRank(rec) },
+  // 単価（§182）: 終了した人の個人単価を隠す。役職の単価・一時不在の人の個人単価はいつも出す
+  rates: { column: null, max: 1, rank: (rec, ctx) => (ctx.memberRank(rec.key ?? "") === 2 ? 1 : 0) },
 };
 const STATE_LABELS = { added: T.masters.added, changed: T.masters.changed };
 
@@ -1261,7 +1262,14 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const unsetHit = (g, test) => test(g.shown.record, unsetCtx) || g.entries.some((e) => test(e.record, unsetCtx));
     // 終了した人（§156）: 既定で隠し「終了した人も表示」で出す。直している途中・エラーのある人は隠さない（終了にした直後に消えないように）
     const endRank = ENDED_RANK[fileId];
-    const endedOf = (g) => !!endRank && endRank.rank(g.shown.record, asOfMonth) === endRank.max;
+    let memberRanks = null;
+    const endCtx = {
+      memberRank: (id) => {
+        if (!memberRanks) memberRanks = new Map(groupsOf("members").map((mg) => [mg.key, memberEndRank(mg.shown.record)]));
+        return memberRanks.get(id) ?? 0;
+      },
+    };
+    const endedOf = (g) => !!endRank && endRank.rank(g.shown.record, endCtx) === endRank.max;
     const touched = (rows) => rows.some((r) => rowState(doc, r) !== "unchanged" || issues[r.id]?.length > 0);
     let groups = sortedBy(groupsOf(fileId), ledgerOrder(fileId, doc, rowById)).filter((g) => {
       const rows = g.entries.map((e) => rowById.get(e.rowId));
@@ -1274,7 +1282,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     });
     // 終わった対象は最下部へ（§156）: メンバーは 在籍 → 一時不在 → 終了。
     // 見出しで並べ替えてもこの段の中で並べる（その列そのもので並べたときだけ外す）
-    const rankOf = endRank && !(f.sort && f.sort.key === endRank.column) ? (g) => endRank.rank(g.shown.record, asOfMonth) : null;
+    const rankOf = endRank && !(f.sort && f.sort.key === endRank.column) ? (g) => endRank.rank(g.shown.record, endCtx) : null;
     if (rankOf && !f.sort) groups = groups.map((g, i) => ({ g, i, r: rankOf(g) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.g);
     if (f.sort) {
       const sc = fcolByKey.get(f.sort.key);

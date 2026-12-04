@@ -59,3 +59,26 @@ test("既定は終了した人を隠し、一時不在は出す。「終了し�
   await page.getByLabel("終了した人も表示").uncheck();
   await expect(rowsLoc).toHaveCount(shownN);
 });
+
+test("単価（§182）: 終了した人の個人単価を既定で隠し、「終了した人も表示」で最下部に薄く出す。役職の単価は隠さない", async ({ page }) => {
+  await gotoPage(page, "/masters?view=rates");
+  const rowsLoc = page.locator("table.yn-me-table tbody tr.yn-me-group");
+  await expect(rowsLoc.first()).toBeVisible();
+  // ダミーの P101・P102 は契約終了（個人単価あり）
+  const keys = () => rowsLoc.evaluateAll((trs) => trs.map((tr) => (tr.getAttribute("data-key") ?? "") + "|" + (tr.querySelector("th")?.textContent ?? "")));
+  const hidden = await keys();
+  expect(hidden.some((k) => k.includes("村上 真央") || k.includes("岡本 葵"))).toBe(false);
+  expect(hidden.some((k) => k.includes("部長"))).toBe(true);
+  const shownN = hidden.length;
+
+  await page.getByLabel("終了した人も表示").check();
+  await expect(rowsLoc).toHaveCount(shownN + 2);
+  const ended = page.locator("table.yn-me-table tbody tr.yn-me-group.is-ended");
+  await expect(ended).toHaveCount(2);
+  // 最下部
+  const flags = await rowsLoc.evaluateAll((trs) => trs.map((tr) => tr.classList.contains("is-ended")));
+  expect(flags.slice(-2)).toEqual([true, true]);
+
+  await page.getByLabel("終了した人も表示").uncheck();
+  await expect(rowsLoc).toHaveCount(shownN);
+});
