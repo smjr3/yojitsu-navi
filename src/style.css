@@ -4657,7 +4657,13 @@ html:has(dialog.yn-dialog[open]) {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* 人ごとにまとめてコピー（メンバー詳細の節の見出しの右） */
+/* 人ごとにまとめてコピー（メンバー詳細の節の枠の中、最後の行の下の右。§184） */
+.yn-notice-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 0 6px;
+  border-top: 1px solid var(--yn-hairline);
+}
 .yn-notice-copy.is-done {
   color: var(--yn-good-text);
 }

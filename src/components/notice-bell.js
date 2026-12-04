@@ -130,7 +130,7 @@ export function noticeBell(doc, notices, me, L) {
     e.rel = "noopener noreferrer";
     return e;
   }
-  // メンバー詳細の節に置く（ベルの中には置かない）
+  // メンバー詳細の節の枠の中、最後の行の下に置く（ベルの中には置かない。§184）
   function copyButton(name, list) {
     var b = el("button", "yn-btn yn-btn-sm yn-notice-copy", L.copy);
     b.type = "button";
@@ -171,7 +171,7 @@ export function noticeBell(doc, notices, me, L) {
   // メンバー別の画面（me.only）: その人の行だけ（閲覧する人・チームで絞らない）
   if (me.only) {
     var own = listOf(me.id);
-    return own.length > 0 ? { list: rowsOf(own), count: own.length, copy: copyButton(me.name || me.id, own), entry: entryUrl ? entryLink() : null } : null;
+    return own.length > 0 ? { list: rowsOf(own), count: own.length, copy: copyButton(me.name || me.id, own) } : null;
   }
   // その月に在籍していない人（終了・一時不在）は teams に載らない。本人の分も出さない
   // （トークンの期限の知らせ §167 は実績と関係なく出す）

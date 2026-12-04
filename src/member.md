@@ -180,8 +180,9 @@ if (vm) {
 if (vm && notices) {
   const n = noticeBell(document, notices, { id: memberId, name: vm.name, month: model.meta.asOfMonth, months: notices.months, only: true, entryUrl: model.config.worklogEntryUrl ?? "" }, T.notices);
   if (n) {
-    display(html`<div id="yn-member-notices">${sectionTitle(fmt(T.notices.sectionTitle, { n: n.count }), fmt(T.notices.sectionHint, { months: notices.months }), [n.entry, n.copy])}</div>`);
-    display(html`<div class="yn-notice-panel">${n.list}</div>`);
+    // コピーは枠の中、最後の行の下の右（§184。何をコピーするか分かる位置。登録先のリンクはベルだけ）
+    display(html`<div id="yn-member-notices">${sectionTitle(fmt(T.notices.sectionTitle, { n: n.count }), fmt(T.notices.sectionHint, { months: notices.months }))}</div>`);
+    display(html`<div class="yn-notice-panel">${n.list}<div class="yn-notice-actions">${n.copy}</div></div>`);
   }
 }
 ```
