@@ -12,7 +12,7 @@ import { createFilterPopover, matchesFilter, isActiveFilter, parseDateFilterInpu
 import { html } from "htl";
 import { h, onDialogClose } from "./dom.js";
 import { T, fmt, rich } from "../i18n/index.js";
-import { addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, monthRange, planOutsideTypes, parseCsvTable, parseNumberCell, parsePercentCell, parseTaskCategory, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
+import { addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, monthRange, planOutsideTypes, parseCsvTable, parseDayHours, parseNumberCell, parsePercentCell, parseTaskCategory, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
 import {
   DRAFT_STORAGE_KEY,
   DRAFT_SESSION_KEY,
@@ -76,7 +76,7 @@ import { effectiveSaveMode, fetchCurrentUser, gitlabConfigured, saveToGitLab, we
 import { fetchLatestMasters } from "../core/latestMasters.js";
 import { DEMO_BASE_SHA } from "../core/gitlab-mock.js";
 import { docFromCsvText } from "../core/csvEdit.js";
-import { dateJa, dateTimeJst, monthDayJa, formatPercent, integer, leaveLabel, maxFractionFormat, money, moneySigned, monthJa, periodJa, pointsSigned } from "./format.js";
+import { dateJa, dateTimeJst, decimal, monthDayJa, formatPercent, integer, leaveLabel, maxFractionFormat, money, moneySigned, monthJa, periodJa, pointsSigned } from "./format.js";
 import { buildHref, savedState } from "./state.js";
 import { targetChip, targetPct, targetSpec } from "./targets.js";
 import { numberButton } from "./breakdown.js";
@@ -422,7 +422,9 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   let deferredLatest = {};
   let docs = Object.fromEntries(MASTER_FILE_IDS.map((id) => [id, parseMasterDoc(id, bases[id].text)]));
   // 影響の計算に使う周りのデータ（祝日の変更は案件の期間の月すべての予算を変える。§118）
-  const impactContext = () => ({ contractPeriods: contractPeriodsOf(docs.contracts) });
+  const impactContext = () => ({ contractPeriods: contractPeriodsOf(docs.contracts), configHoursPerBusinessDay: config.configHoursPerBusinessDay ?? config.hoursPerBusinessDay });
+  /** 環境の設定の 1 日の実働時間（§183）で、過去の月が変わる確かめ中の値（{ value, next, impact }）。null = 確かめていない */
+  let dayHoursPending = null;
   /** 古い土台の下書きを当て直して復元したファイル → { applied, resolved }（表の上に注記する） */
   let rebasedInfo = {};
   let active = VIEW_IDS.includes(initialView) ? initialView : VIEW_IDS[0];
@@ -1609,7 +1611,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     }
     const unitNow = config.configDefaultUnit ?? config.currency?.defaultUnit;
     const unitName = (u) => L.units[u] ?? u;
-    const field = (key, control) => {
+    const field = (key, control, extra = null) => {
       const r = rowOf(key);
       const st = r ? rowState(doc, r) : "unchanged";
       const list = r ? (issues[r.id] ?? []) : [];
@@ -1617,16 +1619,20 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         <label class="yn-me-setting-label" for=${`yn-me-setting-${key}`}>${L.fields[key]}</label>${st !== "unchanged" ? html`<span class="yn-me-setting-state">${stateChips(st === "changed" ? 1 : 0, st === "added" ? 1 : 0, 0)}</span>` : null}
         ${control}
         ${list.map((i) => html`<p class=${`yn-me-setting-issue is-${i.severity}`} role="note">${i.message.replace(/^settings\.csv: /, "")}</p>`)}
+        ${extra}
       </div>`;
     };
     // マウスで別の欄・ボタンを押して欄を離れたときは、値はすぐ文書に書き（押した「保存」にも入る）、
     // 描き直しだけ押した操作が終わってからにする（押した先を消さない・フォーカスを戻さない）
     const onChange = (key) => (e) => {
       const v = key === "links" ? e.currentTarget.value.replace(/\r\n/g, "\n").replace(/\s+$/, "") : e.currentTarget.value.trim();
+      write(key, v);
+    };
+    function write(key, v) {
       if (!settingsPointer.down) return setValue(key, v);
       setValue(key, v, false);
       document.addEventListener("pointerup", () => setTimeout(() => renderAll(), 0), { once: true, capture: true });
-    };
+    }
     const urlInput = html`<input type="url" class="yn-input" id="yn-me-setting-worklog_entry_url" data-fk="setting:worklog_entry_url" inputmode="url" placeholder="https://" value=${valueOf("worklog_entry_url")} disabled=${!editable} onchange=${onChange("worklog_entry_url")}>`;
     const linksInput = html`<textarea class="yn-input" id="yn-me-setting-links" data-fk="setting:links" rows="4" placeholder=${L.linksPlaceholder} disabled=${!editable} onchange=${onChange("links")}></textarea>`;
     linksInput.value = valueOf("links");
@@ -1635,6 +1641,46 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       <option value="" selected=${unitValue === ""}>${fmt(L.unitFromConfig, { unit: unitName(unitNow) })}</option>
       ${["yen", "thousandYen", "millionYen"].map((u) => html`<option value=${u} selected=${unitValue === u}>${unitName(u)}</option>`)}
     </select>`;
+    // 1 日の実働時間（§183）: 「7:45」も 7.75 にして書く。過去の月の計画が変わるので、変わるときは確かめてから書く
+    const hoursNow = config.configHoursPerBusinessDay ?? config.hoursPerBusinessDay;
+    const onDayHours = (e) => {
+      const raw = e.currentTarget.value.trim();
+      const n = parseDayHours(raw);
+      const v = n === null ? raw : String(Math.round(n * 10000) / 10000);
+      const r = rowOf("hours_per_business_day");
+      const now = r ? cellOf(doc, r, "value") : "";
+      if (v === now) {
+        dayHoursPending = null;
+        return renderAll();
+      }
+      const next = r ? (v === "" && rowState(doc, r) === "added" ? deleteRow(doc, r.id) : updateRow(doc, r.id, { value: v })) : v !== "" ? addRow(doc, { key: "hours_per_business_day", value: v }).doc : doc;
+      const impact = impactBetween(doc, next, range, impactContext());
+      // 読めない値は計算に使わない（確認要求を欄の下に出す）ので確かめずに書く
+      if (impact.months.length === 0 || (n === null && v !== "")) {
+        dayHoursPending = null;
+        return write("hours_per_business_day", v);
+      }
+      dayHoursPending = { value: v, impact };
+      const later = () => {
+        renderAll();
+        focusKey("setting:hours_per_business_day:apply");
+      };
+      if (!settingsPointer.down) return later();
+      document.addEventListener("pointerup", () => setTimeout(later, 0), { once: true, capture: true });
+    };
+    const hoursInput = html`<input type="text" class="yn-input" id="yn-me-setting-hours_per_business_day" data-fk="setting:hours_per_business_day" inputmode="decimal" autocomplete="off" placeholder=${fmt(L.hoursFromConfig, { hours: decimal(hoursNow, 4) })} value=${dayHoursPending ? dayHoursPending.value : valueOf("hours_per_business_day")} disabled=${!editable} onchange=${onDayHours}>`;
+    const hoursConfirm = dayHoursPending && editable
+      ? html`<div class="yn-me-setting-confirm">${impactNote("settings", dayHoursPending.impact, fmt(T.masters.pastNote, { month: monthJa(asOfMonth) }))}<div class="yn-me-setting-actions"><button type="button" class="yn-btn yn-btn-primary yn-btn-sm" data-fk="setting:hours_per_business_day:apply" onclick=${() => {
+          const v = dayHoursPending.value;
+          dayHoursPending = null;
+          setValue("hours_per_business_day", v);
+          focusKey("setting:hours_per_business_day");
+        }}>${fmt(T.masters.applyWithImpact, { n: dayHoursPending.impact.months.length })}</button><button type="button" class="yn-btn yn-btn-sm" data-fk="setting:hours_per_business_day:cancel" onclick=${() => {
+          dayHoursPending = null;
+          renderAll();
+          focusKey("setting:hours_per_business_day");
+        }}>${T.masters.cancel}</button></div></div>`
+      : null;
     parts.panel.replaceChildren(html`<section id="yn-me-panel" class="yn-me-panel" role="tabpanel" aria-labelledby=${`yn-me-tab-${fileId}`}>
       <div class="yn-me-panel-head">
         <div>
@@ -1649,6 +1695,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         ${field("worklog_entry_url", urlInput)}
         ${field("links", linksInput)}
         ${field("default_unit", unitSelect)}
+        ${field("hours_per_business_day", hoursInput, hoursConfirm)}
       </div>
     </section>`);
   }
@@ -2421,7 +2468,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       <div class="yn-me-panel-head">
         <div>
           <div class="yn-title-with-tip"><h2 class="yn-section-title">${T.planEdit.title}</h2>${infoTip(
-            html`<span class="yn-me-help">${rich(T.plan.helpWhat)}</span><span class="yn-me-help">${rich(T.plan.helpHowto, { perDay: integer(config.hoursPerBusinessDay) })}</span><span class="yn-me-help">${rich(T.plan.helpKeys)}</span><span class="yn-me-help">${rich(T.plan.helpFit)}</span><span class="yn-me-help">${rich(T.planEdit.helpHistory)}</span><span class="yn-me-help">${T.planEdit.legend}</span><span class="yn-me-help">${T.plan.unitHelp}</span><span class="yn-me-help">${T.plan.sortFilterHelp}</span><span class="yn-me-help">${rich(T.plan.targetAlertHelp)}</span><span class="yn-me-help">${rich(T.plan.amountHelp)}</span>`,
+            html`<span class="yn-me-help">${rich(T.plan.helpWhat)}</span><span class="yn-me-help">${rich(T.plan.helpHowto, { perDay: decimal(config.hoursPerBusinessDay, 4) })}</span><span class="yn-me-help">${rich(T.plan.helpKeys)}</span><span class="yn-me-help">${rich(T.plan.helpFit)}</span><span class="yn-me-help">${rich(T.planEdit.helpHistory)}</span><span class="yn-me-help">${T.planEdit.legend}</span><span class="yn-me-help">${T.plan.unitHelp}</span><span class="yn-me-help">${T.plan.sortFilterHelp}</span><span class="yn-me-help">${rich(T.plan.targetAlertHelp)}</span><span class="yn-me-help">${rich(T.plan.amountHelp)}</span>`,
             { label: fmt(T.layout.aboutSection, { title: T.planEdit.title }) },
           )}</div>
         </div>

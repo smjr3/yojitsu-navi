@@ -211,6 +211,6 @@ export {
 } from "./timeBuckets.js";
 export { loadLevelOf, orgChartAt, type OrgChange, type OrgChart, type OrgChartNode, type OrgLoadLevel, type OrgLoadLine, type OrgPerson } from "./orgChart.js";
 export { planChangeSummary, type PlanChange, type PlanChangeRun } from "./planChanges.js";
-export { SITE_SETTING_KEYS, MONEY_UNITS, applySiteSettings, isWebUrl, parseSiteLinks, settingsMap, validateSiteSettings, type SiteLink, type SiteSettingKey } from "./siteSettings.js";
+export { SITE_SETTING_KEYS, MONEY_UNITS, applySiteSettings, isWebUrl, parseDayHours, parseSiteLinks, settingsMap, validateSiteSettings, type SiteLink, type SiteSettingKey } from "./siteSettings.js";
 
 export { contractCoversDate, periodDatesOf, periodText } from "./periodDates.js";

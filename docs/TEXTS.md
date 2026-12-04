@@ -53,7 +53,7 @@ Markdown で自由に書き換えられます（見出しは `##`、表は `|` �
 | `{fy}` `{fyStartMonth}` `{fyEndYear}` `{fyEndMonth}` | 年度・年度の開始月・終了年・終了月 |
 | `{asOf}` `{asOfMonth}` `{lastFinalMonth}` | 計算基準日・基準月・確定済みの最終月 |
 | `{closingDay}` | 工数確定の営業日（翌月 N 営業日） |
-| `{standardHours}` `{dayHours}` | 月の標準時間・1 日の時間 |
+| `{standardHours}` `{dayHours}` `{dayHours20}` `{dayHours18}` | 月の標準時間・1 日の時間・営業日 20 日／18 日の 1 人月の時間（例に使う） |
 | `{recentMonths}` | 着地見込みで平均する直近の月数 |
 | `{methodDefault}` `{methodRecent3}` `{methodRecent12}` `{methodAll}` `{methodAssignment}` | 着地見込みの方式名（既定・直近 N か月平均・直近12か月平均・全期間平均・計画値） |
 

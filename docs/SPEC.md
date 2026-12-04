@@ -195,7 +195,7 @@ flowchart TD
 - `businessDays(m)` = m の暦日のうち土日と祝日（`holidays.csv`。行の無い年は国民の祝日で補う。§49）を除いた日数。
 - 人月（標準）= hours ÷ `standardHoursPerMonth`。
 - 人月（カレンダー）= hours ÷ (businessDays(m) × `hoursPerBusinessDay`)。複数月の合計は月ごとの人月を合算。
-- 月の稼働時間 `monthHours(m)` = businessDays(m) × `hoursPerBusinessDay`。リソース計画の 1.0 人月の時間（§114）。
+- 月の稼働時間 `monthHours(m)` = businessDays(m) × `hoursPerBusinessDay`。リソース計画の 1.0 人月の時間（§114）。`hoursPerBusinessDay` は小数可（例 7.75）で、マスタ編集の環境の設定でも変えられる（§183）。
 
 ## 10. 着地見込み（案件＝契約ごと・対象の月ごと）
 
@@ -3001,6 +3001,7 @@ flowchart LR
   - `worklog_entry_url`「作業時間の登録先 URL」: §157 のベル・メンバー詳細の「作業時間の登録へ ›」とコピーの文。config.json の `worklogEntryUrl` でも書ける（settings.csv が優先）。
   - `links`「ほかのシステムへのリンク」: 1 行に「名前 URL」（間は空白かタブ）。右上の「⋯」のメニューの最後に区切り線をはさんで並べ、別のタブで開く。
   - `default_unit`「金額の単位の既定」: 円・千円・百万円から選ぶ。空なら config.json の `currency.defaultUnit`（選択肢に今の値を「config.json のまま（百万円）」のように出す）。各自がブラウザに覚えた単位（§169）は変えない。
+  - `hours_per_business_day`「1 日の実働時間」: §183。
 - **値の扱い**: 空の項目は config.json の値を使う。http・https で始まらない URL（`javascript:` など）・読めない行・知らない単位は使わずに config.json の値のまま、データ確認の確認要求（`SETTING_INVALID_URL`・`SETTING_INVALID_LINKS`（何行目か）・`SETTING_INVALID_UNIT`・`SETTING_UNKNOWN_KEY`・`SETTING_DUPLICATE_KEY`）とし、入力欄の下にも出す。公開は止めない。
 - **反映**: 読み込み（`parseDataset`）で config に重ねる（`applySiteSettings`、`src/core/siteSettings.ts`）ので、画面・計算は config だけを見る。ヘッダーの「⋯」のリンクとベルの登録先はビルドで HTML に入れる（`observablehq.config.js` が `src/components/site-settings.js` で同じ規則で読む。同じ結果になることは単体テストで確かめる）。承認のあと画面が作り直されると変わる。
 - **入力欄**: 欄を離れたときに書く。マウス・指で別の欄・タブ・ボタンを押して離れたときも値はすぐ書き（押した「変更を申請する」・ダウンロードにも入る）、描き直しだけ押した操作が終わってからにする（押した先を消さない）。同じ項目が 2 行以上あるときは後の行を使い（読み込み・ビルドと同じ）、欄も後の行を直す。前の行は確認要求 `SETTING_DUPLICATE_KEY`。「config.json のまま（◯◯）」の単位は上書きする前の config.json の値（読み込みが `configDefaultUnit` に残す）。
@@ -3081,3 +3082,14 @@ flowchart LR
 - 計算・データ・検証は変わらない（行は消さない）。
 - 実装: `ENDED_RANK.rates`（`src/components/masters.js`。メンバーの段 `memberEndRank` を社員番号で引く）。
 - 再発防止: `tests/e2e/masters-ended-last.spec.ts`（単価: 既定で隠す・役職の単価は出す・出したときは最下部に薄く）。
+
+## 183. 1 日の実働時間を「環境の設定」で変える（2026-12-04 依頼者）
+
+依頼者「本番環境で、実働 7 時間 45 分の場合はどこを変更したらいい?」。1 日の時間は `config.json` の `hoursPerBusinessDay`（小数可）で、計算はそのまま 7.75 を正しく扱っていた。ただし説明の 2 か所が 8 時間前提（リソース計画の「?」は整数に丸めて「8 時間」、計算ルールの例「営業日 20 日なら 160h、18 日なら 144h」は固定の数字）だった。カードで「直して設定タブにも足す」を選択。
+
+- **項目**: 環境の設定（§175）に `hours_per_business_day`「1 日の実働時間」を足す。`7.75` でも `7:45`（時:分）でも入れられ、`7.75` で書く（全角の数字も読む）。0 より大きく 24 以下。空なら config.json の `hoursPerBusinessDay`（欄に「config.json のまま（8 時間）」）。読めない値は使わず確認要求 `SETTING_INVALID_HOURS`（公開は止めない）。
+- **変わるもの**: リソース計画の 1 人月の時間（営業日 × この時間。§114）と、それを使う計画時間・計画額・着地見込み（計画値）・体制図の負荷・今月の進捗の計画・人月（カレンダー）。過去の月も次の公開で計算し直す。予算・実績（作業時間 × 単価）・保存済みの計画の人月は変わらない。実績の人月（標準）の `standardHoursPerMonth` は別の項目で、ここでは変えない。
+- **確かめ**: 値が変わると欄の下に過去の月への影響（§19.1 と同じ注記）と「適用する（過去 n か月が変わります）」「キャンセル」を出し、適用したときだけ書く。影響の月は計算の範囲の月すべて（`settingsImpact`、`src/core/masterEdit.ts`）。同じ時間（`7:45` と `7.75`、空と config.json と同じ値）は影響なし。
+- **反映**: 他の項目と同じく読み込み（`applySiteSettings`）で config に重ねる。上書きする前の値は `configHoursPerBusinessDay` に残す。編集中の値はリソース計画の画面には使わない（承認して公開されてから）。
+- **説明の直し**: リソース計画の「?」は設定の値をそのまま（7.75 時間）出す。計算ルールの例は `{dayHours20}`・`{dayHours18}`（営業日 20 日・18 日の 1 人月の時間）で設定の値から計算する。
+- 再発防止: `tests/unit/site-settings.test.ts`（読み方・重ね方・確認要求・影響の月）、`tests/e2e/site-settings.spec.ts`（`7:45` → 確かめ → `7.75`、キャンセル、読めない値）。

@@ -3965,6 +3965,20 @@ html:has(dialog.yn-dialog[open]) {
 .yn-me-setting-issue.is-error {
   color: var(--yn-danger-text);
 }
+/* 1 日の実働時間（§183）を変えると過去の月が変わるときの確かめ */
+.yn-me-setting-confirm {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+}
+.yn-me-setting-confirm .yn-me-impact {
+  margin: 0;
+}
+.yn-me-setting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 /* 「⋯」の右上のマージ待ち件数（メニューの中のマスタ編集にも同じ数） */
 .yn-more-badge:not([hidden]) {
   position: absolute;

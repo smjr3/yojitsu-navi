@@ -10,7 +10,7 @@ import type { ValidationIssue } from "./validate.js";
 import { T } from "../i18n/index.js";
 
 /** 項目（key の値）。並びはタブの入力欄の順 */
-export const SITE_SETTING_KEYS = ["worklog_entry_url", "links", "default_unit"] as const;
+export const SITE_SETTING_KEYS = ["worklog_entry_url", "links", "default_unit", "hours_per_business_day"] as const;
 export type SiteSettingKey = (typeof SITE_SETTING_KEYS)[number];
 
 export const MONEY_UNITS: readonly MoneyUnit[] = ["yen", "thousandYen", "millionYen"];
@@ -43,6 +43,20 @@ export function parseSiteLinks(text: string): { links: SiteLink[]; bad: number[]
   return { links, bad };
 }
 
+/**
+ * 「1 日の実働時間」の欄（§183）を時間（小数）にする。「7.75」も「7:45」も 7.75。全角の数字も読む。
+ * 0 より大きく 24 以下でなければ null（使わない）
+ */
+export function parseDayHours(text: string): number | null {
+  const s = text.normalize("NFKC").trim();
+  let h: number;
+  const hm = /^(\d{1,2}):([0-5]\d)$/.exec(s);
+  if (hm) h = Number(hm[1]) + Number(hm[2]) / 60;
+  else if (/^\d+(\.\d+)?$/.test(s)) h = Number(s);
+  else return null;
+  return Number.isFinite(h) && h > 0 && h <= 24 ? h : null;
+}
+
 /** settings.csv の行（key → value。同じ key は後の行） */
 export function settingsMap(rows: ReadonlyArray<{ key: string; value: string }>): Map<string, string> {
   const out = new Map<string, string>();
@@ -64,6 +78,10 @@ export function applySiteSettings(config: Config, rows: ReadonlyArray<{ key: str
   if (links.length > 0) out.links = links;
   const unit = (m.get("default_unit") ?? "").trim() as MoneyUnit;
   if (MONEY_UNITS.includes(unit)) out.currency = { ...(base ?? { code: "JPY" }), defaultUnit: unit };
+  // 1 日の実働時間（§183）。上書きする前の config.json の値は configHoursPerBusinessDay に残す（画面の「config.json のまま」・変更の影響の比べる元）
+  out.configHoursPerBusinessDay = config.configHoursPerBusinessDay ?? config.hoursPerBusinessDay;
+  const dayHours = parseDayHours(m.get("hours_per_business_day") ?? "");
+  if (dayHours !== null) out.hoursPerBusinessDay = dayHours;
   return out;
 }
 
@@ -86,6 +104,7 @@ export function validateSiteSettings(rows: ReadonlyArray<{ key: string; value: s
     if (v === "") continue;
     if (key === "worklog_entry_url" && !isWebUrl(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_URL", file, ...at, message: T.checks.settingInvalidUrl });
     if (key === "default_unit" && !(MONEY_UNITS as readonly string[]).includes(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_UNIT", file, ...at, message: T.checks.settingInvalidUnit });
+    if (key === "hours_per_business_day" && parseDayHours(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_HOURS", file, ...at, message: T.checks.settingInvalidHours });
     if (key === "links") {
       const bad = parseSiteLinks(r.value).bad;
       if (bad.length > 0) issues.push({ severity: "warning", code: "SETTING_INVALID_LINKS", file, ...at, message: T.checks.settingInvalidLinks.replace("{lines}", bad.join("、")) });
