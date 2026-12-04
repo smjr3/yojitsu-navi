@@ -52,7 +52,7 @@ async function editAndMeasure(page: Page): Promise<void> {
   const d = page.locator("dialog.yn-me-dialog[open]");
   await d.locator("#yn-me-f-key").fill("部長");
   await d.locator("#yn-me-f-hourly_rate").fill("14000");
-  await d.locator("#yn-me-f-effective_from").fill("2026-11");
+  await d.locator("#yn-me-f-effective_from").fill("2026-11-01");
   await d.locator('[data-role="submit"]').click();
   if (await d.isVisible()) await d.locator('[data-role="submit"]').click();
   await expect(page.locator(".yn-me-diff-table")).toBeVisible();

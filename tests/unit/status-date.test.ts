@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { parseDataset } from "../../src/core/csv.js";
-import { isWorkingAt, leftDateOf, monthPresenceAt, statusDateOf, workingShareAt } from "../../src/core/masters.js";
+import { isWorkingAt, leftDateOf, monthPresenceAt, effectiveDateOf, workingShareAt } from "../../src/core/masters.js";
 import { MASTER_FILES, parseMasterDoc, planSourcesFromDocs } from "../../src/core/masterEdit.js";
 import { planView } from "../../src/core/plan.js";
 import { loadLevelOf } from "../../src/core/orgChart.js";
@@ -34,14 +34,14 @@ describe("status_date 列の読み方と検証", () => {
 
   it("列が無いファイル・空のセルは日付なし（月の初めから）", () => {
     const without = parseDataset({ ...base, members: "member_id,name,kind,title,department,section,team_id,effective_from\nM1,A,employee,一般,,,T1,2025-04\n" });
-    expect(without.dataset.members[0]!.statusDate).toBeUndefined();
+    expect(without.dataset.members[0]!.effectiveDate).toBeUndefined();
     const empty = parseDataset({ ...base, members: `${HEAD}\nM1,A,employee,一般,,,T1,2025-04,,\n` });
-    expect(empty.dataset.members[0]!.statusDate).toBeUndefined();
+    expect(empty.dataset.members[0]!.effectiveDate).toBeUndefined();
   });
 
   it("適用開始月の中の日付なら読む。別の月・形式違いはエラー", () => {
     const ok = parseDataset({ ...base, members: `${HEAD}\nM1,A,employee,一般,,,T1,2025-04,\nM1,A,employee,一般,,,T1,2026-07,退職,${LEAVE}\n` });
-    expect(ok.dataset.members[1]!.statusDate).toBe(LEAVE);
+    expect(ok.dataset.members[1]!.effectiveDate).toBe(LEAVE);
     expect(ok.issues.filter((i) => i.code === "MEMBER_STATUS_DATE_INVALID")).toEqual([]);
     for (const bad of ["2026-08-01", "2026/07/16", "2026-07-32"]) {
       const r = parseDataset({ ...base, members: `${HEAD}\nM1,A,employee,一般,,,T1,2025-04,\nM1,A,employee,一般,,,T1,2026-07,退職,${bad}\n` });
@@ -50,15 +50,20 @@ describe("status_date 列の読み方と検証", () => {
     }
   });
 
-  it("statusDateOf: 適用開始月の中の正しい日付だけ", () => {
-    expect(statusDateOf({ effectiveFrom: "2026-07", statusDate: LEAVE })).toBe(LEAVE);
-    expect(statusDateOf({ effectiveFrom: "2026-07", statusDate: "2026-08-01" })).toBeNull();
-    expect(statusDateOf({ effectiveFrom: "2026-07" })).toBeNull();
+  it("effectiveDateOf: 適用開始月の中の正しい日付だけ", () => {
+    expect(effectiveDateOf({ effectiveFrom: "2026-07", effectiveDate: LEAVE })).toBe(LEAVE);
+    expect(effectiveDateOf({ effectiveFrom: "2026-07", effectiveDate: "2026-08-01" })).toBeNull();
+    expect(effectiveDateOf({ effectiveFrom: "2026-07" })).toBeNull();
   });
 
-  it("マスタ編集のメンバーの列にある（列の無いファイルは入力したときだけ足す）", () => {
-    const col = MASTER_FILES.members.columns.find((c) => c.name === "status_date")!;
-    expect(col).toMatchObject({ input: "date", required: false, onlyIfPresent: true, addOnInput: true });
+  it("マスタ編集のメンバー・単価の列にある effective_date（列の無いファイルは入力したときだけ足す）。旧名 status_date は読むだけ（§186）", () => {
+    for (const id of ["members", "rates"] as const) {
+      const col = MASTER_FILES[id].columns.find((c) => c.name === "effective_date")!;
+      expect(col).toMatchObject({ input: "date", required: false, onlyIfPresent: true, addOnInput: true });
+    }
+    const legacy = MASTER_FILES.members.columns.find((c) => c.name === "status_date")!;
+    expect(legacy).toMatchObject({ onlyIfPresent: true });
+    expect(legacy.addOnInput).toBeFalsy();
   });
 });
 
@@ -66,10 +71,10 @@ describe("稼働の判定と在籍の営業日", () => {
   const active = member({ memberId: "M1", effectiveFrom: "2025-04" });
 
   it("不在になる日が月の 2 日以降なら、計画・実績が無くても稼働。1 日なら計画・実績があっても稼働しない", () => {
-    const mid = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", statusDate: LEAVE })]);
+    const mid = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: LEAVE })]);
     expect(isWorkingAt(mid, "M1", "2026-07", () => false)).toBe(true);
     expect(isWorkingAt(mid, "M1", "2026-08", () => true)).toBe(false);
-    const first = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", statusDate: "2026-07-01" })]);
+    const first = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-01" })]);
     expect(isWorkingAt(first, "M1", "2026-07", () => true)).toBe(false);
     // 日付なしは月の 1 日から（§185。計画・実績があっても稼働しない）
     const plain = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left" })]);
@@ -78,32 +83,32 @@ describe("稼働の判定と在籍の営業日", () => {
   });
 
   it("monthPresenceAt: 不在になる日より前・在籍になる日から の営業日。日付の無い月は null", () => {
-    const leave = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", statusDate: LEAVE })]);
+    const leave = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: LEAVE })]);
     expect(monthPresenceAt(leave, "M1", "2026-07", [])).toEqual({ present: 11, total: 23 });
     expect(monthPresenceAt(leave, "M1", "2026-06", [])).toBeNull();
     expect(monthPresenceAt(leave, "M1", "2026-08", [])).toBeNull();
     // 入社（最初の行）
-    const join = lookup([member({ memberId: "M2", effectiveFrom: "2026-07", statusDate: LEAVE })]);
+    const join = lookup([member({ memberId: "M2", effectiveFrom: "2026-07", effectiveDate: LEAVE })]);
     expect(monthPresenceAt(join, "M2", "2026-07", [])).toEqual({ present: 12, total: 23 });
     // 復帰（不在の後の在籍の行）
-    const back = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-05", status: "left" }), member({ memberId: "M1", effectiveFrom: "2026-07", statusDate: LEAVE })]);
+    const back = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-05", status: "left" }), member({ memberId: "M1", effectiveFrom: "2026-07", effectiveDate: LEAVE })]);
     expect(monthPresenceAt(back, "M1", "2026-07", [])).toEqual({ present: 12, total: 23 });
     // 祝日も除く（7/20 を休みにすると在籍の後半が 1 日減る）
     expect(monthPresenceAt(join, "M2", "2026-07", [{ date: "2026-07-20", name: "休み" }])).toEqual({ present: 11, total: 22 });
     // 在籍・不在が変わらない行の日付は使わない（所属の変更だけなど）
-    const same = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", teamId: "T2", statusDate: LEAVE })]);
+    const same = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", teamId: "T2", effectiveDate: LEAVE })]);
     expect(monthPresenceAt(same, "M1", "2026-07", [])).toBeNull();
   });
 
   it("workingShareAt: 稼働しない月は 0、日付のある月は割合、それ以外は 1", () => {
-    const leave = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", statusDate: LEAVE })]);
+    const leave = lookup([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: LEAVE })]);
     expect(workingShareAt(leave, "M1", "2026-06", () => false, [])).toBe(1);
     expect(workingShareAt(leave, "M1", "2026-07", () => false, [])).toBeCloseTo(11 / 23);
     expect(workingShareAt(leave, "M1", "2026-08", () => true, [])).toBe(0);
   });
 
   it("leftDateOf: 不在になった月の行の日付。日付の無い行はその月の 1 日（§185）", () => {
-    expect(leftDateOf([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", statusDate: LEAVE })])).toBe(LEAVE);
+    expect(leftDateOf([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: LEAVE })])).toBe(LEAVE);
     expect(leftDateOf([active, member({ memberId: "M1", effectiveFrom: "2026-07", status: "left" })])).toBe("2026-07-01");
     expect(leftDateOf([active])).toBeNull();
   });
@@ -160,7 +165,7 @@ describe("作業時間の警告と取り込み", () => {
       dataset({
         contracts: [contract({ contractId: "C1", customerName: "顧客", projectName: "保守", startMonth: "2026-01", endMonth: "2026-12", totalAmount: 1_200_000 })],
         mappings: [rule("顧客", "保守", "C1")],
-        members: [member({ memberId: "M1", title: "一般", effectiveFrom: "2025-04" }), member({ memberId: "M1", title: "一般", effectiveFrom: "2026-07", status: "left", statusDate: LEAVE })],
+        members: [member({ memberId: "M1", title: "一般", effectiveFrom: "2025-04" }), member({ memberId: "M1", title: "一般", effectiveFrom: "2026-07", status: "left", effectiveDate: LEAVE })],
         rates: [rate("一般", 5000, "2025-04")],
         worklogs: dates.map((date) => worklog({ date, memberId: "M1", hours: 2, customerName: "顧客", projectName: "保守" })),
       });
@@ -176,7 +181,7 @@ describe("作業時間の警告と取り込み", () => {
       dataset({
         contracts: [contract({ contractId: "C1", customerName: "顧客", projectName: "保守", startMonth: "2026-01", endMonth: "2026-12", totalAmount: 1_200_000 })],
         mappings: [rule("顧客", "保守", "C1")],
-        members: [member({ memberId: "M1", title: "一般", effectiveFrom: "2025-04" }), member({ memberId: "M1", title: "一般", effectiveFrom: "2026-04", status: "left" }), member({ memberId: "M1", title: "主任", effectiveFrom: "2026-07", status: "left", statusDate: LEAVE })],
+        members: [member({ memberId: "M1", title: "一般", effectiveFrom: "2025-04" }), member({ memberId: "M1", title: "一般", effectiveFrom: "2026-04", status: "left" }), member({ memberId: "M1", title: "主任", effectiveFrom: "2026-07", status: "left", effectiveDate: LEAVE })],
         rates: [rate("一般", 5000, "2025-04"), rate("主任", 6000, "2025-04")],
         worklogs: [worklog({ date: "2026-07-03", memberId: "M1", hours: 2, customerName: "顧客", projectName: "保守" })],
       }),

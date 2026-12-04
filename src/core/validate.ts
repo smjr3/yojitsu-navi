@@ -11,7 +11,7 @@ import { mapWorklogs } from "./mapping.js";
 import { createTaskNameExtractor } from "./taskFromName.js";
 import { projectMatcherFor, validateProjectAliases } from "./projectFromTask.js";
 import { findTaskCodeIssues, taskCodeWarnings, validateMappingPeriods } from "./taskCodes.js";
-import { createMasterIndex, isLeftRecord, isWorkingAt, memberAt, statusDateOf, statusStartDateOf, memberMonthKey, rateFor, teamTreeAt, workedMonthKeys } from "./masters.js";
+import { createMasterIndex, isLeftRecord, isWorkingAt, memberAt, effectiveDateOf, effectiveStartDateOf, memberMonthKey, rateFor, teamTreeAt, workedMonthKeys } from "./masters.js";
 import type { Dataset, YearMonth } from "./types.js";
 import { HolidaySet } from "./holidays.js";
 import { periodBounds, periodDateErrors, periodShareAt, periodText } from "./periodDates.js";
@@ -61,16 +61,19 @@ function rowOf(index: number): number {
   return index + 2;
 }
 
-/** 同じキーで effective_from も同じ行が複数ある（どちらが効くか分からない）→ error。2 行目以降を報告する */
-function pushDuplicates<T extends { effectiveFrom: string }>(rows: readonly T[], keyOf: (r: T) => string, file: string, code: string, column: string, push: IssueSink): void {
+/** 同じキーで効く日（effective_from・effective_date。§186）も同じ行が複数ある（どちらが効くか分からない）→ error。2 行目以降を報告する */
+function pushDuplicates<T extends { effectiveFrom: string; effectiveDate?: string }>(rows: readonly T[], keyOf: (r: T) => string, file: string, code: string, column: string, push: IssueSink): void {
   const first = new Map<string, number>();
   rows.forEach((r, i) => {
     const k = keyOf(r);
     if (k === "") return;
-    const id = `${k}\u0000${r.effectiveFrom}`;
+    // 同じ月でも効く日が違えば重複でない（日付の無い行は月の 1 日）
+    const day = effectiveDateOf(r);
+    const when = day ?? r.effectiveFrom;
+    const id = `${k}\u0000${r.effectiveFrom}\u0000${day ?? ""}`;
     const prev = first.get(id);
     if (prev === undefined) first.set(id, rowOf(i));
-    else push({ severity: "error", code, message: fmt(T.checks.duplicateHistoryRow, { file, row: rowOf(i), column, key: k, effectiveFrom: r.effectiveFrom, prev }), file, row: rowOf(i), ref: { key: k, effectiveFrom: r.effectiveFrom } });
+    else push({ severity: "error", code, message: fmt(T.checks.duplicateHistoryRow, { file, row: rowOf(i), column, key: k, effectiveFrom: when, prev }), file, row: rowOf(i), ref: { key: k, effectiveFrom: r.effectiveFrom } });
   });
 }
 
@@ -345,7 +348,7 @@ function validateMembers(dataset: Dataset, teamIds: ReadonlySet<string>, push: I
     }
     if (!isValidYearMonth(m.effectiveFrom)) push({ severity: "error", code: "INVALID_MONTH", message: fmt(T.checks.memberEffectiveFromInvalid, { file, row, value: m.effectiveFrom }), file, row });
     // 在籍・不在の開始日（§119）は適用開始月の中の日付
-    else if (m.statusDate !== undefined && statusDateOf(m) === null) push({ severity: "error", code: "MEMBER_STATUS_DATE_INVALID", message: fmt(T.checks.memberStatusDateInvalid, { file, row, memberId: withName(m.memberId, m.name), value: m.statusDate, month: m.effectiveFrom }), file, row, ref: { memberId: m.memberId } });
+    else if (m.effectiveDate !== undefined && effectiveDateOf(m) === null) push({ severity: "error", code: "MEMBER_STATUS_DATE_INVALID", message: fmt(T.checks.memberStatusDateInvalid, { file, row, memberId: withName(m.memberId, m.name), value: m.effectiveDate, month: m.effectiveFrom }), file, row, ref: { memberId: m.memberId } });
   });
   // 同じ GitLab のユーザー名が複数の人に付いている（§113）。ヘッダーの「今月の残り」でどの人か決められないので出さない
   for (const d of duplicateGitlabUsernames(dataset.members)) {
@@ -370,7 +373,7 @@ function validateAssignmentsAfterLeft(dataset: Dataset, push: IssueSink): void {
         if (!acc.rows.includes(rowOf(i))) acc.rows.push(rowOf(i));
         if (m < acc.first) acc.first = m;
         if (m > acc.last) acc.last = m;
-      } else hit.set(a.memberId, { rows: [rowOf(i)], first: m, last: m, leftFrom: statusStartDateOf(rec!) });
+      } else hit.set(a.memberId, { rows: [rowOf(i)], first: m, last: m, leftFrom: effectiveStartDateOf(rec!) });
     }
   });
   for (const [memberId, h] of [...hit].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
@@ -392,7 +395,7 @@ function validateWorkAfterLeft(dataset: Dataset, push: IssueSink): void {
     // 前月も不在なら（在籍・不在が変わらない行）日付は使わない
     const month = monthOfDate(w.date);
     const prev = rec!.effectiveFrom === month ? at(w.memberId, addMonths(month, -1)) : null;
-    const leftDate = prev && !isLeftRecord(prev) ? statusDateOf(rec) : null;
+    const leftDate = prev && !isLeftRecord(prev) ? effectiveDateOf(rec) : null;
     if (leftDate ? w.date < leftDate : isWorkingAt(at, w.memberId, monthOfDate(w.date), () => true)) continue;
     const acc = hit.get(w.memberId);
     if (acc) {
@@ -400,7 +403,7 @@ function validateWorkAfterLeft(dataset: Dataset, push: IssueSink): void {
       acc.count++;
       if (w.date < acc.first) acc.first = w.date;
       if (w.date > acc.last) acc.last = w.date;
-    } else hit.set(w.memberId, { memberId: w.memberId, memberName: rec?.name || w.memberName, leftFrom: leftDate ?? statusStartDateOf(rec!), hours: w.hours, first: w.date, last: w.date, count: 1 });
+    } else hit.set(w.memberId, { memberId: w.memberId, memberName: rec?.name || w.memberName, leftFrom: leftDate ?? effectiveStartDateOf(rec!), hours: w.hours, first: w.date, last: w.date, count: 1 });
   }
   for (const h of [...hit.values()].sort((a, b) => (a.memberId < b.memberId ? -1 : 1))) {
     const hours = Math.round(h.hours * 100) / 100;
@@ -463,6 +466,8 @@ function validateRates(dataset: Dataset, push: IssueSink): void {
       push({ severity: "error", code: "RATE_INVALID", message: fmt(T.checks.rateNegative, { file, row, key: r.key, value: r.hourlyRate }), file, row, ref: { key: r.key } });
     }
     if (!isValidYearMonth(r.effectiveFrom)) push({ severity: "error", code: "INVALID_MONTH", message: fmt(T.checks.rateEffectiveFromInvalid, { file, row, value: r.effectiveFrom }), file, row });
+    // 効く日（§186）は適用開始月の中の日付
+    else if (r.effectiveDate !== undefined && effectiveDateOf(r) === null) push({ severity: "error", code: "RATE_EFFECTIVE_DATE_INVALID", message: fmt(T.checks.rateEffectiveDateInvalid, { file, row, key: r.key, value: r.effectiveDate, month: r.effectiveFrom }), file, row, ref: { key: r.key } });
   });
 }
 
@@ -524,7 +529,7 @@ function validateWorklogs(all: Dataset, dataset: Dataset, push: IssueSink): void
   const unknown = new Map<string, number>();
   for (const a of mapping.assigned) {
     const month = monthOfDate(a.worklog.date);
-    const rate = rateFor(masters, a.worklog.memberId, month);
+    const rate = rateFor(masters, a.worklog.memberId, a.worklog.date);
     if (rate.memberUnknown) {
       unknown.set(a.worklog.memberId, (unknown.get(a.worklog.memberId) ?? 0) + a.worklog.hours);
       continue;

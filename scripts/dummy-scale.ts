@@ -577,7 +577,7 @@ export function generateScale(input: ScaleInput): ScaleOutput {
     if (lastDay) {
       const next = new Date(`${lastDay}T00:00:00Z`);
       next.setUTCDate(next.getUTCDate() + 1);
-      lastRow(midMonthLeaver).status_date = next.toISOString().slice(0, 10);
+      lastRow(midMonthLeaver).effective_date = next.toISOString().slice(0, 10);
     }
   }
 

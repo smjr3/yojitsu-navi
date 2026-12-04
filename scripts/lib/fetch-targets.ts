@@ -12,7 +12,7 @@
  */
 import { parseDataset } from "../../src/core/csv.js";
 import { addMonths, monthRange } from "../../src/core/calendar.js";
-import { createEffectiveIndex, isLeftRecord } from "../../src/core/masters.js";
+import { createEffectiveIndex, effectiveDateOf, isLeftRecord } from "../../src/core/masters.js";
 import type { Config, MemberRecord, YearMonth } from "../../src/core/types.js";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
@@ -21,7 +21,7 @@ import { DATA_FILES } from "./load.js";
 
 /** 期間 from〜to の取得対象の社員番号（重複なし・昇順。ロケールに依らない並び） */
 export function targetMemberIds(members: readonly MemberRecord[], from: YearMonth, to: YearMonth): string[] {
-  const index = createEffectiveIndex(members, (m) => m.memberId.trim(), (m) => m.effectiveFrom);
+  const index = createEffectiveIndex(members, (m) => m.memberId.trim(), (m) => m.effectiveFrom, effectiveDateOf);
   const ids = new Set(members.map((m) => m.memberId.trim()).filter((id) => id !== ""));
   // 期間の前月から見る: 前月に在籍していれば、期間の最初の月に不在になっていても対象
   const months = monthRange(addMonths(from, -1), to);

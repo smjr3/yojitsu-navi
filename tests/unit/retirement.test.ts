@@ -131,7 +131,7 @@ describe("検証と計算", () => {
 
   it("月の途中から不在なら、その日の前までのデータは警告が出ない", () => {
     const d = ds();
-    d.members = [d.members[0]!, { ...d.members[1]!, statusDate: "2026-04-02" }];
+    d.members = [d.members[0]!, { ...d.members[1]!, effectiveDate: "2026-04-02" }];
     d.worklogs = d.worklogs.slice(0, 2);
     d.assignments = [assignment({ memberId: "M1", contractId: "C1", startMonth: "2026-01", endMonth: "2026-04", allocation: 0.5 })];
     expect(validateDataset(d).filter((i) => i.code.endsWith("_AFTER_LEFT"))).toEqual([]);

@@ -10,8 +10,11 @@ import { addMonths, isBusinessDay, isValidISODate, isValidYearMonth, monthOfDate
 // ---------------------------------------------------------------------------
 
 export interface EffectiveIndex<T> {
-  /** 月 m に有効なレコード。無ければ null */
-  at(key: string, month: YearMonth): T | null;
+  /**
+   * 月 m（YYYY-MM）か日 d（YYYY-MM-DD）に有効なレコード。無ければ null。
+   * 月で引くとその月に効く最後の行（月の途中の日付の行も含む = 月末の時点）、日で引くとその日の時点（§186）
+   */
+  at(key: string, monthOrDate: YearMonth | string): T | null;
   /** キーが 1 件でも存在するか（effectiveFrom を問わない） */
   has(key: string): boolean;
   /** 全キー（最初に現れた順） */
@@ -22,12 +25,19 @@ export interface EffectiveIndex<T> {
  * 同じキーのレコードを effectiveFrom 昇順（同値は元の並び順を保つ）に並べ、
  * `effectiveFrom <= m` の最大のものを返す索引を作る。
  * 同じ effectiveFrom が複数あれば後の行（ファイル末尾側）を採用する。
+ * effectiveDateOf（§186）を渡すと、同じ月の中は効く日の順に並べ、日付（YYYY-MM-DD）でも引ける（日付の無い行は月の 1 日）
  */
 export function createEffectiveIndex<T>(
   records: readonly T[],
   keyOf: (r: T) => string,
   effectiveFromOf: (r: T) => YearMonth,
+  effectiveDateOf?: (r: T) => string | null | undefined,
 ): EffectiveIndex<T> {
+  const dayOf = (r: T): string => {
+    const d = effectiveDateOf?.(r);
+    const m = effectiveFromOf(r);
+    return d && d.length === 10 && d.startsWith(`${m}-`) ? d : `${m}-01`;
+  };
   const groups = new Map<string, T[]>();
   for (const r of records) {
     const key = keyOf(r);
@@ -37,13 +47,15 @@ export function createEffectiveIndex<T>(
   }
   for (const list of groups.values()) {
     // Array.prototype.sort は安定なので、同じ effectiveFrom は元の順序を保つ
-    list.sort((a, b) => (effectiveFromOf(a) < effectiveFromOf(b) ? -1 : effectiveFromOf(a) > effectiveFromOf(b) ? 1 : 0));
+    // 日付で並べる（月の順と同じ。同じ月の中は効く日の順。同じ日は元の順）
+    if (effectiveDateOf) list.sort((a, b) => (dayOf(a) < dayOf(b) ? -1 : dayOf(a) > dayOf(b) ? 1 : 0));
+    else list.sort((a, b) => (effectiveFromOf(a) < effectiveFromOf(b) ? -1 : effectiveFromOf(a) > effectiveFromOf(b) ? 1 : 0));
   }
   return {
-    at(key, month) {
+    at(key, monthOrDate) {
       const list = groups.get(key);
       if (!list) return null;
-      return effectiveRecordAt(list, month, effectiveFromOf);
+      return monthOrDate.length > 7 ? effectiveRecordAt(list, monthOrDate, dayOf) : effectiveRecordAt(list, monthOrDate, effectiveFromOf);
     },
     has(key) {
       return groups.has(key);
@@ -98,8 +110,8 @@ export function createMasterIndex(
   dataset: Pick<Dataset, "members" | "rates" | "teams">,
 ): MasterIndex {
   return {
-    members: createEffectiveIndex(dataset.members, (m) => m.memberId, (m) => m.effectiveFrom),
-    rates: createEffectiveIndex(dataset.rates, (r) => r.key, (r) => r.effectiveFrom),
+    members: createEffectiveIndex(dataset.members, (m) => m.memberId, (m) => m.effectiveFrom, effectiveDateOf),
+    rates: createEffectiveIndex(dataset.rates, (r) => r.key, (r) => r.effectiveFrom, effectiveDateOf),
     teams: createEffectiveIndex(dataset.teams, (t) => t.teamId, (t) => t.effectiveFrom),
   };
 }
@@ -122,7 +134,7 @@ export function isActiveAt(index: MasterIndex, memberId: string, month: YearMont
 
 /**
  * 月 m に稼働しているとみなすか（§35）。在籍していれば稼働。
- * 不在の行は不在になる日（status_date。§119）から稼働しない。日付の無い行は月の 1 日から（§185）。
+ * 不在の行は不在になる日（effective_date。§119・§186）から稼働しない。日付の無い行は月の 1 日から（§185）。
  * その日が月の 2 日以降なら、その月は（前月に在籍していれば）稼働。計画・実績の有無は見ない（worked は互換のために残す引数で使わない）
  */
 export function isWorkingAt(
@@ -139,18 +151,18 @@ export function isWorkingAt(
   if (!prev || isLeftRecord(prev)) return false;
   // 不在になる日（§119）より前に在籍していれば稼働。日付の無い行・月の初日からなら計画・実績があっても稼働しない（§185）
   void worked;
-  const date = statusDateOf(rec);
+  const date = effectiveDateOf(rec);
   return !!date && date > `${month}-01`;
 }
 
-/** 在籍・不在が切り替わる日（§119）。日付の無い行は適用開始月の 1 日（§185。画面の表示はいつも月日） */
-export function statusStartDateOf(rec: Pick<MemberRecord, "statusDate" | "effectiveFrom">): string {
-  return statusDateOf(rec) ?? `${rec.effectiveFrom}-01`;
+/** 行が効く日（§119・§186）。日付の無い行は適用開始月の 1 日（§185。画面の表示はいつも月日） */
+export function effectiveStartDateOf(rec: { effectiveDate?: string; effectiveFrom: YearMonth }): string {
+  return effectiveDateOf(rec) ?? `${rec.effectiveFrom}-01`;
 }
 
-/** 行の在籍・不在が切り替わる日（§119。status_date）。適用開始月の中の正しい日付だけ。それ以外（空・形式違い・別の月）は null（月の初めから） */
-export function statusDateOf(rec: Pick<MemberRecord, "statusDate" | "effectiveFrom"> | null | undefined): string | null {
-  const d = rec?.statusDate;
+/** 行が効く日（§119・§186。effective_date）。適用開始月の中の正しい日付だけ。それ以外（空・形式違い・別の月）は null（月の初めから） */
+export function effectiveDateOf(rec: { effectiveDate?: string; effectiveFrom: YearMonth } | null | undefined): string | null {
+  const d = rec?.effectiveDate;
   return d && isValidISODate(d) && monthOfDate(d) === rec!.effectiveFrom ? d : null;
 }
 
@@ -161,7 +173,7 @@ export interface MonthPresence {
 }
 
 /**
- * 月 m に在籍している営業日（§119）。在籍・不在が切り替わる日（status_date）のある月だけ日割りし、それ以外は null（月の全部か 0）。
+ * 月 m に在籍している営業日（§119）。在籍・不在が切り替わる日（effective_date）のある月だけ日割りし、それ以外は null（月の全部か 0）。
  * 切り替わる日より前は前月の状態、その日からはこの行の状態。祝日は HolidaySet（§49 の国民の祝日の補完込み）を渡す
  */
 export function monthPresenceAt(
@@ -172,7 +184,7 @@ export function monthPresenceAt(
 ): MonthPresence | null {
   const rec = at(memberId, month);
   if (!rec || rec.effectiveFrom !== month) return null;
-  const date = statusDateOf(rec);
+  const date = effectiveDateOf(rec);
   if (!date) return null;
   const prev = at(memberId, addMonths(month, -1));
   const before = !!prev && !isLeftRecord(prev);
@@ -185,6 +197,36 @@ export function monthPresenceAt(
   const pool = biz.length > 0 ? biz : days;
   const present = pool.filter((d) => (d < date ? before : after)).length;
   return { present, total: pool.length };
+}
+
+/**
+ * 月 m のうち、組織の範囲（inScope）に所属していた営業日の割合（§186。月の途中で異動した月の日割り）。
+ * 月の中で所属が変わらない・範囲に一日もいない・全部の日いる月は 1（今までどおり月で判定する）
+ */
+export function scopeShareAt(
+  at: (memberId: string, monthOrDate: YearMonth | string) => MemberRecord | null | undefined,
+  memberId: string,
+  month: YearMonth,
+  inScope: (teamId: string | null) => boolean,
+  holidays: HolidayLookup,
+): number {
+  const first = at(memberId, `${month}-01`);
+  const last = at(memberId, month);
+  if (first === last) return 1;
+  const set = toHolidaySet(holidays);
+  const end = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const days = Array.from({ length: end }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+  const biz = days.filter((d) => isBusinessDay(d, set));
+  const pool = biz.length > 0 ? biz : days;
+  const inDays = pool.filter((d) => {
+    const r = at(memberId, d);
+    return !!r && !isLeftRecord(r) && inScope(r.teamId || null);
+  }).length;
+  const anyOut = pool.some((d) => {
+    const r = at(memberId, d);
+    return !!r && !isLeftRecord(r) && !inScope(r.teamId || null);
+  });
+  return inDays === 0 || !anyOut ? 1 : inDays / pool.length;
 }
 
 /**
@@ -239,27 +281,27 @@ export function leftMonthOf(records: readonly Pick<MemberRecord, "status" | "eff
   return from;
 }
 
-/** 不在になった日（§119）。leftMonthOf の月の不在の行に status_date があればその日、無ければその月の 1 日（§185）。不在していなければ null */
-export function leftDateOf(records: readonly Pick<MemberRecord, "status" | "effectiveFrom" | "statusDate">[]): string | null {
+/** 不在になった日（§119）。leftMonthOf の月の不在の行に effective_date があればその日、無ければその月の 1 日（§185）。不在していなければ null */
+export function leftDateOf(records: readonly Pick<MemberRecord, "status" | "effectiveFrom" | "effectiveDate">[]): string | null {
   const month = leftMonthOf(records);
   if (!month) return null;
   const rec = records.find((r) => r.effectiveFrom === month && isLeftRecord(r));
-  return rec ? statusStartDateOf(rec) : null;
+  return rec ? effectiveStartDateOf(rec) : null;
 }
 
 /** 月 m に有効なメンバーレコード */
-export function memberAt(index: MasterIndex, memberId: string, month: YearMonth): MemberRecord | null {
+export function memberAt(index: MasterIndex, memberId: string, month: YearMonth | string): MemberRecord | null {
   return index.members.at(memberId, month);
 }
 
 /**
- * 月 m のメンバーの時間単価（SPEC §6）
+ * 月 m（その月に効く最後の行）か日 d（その日の時点。§186）のメンバーの時間単価（SPEC §6）
  * 1. key == memberId の単価（個人単価）
  * 2. 無ければ、その月のメンバーレコードの title で検索
  * 3. 無ければ 0・rateMissing
  * 4. メンバー未登録なら 1 のみ試す
  */
-export function rateFor(index: MasterIndex, memberId: string, month: YearMonth): RateResolution {
+export function rateFor(index: MasterIndex, memberId: string, month: YearMonth | string): RateResolution {
   const personal = index.rates.at(memberId, month);
   const member = memberAt(index, memberId, month);
   const memberUnknown = !index.members.has(memberId);
@@ -287,6 +329,24 @@ export function rateFor(index: MasterIndex, memberId: string, month: YearMonth):
     }
   }
   return { hourlyRate: 0, rateSource: null, rateMissing: true, memberUnknown };
+}
+
+/**
+ * 月 m の時間単価（計画・見込み用。§186）。月の途中で役職・単価が変わる月は、営業日（営業日の無い月は暦日）の数で重み付けした平均。
+ * 変わらない月は rateFor(month) と同じ。出どころ・単価なしの印は月末の時点
+ */
+export function monthRateFor(index: MasterIndex, memberId: string, month: YearMonth, holidays: HolidayLookup = []): RateResolution {
+  const end = rateFor(index, memberId, month);
+  const start = rateFor(index, memberId, `${month}-01`);
+  if (start.hourlyRate === end.hourlyRate && start.rateMissing === end.rateMissing) return end;
+  const set = toHolidaySet(holidays);
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+  const biz = days.filter((d) => isBusinessDay(d, set));
+  const pool = biz.length > 0 ? biz : days;
+  let sum = 0;
+  for (const d of pool) sum += rateFor(index, memberId, d).hourlyRate;
+  return { ...end, hourlyRate: sum / pool.length };
 }
 
 // ---------------------------------------------------------------------------

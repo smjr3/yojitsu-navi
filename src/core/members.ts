@@ -10,7 +10,7 @@ import { isValidYearMonth, monthRange, type HolidayLookup } from "./calendar.js"
 import { periodShareAt } from "./periodDates.js";
 import { normalizeName } from "./normalize.js";
 import { roundYen } from "./cost.js";
-import { createEffectiveIndex, createMasterIndex, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberAt, rateFor, type EffectiveIndex, type MasterIndex } from "./masters.js";
+import { createEffectiveIndex, effectiveDateOf, createMasterIndex, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberAt, monthRateFor, rateFor, type EffectiveIndex, type MasterIndex } from "./masters.js";
 import type { MonthHours } from "./monthHours.js";
 import { monthStatusFromMeta } from "./status.js";
 import { isOutsideRow, outsideRowId } from "./workTypes.js";
@@ -132,7 +132,8 @@ export function buildMemberMonths(
   for (const key of keys) {
     const [memberId, month] = key.split(SEP) as [string, YearMonth];
     const byContractMap = cells.get(key) as Map<string, CellAcc>;
-    const rate = rateFor(masters, memberId, month);
+    // 月の途中で単価が変わる月は営業日で重み付け（§186）。実績の額は CostLine（作業時間の日付の単価）
+    const rate = monthRateFor(masters, memberId, month, holidays);
     const rec = memberAt(masters, memberId, month);
     const hoursOfMonth = monthHours(month);
     let worklogName: string | null = null;
@@ -241,7 +242,7 @@ const memberIndexCache = new WeakMap<readonly MemberRecord[], EffectiveIndex<Mem
 function memberIndexOf(members: readonly MemberRecord[]): EffectiveIndex<MemberRecord> {
   let index = memberIndexCache.get(members);
   if (!index) {
-    index = createEffectiveIndex(members, (m) => m.memberId, (m) => m.effectiveFrom);
+    index = createEffectiveIndex(members, (m) => m.memberId, (m) => m.effectiveFrom, effectiveDateOf);
     memberIndexCache.set(members, index);
   }
   return index;

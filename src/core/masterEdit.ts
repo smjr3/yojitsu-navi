@@ -128,7 +128,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     label: T.masterFiles.members,
     history: "effective",
     keyColumns: ["member_id"],
-    uniqueColumns: ["member_id", "effective_from"],
+    uniqueColumns: ["member_id", "effective_from", "effective_date"],
     placeAfter: ["team_id"],
     columns: [
       { name: "member_id", label: T.masterFiles.colMemberId, input: "memberKey", required: true },
@@ -143,8 +143,10 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
       { name: "effective_from", label: T.masterFiles.colEffectiveFrom, input: "month", required: true },
       // 在籍状態（§35）。省略可。何か書いてある行（退職・休職など）の effective_from から不在
       { name: "status", label: T.masterFiles.colStatus, input: "status", required: false },
-      // 在籍・不在が切り替わる日（§119）。省略可。適用開始月の中の日付。列が無いファイルは、入力した行を保存するときに見出しの末尾に足す
-      { name: "status_date", label: T.masterFiles.colStatusDate, input: "date", required: false, onlyIfPresent: true, addOnInput: true, listHidden: true },
+      // この行が効く日（§119・§186）。省略可。適用開始月の中の日付。列が無いファイルは、入力した行を保存するときに見出しの末尾に足す
+      { name: "effective_date", label: T.masterFiles.colEffectiveDate, input: "date", required: false, onlyIfPresent: true, addOnInput: true, listHidden: true },
+      // 旧名（§119）。読むだけ。画面で保存した行は effective_date に移して空にする
+      { name: "status_date", label: T.masterFiles.colStatusDate, input: "date", required: false, onlyIfPresent: true, listHidden: true },
       // GitLab のユーザー名（§113）。省略可。列が無いファイルは、入力した行を保存するときに見出しの末尾に足す。台帳の一覧には出さない（修正のダイアログで入れる）
       { name: "gitlab_username", label: T.masterFiles.colGitlabUsername, input: "text", required: false, onlyIfPresent: true, addOnInput: true, listHidden: true },
     ],
@@ -163,11 +165,13 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     label: T.masterFiles.rates,
     history: "effective",
     keyColumns: ["key"],
-    uniqueColumns: ["key", "effective_from"],
+    uniqueColumns: ["key", "effective_from", "effective_date"],
     columns: [
       { name: "key", label: T.masterFiles.colRateKey, input: "rateKey", required: true },
       { name: "hourly_rate", label: T.masterFiles.colHourlyRate, input: "number", required: true },
       { name: "effective_from", label: T.masterFiles.colEffectiveFrom, input: "month", required: true },
+      // この行が効く日（§186）。省略可。適用開始月の中の日付。列が無いファイルは、入力した行を保存するときに見出しの末尾に足す
+      { name: "effective_date", label: T.masterFiles.colEffectiveDate, input: "date", required: false, onlyIfPresent: true, addOnInput: true, listHidden: true },
       // 仮の値（§103。動作確認用で本番の単価ではない）。省略可。列が無いファイルは、画面で仮にした行を保存するときに見出しの末尾に足す
       { name: "provisional", label: T.masterFiles.colProvisional, input: "flag", required: false, onlyIfPresent: true, addOnInput: true },
     ],
@@ -857,17 +861,21 @@ function keyOf(def: MasterFileDef, header: readonly string[], cells: CellRow): s
   return def.keyColumns.map((k) => (cells[header.indexOf(k)] ?? "").trim()).join("|");
 }
 
-/** 月 m に有効な行（§5: effective_from <= m で最大、同じなら後の行）。無ければ null */
+/** 月 m に有効な行（§5: effective_from <= m で最大、同じ月は効く日の遅い方 §186、同じなら後の行）。無ければ null */
 function effectiveRowAt(header: readonly string[], rows: readonly CellRow[], month: YearMonth): CellRow | null {
   const ei = header.indexOf("effective_from");
+  const di = header.indexOf("effective_date");
+  const si = header.indexOf("status_date");
   let best: CellRow | null = null;
-  let bestFrom = "";
+  let bestKey = "";
   for (const cells of rows) {
     const from = (cells[ei] ?? "").trim();
     if (!isValidYearMonth(from) || from > month) continue;
-    if (best === null || from >= bestFrom) {
+    const d = ((di >= 0 ? cells[di] : "") ?? "").trim() || ((si >= 0 ? cells[si] : "") ?? "").trim();
+    const key = /^\d{4}-\d{2}-\d{2}$/.test(d) && d.startsWith(`${from}-`) ? d : `${from}-01`;
+    if (best === null || key >= bestKey) {
       best = cells;
-      bestFrom = from;
+      bestKey = key;
     }
   }
   return best;
@@ -881,7 +889,7 @@ function effectiveDiffColumns(def: MasterFileDef, header: readonly string[], b: 
   if (b === null && a === null) return [];
   const out: string[] = [];
   header.forEach((h, i) => {
-    if (h === "effective_from") return;
+    if (h === "effective_from" || h === "effective_date" || h === "status_date") return;
     const bv = b ? (b[i] ?? "").trim() : "";
     const av = a ? (a[i] ?? "").trim() : "";
     if (bv !== av || ((b === null) !== (a === null) && def.keyColumns.includes(h))) out.push(h);
@@ -1736,7 +1744,7 @@ export function planSourcesFromDocs(
       teamId: (v.team_id ?? "").trim() || null,
       effectiveFrom: (v.effective_from ?? "").trim(),
       ...memberStatus(v.status ?? ""),
-      ...((v.status_date ?? "").trim() ? { statusDate: (v.status_date ?? "").trim() } : {}),
+      ...((v.effective_date ?? "").trim() || (v.status_date ?? "").trim() ? { effectiveDate: (v.effective_date ?? "").trim() || (v.status_date ?? "").trim() } : {}),
     };
   });
   const assignments: PlanAssignment[] = docs.assignments.rows.map((r) => {

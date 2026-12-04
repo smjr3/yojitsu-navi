@@ -54,7 +54,8 @@ export function roundYen(amount: number): number {
 }
 
 /**
- * labor 原価: 作業時間をメンバーでまとめ、hours × 当月単価 を円に丸める。
+ * labor 原価: 作業時間をメンバーでまとめ、hours × 単価 を円に丸める。
+ * 単価と所属は作業時間の日付の時点（§186。月の途中で役職・単価・所属が変わった月は、変わった前後で行を分ける）。
  * メンバー名は当月のマスタ名を優先し、無ければ作業時間の名前。
  */
 export function createLaborProvider(
@@ -66,35 +67,41 @@ export function createLaborProvider(
     costType,
     compute(contractId, month) {
       const logs = worklogs.get(worklogIndexKey(contractId, month)) ?? [];
-      const byMember = new Map<string, { hours: number; memberName: string }>();
+      // メンバー → 単価・所属の組ごとの時間（ふつうは 1 組。月の途中で変わった人だけ 2 組以上）
+      const byMember = new Map<string, { memberName: string; parts: Map<string, { hours: number; rate: ReturnType<typeof rateFor>; teamId: string | null }> }>();
       const entries: WorklogEntry[] = [];
-      const rateCache = new Map<string, ReturnType<typeof rateFor>>();
+      const cache = new Map<string, { rate: ReturnType<typeof rateFor>; teamId: string | null; part: string }>();
       for (const w of logs) {
-        let rate = rateCache.get(w.memberId);
-        if (!rate) {
-          rate = rateFor(masters, w.memberId, month);
-          rateCache.set(w.memberId, rate);
+        const ck = `${w.memberId}\u0000${w.date}`;
+        let at = cache.get(ck);
+        if (!at) {
+          const rate = rateFor(masters, w.memberId, w.date);
+          const rec = memberAt(masters, w.memberId, w.date);
+          // 空文字のチームIDは「非所属」= null に揃える（CSV 以外の入力でも null になる）
+          const teamId = rec?.teamId ? rec.teamId : null;
+          at = { rate, teamId, part: `${rate.hourlyRate}\u0000${rate.rateSource?.key ?? ""}\u0000${rate.rateMissing}\u0000${teamId ?? ""}` };
+          cache.set(ck, at);
         }
-        entries.push({ ...w, contractId, hourlyRate: rate.hourlyRate, amount: roundYen(w.hours * rate.hourlyRate) });
-        const acc = byMember.get(w.memberId);
-        if (acc) acc.hours += w.hours;
-        else byMember.set(w.memberId, { hours: w.hours, memberName: w.memberName });
+        entries.push({ ...w, contractId, hourlyRate: at.rate.hourlyRate, amount: roundYen(w.hours * at.rate.hourlyRate) });
+        let acc = byMember.get(w.memberId);
+        if (!acc) byMember.set(w.memberId, (acc = { memberName: w.memberName, parts: new Map() }));
+        const p = acc.parts.get(at.part);
+        if (p) p.hours += w.hours;
+        else acc.parts.set(at.part, { hours: w.hours, rate: at.rate, teamId: at.teamId });
       }
       const lines: CostLine[] = [];
       for (const [memberId, acc] of byMember) {
-        const rate = rateCache.get(memberId) as ReturnType<typeof rateFor>;
         const member = memberAt(masters, memberId, month);
-        lines.push({
+        for (const { hours, rate, teamId } of acc.parts.values()) lines.push({
           costType,
           memberId,
           memberName: member?.name ?? acc.memberName,
-          hours: acc.hours,
+          hours,
           hourlyRate: rate.hourlyRate,
           rateSource: rate.rateSource,
           rateMissing: rate.rateMissing,
-          amount: roundYen(acc.hours * rate.hourlyRate),
-          // 空文字のチームIDは「非所属」= null に揃える（CSV 以外の入力でも null になる）
-          memberTeamId: member?.teamId ? member.teamId : null,
+          amount: roundYen(hours * rate.hourlyRate),
+          memberTeamId: teamId,
         });
       }
       return { lines, worklogs: entries };

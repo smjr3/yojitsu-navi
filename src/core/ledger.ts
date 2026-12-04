@@ -59,9 +59,10 @@ function trimRecord(r: Readonly<Record<string, string>>): Record<string, string>
 
 /**
  * 行を対象（keyColumn の値）ごとにまとめ、適用開始月の順に並べる。
- * まとまりの順 = ファイルに最初に出てきた順。「月 m に有効な行」は §5 と同じ（effective_from <= m の最大、同じなら後の行）
+ * まとまりの順 = ファイルに最初に出てきた順。「月 m に有効な行」は §5 と同じ（effective_from <= m の最大、同じなら後の行）。
+ * 同じ月の中は効く日（effective_date、旧名 status_date。§186）の順。asOf に日付（YYYY-MM-DD）を渡すと、その日までに効く行が今の行
  */
-export function ledgerGroups(rows: readonly LedgerRowInput[], keyColumn: string, asOfMonth: YearMonth): LedgerGroup[] {
+export function ledgerGroups(rows: readonly LedgerRowInput[], keyColumn: string, asOfMonth: YearMonth | string): LedgerGroup[] {
   const order: string[] = [];
   const byKey = new Map<string, Array<{ index: number; row: LedgerRowInput }>>();
   rows.forEach((row, index) => {
@@ -81,20 +82,28 @@ export function ledgerGroups(rows: readonly LedgerRowInput[], keyColumn: string,
       const f = (r.record.effective_from ?? "").trim();
       return isValidYearMonth(f) ? f : "";
     };
+    // 効く日（日付の無い行・不正な日付は月の 1 日）
+    const dayOf = (r: LedgerRowInput) => {
+      const f = fromOf(r);
+      const d = ((r.record.effective_date ?? "").trim() || (r.record.status_date ?? "").trim());
+      return f !== "" && /^\d{4}-\d{2}-\d{2}$/.test(d) && d.startsWith(`${f}-`) ? d : f === "" ? "" : `${f}-01`;
+    };
     list.sort((a, b) => {
-      const fa = fromOf(a.row);
-      const fb = fromOf(b.row);
+      const fa = dayOf(a.row);
+      const fb = dayOf(b.row);
       return fa < fb ? -1 : fa > fb ? 1 : a.index - b.index;
     });
+    const byDay = asOfMonth.length > 7;
     let previous: Record<string, string> | null = null;
     let currentIdx = -1;
     const entries: LedgerEntry[] = list.map(({ row }, i) => {
       const record = trimRecord(row.record);
       const from = (row.record.effective_from ?? "").trim();
-      const changes = previous === null ? [] : Object.keys(record).filter((c) => c !== "effective_from" && record[c] !== (previous as Record<string, string>)[c]);
+      const changes = previous === null ? [] : Object.keys(record).filter((c) => c !== "effective_from" && c !== "effective_date" && c !== "status_date" && record[c] !== (previous as Record<string, string>)[c]);
       const valid = isValidYearMonth(from);
-      if (valid && from <= asOfMonth) currentIdx = i;
-      const e: LedgerEntry = { rowId: row.id, from, record, changes, previous, future: valid && from > asOfMonth, current: false };
+      const started = byDay ? dayOf(row) <= asOfMonth : from <= asOfMonth;
+      if (valid && started) currentIdx = i;
+      const e: LedgerEntry = { rowId: row.id, from, record, changes, previous, future: valid && !started, current: false };
       previous = record;
       return e;
     });

@@ -10,7 +10,7 @@ import { addMonths, isValidYearMonth, monthRange } from "./calendar.js";
 import { parseNumberCell } from "./csv.js";
 import type { HolidayLookup } from "./calendar.js";
 import { endDateOf, firstDayOf, lastDayOf, periodBounds, periodShareAt, startDateOf } from "./periodDates.js";
-import { createEffectiveIndex, isLeftRecord, isWorkingAt, leaveKindOf, memberMonthKey, monthPresenceAt, statusDateOf, statusStartDateOf, teamTreeAt, workedMonthKeys, type MonthPresence } from "./masters.js";
+import { createEffectiveIndex, isLeftRecord, isWorkingAt, leaveKindOf, memberMonthKey, monthPresenceAt, scopeShareAt, effectiveDateOf, effectiveStartDateOf, teamTreeAt, workedMonthKeys, type MonthPresence } from "./masters.js";
 import type { LeaveKind, MemberRecord, OutsidePlan, TeamNode, TeamRecord, YearMonth } from "./types.js";
 
 /** 画面で編集中のアサイン 1 行（rowId はマスタ編集の行 id） */
@@ -57,7 +57,7 @@ export interface PlanMemberRow {
   assignments: PlanAssignment[];
   /** 不在した月（§35。期間の最終月までに不在（退職・休職など）になっていれば その月、在籍中なら null） */
   leftFrom: YearMonth | null;
-  /** 不在になった日（§119。leftFrom の月の不在の行の status_date。無ければその月の 1 日 §185）。在籍中なら null */
+  /** 不在になった日（§119。leftFrom の月の不在の行の effective_date。無ければその月の 1 日 §185）。在籍中なら null */
   leftDate: string | null;
   /** 不在の種類（§155。期間の最終月までの最後の不在の行）。在籍中なら null */
   leftKind: LeaveKind | null;
@@ -70,6 +70,11 @@ export interface PlanMemberRow {
    * グラフの「人数 × 1.0」はこの合計、セルの 1.0 超はこの値（稼働しない月は 1.0）を超えたもの
    */
   capacity: number[];
+  /**
+   * months と同じ順の、選んだ組織の範囲にいた営業日の割合（§186）。月の途中で範囲に入った・出た月だけ 0〜1、ほかは 1。
+   * グラフの「人数 × 1.0」は capacity × teamShare の合計（月の途中の異動は両方の組織に日割りで数える）
+   */
+  teamShare: number[];
   /** months と同じ順の在籍の営業日（切り替わる日のある月だけ。他は null） */
   presence: (MonthPresence | null)[];
   /** months と同じ順の「計画が入っているべき月」（§116。在籍（不在の行でない）で、その月に選んだ組織か配下に所属。応援の人・所属組織の無い人・入社前・不在は false） */
@@ -99,8 +104,8 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
   if (ms.length === 0) return { months: [], rows: [], totals: [] };
   const from = ms[0] as YearMonth;
   const to = ms[ms.length - 1] as YearMonth;
-  const memberIdx = createEffectiveIndex(src.members, (m) => m.memberId, (m) => m.effectiveFrom);
-  const at = (id: string, m: YearMonth) => memberIdx.at(id, m);
+  const memberIdx = createEffectiveIndex(src.members, (m) => m.memberId, (m) => m.effectiveFrom, effectiveDateOf);
+  const at = (id: string, m: YearMonth | string) => memberIdx.at(id, m);
   const holidays: HolidayLookup = src.holidays ?? [];
   // 不在した月は計画（アサイン・運用保守以外）か実績があれば稼働とみなす（§35）
   const workedKeys = workedMonthKeys({ assignments: src.assignments, outsidePlans: src.outsidePlans ?? [] });
@@ -129,7 +134,8 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
     ids.push(id);
   };
   // 所属メンバー（members ファイルの初出順）。不在した月より後（不在した月も計画・実績が無ければ）は所属に数えない（§35）
-  const inTeamAt = (id: string, m: YearMonth) => working(id, m) && inScope(memberIdx.at(id, m)?.teamId, m);
+  // 月の途中で異動した人（§186）は、月の初めの所属でも数える（その月は両方の組織に出す）
+  const inTeamAt = (id: string, m: YearMonth) => working(id, m) && (inScope(memberIdx.at(id, m)?.teamId, m) || inScope(memberIdx.at(id, `${m}-01`)?.teamId, m));
   for (const id of memberIdx.keys()) {
     if (ms.some((m) => inTeamAt(id, m))) add(id);
   }
@@ -172,7 +178,7 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
       if (isLeftRecord(rec)) {
         if (leftFrom === null) {
           leftFrom = rec!.effectiveFrom;
-          leftDate = statusStartDateOf(rec!);
+          leftDate = effectiveStartDateOf(rec!);
         }
         leftKind = leaveKindOf(rec);
       } else if (rec) {
@@ -185,6 +191,8 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
     const presence = ms.map((m, i) => (activeMonths[i] ? monthPresenceAt(at, memberId, m, holidays) : null));
     const capacity = ms.map((_, i) => (activeMonths[i] ? (presence[i] ? presence[i]!.present / presence[i]!.total : 1) : 0));
     const limit = (i: number) => (activeMonths[i] ? (capacity[i] as number) : 1);
+    // 月の途中で組織の範囲に入った・出た月は、範囲にいた営業日の割合（§186。人数 × 1.0 の線を日割り）
+    const teamShare = ms.map((m) => (teamId === null ? 1 : scopeShareAt(at, memberId, m, (tid) => inScope(tid, m), holidays)));
     return {
       memberId,
       name: last?.name ?? memberIdx.at(memberId, "9999-12")?.name ?? "",
@@ -199,11 +207,12 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
       afterLeftMonths: ms.filter((m, i) => (monthly[i] as number) > EPS && isLeftRecord(memberIdx.at(memberId, m)) && !working(memberId, m)),
       activeMonths,
       capacity,
+      teamShare,
       presence,
       planNeededMonths: ms.map((m, i) => {
         const rec = memberIdx.at(memberId, m);
         // 不在になる日を書いた月（§119）は、その日より前に在籍していれば対象
-        const present = !!rec && (!isLeftRecord(rec) || (rec.effectiveFrom === m && !!statusDateOf(rec) && (capacity[i] as number) > EPS));
+        const present = !!rec && (!isLeftRecord(rec) || (rec.effectiveFrom === m && !!effectiveDateOf(rec) && (capacity[i] as number) > EPS));
         // 所属組織の無い人（他部署のヘルプなど。§71）は計画を入れる対象でない。部長など上位の組織の直属は対象（依頼者 11/11）
         return present && !!rec!.teamId && inScope(rec!.teamId, m);
       }),
@@ -227,7 +236,7 @@ export function flattenTeamTree(tree: Readonly<Record<string, TeamNode>>): TeamN
 
 /** 月 m に有効なメンバーの所属組織（無ければ null） */
 export function memberTeamAt(members: readonly MemberRecord[], memberId: string, month: YearMonth): string | null {
-  return createEffectiveIndex(members, (m) => m.memberId, (m) => m.effectiveFrom).at(memberId, month)?.teamId ?? null;
+  return createEffectiveIndex(members, (m) => m.memberId, (m) => m.effectiveFrom, effectiveDateOf).at(memberId, month)?.teamId ?? null;
 }
 
 // ---------------------------------------------------------------------------

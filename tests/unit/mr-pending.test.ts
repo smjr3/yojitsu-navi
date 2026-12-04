@@ -41,7 +41,8 @@ describe("申請中の変更と同じ値の行（§160）", () => {
     ]);
     expect([...p.contracts!.keys()]).toEqual(["C900"]);
     // 値だけ変えた行（組が同じ）は足したことにしない
-    expect([...p.rates!.keys()]).toEqual(["部長\u00012026-11", "課長\u00012026-05"]);
+    // 組 = key・適用開始月・適用開始日（§186。列の無いファイルは空）
+    expect([...p.rates!.keys()]).toEqual(["部長\u00012026-11\u0001", "課長\u00012026-05\u0001"]);
     expect(p.assignments).toBeUndefined();
   });
 

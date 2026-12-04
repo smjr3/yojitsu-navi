@@ -78,7 +78,7 @@ async function addRate(page: Page, key: string, rate: string, from: string): Pro
   const d = page.locator("dialog.yn-me-dialog[open]");
   await d.locator("#yn-me-f-key").fill(key);
   await d.locator("#yn-me-f-hourly_rate").fill(rate);
-  await d.locator("#yn-me-f-effective_from").fill(from);
+  await d.locator("#yn-me-f-effective_from").fill(/^\d{4}-\d{2}$/.test(from) ? `${from}-01` : from); // 単価も日付で入れる（§186）
   await d.locator('[data-role="submit"]').click();
   if (await d.isVisible()) await d.locator('[data-role="submit"]').click();
   await expect(d).toHaveCount(0);
@@ -140,9 +140,9 @@ test("初期表示: 「⋯」のメニューの先頭に「マスタ編集」（
   await expect(group(page, "主任").locator(".yn-me-hist-toggle")).toContainText("履歴 2");
   const h = await history(page, "主任");
   await expect(h).toHaveCount(2);
-  await expect(h.nth(0)).toContainText("2025-04 から");
+  await expect(h.nth(0)).toContainText("2025-04-01 から");
   await expect(h.nth(0)).toContainText("登録");
-  await expect(h.nth(1)).toContainText("2026-04 から");
+  await expect(h.nth(1)).toContainText("2026-04-01 から");
   await expect(h.nth(1)).toContainText("いまの値");
   await expect(h.nth(1)).toContainText("8000 → 8500");
   // 変更が無いうちは保存の欄を出さない
@@ -161,7 +161,7 @@ test("download: 未来の単価行の追加は確認なしで反映 → 差分 �
   await expect(g).toContainText("予定 1");
   await expect(g).toContainText("追加");
   const h = await history(page, "部長");
-  await expect(h.last()).toContainText("2026-11 から");
+  await expect(h.last()).toContainText("2026-11-01 から");
   await expect(h.last()).toContainText("予定");
   await expect(h.last()).toContainText("12000 → 14000");
   await expect(page.getByRole("tab", { name: /単価/ })).toContainText("変更 1");
@@ -193,7 +193,7 @@ test("過去に影響する追加・修正・削除は確認画面で影響月�
   await expect(d).toHaveRole("dialog");
   await d.locator("#yn-me-f-key").fill("一般");
   await d.locator("#yn-me-f-hourly_rate").fill("6500");
-  await d.locator("#yn-me-f-effective_from").fill("2026-04");
+  await d.locator("#yn-me-f-effective_from").fill("2026-04-01");
   await d.locator('[data-role="submit"]').click();
   await expect(d.locator(".yn-me-impact")).toContainText("過去の計算結果が変わります（影響: 7 か月）");
   await expect(d.locator(".yn-me-fields")).toBeHidden();

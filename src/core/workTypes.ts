@@ -8,7 +8,7 @@
  */
 import { isValidISODate, monthOfDate, monthRange } from "./calendar.js";
 import { NONE_CUSTOMER_KEY, NONE_CUSTOMER_LABEL, customerKey } from "./customers.js";
-import { createEffectiveIndex, isLeftRecord, leaveKindOf, leftMonthOf, memberAt, type EffectiveIndex, type MasterIndex } from "./masters.js";
+import { createEffectiveIndex, effectiveDateOf, isLeftRecord, leaveKindOf, leftMonthOf, memberAt, type EffectiveIndex, type MasterIndex } from "./masters.js";
 import { planGapKindOf, type PlanGapKind } from "./planGaps.js";
 import { createKeywordRouter } from "./mapping.js";
 import { normalizeCode, normalizeKeyword, normalizeName } from "./normalize.js";
@@ -534,7 +534,7 @@ export const UNASSIGNED_WORK_KEY = "__unassigned__";
 const memberIndexCache = new WeakMap<readonly MemberRecord[], EffectiveIndex<MemberRecord>>();
 function memberIndexOf(members: readonly MemberRecord[]): EffectiveIndex<MemberRecord> {
   let index = memberIndexCache.get(members);
-  if (!index) memberIndexCache.set(members, (index = createEffectiveIndex(members, (m) => m.memberId, (m) => m.effectiveFrom)));
+  if (!index) memberIndexCache.set(members, (index = createEffectiveIndex(members, (m) => m.memberId, (m) => m.effectiveFrom, effectiveDateOf)));
   return index;
 }
 

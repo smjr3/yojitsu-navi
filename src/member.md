@@ -14,7 +14,7 @@ import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import { myHoursCard } from "./components/my-hours.js";
 import { noticeBell } from "./components/notice-bell.js";
-import { periodDatesOf, aggregateMembers, myHoursRows, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberMonthlySeries, statusDateOf, statusStartDateOf, memberRecordsOf, memberBaseMonth } from "./core/index.js";
+import { periodDatesOf, aggregateMembers, myHoursRows, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberMonthlySeries, effectiveDateOf, effectiveStartDateOf, memberRecordsOf, memberBaseMonth } from "./core/index.js";
 import { createStore } from "./components/state.js";
 import { teamName, treeAt } from "./components/analysis.js";
 import { contractOrder, keyOrder, textOrder, thenBy } from "./components/order.js";
@@ -147,7 +147,7 @@ if (vm) {
           { key: "team", label: T.members.colTeam, type: "text", get: (r) => teamText(r.teamId) },
           { key: "title", label: T.members.colTitle, type: "text" },
           { key: "kind", label: T.members.colKind, type: "text", get: (r) => (r.kind === "partner" ? T.members.kindPartner : T.members.kindEmployee) },
-          { key: "status", label: T.masterFiles.colStatus, type: "text", get: (r) => `${isLeftRecord(r) ? leaveLabel(leaveKindOf(r)) : T.masters.statusActive}${isLeftRecord(r) || statusDateOf(r) ? fmt(T.member.statusFrom, { date: dateJa(statusStartDateOf(r)) }) : ""}` },
+          { key: "status", label: T.masterFiles.colStatus, type: "text", get: (r) => `${isLeftRecord(r) ? leaveLabel(leaveKindOf(r)) : T.masters.statusActive}${isLeftRecord(r) || effectiveDateOf(r) ? fmt(T.member.statusFrom, { date: dateJa(effectiveStartDateOf(r)) }) : ""}` },
         ],
         rows: records.map((r, i) => ({ ...r, key: `${r.effectiveFrom}-${i}` })),
         caption: T.member.historyCaption,

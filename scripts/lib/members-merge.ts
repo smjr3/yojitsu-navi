@@ -135,7 +135,8 @@ export function mergeMembers(existing: readonly MemberCsvRow[], imported: readon
       apply(cur); // 同じ月の行はその場で更新
     } else {
       const next: MemberCsvRow = { ...cur, effective_from: month };
-      // 在籍・不在の開始日（§119）は元の行の月の日なので引き継がない
+      // 適用開始日（§119・§186。旧名 status_date）は元の行の月の日なので引き継がない
+      if (next.effective_date !== undefined) next.effective_date = "";
       if (next.status_date !== undefined) next.status_date = "";
       apply(next);
       rows.push(next);

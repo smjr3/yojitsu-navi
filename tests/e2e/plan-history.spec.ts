@@ -256,11 +256,11 @@ test("台帳の「＋ 変更」: メンバーの役職を来月から変える�
   await d.locator('[data-role="submit"]').click();
   await expect(d).toHaveCount(0);
   await expect(g).toContainText("予定 1");
-  await expect(g).toContainText("2026年11月〜 課長");
+  await expect(g).toContainText("2026年11月1日〜 課長");
   const hist = page.locator('tr.yn-me-hist[data-parent="M011"]');
   // 2025-04 登録・2026-07 主任・2026-11 課長（予定）
   await expect(hist).toHaveCount(3);
-  await expect(hist.last()).toContainText("2026-11 から");
+  await expect(hist.last()).toContainText("2026-11-01 から");
   await expect(hist.last()).toContainText("予定");
   await expect(hist.last()).toContainText("主任 → 課長");
 });

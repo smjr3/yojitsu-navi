@@ -7,7 +7,7 @@
 import { fiscalYearMonths, fiscalYearOf, monthRange, type HolidayLookup } from "./calendar.js";
 import { periodShareAt } from "./periodDates.js";
 import { roundYen } from "./cost.js";
-import { rateFor, type MasterIndex } from "./masters.js";
+import { monthRateFor, type MasterIndex } from "./masters.js";
 import type { MonthHours } from "./monthHours.js";
 import type { Assignment, AssignmentForecastLine, AssignmentPlan, Config, Contract, ContractMonth, Forecast, ForecastBreakdown, ForecastMethod, YearMonth } from "./types.js";
 
@@ -48,7 +48,7 @@ export function assignmentPlanOf(ctx: ForecastContext, contract: Contract): Assi
       for (const a of assignments) {
         if (!(a.startMonth <= month && month <= a.endMonth)) continue;
         if (!Number.isFinite(a.allocation)) continue;
-        const rate = rateFor(ctx.masters, a.memberId, month);
+        const rate = monthRateFor(ctx.masters, a.memberId, month, ctx.holidays ?? []);
         // 開始日・終了日のある端の月は営業日で日割り（§123）
         const allocation = a.allocation * periodShareAt(a, month, ctx.holidays ?? []);
         const hours = allocation * ctx.monthHours(month);

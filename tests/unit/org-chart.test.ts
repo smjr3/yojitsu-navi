@@ -21,7 +21,7 @@ const ds = dataset({
     member({ memberId: "M2", title: "SE", teamId: "T1", effectiveFrom: "2026-08" }),
     member({ memberId: "M3", title: "SE", teamId: null, effectiveFrom: "2026-04" }), // 他部署
     member({ memberId: "M4", title: "SE", teamId: "T2", effectiveFrom: "2026-04" }),
-    member({ memberId: "M4", title: "SE", teamId: "T2", effectiveFrom: "2026-07", status: "left", statusDate: "2026-07-16" }), // 7月16日から不在（7月の前半は在籍）
+    member({ memberId: "M4", title: "SE", teamId: "T2", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-16" }), // 7月16日から不在（7月の前半は在籍）
     member({ memberId: "M5", title: "課長", teamId: "R", effectiveFrom: "2026-04" }),
   ],
   rates: [rate("SE", 1000), rate("課長", 2000)],
