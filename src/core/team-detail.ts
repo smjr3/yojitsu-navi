@@ -4,6 +4,7 @@
  * いずれも純粋関数。組織の変遷は model.teams（履歴）だけから求める。
  */
 import { addMonths } from "./calendar.js";
+import { createEffectiveIndex, effectiveDateOf, type EffectiveIndex } from "./masters.js";
 import type { ContractResult, MemberRecord, Model, Period, TeamNode, TeamRecord, YearMonth } from "./types.js";
 
 // ---------------------------------------------------------------------------
@@ -196,6 +197,11 @@ export function teamMemberCosts(
   const set = new Set(contractIds);
   const acc = new Map<string, TeamMemberCost & { lastMonth: YearMonth | ""; lastTeam: string | null; supportTeams: Set<string | null>; months: Set<YearMonth>; contracts: Set<string>; teams: Set<string>; rateSet: Set<number>; orgs: Set<string> }>();
   const known = new Set(model.members.map((m) => m.memberId));
+  let memberIdx: EffectiveIndex<MemberRecord> | null = null;
+  const monthEndTeam = (memberId: string, month: YearMonth): string | null => {
+    memberIdx ??= createEffectiveIndex(model.members, (m) => m.memberId, (m) => m.effectiveFrom, effectiveDateOf);
+    return memberIdx.at(memberId, month)?.teamId || null;
+  };
   let total = 0;
   for (const r of model.contracts as ContractResult[]) {
     if (!set.has(r.contract.contractId)) continue;
@@ -216,8 +222,11 @@ export function teamMemberCosts(
         a.rateSet.add(l.hourlyRate);
         if (l.memberTeamId) a.teams.add(l.memberTeamId);
         const origin = workOriginOf(l.memberTeamId, scope);
+        // 最後の月の所属。月の途中で異動した人（§186。原価の行が所属ごとに分かれる）は月末の所属の行を採る（行の順に依らない）
         if (cm.month > a.lastMonth) {
           a.lastMonth = cm.month;
+          a.lastTeam = l.memberTeamId ?? null;
+        } else if (cm.month === a.lastMonth && (l.memberTeamId ?? null) !== a.lastTeam && (l.memberTeamId ?? null) === monthEndTeam(l.memberId, cm.month)) {
           a.lastTeam = l.memberTeamId ?? null;
         }
         if (origin === "support") a.supportTeams.add(l.memberTeamId ?? null);

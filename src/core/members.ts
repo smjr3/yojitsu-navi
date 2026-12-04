@@ -10,7 +10,7 @@ import { isValidYearMonth, monthRange, type HolidayLookup } from "./calendar.js"
 import { contractCoversDate, periodShareAt } from "./periodDates.js";
 import { normalizeName } from "./normalize.js";
 import { roundYen } from "./cost.js";
-import { createEffectiveIndex, effectiveDateOf, createMasterIndex, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberAt, monthRateFor, rateFor, type EffectiveIndex, type MasterIndex } from "./masters.js";
+import { createEffectiveIndex, effectiveDateOf, effectiveStartDateOf, createMasterIndex, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberAt, monthRateFor, rateFor, type EffectiveIndex, type MasterIndex } from "./masters.js";
 import type { MonthHours } from "./monthHours.js";
 import { monthStatusFromMeta } from "./status.js";
 import { isOutsideRow, outsideRowId } from "./workTypes.js";
@@ -459,7 +459,9 @@ export function memberRecordsOf(model: Pick<Model, "members">, memberId: string)
   return model.members
     .map((m, i) => ({ m, i }))
     .filter(({ m }) => m.memberId === memberId)
-    .sort((a, b) => (a.m.effectiveFrom < b.m.effectiveFrom ? -1 : a.m.effectiveFrom > b.m.effectiveFrom ? 1 : a.i - b.i))
+    // 効く日の順（§186。同じ日はファイルの順）
+    .map((x) => ({ ...x, day: effectiveStartDateOf(x.m) }))
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.i - b.i))
     .map(({ m }) => m);
 }
 

@@ -131,7 +131,7 @@ if (vm) {
   // 不在になった日（§119。日付の無い行は月の 1 日 §185）
   const leftWhen = dateJa(leftDateOf(records) ?? `${leftMonthOf(records)}-01`);
   // 一時不在か終了か（§155。最後の行の種類）
-  const leftLabel = leaveLabel(leaveKindOf([...records].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : a.effectiveFrom > b.effectiveFrom ? 1 : 0)).at(-1)));
+  const leftLabel = leaveLabel(leaveKindOf(records.at(-1))); // records は効く日の順（memberRecordsOf）
   display(html`<dl class="yn-facts" aria-label=${T.member.factsLabel}>
     <div><dt>${T.members.colKind}</dt><dd>${unknown ? statusChip("neutral", T.members.chipUnknown, T.member.unknownTitle) : rec?.kind === "partner" ? T.members.kindPartner : T.members.kindEmployee}${leftMonthOf(records) ? html` ${statusChip("neutral", `${leftLabel} ${leftWhen}`, fmt(T.members.chipLeftTitle, { month: leftWhen, label: leftLabel }))}` : null}</dd></div>
     <div><dt>${fmt(T.member.teamAt, { team: model.config.labels?.team ?? T.columns.team, month: monthJa(vm.baseMonth) })}</dt><dd>${isLeftRecord(rec) ? fmt(T.members.leftLastTeam, { team: teamText(rec.teamId), label: leaveLabel(leaveKindOf(rec)) }) : rec?.teamId ? html`<a href=${store.href("./members", { team: rec.teamId })}>${teamText(rec.teamId)}</a>` : T.members.noTeam}</dd></div>

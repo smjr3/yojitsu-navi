@@ -327,3 +327,26 @@ describe("Codex レビュー 10（§186）", () => {
     expect(v(["2026-07"]).leftDate).toBe("2026-07-20");
   });
 });
+
+describe("Codex レビュー 11（§186）", () => {
+  it("メンバー詳細の履歴も効く日の順", async () => {
+    const { memberRecordsOf } = await import("../../src/core/members.js");
+    const rows = [member({ memberId: "M1", effectiveFrom: "2025-04" }), member({ memberId: "M1", teamId: "T2", effectiveFrom: "2026-07", effectiveDate: "2026-07-20" }), member({ memberId: "M1", teamId: "T1", effectiveFrom: "2026-07", effectiveDate: "2026-07-10" })];
+    expect(memberRecordsOf({ members: rows }, "M1").map((r) => r.effectiveDate ?? "")).toEqual(["", "2026-07-10", "2026-07-20"]);
+  });
+
+  it("チーム詳細の応援の印: 月の途中で異動した人は月末の所属で（原価の行の順に依らない）", async () => {
+    const { teamMemberCosts } = await import("../../src/core/team-detail.js");
+    const d = dataset({
+      contracts: [contract({ contractId: "C1", customerName: "A社", teamId: "T1", startMonth: "2026-04", endMonth: "2027-03", totalAmount: 1_200_000 })],
+      mappings: [rule("A社", "", "C1")],
+      teams: [team("T1", null, "2025-04"), team("T2", null, "2025-04")],
+      members: [member({ memberId: "M1", teamId: "T1", effectiveFrom: "2025-04" }), member({ memberId: "M1", teamId: "T2", effectiveFrom: "2026-07", effectiveDate: DAY })],
+      rates: [rate("SE", 1000)],
+      worklogs: [worklog({ date: "2026-07-10", memberId: "M1", hours: 3, customerName: "A社" }), worklog({ date: "2026-07-20", memberId: "M1", hours: 4, customerName: "A社" })],
+    });
+    const m = buildModel(d, { asOf: "2026-10-27" });
+    const r = teamMemberCosts(m, ["C1"], { from: "2026-07", to: "2026-07" }, new Set(["T1"]));
+    expect(r[0]).toMatchObject({ memberId: "M1", supportAtLast: true });
+  });
+});
