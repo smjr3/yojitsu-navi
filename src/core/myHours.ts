@@ -8,6 +8,7 @@
  */
 import { T } from "../i18n/index.js";
 import { addMonths } from "./calendar.js";
+import { effectiveStartDateOf } from "./masters.js";
 import type { MemberContractMonth, MemberMonth, MemberRecord, YearMonth } from "./types.js";
 
 /** 1 行（案件 または 運用保守以外の種別） */
@@ -32,10 +33,11 @@ export interface MyHoursPayload {
   members: Record<string, { name: string; months: Record<YearMonth, MyHoursRow[]> }>;
 }
 
-/** メンバーごとの month 時点の有効な行（effective_from <= month で最新。同じ月なら後の行。無ければいちばん早い行） */
+/** メンバーごとの month 時点の有効な行（effective_from <= month で最新。同じ月なら効く日の遅い行、同じ日なら後の行。無ければいちばん早い行） */
 function currentRecords(members: readonly MemberRecord[], month: YearMonth): Map<string, MemberRecord> {
   const out = new Map<string, MemberRecord>();
-  const sorted = members.map((m, i) => ({ m, i })).sort((a, b) => a.m.effectiveFrom.localeCompare(b.m.effectiveFrom) || a.i - b.i);
+  // 同じ月の行は効く日の順（§186）
+  const sorted = members.map((m, i) => ({ m, i, day: effectiveStartDateOf(m) })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.i - b.i));
   for (const { m } of sorted) {
     const prev = out.get(m.memberId);
     if (!prev || m.effectiveFrom <= month) out.set(m.memberId, m);

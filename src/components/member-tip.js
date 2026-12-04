@@ -74,7 +74,12 @@ function within(tree, a, b) {
 }
 
 function recordsOf(id) {
-  return model.members.filter((r) => r.memberId === id).sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1));
+  // 効く日の順（§186。同じ日はファイルの順）
+  return model.members
+    .map((r, i) => ({ r, i, day: effectiveStartDateOf(r) }))
+    .filter((x) => x.r.memberId === id)
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.i - b.i))
+    .map((x) => x.r);
 }
 
 function content(id) {

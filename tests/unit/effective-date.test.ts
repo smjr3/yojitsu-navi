@@ -295,3 +295,11 @@ describe("Codex レビュー 7（§186）", () => {
     expect(v("T2").rows.find((r) => r.memberId === "M1")).toBeDefined();
   });
 });
+
+describe("Codex レビュー 8（§186）", () => {
+  it("ヘッダーのユーザー名の引き当ても効く日の順", async () => {
+    const { gitlabUsernameIndex } = await import("../../src/core/myHours.js");
+    const rows = [member({ memberId: "M1", effectiveFrom: "2025-04" }), { ...member({ memberId: "M1", effectiveFrom: "2026-07", effectiveDate: "2026-07-20" }), gitlabUsername: "new_user" }, { ...member({ memberId: "M1", effectiveFrom: "2026-07", effectiveDate: "2026-07-10" }), gitlabUsername: "old_user" }];
+    expect([...gitlabUsernameIndex(rows, "2026-07")].map(([u]) => u)).toEqual(["new_user"]);
+  });
+});
