@@ -5,7 +5,8 @@
  * - ビルドの設定（site-settings.js）と計算コア（siteSettings.ts）は同じ読み方
  */
 import { describe, expect, it } from "vitest";
-import { applySiteSettings, parseSiteLinks, validateSiteSettings, type Config } from "../../src/core/index.js";
+import { applySiteSettings, parseDayHours, parseSiteLinks, validateSiteSettings, type Config } from "../../src/core/index.js";
+import { impactOfChange } from "../../src/core/masterEdit.js";
 import { siteLinksOf, siteSettingsOf } from "../../src/components/site-settings.js";
 
 const config = { currency: { code: "JPY", defaultUnit: "millionYen" }, worklogEntryUrl: "https://a.example/old" } as unknown as Config;
@@ -66,5 +67,35 @@ describe("ビルドの設定（site-settings.js）は計算コアと同じ読み
     expect(siteSettingsOf({ worklogEntryUrl: "https://a.example/old" }, [["worklog_entry_url", "https://b.example/x"]]).entryUrl).toBe("https://b.example/x");
     expect(siteSettingsOf({ worklogEntryUrl: "https://a.example/old" }, [["worklog_entry_url", "bad"]]).entryUrl).toBe("https://a.example/old");
     expect(siteSettingsOf({}, []).entryUrl).toBe("");
+  });
+});
+
+describe("1 日の実働時間（§183）", () => {
+  const base = { ...config, hoursPerBusinessDay: 8 } as Config;
+  it("7.75 も 7:45 も 7.75 時間。全角も読む。0 以下・24 超・読めない値は null", () => {
+    expect(parseDayHours("7.75")).toBe(7.75);
+    expect(parseDayHours(" 7:45 ")).toBe(7.75);
+    expect(parseDayHours("７．７５")).toBe(7.75);
+    expect(parseDayHours("8")).toBe(8);
+    for (const bad of ["", "0", "25", "-1", "7時間", "7:60", "abc"]) expect(parseDayHours(bad)).toBeNull();
+  });
+  it("値があれば config.json に重ね、上書きする前の値を残す。読めない値は config.json のまま", () => {
+    const c = applySiteSettings(base, [row("hours_per_business_day", "7.75")]);
+    expect(c.hoursPerBusinessDay).toBe(7.75);
+    expect(c.configHoursPerBusinessDay).toBe(8);
+    expect(applySiteSettings(base, [row("hours_per_business_day", "x")]).hoursPerBusinessDay).toBe(8);
+    expect(validateSiteSettings([row("hours_per_business_day", "x", 2)]).map((i) => i.code)).toEqual(["SETTING_INVALID_HOURS"]);
+    expect(validateSiteSettings([row("hours_per_business_day", "7:45", 2)])).toEqual([]);
+  });
+  it("変えると計算の範囲の月すべてに影響。同じ時間（7.75 と 7:45・空と config.json と同じ値）やリンクだけの変更は影響なし", () => {
+    const range = { fromMonth: "2026-04", toMonth: "2026-06" };
+    const ctx = { configHoursPerBusinessDay: 8 };
+    const h = ["key", "value"];
+    const imp = (before: string[][], after: string[][]) => impactOfChange("settings", h, before, after, range, ctx);
+    expect(imp([], [["hours_per_business_day", "7.75"]])).toEqual({ months: ["2026-04", "2026-05", "2026-06"], keys: ["hours_per_business_day"], columns: ["value"] });
+    expect(imp([["hours_per_business_day", "7.75"]], [["hours_per_business_day", "7:45"]]).months).toEqual([]);
+    expect(imp([], [["hours_per_business_day", "8"]]).months).toEqual([]);
+    expect(imp([["hours_per_business_day", "7.75"]], []).months).toHaveLength(3);
+    expect(imp([], [["links", "勤怠 https://b.example/a"]]).months).toEqual([]);
   });
 });

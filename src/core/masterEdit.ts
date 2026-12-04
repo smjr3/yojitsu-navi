@@ -11,6 +11,7 @@
 import { contractPeriodOfCells } from "./periodDates.js";
 import { addMonths, isValidYearMonth } from "./calendar.js";
 import { HolidaySet } from "./holidays.js";
+import { parseDayHours } from "./siteSettings.js";
 import { customerTeamIndex, memberStatus, parseCsvTable, parseDataset, parseNumberCell, type DatasetFiles } from "./csv.js";
 import { normalizeName } from "./normalize.js";
 import type { PlanAssignment, PlanSources } from "./plan.js";
@@ -367,6 +368,10 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     issueFile: "settings.csv",
     label: T.masterFiles.settings,
     history: "list",
+    // 計算の値を変えるのは 1 日の実働時間（§183）の行の value だけ（settingsImpact がそのときだけ value を返す）
+    effects: {
+      value: [0, T.masterFiles.effectDayHours, false],
+    },
     keyColumns: ["key"],
     uniqueColumns: ["key"],
     optional: true,
@@ -918,6 +923,25 @@ function periodSignature(header: readonly string[], rows: readonly CellRow[], mo
 export interface ImpactContext {
   /** 案件の期間（編集中の案件があればその値） */
   contractPeriods?: ReadonlyArray<{ startMonth: YearMonth; endMonth: YearMonth }>;
+  /** config.json の 1 日の実働時間（環境の設定で上書きする前。§183）。環境の設定の行が空・読めないときの値 */
+  configHoursPerBusinessDay?: number;
+}
+
+/**
+ * 環境の設定（§175）の変更で値が変わる月: 1 日の実働時間（§183）が変わるときだけ、計算の範囲の月すべて
+ * （リソース計画の 1 人月の時間が全部の月で変わるため）。リンク・単位の既定は計算の値を変えない
+ */
+function settingsImpact(header: readonly string[], before: readonly CellRow[], after: readonly CellRow[], range: ImpactRange, context: ImpactContext): Impact {
+  const ki = header.indexOf("key");
+  const vi = header.indexOf("value");
+  const dayHours = (rows: readonly CellRow[]) => {
+    const r = [...rows].reverse().find((c) => (c[ki] ?? "").trim() === "hours_per_business_day");
+    return (r ? parseDayHours(r[vi] ?? "") : null) ?? context.configHoursPerBusinessDay ?? null;
+  };
+  if (dayHours(before) === dayHours(after)) return { months: [], keys: [], columns: [] };
+  const months: YearMonth[] = [];
+  for (let m = range.fromMonth; m <= range.toMonth; m = addMonths(m, 1)) months.push(m);
+  return { months, keys: ["hours_per_business_day"], columns: ["value"] };
 }
 
 /**
@@ -1025,6 +1049,7 @@ function contractImpact(header: readonly string[], before: readonly CellRow[], a
 export function impactOfChange(fileId: MasterFileId, header: readonly string[], before: readonly CellRow[], after: readonly CellRow[], range: ImpactRange, context: ImpactContext = {}): Impact {
   const def = MASTER_FILES[fileId];
   // 目標（§63）は計算の値を変えない
+  if (fileId === "settings" && isValidYearMonth(range.fromMonth) && isValidYearMonth(range.toMonth) && range.fromMonth <= range.toMonth) return settingsImpact(header, before, after, range, context);
   if (def.history === "list" && fileId !== "contracts" && fileId !== "holidays") return { months: [], keys: [], columns: [] };
   if (!isValidYearMonth(range.fromMonth) || !isValidYearMonth(range.toMonth) || range.fromMonth > range.toMonth) return { months: [], keys: [], columns: [] };
   if (fileId === "contracts") return contractImpact(header, before, after, range);

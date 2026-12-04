@@ -1,6 +1,7 @@
 /**
  * マスタ編集「環境の設定」タブ（SPEC §175）
- * - 3 つの入力欄（作業時間の登録先 URL・ほかのシステムへのリンク・金額の単位の既定）に settings.csv の値が入る
+ * - 4 つの入力欄（作業時間の登録先 URL・ほかのシステムへのリンク・金額の単位の既定・1 日の実働時間）に settings.csv の値が入る
+ * - 1 日の実働時間は過去の月の計画が変わるので、確かめてから書く（§183）
  * - 変えると「変更」のしるし、読めない値は欄の下に知らせる。CSV の編集にも切り替えられる
  * - 登録先 URL があれば、ベルとメンバー詳細に「作業時間の登録へ」、コピーの文の最後に URL
  * - 390px・ダークで横スクロールしない
@@ -65,6 +66,34 @@ test("欄を書き換えてすぐ別のタブを押しても、押した操作�
   await page.locator("#yn-me-setting-worklog_entry_url").fill("https://example.com/again");
   await page.locator('[data-fk="csvmode:settings:csv"]').click();
   await expect(page.locator("#yn-me-csv-settings")).toHaveValue(/worklog_entry_url,https:\/\/example\.com\/again/);
+});
+
+test("1 日の実働時間（§183）: 7:45 で入れると過去の月への影響を確かめてから 7.75 で書く。キャンセルで元のまま", async ({ page }) => {
+  await gotoPage(page, "/masters?view=settings");
+  const hours = page.locator("#yn-me-setting-hours_per_business_day");
+  await expect(hours).toHaveValue("");
+  await expect(hours).toHaveAttribute("placeholder", "config.json のまま（8 時間）");
+  await hours.fill("7:45");
+  await hours.press("Tab");
+  const apply = page.locator('[data-fk="setting:hours_per_business_day:apply"]');
+  await expect(apply).toBeFocused();
+  await expect(apply).toHaveText(/^適用する（過去 \d+ か月が変わります）$/);
+  await expect(page.locator(".yn-me-setting-confirm .yn-me-impact")).toContainText(T.masterFiles.effectDayHours);
+  // まだ書いていない
+  await expect(page.locator(".yn-me-setting.is-changed")).toHaveCount(0);
+  await page.locator('[data-fk="setting:hours_per_business_day:cancel"]').click();
+  await expect(page.locator(".yn-me-setting-confirm")).toHaveCount(0);
+  await expect(hours).toHaveValue("");
+  await hours.fill("7:45");
+  await hours.press("Tab");
+  await apply.click();
+  await expect(hours).toHaveValue("7.75");
+  await expect(page.locator(".yn-me-setting.is-changed")).toHaveCount(1);
+  await expect(page.locator(".yn-me-setting-confirm")).toHaveCount(0);
+  // 読めない値は確かめずに書き、欄の下に知らせる
+  await hours.fill("25");
+  await hours.press("Tab");
+  await expect(page.locator(".yn-me-setting-issue")).toHaveText([T.checks.settingInvalidHours.replace(/^settings\.csv: /, "")]);
 });
 
 test("作業時間の登録先: ベルとメンバー詳細にリンク、コピーの文に URL", async ({ page, context }) => {

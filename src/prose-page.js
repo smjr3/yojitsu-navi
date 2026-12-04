@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 export const PLACEHOLDERS = [
   "contract", "customer", "project", "team", "member", "costTypes",
   "threshold", "fy", "fyStartMonth", "fyEndYear", "fyEndMonth", "fyFirstMonth", "fyLastMonth", "asOf", "asOfMonth", "asOfYm", "lastFinalMonth", "closingDay",
-  "standardHours", "dayHours", "recentMonths", "methodDefault", "methodRecent3", "methodRecent12", "methodAll", "methodAssignment",
+  "standardHours", "dayHours", "dayHours20", "dayHours18", "recentMonths", "methodDefault", "methodRecent3", "methodRecent12", "methodAll", "methodAssignment",
 ];
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -75,6 +75,9 @@ const closingDay = config.closingBusinessDay ?? 3;
 const recentMonths = config.forecastRecentMonths ?? 3;
 const standardHours = config.standardHoursPerMonth ?? 160;
 const dayHours = config.hoursPerBusinessDay ?? 8;
+// 1 人月の時間の例（営業日 20 日・18 日。1 日の時間が 7.75 などでも計算した値を出す。§183）
+const dayHours20 = Math.round(dayHours * 20 * 100) / 100;
+const dayHours18 = Math.round(dayHours * 18 * 100) / 100;
 const labels = config.labels ?? T.rules.defaultLabels;
 const { contract, customer, project, team, member } = labels;
 const costTypes = (config.costTypes ?? []).map((t) => t.label).join("、") || T.rules.defaultCostType;
