@@ -20,7 +20,7 @@ import { customerGroups, idsRow, groupBreakdowns, contractListColumns } from "./
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, forecastStatus, statusChip } from "./components/kpi.js";
-import { memberCostSpec, originChips, originOrgText, withOrigin } from "./components/team-detail.js";
+import { memberCostSpec, originChips, originOrgText, originOrgCell, withOrigin } from "./components/team-detail.js";
 import { chartFigure } from "./components/chart-zoom.js";
 import { dailyFor, dailySection, loadDaily } from "./components/daily.js";
 import { withTargets, burnMeter } from "./components/charts.js";
@@ -261,7 +261,7 @@ if (vm) {
   } else {
     const columns = [
       { key: "name", label: T.columns.team, type: "text" },
-      ...teamCountColumns(),
+      ...teamCountColumns((r) => bd.budgetAggregateSpec({ model, contractIds: r.contractIds, period: scope.period, unit, label: T.columns.contractCount })),
       ...standardColumns({ costTypes: model.config.costTypes, breakdowns: groupBreakdowns({ model, store, period: scope.period, unit }) }),
       { key: "status", label: T.columns.status, type: "status", get: (r) => rowStatus(r), sortValue: (r) => statusSortValue(r), hideNarrow: true },
     ];
@@ -330,7 +330,7 @@ if (vm) {
     display(emptyState({ title: T.team.noWorkTitle, text: T.customer.noWorkText, icon: "○" }));
   } else {
     const detailHref = (id) => store.href("./contract", {}, { id });
-    const spec = (r) => memberCostSpec({ model, contractIds: scope.contractIds, period: scope.period, unit, member: r, detailHref });
+    const spec = (r) => memberCostSpec({ model, contractIds: scope.contractIds, period: scope.period, unit, member: r, detailHref, subtitle: `${periodJa(scope.period)} ・ ${group.label}` });
     const columns = [
       {
         key: "memberName",
@@ -340,7 +340,7 @@ if (vm) {
         render: (r) => html`${r.memberName}${r.rateMissing ? html` ${statusChip("neutral", T.breakdown.rateMissing, T.team.rateMissingTitle)}` : ""}${originChips(r, T.contract.supportTitle)}`,
         sortValue: (r) => r.memberName,
       },
-      { key: "teams", label: T.team.colTeamAtTime, type: "text", hideOnPhone: true },
+      { key: "teams", label: T.team.colTeamAtTime, type: "text", hideOnPhone: true, render: (r) => originOrgCell(r, teamName) },
       // 役職・区分・所属組織（「列」で選べる。§124）
       ...memberInfoColumns(model, treeMonthFor(model, scope.period)),
       { key: "hours", label: T.columns.hours, type: "hours", breakdown: spec },
@@ -374,6 +374,7 @@ if (vm && workRows) {
       config: model.config,
       hint: fmt(T.work.sectionHintScope, { period: periodJa(vm.scope.period), name: group.label }),
       exportName: `customer_tasks_${vm.scope.period.from}_${vm.scope.period.to}`,
+      detail: { model, period: vm.scope.period },
     }),
   );
 }

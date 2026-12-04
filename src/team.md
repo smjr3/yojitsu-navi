@@ -27,7 +27,7 @@ import { lazyJson } from "./components/chart-units.js";
 import { dataTable, standardColumns, rowStatus, statusSortValue, contractNameCell, contractInfoColumns, teamCountColumns } from "./components/table.js";
 import * as bd from "./components/breakdown.js";
 import { hasTargets, targetColumn, targetSection } from "./components/targets.js";
-import { summaryKpis, memberCostSpec, orgChangeText, ORG_CHANGE_LABELS, originChips, originOrgText } from "./components/team-detail.js";
+import { summaryKpis, memberCostSpec, orgChangeText, ORG_CHANGE_LABELS, originChips, originOrgText, originOrgCell } from "./components/team-detail.js";
 import { money, formatHours, formatPercent, monthJa, periodJa, methodLabel, fiscalYearLabel, integer } from "./components/format.js";
 ```
 
@@ -284,7 +284,7 @@ if (vm?.exists) {
         render: (r) => html`${r.memberName}${r.rateMissing ? html` ${statusChip("neutral", T.breakdown.rateMissing, T.team.rateMissingTitle)}` : ""}${originChips(r, T.team.supportTitle)}`,
         sortValue: (r) => r.memberName,
       },
-      { key: "teams", label: T.team.colTeamAtTime, type: "text", hideOnPhone: true },
+      { key: "teams", label: T.team.colTeamAtTime, type: "text", hideOnPhone: true, render: (r) => originOrgCell(r, teamName) },
       // 役職・区分・所属組織（「列」で選べる。§124）
       ...memberInfoColumns(model, treeMonthFor(model, period)),
       { key: "hours", label: T.columns.hours, type: "hours", breakdown: (r) => memberCostSpec({ model, contractIds: vm.contractIds, period, unit, member: r, detailHref }) },
@@ -302,6 +302,7 @@ if (vm?.exists) {
 // 工数の明細（SPEC §30）。この表だけが使うので、他の表示を待たせずに後から読む
 import { decodeWorkRows, filterWorkRows, monthRange } from "./core/index.js";
 import { workTaskSection } from "./components/work.js";
+import { worklogSection } from "./components/worklog-explorer.js";
 const workRows = FileAttachment("./data/work-hours.json").json().then((d) => decodeWorkRows(d)).catch(() => null);
 ```
 
@@ -315,8 +316,18 @@ if (vm?.exists && workRows) {
       config: model.config,
       hint: fmt(T.work.sectionHintScope, { period: periodJa(vm.period), name: fmt(T.work.teamContracts, { team: vm.name }) }),
       exportName: `team_${vm.teamId}_tasks_${vm.period.from}_${vm.period.to}`,
+      detail: { model, period: vm.period },
     }),
   );
+}
+```
+
+```js
+// 作業時間（元データ）。案件詳細と同じ部品で、案件の列つき（§187）
+if (vm && workRows) {
+  const ids = [...new Set(filterWorkRows(workRows, { period: vm.period, contractIds: vm.contractIds }).filter((r) => r.category === "contract" && r.contractId).map((r) => r.contractId))];
+  const el = worklogSection({ model, contractIds: ids, period: vm.period, unit: vm.unit, memberIds: null, showContract: true, exportName: `team_${vm.teamId}_worklogs`, hint: fmt(T.team.worklogHint, { team: vm.name }) });
+  if (el) display(el);
 }
 ```
 

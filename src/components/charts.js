@@ -336,7 +336,7 @@ export function monthlyLegend(dark, series = null) {
 }
 
 /** グラフの双子の表。実績月は実績、基準月以降は見込み。日・週・四半期・年度（§130）は label（期間の表記）を渡す */
-export function seriesTable(series, { unit = "yen", exportName = "monthly", label = null } = {}) {
+export function seriesTable(series, { unit = "yen", exportName = "monthly", label = null, breakdownOf = null } = {}) {
   const rows = series.map((d) => ({
     key: d.key ?? d.month,
     month: d.month ?? null,
@@ -365,6 +365,8 @@ export function seriesTable(series, { unit = "yen", exportName = "monthly", labe
     ...(!noBudget && hasTarget(series) ? [{ key: "targetCap", label: T.charts.legendTarget, type: "money", render: (r, u) => (r.targetCap === null ? "—" : money(r.targetCap, u)) }] : []),
     { key: "hours", label: T.columns.hours, type: "hours", hideOnPhone: true, hideNarrow: true },
   ];
+  // 押すと内訳（breakdownOf = { 列 key: (行) => spec }。実績の無い月の実績・時間は出さない）
+  if (breakdownOf) for (const c of columns) if (breakdownOf[c.key]) c.breakdown = breakdownOf[c.key];
   return dataTable({ columns, rows, unit, caption: T.charts.monthlyTitle, exportName, order: keyOrder((r) => r.month), sort: { key: "month", dir: "asc" } });
 }
 

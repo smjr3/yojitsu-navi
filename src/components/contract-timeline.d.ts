@@ -16,11 +16,13 @@ export interface TimelineRow {
 export function isEnded(row: { endMonth: string }, asOfMonth: string): boolean;
 export function isEndingSoon(row: { endMonth: string }, asOfMonth: string): boolean;
 export function arrangeTimeline<R extends TimelineRow>(rows: R[], opts: { group?: string; sort?: string; asOfMonth: string }): { key: string; label: string; rows: R[] }[];
-export function monthBars(months: { month: string; status: string; budget: number; cost: number }[] | undefined, visible: { from: string; to: string }): { month: string; ratio: number; over: boolean; budget: number; cost: number }[];
+export function monthBars(months: { month: string; status: string; budget: number; cost: number }[] | undefined, visible: { from: string; to: string }): { month: string; ratio: number; over: boolean; budget: number; cost: number; prelim: boolean }[];
 export interface TimelinePrefs {
   group: string;
   sort: string;
+  /** 名前の列の幅（px）。null = 既定 */
+  labelW?: number | null;
 }
 export function loadTimelinePrefs(storage?: Pick<Storage, "getItem"> | null): TimelinePrefs;
 export function saveTimelinePrefs(prefs: TimelinePrefs, storage?: Pick<Storage, "setItem"> | null): void;
-export function contractTimeline(opts: { rows: TimelineRow[]; period: { from: string; to: string }; asOf: string; unit: string; href: (row: TimelineRow) => string }): HTMLElement;
+export function contractTimeline(opts: { rows: TimelineRow[]; period: { from: string; to: string }; asOf: string; unit: string; href: (row: TimelineRow) => string; teamHref?: ((teamId: string) => string | null) | null; groupHref?: ((group: string, key: string) => string | null) | null }): HTMLElement;

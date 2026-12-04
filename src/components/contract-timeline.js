@@ -7,12 +7,16 @@ import { h } from "./dom.js";
 import { T, fmt } from "../i18n/index.js";
 import { addMonths, monthRange, monthsBetween, formatPercent } from "../core/index.js";
 import { dateJa, money, monthJa, periodCompact } from "./format.js";
+import { bindColResizer } from "./col-resize.js";
 
 /** 「終了が近い」: 今月から何か月先までに終わる案件か（今月に終わる案件を含む） */
 export const END_SOON_MONTHS = 3;
 export const TIMELINE_GROUPS = ["customer", "team", "none"];
 export const TIMELINE_SORTS = ["end", "start", "amount", "burn"];
 const PREFS_KEY = "yojitsu-navi:contract-timeline";
+/** 名前の列の幅（§187: 長い案件名を全部読めるよう、表と同じく境目をドラッグで変える。ダブルクリックで既定） */
+const LABEL_W_MIN = 120;
+const LABEL_W_MAX = 1200;
 
 /** 月の中の位置（0〜1）: 開始日はその日の前まで、終了日はその日の後ろから月末まで（§181） */
 function dayFrac(date, side) {
@@ -71,14 +75,15 @@ export function arrangeTimeline(rows, { group = "customer", sort = "end", asOfMo
 }
 
 /**
- * 月ごとの実績の棒: 確定した月だけ（速報の月は月の途中なので割合にしない）。高さ = 実績 ÷ 予算（1 で頭打ち）
- * @returns {{month: string, ratio: number, over: boolean, budget: number, cost: number}[]}
+ * 月ごとの実績の棒: 確定した月と速報の月（§187。速報は月の途中までの実績なので斜線の棒。月次推移の「実績（速報）」と同じ）。
+ * 予定の月（実績なし）は出さない。高さ = 実績 ÷ 予算（1 で頭打ち）
+ * @returns {{month: string, ratio: number, over: boolean, prelim: boolean, budget: number, cost: number}[]}
  */
 export function monthBars(months, visible) {
   const out = [];
   for (const m of months ?? []) {
-    if (m.status !== "final" || !(m.budget > 0) || m.month < visible.from || m.month > visible.to) continue;
-    out.push({ month: m.month, ratio: m.cost / m.budget, over: m.cost > m.budget, budget: m.budget, cost: m.cost });
+    if ((m.status !== "final" && m.status !== "preliminary") || !(m.budget > 0) || m.month < visible.from || m.month > visible.to) continue;
+    out.push({ month: m.month, ratio: m.cost / m.budget, over: m.cost > m.budget, prelim: m.status === "preliminary", budget: m.budget, cost: m.cost });
   }
   return out;
 }
@@ -87,14 +92,15 @@ export function monthBars(months, visible) {
 export function loadTimelinePrefs(storage = safeStorage()) {
   try {
     const v = JSON.parse(storage?.getItem(PREFS_KEY) ?? "{}");
-    return { group: TIMELINE_GROUPS.includes(v.group) ? v.group : "customer", sort: TIMELINE_SORTS.includes(v.sort) ? v.sort : "end" };
+    const w = Number(v.labelW);
+    return { group: TIMELINE_GROUPS.includes(v.group) ? v.group : "customer", sort: TIMELINE_SORTS.includes(v.sort) ? v.sort : "end", labelW: Number.isFinite(w) && w >= LABEL_W_MIN ? Math.min(w, LABEL_W_MAX) : null };
   } catch {
-    return { group: "customer", sort: "end" };
+    return { group: "customer", sort: "end", labelW: null };
   }
 }
 export function saveTimelinePrefs(prefs, storage = safeStorage()) {
   try {
-    storage?.setItem(PREFS_KEY, JSON.stringify({ group: prefs.group, sort: prefs.sort }));
+    storage?.setItem(PREFS_KEY, JSON.stringify({ group: prefs.group, sort: prefs.sort, labelW: prefs.labelW ?? null }));
   } catch {
     /* 保存できなくても動く */
   }
@@ -111,7 +117,7 @@ function safeStorage() {
  * 期間の表示を作る。
  * @param {{rows: object[], period: {from: string, to: string}, asOf: string, unit: string, href: (row) => string}} opts
  */
-export function contractTimeline({ rows, period, asOf, unit, href }) {
+export function contractTimeline({ rows, period, asOf, unit, href, teamHref = null, groupHref = null }) {
   const L = T.contracts.timeline;
   const asOfMonth = asOf.slice(0, 7);
   const months = monthRange(period.from, period.to);
@@ -133,6 +139,13 @@ export function contractTimeline({ rows, period, asOf, unit, href }) {
   };
   const tools = h("div", { class: "yn-tl-tools" }, select("group", TIMELINE_GROUPS, L.groupLabel), select("sort", TIMELINE_SORTS, L.sortLabel));
   const box = h("div", { class: "yn-tl", style: `--yn-tl-n:${n}` });
+  // 名前の列の幅（覚えた幅。画面の 7 割まで）
+  const maxLabel = () => Math.max(LABEL_W_MIN, Math.min(LABEL_W_MAX, Math.floor((typeof innerWidth === "number" ? innerWidth : 1280) * 0.7)));
+  const setLabelW = (w) => {
+    if (w === null) box.style.removeProperty("--yn-tl-label");
+    else box.style.setProperty("--yn-tl-label", `${w}px`);
+  };
+  if (prefs.labelW) setLabelW(Math.min(prefs.labelW, maxLabel()));
   root.append(tools, box);
 
   // 横の位置（0〜1）: 月の左端・右端。期間の外は端に寄せる
@@ -143,6 +156,20 @@ export function contractTimeline({ rows, period, asOf, unit, href }) {
   // 今日の線（期間の中にあるときだけ）。月の中の位置は日で
   const todayX = asOfMonth >= period.from && asOfMonth <= period.to ? left(asOfMonth) + (Math.min(Number(asOf.slice(8, 10)), 30) - 0.5) / 30 / n : null;
 
+  const labelResizer = () => {
+    const handle = h("span", { class: "yn-col-resizer", role: "separator", "aria-orientation": "vertical", tabindex: "0", "aria-label": fmt(T.masters.colResize, { col: L.colContract }), title: fmt(T.masters.colResize, { col: L.colContract }) });
+    const current = () => Math.round(handle.parentElement.getBoundingClientRect().width);
+    bindColResizer(handle, current, (w, save) => {
+      const v = w === null ? null : Math.max(LABEL_W_MIN, Math.min(Math.round(w), maxLabel()));
+      setLabelW(v);
+      if (save) {
+        prefs.labelW = v;
+        saveTimelinePrefs(prefs);
+      }
+    });
+    return handle;
+  };
+
   const header = () => {
     const cells = months.map((m, i) => {
       const mm = Number(m.slice(5, 7));
@@ -152,7 +179,7 @@ export function contractTimeline({ rows, period, asOf, unit, href }) {
     return h(
       "div",
       { class: "yn-tl-row yn-tl-head" },
-      h("div", { class: "yn-tl-label" }, L.colContract),
+      h("div", { class: "yn-tl-label" }, L.colContract, labelResizer()),
       h("div", { class: "yn-tl-track" }, h("div", { class: "yn-tl-months" }, cells), todayX === null ? null : h("span", { class: "yn-tl-today-label", style: `left:${pct(todayX)}` }, L.today)),
     );
   };
@@ -169,7 +196,8 @@ export function contractTimeline({ rows, period, asOf, unit, href }) {
       "div",
       { class: "yn-tl-label" },
       h("a", { class: "yn-tl-name", href: href(r), title: name }, name),
-      h("span", { class: "yn-tl-sub" }, `${r.teamName} ・ ${compact}`, ended ? h("span", { class: "yn-tl-ended" }, ` ・ ${L.ended}`) : null),
+      // 担当チームはチーム詳細へ（§187）
+      h("span", { class: "yn-tl-sub" }, r.teamId && teamHref ? h("a", { href: teamHref(r.teamId) }, r.teamName) : r.teamName, ` ・ ${compact}`, ended ? h("span", { class: "yn-tl-ended" }, ` ・ ${L.ended}`) : null),
     );
     const rowClass = ended ? "yn-tl-row is-ended" : "yn-tl-row";
     // 期間に 1 か月も掛からない案件（「期間外の案件も表示」）は帯を描かず、どちら側にあるかを端に出す（横軸を延ばさない）
@@ -189,9 +217,9 @@ export function contractTimeline({ rows, period, asOf, unit, href }) {
       const lx = Math.max(left(b.month), L0);
       const rx = Math.min(right(b.month), R0);
       return h("span", {
-        class: b.over ? "yn-tl-bar is-over" : "yn-tl-bar",
+        class: `yn-tl-bar${b.over ? " is-over" : ""}${b.prelim ? " is-prelim" : ""}`,
         style: `left:${pct((lx - L0) / span)};width:${pct(Math.max(rx - lx, 0) / span)};height:${pct(Math.min(1, b.ratio))}`,
-        title: fmt(L.barTitle, { month: monthJa(b.month), cost: money(b.cost, unit), budget: money(b.budget, unit), rate: formatPercent(b.ratio) }),
+        title: fmt(b.prelim ? L.barTitlePrelim : L.barTitle, { month: monthJa(b.month), cost: money(b.cost, unit), budget: money(b.budget, unit), rate: formatPercent(b.ratio) }),
       });
     });
     const cls = ["yn-tl-band"];
@@ -226,7 +254,11 @@ export function contractTimeline({ rows, period, asOf, unit, href }) {
       if (prefs.group !== "none") {
         const open = !collapsed.has(g.key);
         const total = g.rows.reduce((s, r) => s + (r.totalAmount ?? 0), 0);
-        const btn = h("button", { type: "button", class: "yn-tl-group-btn", "aria-expanded": String(open), "data-group": g.key }, h("span", { class: "yn-disc", "aria-hidden": "true" }), " ", g.label || T.common.none);
+        // 開閉は印のボタン、名前は顧客詳細・チーム詳細へのリンク（§187）
+        const name = g.label || T.common.none;
+        const btn = h("button", { type: "button", class: "yn-tl-group-btn", "aria-expanded": String(open), "aria-label": fmt(open ? T.table.treeClose : T.table.treeOpen, { name }), "data-group": g.key }, h("span", { class: "yn-disc", "aria-hidden": "true" }));
+        const gHref = g.key && groupHref ? groupHref(prefs.group, g.key) : null;
+        const nameEl = gHref ? h("a", { class: "yn-tl-group-name", href: gHref }, name) : h("span", { class: "yn-tl-group-name" }, name);
         btn.addEventListener("click", () => {
           if (collapsed.has(g.key)) collapsed.delete(g.key);
           else collapsed.add(g.key);
@@ -234,7 +266,7 @@ export function contractTimeline({ rows, period, asOf, unit, href }) {
           // 描き直したボタンにフォーカスを戻す（キーボードで続けて開け閉めできるように）
           for (const b of box.querySelectorAll(".yn-tl-group-btn")) if (b.dataset.group === g.key) b.focus();
         });
-        body.push(h("div", { class: "yn-tl-row yn-tl-group" }, h("div", { class: "yn-tl-label" }, btn), h("div", { class: "yn-tl-track" }, h("span", { class: "yn-tl-group-sum" }, fmt(L.groupSum, { n: g.rows.length, amount: money(total, unit) })))));
+        body.push(h("div", { class: "yn-tl-row yn-tl-group" }, h("div", { class: "yn-tl-label" }, btn, nameEl), h("div", { class: "yn-tl-track" }, h("span", { class: "yn-tl-group-sum" }, fmt(L.groupSum, { n: g.rows.length, amount: money(total, unit) })))));
         if (!open) continue;
       }
       for (const r of g.rows) body.push(rowEl(r));
@@ -252,13 +284,16 @@ export function contractTimeline({ rows, period, asOf, unit, href }) {
     });
   }
 
-  const anyOver = rows.some((r) => (r.months ?? []).some((m) => m.status === "final" && m.budget > 0 && m.cost > m.budget && m.month >= period.from && m.month <= period.to));
+  const inPeriod = (m) => m.budget > 0 && m.month >= period.from && m.month <= period.to;
+  const anyOver = rows.some((r) => (r.months ?? []).some((m) => (m.status === "final" || m.status === "preliminary") && inPeriod(m) && m.cost > m.budget));
+  const anyPrelim = rows.some((r) => (r.months ?? []).some((m) => m.status === "preliminary" && inPeriod(m)));
   root.append(
     h(
       "div",
       { class: "yn-tl-legend", "aria-hidden": "true" },
       h("span", null, h("i", { class: "yn-tl-sw-band" }), L.legendBand),
       h("span", null, h("i", { class: "yn-tl-sw-bar" }), L.legendBar),
+      anyPrelim ? h("span", null, h("i", { class: "yn-tl-sw-prelim" }), L.legendPrelim) : null,
       anyOver ? h("span", null, h("i", { class: "yn-tl-sw-over" }), L.legendOver) : null,
     ),
   );

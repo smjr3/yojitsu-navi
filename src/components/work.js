@@ -16,6 +16,7 @@ import { BUDGET_LINE_WIDTH, chartColors, chartLegend, hatchFill } from "./charts
 import { dataTable, PREVIEW_ROWS } from "./table.js";
 import { largestFirst, textOrder, thenBy } from "./order.js";
 import { sectionTitle, note } from "./layout.js";
+import { workTaskDetailSpec } from "./worklog-explorer.js";
 
 /** 人月の表示（小数 2 桁） */
 export function pm(hours, config) {
@@ -124,8 +125,10 @@ const MAX_MONTH_COLUMNS = 12;
 // 作業種別の表の基本の順（§168）: 運用保守 → 運用保守以外、その中は時間の多い順 → 作業名
 const taskOrder = thenBy((a, b) => (a.category === "contract" ? 0 : 1) - (b.category === "contract" ? 0 : 1), largestFirst((r) => r.hours), textOrder((r) => r.task));
 
-export function workTaskSection({ rows, months, unit, config, title = T.work.sectionTitle, hint, exportName, showAmount = true, emptyText = T.work.empty }) {
+export function workTaskSection({ rows, months, unit, config, title = T.work.sectionTitle, hint, exportName, showAmount = true, emptyText = T.work.empty, detail = null }) {
   const lines = workByTask(rows);
+  // 時間を押すと、その作業を誰が・いつしたか（§187。detail = { model, period }）
+  const taskSpec = detail ? (month) => (r) => workTaskDetailSpec({ model: detail.model, rows, task: r.task, category: r.category, month, period: detail.period }) : () => undefined;
   const shownMonths = months.slice(-MAX_MONTH_COLUMNS);
   const contract = lines.filter((l) => l.category === "contract");
   const outside = lines.filter((l) => l.category === "outside");
@@ -141,12 +144,12 @@ export function workTaskSection({ rows, months, unit, config, title = T.work.sec
       exportValue: (r) => taskLabel(r),
     },
     // 時間は見出しに単位があるのでセルは数字だけ（§165。作業時間の表 §163 と同じ）
-    { key: "hours", label: T.work.colHours, type: "hours", render: (r) => workNum(r.hours, config, "hours") },
-    { key: "pm", label: T.work.colPm, type: "custom", align: "num", get: (r) => personMonths(r.hours, config.standardHoursPerMonth), render: (r) => decimal(personMonths(r.hours, config.standardHoursPerMonth), 2), exportLabel: T.work.colPm },
+    { key: "hours", label: T.work.colHours, type: "hours", render: (r) => workNum(r.hours, config, "hours"), breakdown: taskSpec(null) },
+    { key: "pm", label: T.work.colPm, type: "custom", align: "num", get: (r) => personMonths(r.hours, config.standardHoursPerMonth), render: (r) => decimal(personMonths(r.hours, config.standardHoursPerMonth), 2), breakdown: taskSpec(null), exportLabel: T.work.colPm },
     { key: "share", label: T.work.colShare, sublabel: T.work.colShareSub, type: "percent", hideOnPhone: true },
-    ...(showAmount ? [{ key: "amount", label: T.work.colAmount, type: "money", render: (r, u) => (r.amount === null ? T.work.notCounted : money(r.amount, u)), exportValue: (r) => (r.amount === null ? null : r.amount) }] : []),
+    ...(showAmount ? [{ key: "amount", label: T.work.colAmount, type: "money", render: (r, u) => (r.amount === null ? T.work.notCounted : money(r.amount, u)), breakdown: taskSpec(null), exportValue: (r) => (r.amount === null ? null : r.amount) }] : []),
     // 月の列も数字だけ。単位は最初の月の見出しの下に 1 回だけ（§165）
-    ...shownMonths.map((m, i) => ({ key: `m:${m}`, label: monthShort(m, m === shownMonths[0]), sublabel: i === 0 ? fmt(T.work.unitSub, { unit: T.work.colHours }) : null, type: "hours", hideOnPhone: true, get: (r) => r.byMonth[m] ?? 0, render: (r) => (r.byMonth[m] ? workNum(r.byMonth[m], config, "hours") : EMPTY_VALUE), exportLabel: fmt(T.work.monthHours, { month: m }) })),
+    ...shownMonths.map((m, i) => ({ key: `m:${m}`, label: monthShort(m, m === shownMonths[0]), sublabel: i === 0 ? fmt(T.work.unitSub, { unit: T.work.colHours }) : null, type: "hours", hideOnPhone: true, get: (r) => r.byMonth[m] ?? 0, render: (r) => (r.byMonth[m] ? workNum(r.byMonth[m], config, "hours") : EMPTY_VALUE), breakdown: taskSpec(m), exportLabel: fmt(T.work.monthHours, { month: m }) })),
   ];
   const all = [...contract, ...outside].map((l) => ({ ...l, key: `${l.category}:${l.task}` }));
   // 合計行は運用保守の作業だけ（列の絞り込み後の行で作り直す）
