@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { parseDataset } from "../../src/core/csv.js";
-import { isWorkingAt, leftDateOf, monthPresenceAt, effectiveDateOf, workingShareAt } from "../../src/core/masters.js";
+import { createEffectiveIndex, isWorkingAt, leftDateOf, monthPresenceAt, effectiveDateOf, workingShareAt } from "../../src/core/masters.js";
 import { MASTER_FILES, parseMasterDoc, planSourcesFromDocs } from "../../src/core/masterEdit.js";
 import { planView } from "../../src/core/plan.js";
 import { loadLevelOf } from "../../src/core/orgChart.js";
@@ -21,11 +21,8 @@ import { contract, dataset, member, rate, rule, worklog } from "./fixtures.js";
 const LEAVE = "2026-07-16";
 
 function lookup(records: MemberRecord[]) {
-  return (id: string, m: string) =>
-    records
-      .filter((r) => r.memberId === id && r.effectiveFrom <= m)
-      .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1))
-      .at(-1) ?? null;
+  const idx = createEffectiveIndex(records, (r) => r.memberId, (r) => r.effectiveFrom, effectiveDateOf);
+  return (id: string, m: string) => idx.at(id, m) ?? null;
 }
 
 describe("status_date 列の読み方と検証", () => {

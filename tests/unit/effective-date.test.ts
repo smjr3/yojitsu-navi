@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDataset } from "../../src/core/csv.js";
 import { computeMonthCost, createLaborProvider, indexWorklogs } from "../../src/core/cost.js";
-import { createMasterIndex, memberAt, monthRateFor, rateFor } from "../../src/core/masters.js";
+import { createMasterIndex, memberAt, monthPresenceAt, monthRateFor, rateFor, scopeShareAt } from "../../src/core/masters.js";
 import { validateDataset } from "../../src/core/validate.js";
 import { parseMasterDoc, planSourcesFromDocs } from "../../src/core/masterEdit.js";
 import { planView } from "../../src/core/plan.js";
@@ -166,5 +166,26 @@ describe("Codex レビュー（§186）", () => {
     const m = createMasterIndex(dataset({ members: [member({ memberId: "M1", title: "一般" })], rates: [rate("一般", 5000, "2025-04"), { key: "一般", hourlyRate: 10000, effectiveFrom: "2026-07", effectiveDate: "2026-07-10" }, { key: "一般", hourlyRate: 5000, effectiveFrom: "2026-07", effectiveDate: "2026-07-20" }] }));
     // 7/1〜9 の営業日 7 日、10〜17 日 6 日、20〜31 日 10 日
     expect(monthRateFor(m, "M1", "2026-07").hourlyRate).toBeCloseTo((5000 * 7 + 10000 * 6 + 5000 * 10) / 23);
+  });
+});
+
+describe("Codex レビュー 2（§186）", () => {
+  it("重複: 日付の無い行と同じ月の 1 日の行は同じ日なので重複", () => {
+    const r = validateDataset(dataset({ members: [member({ memberId: "M1", effectiveFrom: "2026-07" }), member({ memberId: "M1", title: "主任", effectiveFrom: "2026-07", effectiveDate: "2026-07-01" })], rates: [rate("SE", 1), rate("主任", 1)] }));
+    expect(r.some((i) => i.code === "DUPLICATE_MEMBER_ROW")).toBe(true);
+  });
+
+  it("月の途中で不在になって戻る月も在籍の日だけ数える", () => {
+    const idx = createMasterIndex(dataset({ members: [member({ memberId: "M1", effectiveFrom: "2025-04" }), member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: DAY }), member({ memberId: "M1", effectiveFrom: "2026-07", effectiveDate: "2026-07-20" })] }));
+    // 16・17 日の 2 営業日だけ不在
+    expect(monthPresenceAt((id, m) => idx.members.at(id, m), "M1", "2026-07", [])).toEqual({ present: 21, total: 23 });
+  });
+
+  it("異動: 前の組織に営業日が 1 日も無ければ、前の組織の割合は 0", () => {
+    // 2026-08: 1・2 日は土日、3 日（月）に T1 → T2
+    const idx = createMasterIndex(dataset({ members: [member({ memberId: "M1", teamId: "T1", effectiveFrom: "2025-04" }), member({ memberId: "M1", teamId: "T2", effectiveFrom: "2026-08", effectiveDate: "2026-08-03" })] }));
+    const at = (id: string, m: string) => idx.members.at(id, m);
+    expect(scopeShareAt(at, "M1", "2026-08", (t) => t === "T1", [])).toBe(0);
+    expect(scopeShareAt(at, "M1", "2026-08", (t) => t === "T2", [])).toBe(1);
   });
 });

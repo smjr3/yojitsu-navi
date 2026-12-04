@@ -90,7 +90,16 @@ export function pendingAddedOf(entries: ReadonlyArray<{ mr: PendingMr; files: re
 export function uniqueSig(fileId: MasterFileId, rec: Rec): string | null {
   const cols = MASTER_FILES[fileId]?.uniqueColumns;
   if (!cols) return null;
-  const vals = cols.map((c) => (rec[c] ?? "").trim());
+  // 効く日（§186）は、日付の無い行を月の 1 日として比べる（旧名 status_date も読む）
+  const valOf = (c: string) => {
+    const v = (rec[c] ?? "").trim();
+    if (c !== "effective_date" || v !== "") return v;
+    const legacy = (rec.status_date ?? "").trim();
+    if (legacy !== "") return legacy;
+    const from = (rec.effective_from ?? "").trim();
+    return from === "" ? "" : `${from}-01`;
+  };
+  const vals = cols.map(valOf);
   if (vals[0] === "") return null;
   return vals.join("\u0001");
 }

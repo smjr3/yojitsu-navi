@@ -172,36 +172,41 @@ export interface MonthPresence {
   total: number;
 }
 
+/** 月の営業日（営業日が無い月は暦日）の YYYY-MM-DD */
+function monthPoolDays(month: YearMonth, holidays: HolidayLookup): string[] {
+  const set = toHolidaySet(holidays);
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+  const biz = days.filter((d) => isBusinessDay(d, set));
+  return biz.length > 0 ? biz : days;
+}
+
 /**
- * 月 m に在籍している営業日（§119）。在籍・不在が切り替わる日（effective_date）のある月だけ日割りし、それ以外は null（月の全部か 0）。
- * 切り替わる日より前は前月の状態、その日からはこの行の状態。祝日は HolidaySet（§49 の国民の祝日の補完込み）を渡す
+ * 月 m に在籍している営業日（§119・§186）。月の中で効く行が変わる月だけ日ごとに在籍・不在を見て数え、
+ * 月の全部か 0 なら null。祝日は HolidaySet（§49 の国民の祝日の補完込み）を渡す。
+ * at は日付（YYYY-MM-DD）でも引ける関数（createEffectiveIndex の at）
  */
 export function monthPresenceAt(
-  at: (memberId: string, month: YearMonth) => MemberRecord | null | undefined,
+  at: (memberId: string, monthOrDate: YearMonth | string) => MemberRecord | null | undefined,
   memberId: string,
   month: YearMonth,
   holidays: HolidayLookup,
 ): MonthPresence | null {
   const rec = at(memberId, month);
-  if (!rec || rec.effectiveFrom !== month) return null;
-  const date = effectiveDateOf(rec);
-  if (!date) return null;
-  const prev = at(memberId, addMonths(month, -1));
-  const before = !!prev && !isLeftRecord(prev);
-  const after = !isLeftRecord(rec);
-  if (before === after) return null;
-  const set = toHolidaySet(holidays);
-  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-  const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
-  const biz = days.filter((d) => isBusinessDay(d, set));
-  const pool = biz.length > 0 ? biz : days;
-  const present = pool.filter((d) => (d < date ? before : after)).length;
-  return { present, total: pool.length };
+  if (!rec) return null;
+  // 1 日と月末に効く行が同じなら、その間に変わる行は無い（行は効く日の順）
+  if ((at(memberId, `${month}-01`) ?? null) === rec) return null;
+  const pool = monthPoolDays(month, holidays);
+  const present = pool.filter((d) => {
+    const r = at(memberId, d);
+    return !!r && !isLeftRecord(r);
+  }).length;
+  return present === 0 || present === pool.length ? null : { present, total: pool.length };
 }
 
 /**
  * 月 m のうち、組織の範囲（inScope）に所属していた営業日の割合（§186。月の途中で異動した月の日割り）。
- * 月の中で所属が変わらない・範囲に一日もいない・全部の日いる月は 1（今までどおり月で判定する）
+ * 月の中で所属が変わらない・範囲の外に一日もいない月は 1（今までどおり月で判定する）
  */
 export function scopeShareAt(
   at: (memberId: string, monthOrDate: YearMonth | string) => MemberRecord | null | undefined,
@@ -213,11 +218,7 @@ export function scopeShareAt(
   const first = at(memberId, `${month}-01`);
   const last = at(memberId, month);
   if (first === last) return 1;
-  const set = toHolidaySet(holidays);
-  const end = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-  const days = Array.from({ length: end }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
-  const biz = days.filter((d) => isBusinessDay(d, set));
-  const pool = biz.length > 0 ? biz : days;
+  const pool = monthPoolDays(month, holidays);
   const inDays = pool.filter((d) => {
     const r = at(memberId, d);
     return !!r && !isLeftRecord(r) && inScope(r.teamId || null);
@@ -226,14 +227,15 @@ export function scopeShareAt(
     const r = at(memberId, d);
     return !!r && !isLeftRecord(r) && !inScope(r.teamId || null);
   });
-  return inDays === 0 || !anyOut ? 1 : inDays / pool.length;
+  // 範囲の外にいた日が無い月は 1（在籍・不在の日割りは monthPresenceAt）。範囲にいたのが営業日でない日だけなら 0
+  return !anyOut ? 1 : inDays / pool.length;
 }
 
 /**
  * 月 m に稼働できる量（人月。§58・§119）。稼働しない月（isWorkingAt）は 0、在籍・不在が切り替わる日のある月は在籍の営業日の割合、それ以外は 1
  */
 export function workingShareAt(
-  at: (memberId: string, month: YearMonth) => MemberRecord | null | undefined,
+  at: (memberId: string, monthOrDate: YearMonth | string) => MemberRecord | null | undefined,
   memberId: string,
   month: YearMonth,
   worked: (memberId: string, month: YearMonth) => boolean,

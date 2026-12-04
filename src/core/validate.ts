@@ -70,7 +70,7 @@ function pushDuplicates<T extends { effectiveFrom: string; effectiveDate?: strin
     // 同じ月でも効く日が違えば重複でない（日付の無い行は月の 1 日）
     const day = effectiveDateOf(r);
     const when = day ?? r.effectiveFrom;
-    const id = `${k}\u0000${r.effectiveFrom}\u0000${day ?? ""}`;
+    const id = `${k}\u0000${day ?? `${r.effectiveFrom}-01`}`;
     const prev = first.get(id);
     if (prev === undefined) first.set(id, rowOf(i));
     else push({ severity: "error", code, message: fmt(T.checks.duplicateHistoryRow, { file, row: rowOf(i), column, key: k, effectiveFrom: when, prev }), file, row: rowOf(i), ref: { key: k, effectiveFrom: r.effectiveFrom } });
