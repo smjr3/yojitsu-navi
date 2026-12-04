@@ -234,7 +234,7 @@ if (vm) {
       grossMargin: cost === null ? null : grossMarginOf(m.budget, cost),
       hours: m.hours,
       businessDays: m.businessDays,
-      members: m.costLines.length,
+      members: new Set(m.costLines.map((l) => l.memberId)).size, // 月の途中で単価・所属が変わった人は行が分かれる（§186）ので人で数える
       rateMissing: m.costLines.some((l) => l.rateMissing),
       cm: m,
     };
