@@ -13,6 +13,7 @@
  */
 import { html } from "htl";
 import { h, onDialogClose } from "./dom.js";
+import { memberHref as memberLink, teamHref as teamLink, contractHref as contractLink } from "./links.js";
 import { T, fmt } from "../i18n/index.js";
 import { EMPTY_VALUE, STATUS_LABELS, methodLabel, decimal, formatHours, formatPercent, integer, money as moneyInUnit, monthJa, periodJa, profitLabel } from "./format.js";
 import { grossMarginOf, memberNameAt, worklogMemberNamer } from "./analysis.js";
@@ -62,7 +63,7 @@ function ensureDialog() {
  * いちばん長い文字の列（案件名など）は表の余った幅を受け取り、表をダイアログの幅いっぱいに使う
  */
 const GROW_MIN_CHARS = 12;
-function renderTable(table) {
+export function renderTable(table) {
   const cols = table.columns ?? [];
   const rows = table.rows.map((r) =>
     r.map((cell, i) => {
@@ -203,7 +204,8 @@ export function fetchWorklogs(contractId) {
 /** 作業時間の明細の表 */
 export function worklogTable(entries, { unit = "yen", limit = 500, model = null } = {}) {
   const nameOf = worklogMemberNamer(model);
-  const rows = entries.slice(0, limit).map((w) => [w.date, nameOf(w), w.task, formatHours(w.hours), money(w.hourlyRate, "yen"), money(w.amount, unit)]);
+  const known = knownIds(model).members;
+  const rows = entries.slice(0, limit).map((w) => [w.date, known.has(w.memberId) ? h("a", { href: memberLink(w.memberId) }, nameOf(w)) : nameOf(w), w.task, formatHours(w.hours), money(w.hourlyRate, "yen"), money(w.amount, unit)]);
   const total = entries.reduce((s, w) => s + w.amount, 0);
   const hours = entries.reduce((s, w) => s + w.hours, 0);
   const more = entries.length > limit ? html`<p class="yn-note">${fmt(T.breakdown.showingFirst, { limit: integer(limit), total: integer(entries.length) })}</p>` : null;
@@ -260,7 +262,7 @@ export function budgetAggregateSpec({ model, contractIds, period, unit, label = 
     ]);
   }
   return {
-    title: fmt(T.breakdown.aggregateTitle, { label, period: periodJa(period) }),
+    title: fmt(T.breakdown.aggregateTitle, { label, period: period.from === period.to ? monthJa(period.from) : periodJa(period) }),
     formula: [T.breakdown.budgetAggFormula, fmt(T.breakdown.budgetAggFormulaSum, { label })],
     rows: [
       { label: T.breakdown.targetContracts, value: fmt(T.breakdown.count, { n: rows.length }) },
@@ -280,9 +282,11 @@ export function budgetAggregateSpec({ model, contractIds, period, unit, label = 
 
 /** 契約×月の原価（CostLine → 作業時間） */
 export function costMonthSpec({ contract, cm, unit, model }) {
+  // 人・所属は詳細へのリンク（§187。マスタに無い人は文字のまま）
+  const known = knownIds(model).members;
   const lines = cm.costLines.map((l) => [
-    l.memberName,
-    l.memberTeamId ? (model?.teamTree?.[l.memberTeamId]?.name ?? l.memberTeamId) : "—",
+    known.has(l.memberId) ? h("a", { href: memberLink(l.memberId) }, l.memberName) : l.memberName,
+    l.memberTeamId ? h("a", { href: teamLink(l.memberTeamId) }, model?.teamTree?.[l.memberTeamId]?.name ?? l.memberTeamId) : "—",
     formatHours(l.hours),
     l.rateMissing ? html`<span class="yn-chip yn-chip-neutral"><span class="yn-chip-icon" aria-hidden="true">▲</span>${T.breakdown.rateMissing}</span>` : money(l.hourlyRate, "yen"),
     l.rateSource ? `${l.rateSource.key === l.memberId ? T.masters.personalRateHint : l.rateSource.key}（${l.rateSource.effectiveFrom}〜）` : "—",
@@ -321,7 +325,7 @@ export function costMonthSpec({ contract, cm, unit, model }) {
 }
 
 /** 期間・契約範囲の原価合計 */
-export function costAggregateSpec({ model, contractIds, period, unit, label = T.breakdown.cost, detailHref = null }) {
+export function costAggregateSpec({ model, contractIds, period, unit, label = T.breakdown.cost, detailHref = contractLink }) {
   const set = contractIds ? new Set(contractIds) : null;
   const rows = [];
   let total = 0;
@@ -345,7 +349,7 @@ export function costAggregateSpec({ model, contractIds, period, unit, label = T.
     ]);
   }
   return {
-    title: fmt(T.breakdown.aggregateTitle, { label, period: periodJa(period) }),
+    title: fmt(T.breakdown.aggregateTitle, { label, period: period.from === period.to ? monthJa(period.from) : periodJa(period) }),
     formula: [T.breakdown.costAggFormula, fmt(T.breakdown.costAggFormulaSum, { label })],
     rows: [
       { label: T.breakdown.targetContracts, value: fmt(T.breakdown.count, { n: rows.length }) },
@@ -528,9 +532,16 @@ function memberUnit(unit) {
   return unit === "m" ? "yen" : unit;
 }
 
-function contractLabelOf(model, contractId) {
-  const r = model?.contracts?.find((x) => x.contract.contractId === contractId);
-  return r ? `${r.contract.customerName} / ${r.contract.projectName}` : "";
+/** 「顧客 / 案件名」。model ごとに一覧を 1 回だけ作る（明細の表の 1 行ごとに呼ぶため） */
+const labelCache = new WeakMap();
+export function contractLabelOf(model, contractId) {
+  if (!model) return "";
+  let m = labelCache.get(model);
+  if (!m) {
+    m = new Map((model.contracts ?? []).map((r) => [r.contract.contractId, `${r.contract.customerName} / ${r.contract.projectName}`]));
+    labelCache.set(model, m);
+  }
+  return m.get(contractId) ?? "";
 }
 
 function rateSourceText(mm) {
@@ -557,10 +568,23 @@ export function outsideRowLabel(type) {
   return type ? fmt(T.breakdown.outsideRow, { type }) : T.masterFiles.outside;
 }
 
+/** 名前をリンクにしてよい ID（マスタ・案件にあるもの）。model ごとに 1 回だけ作る */
+const knownCache = new WeakMap();
+function knownIds(model) {
+  if (!model) return { members: new Set(), contracts: new Set() };
+  let k = knownCache.get(model);
+  if (!k) {
+    k = { members: new Set((model.members ?? []).map((m) => m.memberId)), contracts: new Set((model.contracts ?? []).map((r) => r.contract.contractId)) };
+    knownCache.set(model, k);
+  }
+  return k;
+}
+
 function contractCell(model, contractId, contractHref, row = null) {
   if (row && typeof row.outsideType === "string") return outsideRowLabel(row.outsideType);
   const label = contractLabelOf(model, contractId) || contractId;
-  return contractHref ? html`<a href=${contractHref(contractId)}>${label}</a>` : label;
+  // 案件の名前はどこでも案件詳細へ（§187）。案件に無い行は文字のまま
+  return knownIds(model).contracts.has(contractId) ? h("a", { href: (contractHref ?? contractLink)(contractId) }, label) : label;
 }
 
 /** 計画（時間・原価）の根拠: 契約×月ごとに 配分 × 1人月の時間（その月の営業日 × 1 日の時間。§114）× 単価 */
@@ -786,7 +810,7 @@ export function memberDaySpec({ model, memberId, name, date, dateLabel, hours, t
 }
 
 /** メンバー×日の表の合計行の日の数字: 表示中の人の、その日の 人 × 案件 の時間（lines は dayHoursLines を表示中の人に絞ったもの） */
-export function teamDaySpec({ model, dateLabel, hours, lines, nameOf, memberHref = null, contractHref = null }) {
+export function teamDaySpec({ model, dateLabel, hours, lines, nameOf, memberHref = memberLink, contractHref = null }) {
   const byMember = new Map();
   for (const l of lines) byMember.set(l.memberId, (byMember.get(l.memberId) ?? 0) + l.hours);
   // 人の合計の多い順、同じ人の中は時間の多い順

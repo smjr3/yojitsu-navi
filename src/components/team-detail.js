@@ -7,6 +7,8 @@ import { html } from "htl";
 import { T, fmt } from "../i18n/index.js";
 import { statTile, kpiRow, forecastStatus } from "./kpi.js";
 import { burnMeter } from "./charts.js";
+import { h } from "./dom.js";
+import { teamHref } from "./links.js";
 import * as bd from "./breakdown.js";
 import { money, moneySigned, pointsSigned, formatPercent, formatHours, monthJa, monthSpanJa, periodJa, methodLabel, fiscalYearLabel, integer } from "./format.js";
 
@@ -72,7 +74,7 @@ export function summaryKpis({ model, store, scope, totals, forecast, compare, fy
 }
 
 /** メンバー 1 人の原価の根拠: そのメンバーの原価行（月・契約ごと）を並べる */
-export function memberCostSpec({ model, contractIds, period, unit, member, detailHref = null }) {
+export function memberCostSpec({ model, contractIds, period, unit, member, detailHref = null, subtitle = null }) {
   const set = new Set(contractIds);
   const rows = [];
   const names = new Map(model.contracts.map((r) => [r.contract.contractId, `${r.contract.customerName} / ${r.contract.projectName}`]));
@@ -90,7 +92,7 @@ export function memberCostSpec({ model, contractIds, period, unit, member, detai
   rows.sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return {
     title: fmt(T.teamDetail.memberCostTitle, { name: member.memberName, id: member.memberId }),
-    subtitle: fmt(T.teamDetail.memberCostSubtitle, { period: periodJa(period) }),
+    subtitle: subtitle ?? fmt(T.teamDetail.memberCostSubtitle, { period: periodJa(period) }),
     formula: [T.teamDetail.memberCostFormulaLine, T.teamDetail.memberCostFormulaSum],
     rows: [
       { label: T.breakdown.workHours, value: formatHours(member.hours) },
@@ -167,4 +169,20 @@ export function originOrgText(r, teamName) {
   for (const o of r.orgLabels ?? []) if (!parts.includes(o)) parts.push(o);
   if (r.memberUnknown) parts.push(T.team.unregistered);
   return parts.join("、") || "—";
+}
+
+/** 所属（当時）の列の表示: チーム名はチーム詳細へのリンク（§187）。並べ替え・Excel は originOrgText の文字 */
+export function originOrgCell(r, teamName) {
+  if (r.teamIds.length === 0) return originOrgText(r, teamName);
+  const nodes = [];
+  const names = [];
+  for (const id of r.teamIds) {
+    const name = teamName(id);
+    if (names.length) nodes.push("、");
+    names.push(name);
+    nodes.push(h("a", { href: teamHref(id) }, name));
+  }
+  for (const o of r.orgLabels ?? []) if (!names.includes(o)) nodes.push("、", o);
+  if (r.memberUnknown) nodes.push("、", T.team.unregistered);
+  return h("span", null, nodes);
 }

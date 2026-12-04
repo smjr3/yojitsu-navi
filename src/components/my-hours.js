@@ -12,7 +12,7 @@ import { noticeBell } from "./notice-bell.js";
 /**
  * 残り時間のカード
  * @param {Document} doc
- * @param {{ name?: string, memberHref?: string, rows: Array<{ label: string, sub?: string, plannedHours: number, actualHours: number }> }} data
+ * @param {{ name?: string, memberHref?: string, rows: Array<{ label: string, sub?: string, contractId?: string | null, plannedHours: number, actualHours: number }> }} data
  * @param {Record<string, string>} L 文言（T.myHours）
  */
 export function myHoursCard(doc, data, L) {
@@ -86,7 +86,11 @@ export function myHoursCard(doc, data, L) {
       var tr = el("tr");
       // 名前の下に顧客名（運用保守以外は「運用保守以外」）。リソース計画の作業の行と同じ書き方
       var name = el("td", "yn-my-hours-project");
-      name.appendChild(el("span", "yn-my-hours-project-name", r.label));
+      // 案件の名前は案件詳細へ（§187）
+      var href = r.contractId ? "./contract?id=" + encodeURIComponent(r.contractId) : null;
+      var nm = el(href ? "a" : "span", "yn-my-hours-project-name", r.label);
+      if (href) nm.href = href;
+      name.appendChild(nm);
       if (r.sub) name.appendChild(el("span", "yn-my-hours-project-sub", r.sub));
       name.title = r.sub ? r.label + "（" + r.sub + "）" : r.label;
       tr.appendChild(name);

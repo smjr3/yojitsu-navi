@@ -12,7 +12,7 @@ import { chartFigure } from "./chart-zoom.js";
 import { memberHoursChart, memberHoursLegend, monthlyChart, monthlyLegend, seriesTable } from "./charts.js";
 import { bucketLabel, bucketTick, bucketTipValue, chartMessage, loadUnit, saveUnit, unitSwitch } from "./chart-units.js";
 import { monthJa, periodJa } from "./format.js";
-import { memberHoursBucketSpec, openBreakdown } from "./breakdown.js";
+import { memberHoursBucketSpec, openBreakdown, budgetAggregateSpec, costAggregateSpec } from "./breakdown.js";
 import { CHART_UNITS, isOutsideRow, bucketDays, bucketMemberHours, bucketMonths, contractDailyActuals, dayUnitRange } from "../core/index.js";
 
 /** 単位ごとに描き直す入れ物。build(unit) は { figure } を返すか、Promise で返す（読み込み中は loading を出す） */
@@ -50,6 +50,16 @@ const tableDetails = (table) => html`<details class="yn-details"><summary><span 
  * 月次推移。series は analysis.seriesWithForecast（＋ withTargets）の出力、contractIds は対象の案件（null = すべて）。
  * history は lazyJson(FileAttachment("./data/daily-history.json"))
  */
+/** 月の表の数字の計算根拠: 予算はその月の案件ごとの予算、実績・時間はその月の案件ごとの実績（§187） */
+function monthBreakdown(model, contractIds, unit) {
+  const one = (m) => ({ from: m, to: m });
+  return {
+    budget: (r) => budgetAggregateSpec({ model, contractIds, period: one(r.month), unit }),
+    cost: (r) => costAggregateSpec({ model, contractIds, period: one(r.month), unit }),
+    hours: (r) => costAggregateSpec({ model, contractIds, period: one(r.month), unit }),
+  };
+}
+
 export function monthlyFigure({ model, series, unit, dark, history, contractIds = null, period, exportName, title = T.charts.monthlyTitle, table = true }) {
   const startMonth = model.config.fiscalYearStartMonth;
   const asOfMonth = model.meta.asOfMonth;
@@ -64,7 +74,8 @@ export function monthlyFigure({ model, series, unit, dark, history, contractIds 
       legend: monthlyLegend(dark, data),
       controls,
       draw: (width, height) => monthlyChart({ series: data, monthSeries: series, unit, dark, width, height, asOfMonth, title, ...opts }),
-      after: table ? tableDetails(seriesTable(data, { unit, exportName: isMonth ? exportName : `${exportName}_${u}`, ...(isMonth ? {} : { label: (d) => bucketLabel(d, startMonth) }) })) : null,
+      // 月の表の数字は押すと案件ごとの内訳（§187）
+      after: table ? tableDetails(seriesTable(data, { unit, exportName: isMonth ? exportName : `${exportName}_${u}`, ...(isMonth ? { breakdownOf: monthBreakdown(model, contractIds, unit) } : { label: (d) => bucketLabel(d, startMonth) }) })) : null,
     });
   };
   return switchable("monthly", (u, controls) => {

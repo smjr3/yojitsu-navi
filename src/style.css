@@ -3317,6 +3317,21 @@ html:has(dialog.yn-dialog[open]) {
   min-width: 0;
   max-width: min(40vw, 300px);
 }
+/* 名前の横の詳細へのリンク（§187）。開閉のボタンとは別にする */
+.yn-me-plan-link {
+  flex: none;
+  padding: 0 2px;
+  color: var(--yn-text-2);
+  font-size: calc(12px * var(--yn-fs));
+  text-decoration: none;
+}
+.yn-me-plan-link:hover,
+.yn-me-plan-link:focus-visible {
+  color: var(--yn-link);
+}
+a.yn-me-plan-name {
+  color: var(--yn-link);
+}
 .yn-me-plan-name {
   flex: 0 1 auto;
   min-width: 0;
@@ -6298,8 +6313,32 @@ a.yn-org-person:hover {
 .yn-tl-group .yn-tl-track {
   background-color: color-mix(in srgb, var(--yn-text-1) 5%, var(--yn-card));
 }
+.yn-tl-head .yn-tl-label {
+  position: sticky;
+}
+.yn-tl-head .yn-tl-label .yn-col-resizer {
+  right: 0;
+}
+.yn-tl-group .yn-tl-label {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+}
+.yn-tl-group-name {
+  overflow: hidden;
+  color: var(--yn-text-1);
+  font: 700 calc(13px * var(--yn-fs)) var(--sans-serif);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+a.yn-tl-group-name {
+  color: var(--yn-link);
+}
 .yn-tl-group-btn {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   max-width: 100%;
@@ -6354,6 +6393,14 @@ a.yn-org-person:hover {
 }
 .yn-tl-bar.is-over {
   background-color: var(--yn-danger);
+}
+/* 速報の月（§187）: 月次推移の「実績（速報）」と同じ斜線 */
+.yn-tl-bar.is-prelim {
+  --c: var(--yn-series-cost);
+  background: repeating-linear-gradient(-45deg, var(--c) 0 2px, color-mix(in srgb, var(--c) 45%, transparent) 2px 4px) content-box;
+}
+.yn-tl-bar.is-prelim.is-over {
+  --c: var(--yn-danger);
 }
 .yn-tl-facts-box {
   position: absolute;
@@ -6455,6 +6502,10 @@ a.yn-org-person:hover {
 }
 .yn-tl-sw-over {
   background: var(--yn-danger);
+}
+.yn-tl-sw-prelim {
+  border: 1px solid var(--yn-series-cost);
+  background: repeating-linear-gradient(-45deg, var(--yn-series-cost) 0 2px, color-mix(in srgb, var(--yn-series-cost) 45%, transparent) 2px 4px);
 }
 /* 狭い画面: 名前の列を細くし、月は 1 か月 34px 以上（横にスクロール） */
 @media (max-width: 719px) {

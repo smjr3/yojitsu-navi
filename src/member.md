@@ -134,7 +134,7 @@ if (vm) {
   const leftLabel = leaveLabel(leaveKindOf(records.at(-1))); // records は効く日の順（memberRecordsOf）
   display(html`<dl class="yn-facts" aria-label=${T.member.factsLabel}>
     <div><dt>${T.members.colKind}</dt><dd>${unknown ? statusChip("neutral", T.members.chipUnknown, T.member.unknownTitle) : rec?.kind === "partner" ? T.members.kindPartner : T.members.kindEmployee}${leftMonthOf(records) ? html` ${statusChip("neutral", `${leftLabel} ${leftWhen}`, fmt(T.members.chipLeftTitle, { month: leftWhen, label: leftLabel }))}` : null}</dd></div>
-    <div><dt>${fmt(T.member.teamAt, { team: model.config.labels?.team ?? T.columns.team, month: monthJa(vm.baseMonth) })}</dt><dd>${isLeftRecord(rec) ? fmt(T.members.leftLastTeam, { team: teamText(rec.teamId), label: leaveLabel(leaveKindOf(rec)) }) : rec?.teamId ? html`<a href=${store.href("./members", { team: rec.teamId })}>${teamText(rec.teamId)}</a>` : T.members.noTeam}</dd></div>
+    <div><dt>${fmt(T.member.teamAt, { team: model.config.labels?.team ?? T.columns.team, month: monthJa(vm.baseMonth) })}</dt><dd>${isLeftRecord(rec) ? fmt(T.members.leftLastTeam, { team: teamText(rec.teamId), label: leaveLabel(leaveKindOf(rec)) }) : rec?.teamId ? html`<a href=${store.href("./team", {}, { id: rec.teamId })}>${teamText(rec.teamId)}</a>` : T.members.noTeam}</dd></div>
     <div><dt>${T.members.colTitle}</dt><dd>${rec?.title || EMPTY_VALUE}</dd></div>
     ${rec?.division || rec?.department || rec?.section ? html`<div><dt>${T.member.department}</dt><dd>${[rec.division, rec.department, rec.section].filter(Boolean).join(" ")}</dd></div>` : null}
   </dl>`);
@@ -307,6 +307,7 @@ if (vm) {
 // 工数の明細（SPEC §30）。この表だけが使うので、他の表示を待たせずに後から読む
 import { decodeWorkRows, filterWorkRows, monthRange } from "./core/index.js";
 import { workTaskSection } from "./components/work.js";
+import { worklogSection } from "./components/worklog-explorer.js";
 const workRows = FileAttachment("./data/work-hours.json").json().then((d) => decodeWorkRows(d)).catch(() => null);
 ```
 
@@ -320,8 +321,18 @@ if (vm && workRows) {
       config: model.config,
       hint: fmt(T.work.sectionHintMember, { period: periodJa(vm.fullPeriod), name: vm.name }),
       exportName: `member_${memberId}_tasks_${vm.fullPeriod.from}_${vm.fullPeriod.to}`,
+      detail: { model, period: vm.fullPeriod },
     }),
   );
+}
+```
+
+```js
+// 作業時間（元データ）。案件詳細と同じ部品で、案件の列つき（§187）
+if (vm && workRows) {
+  const ids = [...new Set(filterWorkRows(workRows, { period: vm.fullPeriod, memberIds: [memberId] }).filter((r) => r.category === "contract" && r.contractId).map((r) => r.contractId))];
+  const el = worklogSection({ model, contractIds: ids, period: vm.fullPeriod, unit: vm.unit, memberIds: [memberId], showContract: true, exportName: `member_${memberId}_worklogs`, hint: fmt(T.member.worklogHint, { name: vm.name }) });
+  if (el) display(el);
 }
 ```
 

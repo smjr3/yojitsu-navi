@@ -462,6 +462,9 @@ export default {
 
   // ── 作業種別と工数（SPEC §30） ─────────────────────────────
   work: {
+    // 作業種別の時間を押したとき（§187）
+    taskDetailTitle: "「{task}」の作業時間（{span}）",
+    taskDetailDays: "日ごとの作業時間",
     emptyTask: "（空欄）",
     // 作業名の目印の後ろに括弧が無い・期間の表記だけ（§101）
     noTask: "タスク分類なし",
@@ -820,7 +823,8 @@ export default {
     colEnd: "終了月",
     colPeriod: "期間",
     colTarget: "目標",
-    colRate: "残予算率",
+    // 実績の残予算率（今までの実績）と区別する（§187）
+    colRate: "着地の残予算率",
     colGap: "差",
     colStatus: "状況",
     rateActual: "実績",
@@ -836,7 +840,7 @@ export default {
     rowActual: "実績",
     rowRemaining: "見込み（終了月まで）",
     rowLanding: "着地",
-    rowRate: "残予算率",
+    rowRate: "着地の残予算率",
     rowTarget: "目標",
     rowGap: "差",
     contracts: "対象の案件 {n}件",
@@ -1187,7 +1191,7 @@ export default {
     viewLabel: "表示の切り替え",
     viewTable: "表",
     viewTimeline: "期間",
-    timelineHint: "{period} ・ {team}。帯は案件の期間（青）、帯の中の棒は確定した月の実績 ÷ 予算（橙、予算を超えた月は赤）。帯の下は総額と期間の消化率。終わった案件は薄く、まとまりの最後に並べます。行の名前で案件詳細へ。",
+    timelineHint: "{period} ・ {team}。帯は案件の期間（青）、帯の中の棒は月の実績 ÷ 予算（橙、予算を超えた月は赤、今月の速報は斜線）。帯の下は総額と期間の消化率。終わった案件は薄く、まとまりの最後に並べます。案件・顧客・チームの名前で詳細へ。",
     timeline: {
       colContract: "顧客 / 案件",
       year: "{year}年",
@@ -1207,8 +1211,10 @@ export default {
       groupSum: "{n}件 ・ 総額 {amount}",
       bandTitle: "{customer} / {project}\n{from}〜{to} ・ 総額 {amount} ・ 消化率 {rate}",
       barTitle: "{month} 実績 {cost} ／ 予算 {budget}（{rate}）",
+      barTitlePrelim: "{month}（速報） 実績 {cost} ／ 予算 {budget}（{rate}）",
       legendBand: "案件の期間（予算）",
       legendBar: "月の実績（予算に対する割合）",
+      legendPrelim: "今月（速報）",
       legendOver: "予算超過",
       outsideTitle: "選んだ期間の外（{from}〜{to}）",
     },
@@ -1240,6 +1246,7 @@ export default {
 
   // ── チーム詳細 ───────────────────────────────────
   team: {
+    worklogHint: "「{team}」の案件に登録された作業時間。月・メンバー・案件・作業内容で絞り込めます。",
     toContracts: "このチームの案件一覧へ",
     toPlan: "このチームのリソース計画を入力",
     leaderLabel: "リーダー: ",
@@ -1347,6 +1354,7 @@ export default {
     worklogStatus: "{n} 件（{period}）。取得: {fetchedAt}",
     worklogFailed: "作業時間を読み込めませんでした: {error}",
     retry: "再試行",
+    toPlan: "この案件のリソース計画",
     worklogTitle: "作業時間（元データ）",
     worklogHint: "実績の元になった作業時間。月・メンバー・作業内容で絞り込めます。",
     worklogCaption: "作業時間",
@@ -1487,6 +1495,7 @@ export default {
 
   // ── メンバー詳細 ──────────────────────────────────
   member: {
+    worklogHint: "{name} が登録した作業時間（運用保守の案件の分）。月・案件・作業内容で絞り込めます。",
     factsLabel: "メンバーの基本情報",
     teamAt: "所属{team}（{month}）",
     department: "所属組織",
@@ -2118,6 +2127,9 @@ export default {
 
   // ── リソース計画（画面と、マスタ編集の「リソース計画」タブ） ─────────────────
   plan: {
+    // 名前の横の「詳細」（§187）
+    toDetail: "↗",
+    toMemberAria: "{name} のメンバー詳細",
     // 不在（退職・休職など。§35）
     afterLeftChip: "不在中の計画 {n}か月",
     afterLeftTitle: "不在になった翌月以降にもアサインが残っています。終了月を見直してください",

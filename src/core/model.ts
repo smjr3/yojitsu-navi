@@ -19,7 +19,7 @@ import { buildMemberMonths } from "./members.js";
 import { createMonthHours } from "./monthHours.js";
 import { dataThroughOf, lastFinalMonth, monthStatus, type StatusContext } from "./status.js";
 import { buildWorkRows, createTaskClassifier, isOutsideWorklog, keywordUnmatchedGroups, outsideInputs, planOutsideTypes, unclassifiedTaskWarnings } from "./workTypes.js";
-import type { Contract, ContractMonth, ContractResult, Dataset, ISODate, Model, UnknownMemberWork, Warning, YearMonth } from "./types.js";
+import type { Contract, ContractMonth, ContractResult, Dataset, ISODate, Model, UnknownMemberWork, Warning, WorklogEntry, YearMonth } from "./types.js";
 import { T, fmt } from "../i18n/index.js";
 
 export interface BuildModelOptions {
@@ -57,6 +57,12 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
   // 作業名から抜き出した案件名での紐付け（§97）
   const projects = projectMatcherFor(dataset);
   const classifier = createTaskClassifier(dataset.taskTypes, dataset.mappings, projects, createTaskNameExtractor(dataset.config));
+  // 作業種別の内訳の表記が元の作業名と違う作業時間に、その表記を添える（内訳から日ごとの作業時間をたどるため。§187）
+  const withTaskLabels = (logs: WorklogEntry[]): WorklogEntry[] =>
+    logs.map((w) => {
+      const label = classifier.classifyWorklog(w).label;
+      return label === w.task ? w : { ...w, taskLabel: label };
+    });
   const inScopeLogs = classifier.enabled ? dataset.worklogs.filter((w) => !isOutsideWorklog(w, classifier)) : dataset.worklogs;
   const outsideLogs = classifier.enabled ? dataset.worklogs.filter((w) => isOutsideWorklog(w, classifier)) : [];
   const excludedContracts = new Map(partition.excluded.map((e) => [e.contract.contractId, e.reason]));
@@ -118,7 +124,7 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
         grossProfit: budget - mc.cost,
         hours: mc.hours,
         costLines: mc.costLines,
-        worklogs: mc.worklogs,
+        worklogs: withTaskLabels(mc.worklogs),
         businessDays: businessDaysOf(month),
       };
     });

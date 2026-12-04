@@ -509,6 +509,8 @@ export interface WorklogEntry extends Worklog {
   contractId: string;
   hourlyRate: number;
   amount: number;
+  /** 作業種別の内訳での表記（分類表の「含む」・作業名からの抜き出しで task と違うときだけ。§187） */
+  taskLabel?: string;
 }
 
 export interface ContractMonth {

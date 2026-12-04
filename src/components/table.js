@@ -1036,10 +1036,10 @@ export function contractInfoColumns({ team = true } = {}) {
   ];
 }
 
-/** チーム行の契約数列: 「契約数（期間内）」。年度内の契約数は Excel に別列で出す */
-export function teamCountColumns() {
+/** チーム行の契約数列: 「契約数（期間内）」。年度内の契約数は Excel に別列で出す。breakdown を渡すと押して案件の一覧（§187） */
+export function teamCountColumns(breakdown = null) {
   return [
-    { key: "contractCount", label: T.columns.contractCount, sublabel: T.columns.inPeriodSub, type: "int", hideOnPhone: true, hideNarrow: true, exportLabel: T.columns.contractCountInPeriod },
+    { key: "contractCount", label: T.columns.contractCount, sublabel: T.columns.inPeriodSub, type: "int", hideOnPhone: true, hideNarrow: true, exportLabel: T.columns.contractCountInPeriod, ...(breakdown ? { breakdown } : {}) },
   ];
 }
 

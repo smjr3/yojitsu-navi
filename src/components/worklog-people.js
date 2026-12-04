@@ -11,6 +11,8 @@ import { dataTable } from "./table.js";
 import { contractOrder, peopleOrder, textOrder, thenBy } from "./order.js";
 import { formatHours, integer } from "./format.js";
 import { teamName } from "./analysis.js";
+import { h } from "./dom.js";
+import { memberHref, teamHref } from "./links.js";
 
 /** 社員番号 → 最新のマスタの行（無ければ undefined） */
 function latestMembers(model) {
@@ -27,11 +29,15 @@ function personOf(model, latest, p) {
   const rec = latest.get(p.memberId);
   const name = rec?.name || p.memberName || p.memberId || T.dataCheck.empty;
   const team = !rec ? T.team.unregistered : rec.teamId ? teamName(model, rec.teamId) : T.members.noTeam;
-  return { memberId: p.memberId, name, team, unknown: !rec };
+  return { memberId: p.memberId, name, team, teamId: rec?.teamId ?? null, unknown: !rec };
 }
 
 /** マスタに無い人の印（メンバー一覧と同じ） */
 const unknownChip = (p) => (p.unknown ? html` <span class="yn-chip yn-chip-neutral" title=${T.members.chipUnknownTitle}>${T.members.chipUnknown}</span>` : null);
+
+/** 名前・所属のリンク（マスタに無い人・所属の無い人は文字のまま。§187） */
+const nameCell = (p) => (p.unknown || !p.memberId ? p.name : h("a", { href: memberHref(p.memberId) }, p.name));
+const teamCell = (p) => (p.teamId ? h("a", { href: teamHref(p.teamId) }, p.team) : p.team);
 
 const label = (p) => (p.memberId ? `${p.memberId} ${p.name}` : p.name);
 
@@ -59,7 +65,8 @@ export function peopleColumn(model) {
         {
           table: {
             columns: [{ label: T.members.colMemberId }, { label: T.dataCheck.colName }, { label: T.members.colTeam }, { label: T.columns.hours, align: "num" }, { label: T.dataCheck.colCount, align: "num" }],
-            rows: people(r).map((p) => [p.memberId || T.dataCheck.empty, p.name, p.team, formatHours(p.hours), integer(p.count)]),
+            // 人・所属は詳細へ（§187）
+            rows: people(r).map((p) => [p.memberId || T.dataCheck.empty, nameCell(p), teamCell(p), formatHours(p.hours), integer(p.count)]),
           },
         },
       ],
@@ -119,9 +126,9 @@ export function groupedWorklogTable({ model, groups, columns, caption, exportNam
   };
   const personColumns = [
     // 名前を先頭に。社員番号は「列」で選べる列（Excel には常に出す。§106.1）
-    { key: "name", label: T.dataCheck.colName, type: "text", render: (r) => html`<span>${r.name}${unknownChip(r)}</span>`, exportValue: (r) => r.name },
+    { key: "name", label: T.dataCheck.colName, type: "text", render: (r) => h("span", null, nameCell(r), unknownChip(r)), exportValue: (r) => r.name },
     { key: "memberId", label: T.members.colMemberId, type: "text", empty: T.dataCheck.empty, optional: true, exportAlways: true },
-    { key: "team", label: T.members.colTeam, type: "text", hideOnPhone: true },
+    { key: "team", label: T.members.colTeam, type: "text", hideOnPhone: true, render: (r) => teamCell(r) },
     {
       key: "hours",
       label: T.columns.hours,

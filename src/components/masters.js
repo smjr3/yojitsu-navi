@@ -76,7 +76,8 @@ import { effectiveSaveMode, fetchCurrentUser, gitlabConfigured, saveToGitLab, we
 import { fetchLatestMasters } from "../core/latestMasters.js";
 import { DEMO_BASE_SHA } from "../core/gitlab-mock.js";
 import { docFromCsvText } from "../core/csvEdit.js";
-import { dateJa, dateTimeJst, decimal, monthDayJa, formatPercent, integer, leaveLabel, maxFractionFormat, money, moneySigned, monthJa, periodJa, pointsSigned } from "./format.js";
+import { memberHref, teamHref, contractHref } from "./links.js";
+import { contractPeriodJa, dateJa, dateTimeJst, decimal, monthDayJa, formatPercent, integer, leaveLabel, maxFractionFormat, money, moneySigned, monthJa, periodJa, pointsSigned } from "./format.js";
 import { buildHref, savedState } from "./state.js";
 import { targetChip, targetPct, targetSpec } from "./targets.js";
 import { numberButton } from "./breakdown.js";
@@ -290,7 +291,7 @@ function stampEl(doc, row, nameOf = (u) => u) {
   return html`<span class="yn-me-hint yn-me-plan-stamp" data-role="stamp">${by && at ? fmt(T.planEdit.stamp, { by, at }) : fmt(T.planEdit.stampOne, { v: by || at })}</span>`;
 }
 
-export function mastersEditor({ data, config, asOfMonth, minMonth, model = null, views = LEDGER_VIEWS, initialView = null, initialTeam = null, initialMember = null, initialJump = null, initialQuery = null, initialUnset = null, initialAdd = null, fetchImpl = null, now = () => new Date() }) {
+export function mastersEditor({ data, config, asOfMonth, minMonth, model = null, views = LEDGER_VIEWS, initialView = null, initialTeam = null, initialMember = null, initialContract = null, initialJump = null, initialQuery = null, initialUnset = null, initialAdd = null, fetchImpl = null, now = () => new Date() }) {
   const VIEW_IDS = [...views];
   /** この画面で編集するファイル */
   const pageFiles = VIEW_IDS.flatMap((v) => VIEW_FILES[v] ?? []);
@@ -487,6 +488,17 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   }
   // メンバーを指定して開いたとき（他の画面から）は、その人が隠れないように列の絞り込みを外す
   if (initialMember) plan.cols = {};
+  // 案件を指定して開いたとき（案件詳細の「この案件のリソース計画」。§187）: すべての組織から、その案件の名前で絞り、入っている人を開く
+  if (initialContract && cIndex().byId.has(initialContract)) {
+    plan.q = contractText(initialContract);
+    plan.teamId = null;
+    plan.cols = {};
+    plan.emptyOnly = false;
+    const d = docs.assignments;
+    // 同じ案件（更新前後の契約も）に計画のある人を開く。前年度の契約から来ても今の計画が見える
+    const key = projectOfContract(initialContract).key;
+    for (const r of d.rows) if (projectOfContract(cellOf(d, r, "contract_id")).key === key) plan.open.add(cellOf(d, r, "member_id"));
+  }
   const savePlanList = () => session.set(PLAN_LIST_KEY, JSON.stringify({ cols: plan.cols, sort: plan.sort, open: [...plan.open], emptyOnly: plan.emptyOnly }));
   /** 表示する月の範囲を変える。save = 人が選んだ範囲（このブラウザに覚える。問題への移動などで動かしたときは覚えない） */
   function applyPlanRange(r, save = false) {
@@ -2341,6 +2353,11 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         if (monthly[i] > limitAt(r, i) + 1e-9) overCounts[i] += 1;
       });
       const overMonths = months.filter((_, i) => monthly[i] > limitAt(r, i) + 1e-9);
+      // 案件の名前は案件詳細へ（§187）。更新前後で契約が分かれていれば、終わりのいちばん遅い契約
+      const projectHref = (rows) => {
+        const ids = rows.map((x) => cIndex().byId.get(x.contractId)).filter(Boolean).sort((a, b) => b.endMonth.localeCompare(a.endMonth));
+        return ids.length ? contractHref(ids[0].id) : null;
+      };
       // 案件ごと（表示中の期間に掛かる計画のある案件。月の不正な行も見せる）
       const byProject = new Map();
       for (const x of aRows) {
@@ -2359,6 +2376,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const main = html`<tr class=${`yn-me-plan-row${plan.focusMember === r.memberId ? " is-focus" : ""}${open ? " is-open" : ""}`} data-member=${r.memberId}>
         <th scope="row"><div class="yn-me-plan-who">
           <button type="button" class="yn-me-plan-toggle" data-fk=${`plan:toggle:${r.memberId}`} aria-expanded=${open ? "true" : "false"} aria-controls=${detailId} aria-label=${fmt(T.planEdit.toggleAria, { name, n: workCount })} title=${[name, teamName, fmt(T.planEdit.countTitle, { n: integer(workCount) })].filter(Boolean).join(" ・ ")} onclick=${() => toggle(r.memberId)}><span class="yn-disc" aria-hidden="true"></span><span class="yn-me-plan-name">${name}</span><span class="yn-me-plan-count" aria-hidden="true">${integer(workCount)}</span>${teamName ? html`<span class="yn-me-plan-team">${teamName}</span>` : null}</button>
+          <a class="yn-me-plan-link" href=${memberHref(r.memberId)} aria-label=${fmt(T.plan.toMemberAria, { name })} title=${fmt(T.plan.toMemberAria, { name })}>${T.plan.toDetail}</a>
           ${r.support ? html`<span class="yn-chip yn-chip-neutral">${T.plan.support}</span>` : null}${r.leftFrom ? html`<span class="yn-chip yn-chip-neutral" title=${fmt(T.members.chipLeftTitle, { month: dateJa(r.leftDate ?? `${r.leftFrom}-01`), label: leaveLabel(r.leftKind) })}>${leaveLabel(r.leftKind)} ${dateJa(r.leftDate ?? `${r.leftFrom}-01`)}</span>` : null}${r.afterLeftMonths.length ? html`<span class="yn-chip yn-chip-warn" title=${T.plan.afterLeftTitle}><span aria-hidden="true">!</span> ${fmt(T.plan.afterLeftChip, { n: integer(r.afterLeftMonths.length) })}</span>` : null}${overMonths.length ? html`<span class="yn-chip yn-chip-warn">${fmt(T.plan.overChip, { n: integer(overMonths.length) })}</span>` : null}${empty.size ? html`<span class="yn-chip yn-chip-empty" title=${fmt(T.plan.emptyChipTitle, { months: monthRuns(months.filter((_, i) => empty.has(i))) })}>${T.plan.emptyChip}</span>` : null}${stateChips(counts.changed + oCounts.changed, counts.added + oCounts.added, counts.errors + oCounts.errors)}${pendingChip(["assignments", "outside", "members"], r.memberId)}
         </div></th>
         ${months.map((m, i) => cellButton({ ...r, name }, m, monthly[i], name, null, empty.has(i) ? "empty" : allocLevel(monthly[i], limitAt(r, i)), { total: monthly[i], limit: limitAt(r, i) }))}
@@ -2370,7 +2388,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       if (!open) return [main];
 
       /** 案件・契約外予定の行（月ごとの人月）と、開いていれば変更の履歴 */
-      const subRows = (target, rows, label, sub, extraCls) => {
+      const subRows = (target, rows, label, sub, extraCls, href = null) => {
         const fileId = targetFile(target);
         const k = `${r.memberId}|${targetId(target)}`;
         const histOpen = plan.hist.has(k);
@@ -2380,7 +2398,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         const entries = periodHistory(rows);
         const tr = html`<tr class=${`yn-me-plan-sub ${extraCls}`} data-member=${r.memberId} data-target=${targetId(target)}>
           <th scope="row"><div class="yn-me-plan-who yn-me-plan-sub-who">
-            <span class="yn-me-plan-name" title=${sub ? `${label} ・ ${sub}` : label}>${label}</span>${sub ? html`<span class="yn-me-plan-team">${sub}</span>` : null}${stateChips(c.changed, c.added, c.errors)}
+            ${href ? html`<a class="yn-me-plan-name" href=${href} title=${sub ? `${label} ・ ${sub}` : label}>${label}</a>` : html`<span class="yn-me-plan-name" title=${sub ? `${label} ・ ${sub}` : label}>${label}</span>`}${sub ? html`<span class="yn-me-plan-team">${sub}</span>` : null}${stateChips(c.changed, c.added, c.errors)}
           </div></th>
           ${months.map((m, i) => cellButton({ ...r, name }, m, mv[i], `${name} ${label}`, target, rows.some((x) => partialIn(x, m)) ? "partial" : null, { total: monthly[i], limit: limitAt(r, i) }))}
           <td class="num">${pm(mv.reduce((a, b) => a + b, 0))}</td>
@@ -2394,7 +2412,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       };
       const projRows = projectList
         .sort((a, b) => (a.project.sub + a.project.label).localeCompare(b.project.sub + b.project.label, "ja"))
-        .flatMap((g) => subRows({ kind: "project", key: g.project.key }, g.rows, g.project.label, g.project.sub, "is-project"));
+        .flatMap((g) => subRows({ kind: "project", key: g.project.key }, g.rows, g.project.label, g.project.sub, "is-project", projectHref(g.rows)));
       const outRows = outTypes.flatMap((type) =>
         subRows({ kind: "outside", type }, oRows.filter((x) => sameType(x.type, type)), outsideLabel(type), type ? T.planEdit.outsideTypeSub : T.planEdit.outsideSub, "is-outside"),
       );
@@ -2502,7 +2520,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         <span class="yn-table-count" aria-live="polite">${fmt(T.ledger.count, { n: integer(rowsShown.length), total: integer(view.rows.length), unit: T.ledger.unit.members })}</span>
         ${clearCols}
       </div>
-      ${unit ? html`<p class="yn-me-plan-unit">${unit.name}${unit.level ? html` <span class="yn-chip yn-chip-neutral">${unit.level}</span>` : null} ${fmt(T.plan.unitNote, { leader: leaderText(unit.leaderMemberId) })}</p>` : null}
+      ${unit ? html`<p class="yn-me-plan-unit"><a href=${teamHref(plan.teamId)}>${unit.name}</a>${unit.level ? html` <span class="yn-chip yn-chip-neutral">${unit.level}</span>` : null} ${fmt(T.plan.unitNote, { leader: leaderText(unit.leaderMemberId) })}</p>` : null}
       ${planAlertsEl(alerts)}
       ${rowsShown.length ? planChart() : null}
       <div class="yn-table-wrap yn-me-table-wrap" tabindex="0" role="region" aria-label=${T.plan.tableAria} onkeydown=${gridKeys}>
@@ -3943,7 +3961,15 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       .replace(/^メンバー(?:ID)? ([A-Za-z0-9_-]+) ?(?:の|は) ?/, (m, id) => (id === subjectId && names.get(id) ? "" : m))
       .replace(/メンバー(?:ID)? ([A-Za-z0-9_-]+)/g, (m, id) => names.get(id) || m)
       // 「別の案件 C150 と C180」のような案件 ID の組も案件名に（§115）
-      .replace(/案件 ([A-Za-z0-9_-]+) と ([A-Za-z0-9_-]+)/g, (m, a, b) => (cIndex().byId.has(a) && cIndex().byId.has(b) ? `案件${contractLabel(a)}と${contractLabel(b)}` : m))
+      // 同じ名前の案件（更新前後など）は契約期間を添えて区別する（§187）
+      .replace(/案件 ([A-Za-z0-9_-]+) と ([A-Za-z0-9_-]+)/g, (m, a, b) => {
+        const ca = cIndex().byId.get(a);
+        const cb = cIndex().byId.get(b);
+        if (!ca || !cb) return m;
+        const la = contractLabel(a);
+        const lb = contractLabel(b);
+        return la === lb ? `案件「${projectOfContract(a).label}（${contractPeriodJa(ca)}）」と「${projectOfContract(b).label}（${contractPeriodJa(cb)}）」` : `案件${la}と${lb}`;
+      })
       .replace(/(?:案件ID|契約ID|案件) ([A-Za-z0-9_-]+)/g, (m, id) => (cIndex().byId.has(id) ? contractLabel(id) : m))
       // 「: M025、M202」「メンバー M025、M202 に」のような社員番号の並びも名前に
       .replace(/([A-Za-z0-9_-]+(?:、[A-Za-z0-9_-]+)+|(?<=: )[A-Za-z0-9_-]+$)/g, (m) => {
