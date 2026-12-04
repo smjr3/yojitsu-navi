@@ -275,22 +275,23 @@ export function workedMonthKeys(dataset: {
 }
 
 /** 不在した月（不在の行の effective_from）。不在していなければ null。復職（不在の後に在籍の行）があれば最後の不在以降に在籍の行が無いときだけ */
-export function leftMonthOf(records: readonly Pick<MemberRecord, "status" | "effectiveFrom">[]): YearMonth | null {
-  const sorted = [...records].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : a.effectiveFrom > b.effectiveFrom ? 1 : 0));
-  const last = sorted[sorted.length - 1];
-  if (!last || !isLeftRecord(last)) return null;
-  // 不在の行が続いていればいちばん早いもの
-  let from = last.effectiveFrom;
-  for (let i = sorted.length - 2; i >= 0 && isLeftRecord(sorted[i]); i--) from = (sorted[i] as MemberRecord).effectiveFrom;
-  return from;
+export function leftMonthOf(records: readonly (Pick<MemberRecord, "status" | "effectiveFrom"> & { effectiveDate?: string })[]): YearMonth | null {
+  return leftRunStart(records)?.effectiveFrom ?? null;
 }
 
-/** 不在になった日（§119）。leftMonthOf の月の不在の行に effective_date があればその日、無ければその月の 1 日（§185）。不在していなければ null */
+/** 最後に続く不在の行のうち最初の行（行は効く日の順。同じ日はファイルの順。§186 で月の中で戻ってまた不在になった人は後の不在）。最後の行が不在でなければ undefined */
+function leftRunStart<T extends Pick<MemberRecord, "status" | "effectiveFrom"> & { effectiveDate?: string }>(records: readonly T[]): T | undefined {
+  const sorted = records.map((r, i) => ({ r, i, day: effectiveStartDateOf(r) }));
+  sorted.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.i - b.i));
+  let start: T | undefined;
+  for (let k = sorted.length - 1; k >= 0 && isLeftRecord(sorted[k]!.r); k--) start = sorted[k]!.r;
+  return start;
+}
+
+/** 不在になった日（§119）。最後に続く不在の最初の行に effective_date があればその日、無ければその月の 1 日（§185）。不在していなければ null */
 export function leftDateOf(records: readonly Pick<MemberRecord, "status" | "effectiveFrom" | "effectiveDate">[]): string | null {
-  const month = leftMonthOf(records);
-  if (!month) return null;
-  const rec = records.find((r) => r.effectiveFrom === month && isLeftRecord(r));
-  return rec ? effectiveStartDateOf(rec) : null;
+  const start = leftRunStart(records);
+  return start ? effectiveStartDateOf(start) : null;
 }
 
 /** 月 m に有効なメンバーレコード */

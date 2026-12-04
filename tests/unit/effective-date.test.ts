@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDataset } from "../../src/core/csv.js";
 import { computeMonthCost, createLaborProvider, indexWorklogs } from "../../src/core/cost.js";
-import { createMasterIndex, memberAt, monthPresenceAt, monthRateFor, rateFor, scopeShareAt } from "../../src/core/masters.js";
+import { createMasterIndex, leftDateOf, memberAt, monthPresenceAt, monthRateFor, rateFor, scopeShareAt } from "../../src/core/masters.js";
 import { validateDataset } from "../../src/core/validate.js";
 import { impactOfChange, parseMasterDoc, planSourcesFromDocs } from "../../src/core/masterEdit.js";
 import { planView } from "../../src/core/plan.js";
@@ -229,5 +229,14 @@ describe("Codex レビュー 3（§186）", () => {
     });
     const w = validateDataset(d).find((i) => i.code === "WORKLOG_AFTER_LEFT");
     expect(w?.ref).toMatchObject({ memberId: "M1", hours: 2 });
+  });
+});
+
+describe("Codex レビュー 4（§186）", () => {
+  it("不在になった日: 月の中で戻ってまた不在になった人は後の不在の日", () => {
+    const rows = [member({ memberId: "M1", effectiveFrom: "2025-04" }), member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-10" }), member({ memberId: "M1", effectiveFrom: "2026-07", effectiveDate: "2026-07-15" }), member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-20" })];
+    expect(leftDateOf(rows)).toBe("2026-07-20");
+    // 並びが日付の順でなくても
+    expect(leftDateOf([rows[0]!, rows[3]!, rows[1]!, rows[2]!])).toBe("2026-07-20");
   });
 });
