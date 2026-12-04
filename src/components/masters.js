@@ -744,11 +744,19 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     return [...s];
   }
 
+  /** 履歴の行の適用開始（メンバー・単価は日付 §186。日付の無い行は月の 1 日。ほかは月） */
+  function entryFrom(fileId, e) {
+    if (fileId !== "members" && fileId !== "rates") return e.from;
+    if (!/^\d{4}-\d{2}$/.test(e.from)) return e.from;
+    const d = String(e.record.effective_date ?? "").trim() || String(e.record.status_date ?? "").trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) && d.startsWith(`${e.from}-`) ? d : firstDayOf(e.from);
+  }
+
   /** 表示用の補足（時間換算・区分名・契約の期間・個人単価） */
   function cellHint(fileId, column, value, record = null) {
     // 在籍・不在の開始日（§119）は在籍の列に添える
     if (fileId === "members" && column === "status") {
-      const d = String(record?.status_date ?? "").trim();
+      const d = String(record?.effective_date ?? "").trim() || String(record?.status_date ?? "").trim();
       const m = String(record?.effective_from ?? "").trim();
       // 日だけでは何月か分からないので月日で。年は隣の「変更の履歴」の列にある（§162）。不在の行は日付が無くても月の 1 日から（§185）
       if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return fmt(T.masters.statusDayHint, { date: monthDayJa(d) });
@@ -1420,10 +1428,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const nextEl = (column) => {
         const next = nextChangeOf(g, column);
         if (!next) return null;
-        // 在籍・不在の開始日（§119）があれば日付から
-        const day = fileId === "members" && column === "status" ? String(next.record.status_date ?? "").trim() : "";
-        // 在籍・不在の切り替えは日付の無い行も月の 1 日として月日で（§185）
-        const when = /^\d{4}-\d{2}-\d{2}$/.test(day) && day.startsWith(next.from) ? dateJa(day) : fileId === "members" && column === "status" ? dateJa(firstDayOf(next.from)) : monthJa(next.from);
+        // メンバー・単価は日付から（§186。日付の無い行は月の 1 日）。ほかは月
+        const dated = fileId === "members" || fileId === "rates";
+        const day = dated ? String(next.record.effective_date ?? "").trim() || String(next.record.status_date ?? "").trim() : "";
+        const when = /^\d{4}-\d{2}-\d{2}$/.test(day) && day.startsWith(next.from) ? dateJa(day) : dated ? dateJa(firstDayOf(next.from)) : monthJa(next.from);
         return html`<span class="yn-me-next" title=${T.ledger.nextTitle}>${fmt(T.ledger.nextChange, { month: when, value: displayValue(fileId, column, next.value) || T.masters.emptyValue })}</span>`;
       };
       const rawKey = g.shown.record[keyColumn] ?? "";
@@ -1504,7 +1512,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         const edited = (c) => st === "changed" && doc.originals[r.id] && (doc.originals[r.id].cells[doc.header.indexOf(c)] ?? "") !== (r.cells[doc.header.indexOf(c)] ?? "");
         const nameChanged = nameColumn && ((idx > 0 && e.changes.includes(nameColumn)) || edited(nameColumn));
         const tds = [
-          html`<th scope="row"><span class="yn-me-hist-from"><span class="yn-me-hist-arrow" aria-hidden="true">↳</span> ${e.from ? fmt(T.ledger.fromMonth, { month: e.from }) : T.masters.emptyValue}</span><span class="yn-me-hint">${label}${e.current ? html` ・ <strong>${T.ledger.current}</strong>` : e.future ? ` ・ ${T.ledger.future}` : ""}</span>${nameChanged ? html`<span class="yn-me-hist-name">${def.columns.find((c) => c.name === nameColumn).label}: ${valueOrDiff(nameColumn)}</span>` : null}</th>`,
+          html`<th scope="row"><span class="yn-me-hist-from"><span class="yn-me-hist-arrow" aria-hidden="true">↳</span> ${e.from ? fmt(T.ledger.fromMonth, { month: entryFrom(fileId, e) }) : T.masters.emptyValue}</span><span class="yn-me-hint">${label}${e.current ? html` ・ <strong>${T.ledger.current}</strong>` : e.future ? ` ・ ${T.ledger.future}` : ""}</span>${nameChanged ? html`<span class="yn-me-hist-name">${def.columns.find((c) => c.name === nameColumn).label}: ${valueOrDiff(nameColumn)}</span>` : null}</th>`,
           ...columns.map((c) => {
             // 在籍・不在の開始日（§119）は在籍の列に添える
             const dayHint = fileId === "members" && c.name === "status" ? cellHint(fileId, c.name, e.record[c.name] ?? "", e.record) : null;
@@ -2340,7 +2348,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       monthly.forEach((v, i) => (totals[i] += v));
       outsideMonthly.forEach((v, i) => (outsideTotals[i] += v));
       months.forEach((m, i) => {
-        capacity[i] += r.capacity[i];
+        // 月の途中で異動した月は組織にいた日の割合だけ（§186）
+        capacity[i] += r.capacity[i] * (r.teamShare?.[i] ?? 1);
         if (monthly[i] > limitAt(r, i) + 1e-9) overCounts[i] += 1;
       });
       const overMonths = months.filter((_, i) => monthly[i] > limitAt(r, i) + 1e-9);
@@ -3470,13 +3479,15 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   const DATE_PAIRS = {
     assignments: { start_month: { dateCol: "start_date", side: "start", label: T.masterFiles.colStartDate, hint: T.masters.hintStartDate }, end_month: { dateCol: "end_date", side: "end", label: T.masterFiles.colEndDate, hint: T.masters.hintEndDate } },
     outside: { start_month: { dateCol: "start_date", side: "start", label: T.masterFiles.colStartDate, hint: T.masters.hintStartDate }, end_month: { dateCol: "end_date", side: "end", label: T.masterFiles.colEndDate, hint: T.masters.hintEndDate } },
-    members: { effective_from: { dateCol: "status_date", side: "start", label: T.masterFiles.colEffectiveFromDate, hint: T.masters.hintEffectiveFromDate } },
+    // 異動・役職・在籍・単価も日付から効く（§186）。members は旧名 status_date も読み、画面で保存した行は effective_date に移す
+    members: { effective_from: { dateCol: "effective_date", legacyCol: "status_date", side: "start", label: T.masterFiles.colEffectiveFromDate, hint: T.masters.hintEffectiveFromDate } },
+    rates: { effective_from: { dateCol: "effective_date", side: "start", label: T.masterFiles.colEffectiveFromDate, hint: T.masters.hintEffectiveFromDate } },
   };
   /** 月の列と日付の列から、画面の日付の欄の値（月だけなら開始は初日・終了は末日。月が不正なら空） */
   function pairedDateValue(record, monthCol, pair) {
     const m = String(record?.[monthCol] ?? "").trim();
     if (!/^\d{4}-\d{2}$/.test(m)) return "";
-    const d = String(record?.[pair.dateCol] ?? "").trim();
+    const d = String(record?.[pair.dateCol] ?? "").trim() || (pair.legacyCol ? String(record?.[pair.legacyCol] ?? "").trim() : "");
     if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d.startsWith(m)) return d;
     return pair.side === "start" ? firstDayOf(m) : lastDayOf(m);
   }
@@ -3528,7 +3539,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     // 目標の対象の種類は、対象の欄（種類:ID）でまとめて入れる
     // 取り込む列（案件の顧客名・案件名など。§80）は入力欄にせず、上に値だけ出す
     const pairs = DATE_PAIRS[fileId] ?? {};
-    const pairedDateCols = new Set(Object.values(pairs).map((p) => p.dateCol));
+    const pairedDateCols = new Set(Object.values(pairs).flatMap((p) => (p.legacyCol ? [p.dateCol, p.legacyCol] : [p.dateCol])));
     // 日付の列は月の列の日付の欄でまとめて入れる（§123）
     const shownColumns = columns.filter((c) => c.input !== "targetType" && !importedCol(c.name) && !pairedDateCols.has(c.name));
     // 正式な案件（§137）は顧客名・案件名より先に（選ぶと顧客名・案件名が決まるため）
@@ -3546,7 +3557,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       else if (template) initial = { ...initial, start_month: next };
       if (!template && fileId === "members") initial = { ...initial, kind: "employee" };
       // 日付（§119・§123）は写した行の月の日なので引き継がない
-      if (template) for (const p of Object.values(pairs)) if (p.dateCol in initial) initial = { ...initial, [p.dateCol]: "" };
+      if (template) for (const p of Object.values(pairs)) for (const col of [p.dateCol, p.legacyCol]) if (col && col in initial) initial = { ...initial, [col]: "" };
       // 新しい案件（§103）の案件ID は、今の ID の続き番号を入れておく
       // 申請中の変更で使っている ID も避ける（承認すると重複するため。§160）
       if (!template && fileId === "contracts") initial = { ...initial, contract_id: nextContractId([...cIndex().list.map((c) => c.id), ...(pendingMrs.contracts?.keys() ?? [])]) };
@@ -3679,9 +3690,11 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           values[p.dateCol] = sp.date;
         } else values[p.dateCol] = "";
       }
+      // 旧名の日付の列（status_date）は空にする（日付は effective_date に入れた。§186）
+      for (const p of Object.values(pairs)) if (p.legacyCol && doc.header.includes(p.legacyCol)) values[p.legacyCol] = "";
       // 不在の行（§155）を月の初日で入れたら日付も書く（§185）。日付の無い行も 1 日からの扱いだが（§185）、CSV でも日付が分かるように
-      if (fileId === "members" && "status_date" in values && values.status_date === "" && /^\d{4}-\d{2}$/.test(values.effective_from ?? "") && memberStatus(values.status ?? "").status === "left") {
-        values.status_date = firstDayOf(values.effective_from);
+      if (fileId === "members" && "effective_date" in values && values.effective_date === "" && /^\d{4}-\d{2}$/.test(values.effective_from ?? "") && memberStatus(values.status ?? "").status === "left") {
+        values.effective_date = firstDayOf(values.effective_from);
       }
       if (officialEl) {
         const p = officialProjects().find((x) => x.projectId === (values.project_id ?? ""));

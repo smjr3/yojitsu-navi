@@ -8,7 +8,7 @@
  */
 import { addMonths } from "./calendar.js";
 import { periodBounds } from "./periodDates.js";
-import { teamTreeAt } from "./masters.js";
+import { effectiveStartDateOf, teamTreeAt } from "./masters.js";
 import type { MemberRecord, TeamRecord, UnmappedMemberMonth, UnmappedWorklogGroup, YearMonth } from "./types.js";
 
 /** 通知する月の数（今月を含む） */
@@ -86,7 +86,8 @@ function kindOf(g: UnmappedWorklogGroup, month: YearMonth, worked: { first: stri
 /** month 時点の有効な行（effective_from <= month で最新。同じ月なら後の行。無ければいちばん早い行） */
 function recordsAt(members: readonly MemberRecord[], month: YearMonth): Map<string, MemberRecord> {
   const out = new Map<string, MemberRecord>();
-  const sorted = members.map((m, i) => ({ m, i })).sort((a, b) => a.m.effectiveFrom.localeCompare(b.m.effectiveFrom) || a.i - b.i);
+  // 同じ月の行は効く日の順（§186）
+  const sorted = members.map((m, i) => ({ m, i, day: effectiveStartDateOf(m) })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.i - b.i));
   for (const { m } of sorted) {
     const prev = out.get(m.memberId);
     if (!prev || m.effectiveFrom <= month) out.set(m.memberId, m);

@@ -7,10 +7,10 @@
  * 単価は §6 の rateFor をそのまま使う（原価・着地見込みと同じ関数）。
  */
 import { isValidYearMonth, monthRange, type HolidayLookup } from "./calendar.js";
-import { periodShareAt } from "./periodDates.js";
+import { contractCoversDate, periodShareAt } from "./periodDates.js";
 import { normalizeName } from "./normalize.js";
 import { roundYen } from "./cost.js";
-import { createEffectiveIndex, createMasterIndex, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberAt, rateFor, type EffectiveIndex, type MasterIndex } from "./masters.js";
+import { createEffectiveIndex, effectiveDateOf, effectiveStartDateOf, createMasterIndex, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberAt, monthRateFor, rateFor, type EffectiveIndex, type MasterIndex } from "./masters.js";
 import type { MonthHours } from "./monthHours.js";
 import { monthStatusFromMeta } from "./status.js";
 import { isOutsideRow, outsideRowId } from "./workTypes.js";
@@ -40,6 +40,8 @@ interface CellAcc {
   /** 契約外の行だけ: 種別 */
   outsideType?: string;
   allocation: number;
+  /** 計画の allocation × 単価の合計（§186。アサインの期間に効く単価で重み付け） */
+  allocRate: number;
   assignmentCount: number;
   actualHours: number;
   actualCost: number;
@@ -72,7 +74,7 @@ export function buildMemberMonths(
     let byContract = cells.get(key);
     if (!byContract) cells.set(key, (byContract = new Map()));
     let acc = byContract.get(contractId);
-    if (!acc) byContract.set(contractId, (acc = { allocation: 0, assignmentCount: 0, actualHours: 0, actualCost: 0, worklogName: null }));
+    if (!acc) byContract.set(contractId, (acc = { allocation: 0, allocRate: 0, assignmentCount: 0, actualHours: 0, actualCost: 0, worklogName: null }));
     return acc;
   };
 
@@ -101,7 +103,10 @@ export function buildMemberMonths(
     for (const month of monthRange(from, to)) {
       const acc = cellOf(a.memberId, month, a.contractId);
       // 開始日・終了日のある端の月は営業日で日割り（§123）
-      acc.allocation += a.allocation * periodShareAt(a, month, holidays);
+      const share = a.allocation * periodShareAt(a, month, holidays);
+      acc.allocation += share;
+      // 月の途中で単価が変わる月は、アサインの期間に入る営業日の単価で重み付け（§186）
+      acc.allocRate += share * monthRateFor(masters, a.memberId, month, holidays, (d) => contractCoversDate(a, d)).hourlyRate;
       acc.assignmentCount += 1;
     }
   }
@@ -117,13 +122,17 @@ export function buildMemberMonths(
     if (!Number.isFinite(o.personMonths) || !isValidYearMonth(o.startMonth) || !isValidYearMonth(o.endMonth) || o.startMonth > o.endMonth) continue;
     for (const month of monthRange(o.startMonth, o.endMonth)) {
       const acc = outsideCell(o.memberId, month, o.type);
-      acc.allocation += o.personMonths * periodShareAt(o, month, holidays);
+      const share = o.personMonths * periodShareAt(o, month, holidays);
+      acc.allocation += share;
+      acc.allocRate += share * monthRateFor(masters, o.memberId, month, holidays, (d) => contractCoversDate(o, d)).hourlyRate;
       acc.assignmentCount += 1;
     }
   }
   for (const a of outside.actuals ?? []) {
     const acc = outsideCell(a.memberId, a.month, a.type);
     acc.actualHours += a.hours;
+    // 実績の額は作業時間の日付の単価（§186。案件の実績と同じ）。日付の無い入力は月末の時点
+    acc.actualCost += a.hours * rateFor(masters, a.memberId, a.date ?? a.month).hourlyRate;
     acc.worklogName ??= a.memberName;
   }
 
@@ -132,7 +141,8 @@ export function buildMemberMonths(
   for (const key of keys) {
     const [memberId, month] = key.split(SEP) as [string, YearMonth];
     const byContractMap = cells.get(key) as Map<string, CellAcc>;
-    const rate = rateFor(masters, memberId, month);
+    // 月の途中で単価が変わる月は営業日で重み付け（§186）。実績の額は CostLine（作業時間の日付の単価）
+    const rate = monthRateFor(masters, memberId, month, holidays);
     const rec = memberAt(masters, memberId, month);
     const hoursOfMonth = monthHours(month);
     let worklogName: string | null = null;
@@ -147,7 +157,7 @@ export function buildMemberMonths(
       const acc = byContractMap.get(contractId) as CellAcc;
       worklogName ??= acc.worklogName;
       const ph = acc.allocation * hoursOfMonth;
-      const pc = roundYen(ph * rate.hourlyRate);
+      const pc = roundYen(acc.allocRate * hoursOfMonth);
       if (acc.outsideType !== undefined) {
         // 契約外の実績額 = 時間 × 単価（§6 と同じ単価。種別・月ごとに円に丸める）。月の合計には入れない
         byContract.push({
@@ -158,7 +168,7 @@ export function buildMemberMonths(
           plannedHours: ph,
           plannedCost: pc,
           actualHours: acc.actualHours,
-          actualCost: roundYen(acc.actualHours * rate.hourlyRate),
+          actualCost: roundYen(acc.actualCost),
         });
         continue;
       }
@@ -209,7 +219,7 @@ export function buildMemberMonths(
 export interface MemberOutsideInput {
   plans?: readonly OutsidePlan[];
   /** 契約外の作業時間の時間（メンバー・月・種別ごと） */
-  actuals?: ReadonlyArray<{ memberId: string; memberName: string; month: YearMonth; type: string; hours: number }>;
+  actuals?: ReadonlyArray<{ memberId: string; memberName: string; month: YearMonth; type: string; hours: number; date?: string }>;
 }
 
 // ---------------------------------------------------------------------------
@@ -241,7 +251,7 @@ const memberIndexCache = new WeakMap<readonly MemberRecord[], EffectiveIndex<Mem
 function memberIndexOf(members: readonly MemberRecord[]): EffectiveIndex<MemberRecord> {
   let index = memberIndexCache.get(members);
   if (!index) {
-    index = createEffectiveIndex(members, (m) => m.memberId, (m) => m.effectiveFrom);
+    index = createEffectiveIndex(members, (m) => m.memberId, (m) => m.effectiveFrom, effectiveDateOf);
     memberIndexCache.set(members, index);
   }
   return index;
@@ -449,7 +459,9 @@ export function memberRecordsOf(model: Pick<Model, "members">, memberId: string)
   return model.members
     .map((m, i) => ({ m, i }))
     .filter(({ m }) => m.memberId === memberId)
-    .sort((a, b) => (a.m.effectiveFrom < b.m.effectiveFrom ? -1 : a.m.effectiveFrom > b.m.effectiveFrom ? 1 : a.i - b.i))
+    // 効く日の順（§186。同じ日はファイルの順）
+    .map((x) => ({ ...x, day: effectiveStartDateOf(x.m) }))
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.i - b.i))
     .map(({ m }) => m);
 }
 

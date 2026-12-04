@@ -369,10 +369,10 @@ export interface MemberRecord {
   /** 不在の種類（§155。status が "left" のときだけ）。temporary = 一時的な不在（休職・育休など）、permanent = 離脱（退職・契約終了など） */
   leave?: LeaveKind;
   /**
-   * 在籍・不在が切り替わる日（任意の列 status_date。SPEC §119）。この行の effective_from の月の中の日付（YYYY-MM-DD）。
-   * 不在の行 = この日から不在（前日まで在籍）、在籍の行（入社・復帰）= この日から在籍。空なら項目を持たない（月の初めから）
+   * この行が効く日（任意の列 effective_date。旧名 status_date も読む。SPEC §119・§186）。effective_from の月の中の日付（YYYY-MM-DD）。
+   * 異動・役職の変更はこの日から、不在の行はこの日から不在、在籍の行（入社・復帰）はこの日から在籍。空なら項目を持たない（月の 1 日から）
    */
-  statusDate?: string;
+  effectiveDate?: string;
   /** GitLab のユーザー名（任意の列 gitlab_username。§113）。ヘッダーの「今月の残り」で閲覧者本人を見つけるのに使う。空なら項目を持たない */
   gitlabUsername?: string;
 }
@@ -383,6 +383,8 @@ export interface RateRecord {
   /** 時間単価（円） */
   hourlyRate: number;
   effectiveFrom: YearMonth;
+  /** この行が効く日（任意の列 effective_date。§186）。effective_from の月の中の日付。空なら項目を持たない（月の 1 日から） */
+  effectiveDate?: string;
   /** true: 動作確認用の仮の値（provisional 列。§103）。計算には使うが、データ確認・マスタ編集で仮と分かるようにする */
   provisional?: true;
 }
@@ -928,7 +930,7 @@ export interface MemberTotals {
   kind: MemberKind | null;
   /** 基準月の時点で不在なら不在になった月（§35）、在籍なら null */
   leftFrom: YearMonth | null;
-  /** 不在になった日（§119。leftFrom の月の不在の行の status_date）。無ければ null */
+  /** 不在になった日（§119。leftFrom の月の不在の行の effective_date。無ければその月の 1 日 §185） */
   leftDate: string | null;
   /** 不在の種類（§155。基準月の不在の行）。在籍なら null */
   leftKind: LeaveKind | null;

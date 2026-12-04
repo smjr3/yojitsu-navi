@@ -395,8 +395,8 @@ export function parseDataset(files: DatasetFiles, options: { asOf?: string } = {
     effectiveFrom: r.get("effective_from"),
     // 省略可の列（§35）。空・「在籍」は在籍（項目を持たない）
     ...memberStatus(r.get("status")),
-    // 省略可の列（§119）。空なら項目を持たない（形式・月の検証は validateDataset）
-    ...(r.get("status_date").trim() ? { statusDate: r.get("status_date").trim() } : {}),
+    // 省略可の列（§119・§186）。effective_date（旧名 status_date）。空なら項目を持たない（形式・月の検証は validateDataset）
+    ...((r.get("effective_date").trim() || r.get("status_date").trim()) ? { effectiveDate: r.get("effective_date").trim() || r.get("status_date").trim() } : {}),
     // 省略可の列（§113）。空なら項目を持たない
     ...(r.get("gitlab_username").trim() ? { gitlabUsername: r.get("gitlab_username").trim() } : {}),
   }));
@@ -405,6 +405,8 @@ export function parseDataset(files: DatasetFiles, options: { asOf?: string } = {
     key: r.get("key"),
     hourlyRate: parseNumberCell(r.get("hourly_rate")),
     effectiveFrom: r.get("effective_from"),
+    // 省略可の列（§186）。空なら項目を持たない（形式・月の検証は validateDataset）
+    ...(r.get("effective_date").trim() ? { effectiveDate: r.get("effective_date").trim() } : {}),
     // 仮の値（§103）。省略可の列。1・true・yes・仮 なら仮
     ...(isProvisionalCell(r.get("provisional")) ? { provisional: true as const } : {}),
   }));

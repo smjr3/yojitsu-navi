@@ -366,3 +366,11 @@ describe("fetch-members: 失敗したら members.csv を書き換えず記録す
     expect(existsSync(metaPath)).toBe(false);
   });
 });
+
+describe("targetMemberIds: 月の中だけ在籍した人（§186）", () => {
+  it("前月も月末も不在で、月の途中に戻ってまた不在になった人も対象", () => {
+    const rows: MemberRecord[] = [rec("M1", "2026-05", "left"), { ...rec("M1", "2026-07"), effectiveDate: "2026-07-10" }, { ...rec("M1", "2026-07", "left"), effectiveDate: "2026-07-20" }];
+    expect(targetMemberIds(rows, "2026-07", "2026-07")).toEqual(["M1"]);
+    expect(targetMemberIds(rows, "2026-08", "2026-08")).toEqual([]);
+  });
+});

@@ -47,8 +47,16 @@ const FIELD_COLUMN: Array<[keyof MemberImport, string]> = [
 
 type Rec = { row: MemberCsvRow; idx: number };
 
+/** 行の効く日（§186。effective_date、旧名 status_date。無い・月の外なら月の 1 日） */
+function dayOf(row: MemberCsvRow): string {
+  const from = (row.effective_from ?? "").trim();
+  const d = (row.effective_date ?? "").trim() || (row.status_date ?? "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && d.startsWith(`${from}-`) ? d : `${from}-01`;
+}
+
+/** 効く日の順（同じ日はファイルの順） */
 function sortedByFrom(rows: Rec[]): Rec[] {
-  return [...rows].sort((a, b) => (a.row.effective_from ?? "").localeCompare(b.row.effective_from ?? "") || a.idx - b.idx);
+  return rows.map((r) => ({ r, day: dayOf(r.row) })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.r.idx - b.r.idx)).map((x) => x.r);
 }
 
 /**
@@ -135,7 +143,8 @@ export function mergeMembers(existing: readonly MemberCsvRow[], imported: readon
       apply(cur); // 同じ月の行はその場で更新
     } else {
       const next: MemberCsvRow = { ...cur, effective_from: month };
-      // 在籍・不在の開始日（§119）は元の行の月の日なので引き継がない
+      // 適用開始日（§119・§186。旧名 status_date）は元の行の月の日なので引き継がない
+      if (next.effective_date !== undefined) next.effective_date = "";
       if (next.status_date !== undefined) next.status_date = "";
       apply(next);
       rows.push(next);

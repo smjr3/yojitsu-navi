@@ -104,6 +104,13 @@ describe("buildNotices", () => {
     expect(n.names.M2).toBe("二郎");
   });
 
+  it("同じ月の行がファイルで日付の順でなくても、月末の所属で振り分ける（§186）", () => {
+    const rows = [...members, member({ memberId: "M2", name: "二郎", teamId: "T2", effectiveFrom: "2026-10", effectiveDate: "2026-10-20" }), member({ memberId: "M2", name: "二郎", teamId: "T11", effectiveFrom: "2026-10", effectiveDate: "2026-10-10" })];
+    const n = buildNotices({ asOfMonth: "2026-10", months: ["2026-10"], viewers: { "2026-10": ["M1", "M5"] }, unmapped: groups, unmappedByMember: byMember.map((x) => ({ ...x, days: [] })), members: rows, teams });
+    expect(n.teams["2026-10"]!.M5).toContain("M2");
+    expect(n.teams["2026-10"]!.M1 ?? []).not.toContain("M2");
+  });
+
   it("終了した人は、本人がユーザー名を持っていても自分の分を出さない（teams に載らない）", () => {
     const n = build(["M4", "M1"]);
     expect(n.teams["2026-10"]).not.toHaveProperty("M4");

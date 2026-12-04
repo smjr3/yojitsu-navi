@@ -8,7 +8,7 @@
  *   所属チームが無い人・マスタに無い人はヘルプ。主担当チームのノードに載せる
  */
 import { addMonths } from "./calendar.js";
-import { createEffectiveIndex, isLeftRecord, isWorkingAt, leaveKindOf, memberMonthKey, monthPresenceAt, teamTreeAt } from "./masters.js";
+import { createEffectiveIndex, effectiveDateOf, isLeftRecord, isWorkingAt, leaveKindOf, memberMonthKey, monthPresenceAt, scopeShareAt, teamTreeAt } from "./masters.js";
 import { HolidaySet } from "./holidays.js";
 import { ownTeamScope, workOriginOf, type WorkOrigin } from "./team-detail.js";
 import type { LeaveKind, MemberMonth, MemberRecord, Model, TeamNode, YearMonth } from "./types.js";
@@ -96,8 +96,8 @@ export function orgChartAt(model: OrgSource, month: YearMonth): OrgChart {
   const prevMonth = addMonths(month, -1);
   const { tree, rootTeamIds } = teamTreeAt({ teams: model.teams }, month);
   const prevTree = teamTreeAt({ teams: model.teams }, prevMonth).tree;
-  const idx = createEffectiveIndex(model.members, (m) => m.memberId, (m) => m.effectiveFrom);
-  const at = (id: string, m: YearMonth): MemberRecord | null => idx.at(id, m);
+  const idx = createEffectiveIndex(model.members, (m) => m.memberId, (m) => m.effectiveFrom, effectiveDateOf);
+  const at = (id: string, m: YearMonth | string): MemberRecord | null => idx.at(id, m);
 
   // 計画か実績がある「メンバー|月」（§35 の不在した月の稼働判定）
   const worked = new Set<string>(model.worklogMonths ?? []);
@@ -167,7 +167,8 @@ export function orgChartAt(model: OrgSource, month: YearMonth): OrgChart {
       otherTeamId,
       leaving: change !== "left" && change !== "away" && isLeftRecord(at(memberId, month)),
       leave: leaveKindOf(at(memberId, month)),
-      capacity: presenceShare(memberId),
+      // 月の途中で異動した月は、その組織にいた営業日の割合（§186）
+      capacity: presenceShare(memberId) * (teamId && origin === "own" && change !== "left" ? scopeShareAt(at, memberId, month, (tid) => tid === teamId, holidaySet) : 1),
       memberUnknown: !idx.has(memberId),
       ...sum(lines),
       lines,

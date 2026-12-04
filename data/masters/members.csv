@@ -1,4 +1,4 @@
-member_id,name,kind,title,division,department,section,team_id,effective_from,status,status_date,gitlab_username
+member_id,name,kind,title,division,department,section,team_id,effective_from,status,effective_date,gitlab_username
 M001,佐藤 健一,employee,本部長,ソリューション事業本部,,,HQ,2025-04,,,sato.k
 M002,鈴木 美咲,employee,部長,ソリューション事業本部,第1事業部,,D1,2025-04,,,suzuki.a
 M003,高橋 大輔,employee,部長,ソリューション事業本部,第2事業部,,D2,2025-04,,,takahashi.m
