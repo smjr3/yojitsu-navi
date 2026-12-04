@@ -337,8 +337,15 @@ export function rateFor(index: MasterIndex, memberId: string, month: YearMonth |
  */
 export function monthRateFor(index: MasterIndex, memberId: string, month: YearMonth, holidays: HolidayLookup = []): RateResolution {
   const end = rateFor(index, memberId, month);
-  const start = rateFor(index, memberId, `${month}-01`);
-  if (start.hourlyRate === end.hourlyRate && start.rateMissing === end.rateMissing) return end;
+  // 1 日と月末で、効いている行（メンバー・個人単価・役職単価）が同じなら、その間に変わる行は無い（行は効く日の順）。
+  // 値だけで比べると「月の途中で上がって月末までに戻る」を見落とす
+  const rowsAt = (when: string) => {
+    const m = memberAt(index, memberId, when);
+    return [m, index.rates.at(memberId, when), m && m.title !== "" ? index.rates.at(m.title, when) : undefined];
+  };
+  const a = rowsAt(`${month}-01`);
+  const b = rowsAt(month);
+  if (a.every((r, i) => r === b[i])) return end;
   const set = toHolidaySet(holidays);
   const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
   const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);

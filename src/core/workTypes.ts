@@ -279,21 +279,36 @@ export function buildWorkRows(results: readonly ContractResult[], outside: reado
     for (const cm of r.months) {
       if (cm.worklogs.length === 0) continue;
       // 作業種別の表記（§62.2 の含むなら分類表の task）ごとの時間。未分類はその表記の作業時間のどれかが未分類なら立てる
-      const byMember = new Map<string, Map<string, number>>();
+      // 原価の行（メンバー・単価・所属。月の途中で変わった人は 2 行以上。§186）ごとの、作業種別の時間
+      const partKey = (memberId: string, rate: number, teamId: string | null) => `${memberId}\u0000${rate}\u0000${teamId ?? ""}`;
+      const teamAt = new Map<string, string | null>();
+      const byPart = new Map<string, Map<string, number>>();
       const unclassified = new Set<string>();
       for (const w of cm.worklogs) {
-        let tasks = byMember.get(w.memberId);
-        if (!tasks) byMember.set(w.memberId, (tasks = new Map()));
+        const tk = `${w.memberId}\u0000${w.date}`;
+        let teamId = teamAt.get(tk);
+        if (teamId === undefined) teamAt.set(tk, (teamId = memberAt(masters, w.memberId, w.date)?.teamId || null));
+        const k = partKey(w.memberId, w.hourlyRate, teamId);
+        let tasks = byPart.get(k);
+        if (!tasks) byPart.set(k, (tasks = new Map()));
         const c = classifier.classifyWorklog(w);
         tasks.set(c.label, (tasks.get(c.label) ?? 0) + w.hours);
         if (c.unclassified) unclassified.add(c.label);
       }
+      // 同じ単価・所属で出どころだけ違う行は 1 つにまとめて按分する
+      const lines = new Map<string, { line: (typeof cm.costLines)[number]; amount: number }>();
       for (const line of cm.costLines) {
-        const tasks = byMember.get(line.memberId);
+        const k = partKey(line.memberId, line.hourlyRate, line.memberTeamId);
+        const acc = lines.get(k);
+        if (acc) acc.amount += line.amount;
+        else lines.set(k, { line, amount: line.amount });
+      }
+      for (const [k, { line, amount }] of lines) {
+        const tasks = byPart.get(k);
         if (!tasks) continue;
         const names = [...tasks.keys()].sort();
         const hours = names.map((t) => tasks.get(t) as number);
-        const amounts = apportion(line.amount, hours);
+        const amounts = apportion(amount, hours);
         names.forEach((task, i) => {
           rows.push({
             month: cm.month,
@@ -310,7 +325,6 @@ export function buildWorkRows(results: readonly ContractResult[], outside: reado
             amount: amounts[i] as number,
           });
         });
-        byMember.delete(line.memberId);
       }
     }
   }

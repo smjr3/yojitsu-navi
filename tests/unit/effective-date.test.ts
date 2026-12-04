@@ -15,7 +15,7 @@ import { parseMasterDoc, planSourcesFromDocs } from "../../src/core/masterEdit.j
 import { planView } from "../../src/core/plan.js";
 import { orgChartAt } from "../../src/core/orgChart.js";
 import { buildModel } from "../../src/core/model.js";
-import { dataset, member, rate, team, worklog } from "./fixtures.js";
+import { contract, dataset, member, rate, rule, team, worklog } from "./fixtures.js";
 
 // 2026-07: 1 日が水曜。土日を除くと 23 営業日。16 日（木）より前の営業日は 11 日
 const DAY = "2026-07-16";
@@ -143,5 +143,28 @@ describe("月の途中の異動（日割りで両方の組織に。§186）", ()
     expect(inT2).toMatchObject({ change: "joined", otherTeamId: "T1" });
     expect(inT2.capacity).toBeCloseTo(12 / 23);
     expect(c.nodes.T1!.members.find((p) => p.memberId === "M1")).toMatchObject({ change: "left", otherTeamId: "T2" });
+  });
+});
+
+describe("Codex レビュー（§186）", () => {
+  it("作業種別の行（workRows）は分けた原価の行をすべて使い、額と所属が案件の実績と合う", () => {
+    const d = dataset({
+      contracts: [contract({ contractId: "C1", customerName: "A社", teamId: "T1", startMonth: "2026-04", endMonth: "2027-03", totalAmount: 1_200_000 })],
+      mappings: [rule("A社", "", "C1")],
+      teams: [team("T1", null, "2025-04"), team("T2", null, "2025-04")],
+      members: [member({ memberId: "M1", title: "一般", teamId: "T1", effectiveFrom: "2025-04" }), member({ memberId: "M1", title: "主任", teamId: "T2", effectiveFrom: "2026-07", effectiveDate: DAY })],
+      rates: [rate("一般", 5000, "2025-04"), rate("主任", 6000, "2025-04")],
+      worklogs: [worklog({ date: "2026-07-10", memberId: "M1", hours: 3, customerName: "A社" }), worklog({ date: "2026-07-20", memberId: "M1", hours: 4, customerName: "A社" })],
+    });
+    const m = buildModel(d, { asOf: "2026-10-27" });
+    const rows = m.workRows.filter((r) => r.month === "2026-07" && r.contractId === "C1");
+    expect(rows.reduce((s, r) => s + (r.amount ?? 0), 0)).toBe(39000);
+    expect(rows.map((r) => [r.teamId, r.hours, r.amount]).sort()).toEqual([["T1", 3, 15000], ["T2", 4, 24000]]);
+  });
+
+  it("計画の単価: 月の途中で上がって月末までに戻っても、間の単価を重み付けに入れる", () => {
+    const m = createMasterIndex(dataset({ members: [member({ memberId: "M1", title: "一般" })], rates: [rate("一般", 5000, "2025-04"), { key: "一般", hourlyRate: 10000, effectiveFrom: "2026-07", effectiveDate: "2026-07-10" }, { key: "一般", hourlyRate: 5000, effectiveFrom: "2026-07", effectiveDate: "2026-07-20" }] }));
+    // 7/1〜9 の営業日 7 日、10〜17 日 6 日、20〜31 日 10 日
+    expect(monthRateFor(m, "M1", "2026-07").hourlyRate).toBeCloseTo((5000 * 7 + 10000 * 6 + 5000 * 10) / 23);
   });
 });
