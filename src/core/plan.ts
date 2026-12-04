@@ -139,11 +139,13 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
     if (!working(id, m)) return false;
     const last = memberIdx.at(id, m);
     const first = memberIdx.at(id, `${m}-01`);
-    if (inScope(last?.teamId, m) || inScope(first?.teamId, m)) return true;
+    if (inScope(last?.teamId, m)) return true;
     if (first === last) return false;
-    // 月の中で 2 回以上異動した人は、間の所属も見る
+    // 月の初めの所属・月の中で 2 回以上異動した人の間の所属も見る。ただし在籍していた日だけ（不在のまま別の組織に戻った人の前の組織には出さない）
+    const activeIn = (r: MemberRecord | null | undefined) => !!r && !isLeftRecord(r) && inScope(r.teamId, m);
+    if (activeIn(first)) return true;
     const end = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
-    for (let d = 2; d < end; d++) if (inScope(memberIdx.at(id, `${m}-${String(d).padStart(2, "0")}`)?.teamId, m)) return true;
+    for (let d = 2; d < end; d++) if (activeIn(memberIdx.at(id, `${m}-${String(d).padStart(2, "0")}`))) return true;
     return false;
   };
   for (const id of memberIdx.keys()) {

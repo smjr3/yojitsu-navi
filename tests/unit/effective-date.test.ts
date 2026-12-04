@@ -285,3 +285,13 @@ describe("Codex レビュー 6（§186）", () => {
     expect(r.rows.at(-1)).toMatchObject({ effective_from: "2026-08", name: "B", team_id: "T2" });
   });
 });
+
+describe("Codex レビュー 7（§186）", () => {
+  it("リソース計画: 不在のまま月の途中に別の組織へ戻った人は、前の組織に出さない", () => {
+    const TEAMS = "team_id,name,parent_team_id,effective_from\nT1,一課,,2026-04\nT2,二課,,2026-04\n";
+    const MEMBERS = ["member_id,name,kind,title,department,section,team_id,effective_from,status,effective_date", "M1,復帰,employee,一般,,,T1,2026-04,,", "M1,復帰,employee,一般,,,T1,2026-06,left,", `M1,復帰,employee,一般,,,T2,2026-07,,${DAY}`].join("\n");
+    const v = (t: string) => planView(planSourcesFromDocs({ teams: parseMasterDoc("teams", TEAMS), members: parseMasterDoc("members", MEMBERS), assignments: parseMasterDoc("assignments", "member_id,contract_id,start_month,end_month,allocation\n") }, "contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount\n"), t, ["2026-07"]);
+    expect(v("T1").rows.find((r) => r.memberId === "M1")).toBeUndefined();
+    expect(v("T2").rows.find((r) => r.memberId === "M1")).toBeDefined();
+  });
+});
