@@ -317,3 +317,13 @@ describe("Codex レビュー 9（§186）", () => {
     expect(rows.map((r) => [r.teamId, r.hours])).toEqual([["T1", 8], ["T2", 8]]);
   });
 });
+
+describe("Codex レビュー 10（§186）", () => {
+  it("リソース計画の不在の日は、表示の期間に依らず最後に続く不在の最初の日", () => {
+    const TEAMS = "team_id,name,parent_team_id,effective_from\nT1,一課,,2026-04\n";
+    const MEMBERS = ["member_id,name,kind,title,department,section,team_id,effective_from,status,effective_date", "M1,戻る,employee,一般,,,T1,2026-04,,", "M1,戻る,employee,一般,,,T1,2026-06,left,2026-06-10", "M1,戻る,employee,一般,,,T1,2026-07,,2026-07-15", "M1,戻る,employee,一般,,,T1,2026-07,left,2026-07-20"].join("\n");
+    const v = (ms: string[]) => planView(planSourcesFromDocs({ teams: parseMasterDoc("teams", TEAMS), members: parseMasterDoc("members", MEMBERS), assignments: parseMasterDoc("assignments", "member_id,contract_id,start_month,end_month,allocation\n") }, "contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount\n"), "T1", ms).rows.find((r) => r.memberId === "M1")!;
+    expect(v(["2026-06", "2026-07"]).leftDate).toBe("2026-07-20");
+    expect(v(["2026-07"]).leftDate).toBe("2026-07-20");
+  });
+});

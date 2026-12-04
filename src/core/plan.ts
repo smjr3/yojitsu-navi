@@ -10,7 +10,7 @@ import { addMonths, isValidYearMonth, monthRange } from "./calendar.js";
 import { parseNumberCell } from "./csv.js";
 import type { HolidayLookup } from "./calendar.js";
 import { endDateOf, firstDayOf, lastDayOf, periodBounds, periodShareAt, startDateOf } from "./periodDates.js";
-import { createEffectiveIndex, isLeftRecord, isWorkingAt, leaveKindOf, memberMonthKey, monthPresenceAt, scopeShareAt, effectiveDateOf, effectiveStartDateOf, teamTreeAt, workedMonthKeys, type MonthPresence } from "./masters.js";
+import { createEffectiveIndex, isLeftRecord, isWorkingAt, leaveKindOf, leftDateOf, memberMonthKey, monthPresenceAt, scopeShareAt, effectiveDateOf, effectiveStartDateOf, teamTreeAt, workedMonthKeys, type MonthPresence } from "./masters.js";
 import type { LeaveKind, MemberRecord, OutsidePlan, TeamNode, TeamRecord, YearMonth } from "./types.js";
 
 /** 画面で編集中のアサイン 1 行（rowId はマスタ編集の行 id） */
@@ -196,6 +196,15 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
       } else if (rec) {
         leftFrom = leftDate = null; // 復職
         leftKind = null;
+      }
+    }
+    // 不在の日は、表示の終わりまでの履歴で最後に続く不在の最初の日（§186。表示の期間で変わらない。メンバー一覧の leftDateOf と同じ）
+    if (leftFrom !== null) {
+      const upTo = (src.members as MemberRecord[]).filter((r) => r.memberId === memberId && r.effectiveFrom <= to);
+      const d = leftDateOf(upTo);
+      if (d) {
+        leftDate = d;
+        leftFrom = d.slice(0, 7);
       }
     }
     if (!last) last = memberIdx.at(memberId, to) ?? null;
