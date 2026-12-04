@@ -108,7 +108,8 @@ test("作業時間の登録先: ベルにリンク（メンバー詳細には無
 
   await gotoPage(page, `/member?id=${demoMember}`);
   await expect(page.locator("#yn-member-notices")).toBeVisible();
-  await expect(page.locator(".yn-notice-entry")).toHaveCount(0);
+  // ヘッダーのベル（閉じた吹き出し）には残るので、節と枠の中だけを見る
+  await expect(page.locator("#yn-member-notices .yn-notice-entry, .yn-notice-panel .yn-notice-entry")).toHaveCount(0);
   await page.locator(".yn-notice-panel .yn-notice-copy").click();
   await expect(page.locator(".yn-notice-panel .yn-notice-copy")).toHaveText(T.notices.copied);
   const text = await page.evaluate(() => navigator.clipboard.readText());
