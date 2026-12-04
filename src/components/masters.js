@@ -3658,6 +3658,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           values[p.dateCol] = sp.date;
         } else values[p.dateCol] = "";
       }
+      // 不在の行（§155）を月の初日で入れたら日付も書く（§185）。日付の無い不在の行は「その月に計画・実績があれば月末まで稼働」（§35）で、画面の「1日から」と食い違うため
+      if (fileId === "members" && "status_date" in values && values.status_date === "" && /^\d{4}-\d{2}$/.test(values.effective_from ?? "") && memberStatus(values.status ?? "").status === "left") {
+        values.status_date = firstDayOf(values.effective_from);
+      }
       if (officialEl) {
         const p = officialProjects().find((x) => x.projectId === (values.project_id ?? ""));
         if (p) Object.assign(values, { customer_name: p.customerName, project_name: p.projectName });

@@ -2,7 +2,7 @@
  * 退職・休みなどを日付で指定する（SPEC §119。members.csv の任意列 status_date）
  * - リソース計画: 不在のチップに日付、その月の吹き出しに在籍の営業日と稼働できる量
  * - メンバー詳細: 不在のチップに日付、所属の変遷の在籍の列に「（日付から）」
- * - マスタ編集: 行の編集の「適用開始日」（日付 1 欄。§123）、台帳の在籍の列に添える。「＋ 変更」では写さない
+ * - マスタ編集: 行の編集の「適用開始日」（日付 1 欄。§123）、台帳の在籍の列に添える。「＋ 変更」では写さない。月の初日から不在にしても日付を書く（§185）
  * - 390px・ダークで横スクロール無し
  */
 import type { Page } from "@playwright/test";
@@ -77,6 +77,20 @@ test("マスタ編集: 適用開始日の 1 欄で日付まで入れ、台帳の
   // 先の変更の予告も日付から
   await expect(group(page, "M010")).toContainText("2026年11月16日〜 終了");
   await expect(page.locator('tr.yn-me-hist[data-parent="M010"]').last()).toContainText("11月16日から");
+});
+
+test("マスタ編集: 月の初日から不在にすると日付も書き、計画・実績が残っていてもその月から数えない（§185）", async ({ page }) => {
+  await gotoPage(page, "/masters");
+  const d = page.locator("dialog.yn-me-dialog[open]");
+  await group(page, "M010").getByRole("button", { name: /の変更を追加/ }).click();
+  await d.locator('[name="status"]').selectOption({ label: "終了" });
+  await expect(d.locator('[name="effective_from"]')).toHaveValue(/-01$/);
+  const first = await d.locator('[name="effective_from"]').inputValue();
+  await d.locator('[data-role="submit"]').click();
+  if (await d.isVisible()) await d.locator('[data-role="submit"]').click();
+  await expect(d).toHaveCount(0);
+  // 台帳に「1日から」（月の途中扱いにならない）
+  await expect(page.locator('tr.yn-me-hist[data-parent="M010"]').last()).toContainText(`${Number(first.slice(5, 7))}月1日から`);
 });
 
 test("390px・ダークで横にはみ出さない", async ({ page }) => {
