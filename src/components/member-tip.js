@@ -12,7 +12,7 @@ import { T, fmt } from "../i18n/index.js";
 import { h } from "./dom.js";
 import { placeNear } from "./plan-cell.js";
 import { dateJa, decimal, formatHours, leaveLabel, monthJa } from "./format.js";
-import { createMonthHours, leaveKindOf } from "../core/index.js";
+import { createMonthHours, leaveKindOf, statusStartDateOf } from "../core/index.js";
 import { treeAt } from "./analysis.js";
 
 const ATTR = "data-member-tip";
@@ -93,7 +93,8 @@ function content(id) {
   kids.push(h("p", null, cur.teamId ? teamName(cur.teamId) : T.memberTip.noTeam, leads ? h("span", { class: "yn-chip yn-chip-neutral yn-member-tip-chip" }, T.memberTip.leader) : null));
 
   // 在籍の状態・異動
-  const when = (r) => (r.statusDate ? dateJa(r.statusDate) : monthJa(r.effectiveFrom));
+  // 不在の行は日付の無い行も月の 1 日として月日で（§185）
+  const when = (r) => dateJa(statusStartDateOf(r));
   // 不在の行が続いていれば、いちばん早い行の日付から
   let leftRec = cur;
   for (let i = recs.indexOf(cur) - 1; isLeft && i >= 0 && recs[i].status === "left"; i--) leftRec = recs[i];

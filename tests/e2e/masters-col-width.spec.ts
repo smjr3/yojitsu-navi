@@ -135,9 +135,11 @@ test("在籍の列は理由（退職・休職など）を出さず「一時不�
   await page.getByLabel("終了した人も表示").check();
   const idx = await handle(page, "status").evaluate((h) => (h.closest("th") as HTMLTableCellElement).cellIndex);
   const texts = await panel(page).locator("tbody tr.yn-me-group").evaluateAll((trs, i) => trs.map((tr) => (tr as HTMLTableRowElement).cells[i]!.innerText.trim()), idx);
-  expect(texts).toContain("終了");
-  expect(texts).toContain("一時不在");
-  // 在籍・不在の開始日（§119）は「M月D日から」を添える（§162）
-  for (const t of texts) expect(["一時不在", "終了", "在籍", "—", ""]).toContain(t.replace(/\s*\d+月\d+日から$/, ""));
+  const kinds = texts.map((t) => t.replace(/\s*\d+月\d+日から$/, ""));
+  expect(kinds).toContain("終了");
+  expect(kinds).toContain("一時不在");
+  // 在籍・不在の開始日（§119）は「M月D日から」を添える（§162）。不在は日付の無い行も月の 1 日から（§185）
+  for (const t of kinds) expect(["一時不在", "終了", "在籍", "—", ""]).toContain(t);
+  for (const t of texts.filter((x) => /^(一時不在|終了)/.test(x))) expect(t).toMatch(/\d+月\d+日から$/);
   expect(texts).toContain("終了\n6月6日から");
 });

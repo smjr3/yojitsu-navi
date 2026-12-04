@@ -309,7 +309,7 @@ if (vm) {
   const contractHref = (id) => store.href("./contract", {}, { id });
   const chips = (r) => {
     const list = [];
-    if (r.leftFrom) list.push({ kind: "neutral", text: leaveLabel(r.leftKind), title: fmt(T.members.chipLeftTitle, { month: r.leftDate ? dateJa(r.leftDate) : monthJa(r.leftFrom), label: leaveLabel(r.leftKind) }) });
+    if (r.leftFrom) list.push({ kind: "neutral", text: leaveLabel(r.leftKind), title: fmt(T.members.chipLeftTitle, { month: dateJa(r.leftDate ?? `${r.leftFrom}-01`), label: leaveLabel(r.leftKind) }) });
     if (r.memberUnknown) list.push({ kind: "neutral", text: T.members.chipUnknown, title: T.members.chipUnknownTitle });
     if (r.rateMissing) list.push({ kind: "neutral", text: T.breakdown.rateMissing, title: T.members.chipRateMissingTitle });
     if (r.unplannedHours > 0) list.push({ kind: "neutral", text: fmt(T.members.chipUnplanned, { hours: formatHours(r.unplannedHours) }), title: T.members.chipUnplannedTitle });

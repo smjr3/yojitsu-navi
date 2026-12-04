@@ -737,8 +737,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     // 在籍・不在の開始日（§119）は在籍の列に添える
     if (fileId === "members" && column === "status") {
       const d = String(record?.status_date ?? "").trim();
-      // 日だけでは何月か分からないので月日で。年は隣の「変更の履歴」の列にある（§162）
-      return /^\d{4}-\d{2}-\d{2}$/.test(d) ? fmt(T.masters.statusDayHint, { date: monthDayJa(d) }) : null;
+      const m = String(record?.effective_from ?? "").trim();
+      // 日だけでは何月か分からないので月日で。年は隣の「変更の履歴」の列にある（§162）。不在の行は日付が無くても月の 1 日から（§185）
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return fmt(T.masters.statusDayHint, { date: monthDayJa(d) });
+      return memberStatus(value).status === "left" && /^\d{4}-\d{2}$/.test(m) ? fmt(T.masters.statusDayHint, { date: monthDayJa(firstDayOf(m)) }) : null;
     }
     if (value === "") return null;
     // 祝日（§80）は曜日を添える（土日を入れても営業日は変わらない）
@@ -1408,7 +1410,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         if (!next) return null;
         // 在籍・不在の開始日（§119）があれば日付から
         const day = fileId === "members" && column === "status" ? String(next.record.status_date ?? "").trim() : "";
-        const when = /^\d{4}-\d{2}-\d{2}$/.test(day) && day.startsWith(next.from) ? dateJa(day) : monthJa(next.from);
+        // 在籍・不在の切り替えは日付の無い行も月の 1 日として月日で（§185）
+        const when = /^\d{4}-\d{2}-\d{2}$/.test(day) && day.startsWith(next.from) ? dateJa(day) : fileId === "members" && column === "status" ? dateJa(firstDayOf(next.from)) : monthJa(next.from);
         return html`<span class="yn-me-next" title=${T.ledger.nextTitle}>${fmt(T.ledger.nextChange, { month: when, value: displayValue(fileId, column, next.value) || T.masters.emptyValue })}</span>`;
       };
       const rawKey = g.shown.record[keyColumn] ?? "";
@@ -2034,7 +2037,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     };
     const totals = months.map(() => 0);
     const outsideTotals = months.map(() => 0);
-    // 月別の合計グラフ（§58）: 人数 × 1.0 人月（その月に稼働している人。不在した月は計画か実績があれば数える。入社前は数えない）と、1.0 人月を超える人の数
+    // 月別の合計グラフ（§58）: 人数 × 1.0 人月（その月に稼働している人。不在になる日から数えない §185。入社前は数えない）と、1.0 人月を超える人の数
     const capacity = months.map(() => 0);
     const overCounts = months.map(() => 0);
 
@@ -2091,7 +2094,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           tooltip.hide();
           openCellEditor(r, m, btn, focusTarget, fk, opts);
         });
-      // 不在した月から（不在した月も計画・実績があれば稼働。§35）
+      // 不在した月から（月の途中から不在なら、その月は稼働。§35・§185）
       const left = r.leftFrom != null && m >= r.leftFrom && !r.activeMonths[months.indexOf(m)];
       return h("td", { class: `num yn-me-plan-cell${level ? ` is-${level}` : ""}${left ? " is-left" : ""}` }, btn);
     };
@@ -2347,7 +2350,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const main = html`<tr class=${`yn-me-plan-row${plan.focusMember === r.memberId ? " is-focus" : ""}${open ? " is-open" : ""}`} data-member=${r.memberId}>
         <th scope="row"><div class="yn-me-plan-who">
           <button type="button" class="yn-me-plan-toggle" data-fk=${`plan:toggle:${r.memberId}`} aria-expanded=${open ? "true" : "false"} aria-controls=${detailId} aria-label=${fmt(T.planEdit.toggleAria, { name, n: workCount })} title=${[name, teamName, fmt(T.planEdit.countTitle, { n: integer(workCount) })].filter(Boolean).join(" ・ ")} onclick=${() => toggle(r.memberId)}><span class="yn-disc" aria-hidden="true"></span><span class="yn-me-plan-name">${name}</span><span class="yn-me-plan-count" aria-hidden="true">${integer(workCount)}</span>${teamName ? html`<span class="yn-me-plan-team">${teamName}</span>` : null}</button>
-          ${r.support ? html`<span class="yn-chip yn-chip-neutral">${T.plan.support}</span>` : null}${r.leftFrom ? html`<span class="yn-chip yn-chip-neutral" title=${fmt(T.members.chipLeftTitle, { month: r.leftDate ? dateJa(r.leftDate) : monthJa(r.leftFrom), label: leaveLabel(r.leftKind) })}>${leaveLabel(r.leftKind)} ${r.leftDate ? dateJa(r.leftDate) : monthJa(r.leftFrom)}</span>` : null}${r.afterLeftMonths.length ? html`<span class="yn-chip yn-chip-warn" title=${T.plan.afterLeftTitle}><span aria-hidden="true">!</span> ${fmt(T.plan.afterLeftChip, { n: integer(r.afterLeftMonths.length) })}</span>` : null}${overMonths.length ? html`<span class="yn-chip yn-chip-warn">${fmt(T.plan.overChip, { n: integer(overMonths.length) })}</span>` : null}${empty.size ? html`<span class="yn-chip yn-chip-empty" title=${fmt(T.plan.emptyChipTitle, { months: monthRuns(months.filter((_, i) => empty.has(i))) })}>${T.plan.emptyChip}</span>` : null}${stateChips(counts.changed + oCounts.changed, counts.added + oCounts.added, counts.errors + oCounts.errors)}${pendingChip(["assignments", "outside", "members"], r.memberId)}
+          ${r.support ? html`<span class="yn-chip yn-chip-neutral">${T.plan.support}</span>` : null}${r.leftFrom ? html`<span class="yn-chip yn-chip-neutral" title=${fmt(T.members.chipLeftTitle, { month: dateJa(r.leftDate ?? `${r.leftFrom}-01`), label: leaveLabel(r.leftKind) })}>${leaveLabel(r.leftKind)} ${dateJa(r.leftDate ?? `${r.leftFrom}-01`)}</span>` : null}${r.afterLeftMonths.length ? html`<span class="yn-chip yn-chip-warn" title=${T.plan.afterLeftTitle}><span aria-hidden="true">!</span> ${fmt(T.plan.afterLeftChip, { n: integer(r.afterLeftMonths.length) })}</span>` : null}${overMonths.length ? html`<span class="yn-chip yn-chip-warn">${fmt(T.plan.overChip, { n: integer(overMonths.length) })}</span>` : null}${empty.size ? html`<span class="yn-chip yn-chip-empty" title=${fmt(T.plan.emptyChipTitle, { months: monthRuns(months.filter((_, i) => empty.has(i))) })}>${T.plan.emptyChip}</span>` : null}${stateChips(counts.changed + oCounts.changed, counts.added + oCounts.added, counts.errors + oCounts.errors)}${pendingChip(["assignments", "outside", "members"], r.memberId)}
         </div></th>
         ${months.map((m, i) => cellButton({ ...r, name }, m, monthly[i], name, null, empty.has(i) ? "empty" : allocLevel(monthly[i], limitAt(r, i)), { total: monthly[i], limit: limitAt(r, i) }))}
         <td class="num">${pm(monthly.reduce((a, b) => a + b, 0))}</td>
@@ -3658,6 +3661,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           values[p.dateCol] = sp.date;
         } else values[p.dateCol] = "";
       }
+      // 不在の行（§155）を月の初日で入れたら日付も書く（§185）。日付の無い行も 1 日からの扱いだが（§185）、CSV でも日付が分かるように
+      if (fileId === "members" && "status_date" in values && values.status_date === "" && /^\d{4}-\d{2}$/.test(values.effective_from ?? "") && memberStatus(values.status ?? "").status === "left") {
+        values.status_date = firstDayOf(values.effective_from);
+      }
       if (officialEl) {
         const p = officialProjects().find((x) => x.projectId === (values.project_id ?? ""));
         if (p) Object.assign(values, { customer_name: p.customerName, project_name: p.projectName });
@@ -3771,6 +3778,13 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const shownValue = (rec, c) => (pairs[c.name] ? pairedDateValue(rec, c.name, pairs[c.name]) : (rec[c.name] ?? "").trim());
       const changes = mode === "edit" ? columns.filter((c) => !pairedDateCols.has(c.name) && shownValue(beforeRec, c) !== shownValue(values, c)) : [];
       if (mode === "edit" && changes.length === 0 && pieces.length === 1) {
+        // 見た目の日付は同じで日付の列だけ変わる（月だけの不在の行に初日を書く §185）なら、確認なしでそのまま書く
+        if ([...pairedDateCols].some((col) => (beforeRec[col] ?? "").trim() !== (values[col] ?? "").trim())) {
+          returnFocusKey = focusAfter;
+          dialog.close();
+          commit(fileId, next, focusAfter);
+          return;
+        }
         dialog.close();
         return;
       }
