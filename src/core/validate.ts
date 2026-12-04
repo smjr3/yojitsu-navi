@@ -392,25 +392,29 @@ function dayBefore(d: string): string {
 function validateWorkAfterLeft(dataset: Dataset, push: IssueSink): void {
   const file = "worklogs";
   const masters = createMasterIndex(dataset);
-  const at = (id: string, m: YearMonth) => memberAt(masters, id, m);
   const hit = new Map<string, { memberId: string; memberName: string; leftFrom: string; hours: number; first: string; last: string; count: number }>();
   for (const w of dataset.worklogs) {
     if (!isValidISODate(w.date) || !Number.isFinite(w.hours) || w.hours <= 0) continue;
     // 作業時間の日付の時点の行（§186。月の中で何度変わっても、その日に不在かで見る）
     const rec = memberAt(masters, w.memberId, w.date);
     if (!isLeftRecord(rec)) continue;
-    // 不在になる日（§119）を書いた行は、その日からの実績。その前の日も不在なら（在籍・不在が変わらない行）日付は使わない
-    const start = effectiveStartDateOf(rec!);
-    const prev = memberAt(masters, w.memberId, dayBefore(start));
-    const leftDate = prev && !isLeftRecord(prev) ? effectiveDateOf(rec) : null;
-    if (!leftDate && isWorkingAt(at, w.memberId, monthOfDate(w.date), () => true)) continue;
+    // その日に不在なら警告。不在になった日は、続いている不在の最初の行の日（役職・所属だけ変えた不在の行があっても戻らない）
+    let start = effectiveStartDateOf(rec!);
+    for (let guard = 0; guard < 1000; guard++) {
+      const prev = memberAt(masters, w.memberId, dayBefore(start));
+      if (!prev || !isLeftRecord(prev)) break;
+      const s = effectiveStartDateOf(prev);
+      if (s >= start) break;
+      start = s;
+    }
+    const leftDate = start;
     const acc = hit.get(w.memberId);
     if (acc) {
       acc.hours += w.hours;
       acc.count++;
       if (w.date < acc.first) acc.first = w.date;
       if (w.date > acc.last) acc.last = w.date;
-    } else hit.set(w.memberId, { memberId: w.memberId, memberName: rec?.name || w.memberName, leftFrom: leftDate ?? effectiveStartDateOf(rec!), hours: w.hours, first: w.date, last: w.date, count: 1 });
+    } else hit.set(w.memberId, { memberId: w.memberId, memberName: rec?.name || w.memberName, leftFrom: leftDate, hours: w.hours, first: w.date, last: w.date, count: 1 });
   }
   for (const h of [...hit.values()].sort((a, b) => (a.memberId < b.memberId ? -1 : 1))) {
     const hours = Math.round(h.hours * 100) / 100;

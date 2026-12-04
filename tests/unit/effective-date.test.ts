@@ -350,3 +350,16 @@ describe("Codex レビュー 11（§186）", () => {
     expect(r[0]).toMatchObject({ memberId: "M1", supportAtLast: true });
   });
 });
+
+describe("Codex レビュー 12（§186）", () => {
+  it("不在の途中に役職・所属だけ変えた不在の行があっても、不在の期間の作業時間は警告（不在の日は最初の日）", () => {
+    const d = dataset({
+      members: [member({ memberId: "M1", effectiveFrom: "2025-04" }), member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-10" }), member({ memberId: "M1", title: "主任", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-15" })],
+      rates: [rate("SE", 1), rate("主任", 1)],
+      worklogs: [worklog({ date: "2026-07-01", memberId: "M1", hours: 1 }), worklog({ date: "2026-07-16", memberId: "M1", hours: 2 })],
+    });
+    const w = validateDataset(d).find((i) => i.code === "WORKLOG_AFTER_LEFT");
+    expect(w?.ref).toMatchObject({ memberId: "M1", hours: 2 });
+    expect(w?.message).toContain("2026-07-10");
+  });
+});
