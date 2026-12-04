@@ -6,13 +6,14 @@
  * 対象者の決め方:
  *   - 取得する期間（from〜to）のどこか 1 か月でも在籍している人
  *   - 期間の最初の月に不在になった人（前月は在籍）も入れる（不在した月の作業時間を拾うため。§35）
+ *   - 月末は不在でも、月の中に在籍した日がある人も入れる（§186）
  *   - 区分（社員・パートナー）、チームの有無（他部署のヘルプ）は問わない
  *   - 期間の後に入社した人・期間の前に不在になった人は入れない
  *   → 退職者・異動者の過去の実績も、その期間を指定して取り直せば自動で対象に入る
  */
 import { parseDataset } from "../../src/core/csv.js";
 import { addMonths, monthRange } from "../../src/core/calendar.js";
-import { createEffectiveIndex, effectiveDateOf, isLeftRecord } from "../../src/core/masters.js";
+import { createEffectiveIndex, effectiveDateOf, isLeftRecord, isWorkingAt } from "../../src/core/masters.js";
 import type { Config, MemberRecord, YearMonth } from "../../src/core/types.js";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
@@ -29,7 +30,9 @@ export function targetMemberIds(members: readonly MemberRecord[], from: YearMont
   for (const id of ids) {
     if (months.some((m) => {
       const rec = index.at(id, m);
-      return rec !== null && rec !== undefined && !isLeftRecord(rec);
+      if (rec !== null && rec !== undefined && !isLeftRecord(rec)) return true;
+      // 月末は不在でも、月の中に在籍した日があれば対象（§186。月の途中で戻ってまた不在になった人）
+      return m >= from && isWorkingAt((i, d) => index.at(i, d), id, m, () => false);
     })) out.push(id);
   }
   return out.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
