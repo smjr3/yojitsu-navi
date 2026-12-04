@@ -861,24 +861,40 @@ function keyOf(def: MasterFileDef, header: readonly string[], cells: CellRow): s
   return def.keyColumns.map((k) => (cells[header.indexOf(k)] ?? "").trim()).join("|");
 }
 
-/** 月 m に有効な行（§5: effective_from <= m で最大、同じ月は効く日の遅い方 §186、同じなら後の行）。無ければ null */
-function effectiveRowAt(header: readonly string[], rows: readonly CellRow[], month: YearMonth): CellRow | null {
+/** 行の効く日（§186。effective_date、旧名 status_date。無い・月の外なら月の 1 日）。effective_from が正しくなければ null */
+function rowDayKey(header: readonly string[], cells: CellRow): string | null {
   const ei = header.indexOf("effective_from");
   const di = header.indexOf("effective_date");
   const si = header.indexOf("status_date");
+  const from = (cells[ei] ?? "").trim();
+  if (!isValidYearMonth(from)) return null;
+  const d = ((di >= 0 ? cells[di] : "") ?? "").trim() || ((si >= 0 ? cells[si] : "") ?? "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && d.startsWith(`${from}-`) ? d : `${from}-01`;
+}
+
+/** 日 day（YYYY-MM-DD）に有効な行（§5: 効く日 <= day で最大、同じなら後の行）。無ければ null */
+function effectiveRowAt(header: readonly string[], rows: readonly CellRow[], day: string): CellRow | null {
   let best: CellRow | null = null;
   let bestKey = "";
   for (const cells of rows) {
-    const from = (cells[ei] ?? "").trim();
-    if (!isValidYearMonth(from) || from > month) continue;
-    const d = ((di >= 0 ? cells[di] : "") ?? "").trim() || ((si >= 0 ? cells[si] : "") ?? "").trim();
-    const key = /^\d{4}-\d{2}-\d{2}$/.test(d) && d.startsWith(`${from}-`) ? d : `${from}-01`;
+    const key = rowDayKey(header, cells);
+    if (key === null || key > day) continue;
     if (best === null || key >= bestKey) {
       best = cells;
       bestKey = key;
     }
   }
   return best;
+}
+
+/** 月 m の中で有効な行が切り替わりうる日（1 日と、編集前後のどちらかの行が効く日。§186） */
+function changeDaysIn(header: readonly string[], rows: ReadonlyArray<readonly CellRow[]>, month: YearMonth): string[] {
+  const days = new Set<string>([`${month}-01`]);
+  for (const list of rows) for (const cells of list) {
+    const key = rowDayKey(header, cells);
+    if (key !== null && key.startsWith(`${month}-`)) days.add(key);
+  }
+  return [...days].sort();
 }
 
 /**
@@ -1117,8 +1133,10 @@ export function impactOfChange(fileId: MasterFileId, header: readonly string[], 
       const b = gb.get(k) ?? [];
       const a = ga.get(k) ?? [];
       if (def.history === "effective") {
-        const cols = effectiveDiffColumns(def, header, effectiveRowAt(header, b, m), effectiveRowAt(header, a, m));
-        if (cols.length === 0) continue;
+        // 月の中で有効な行が切り替わる日ごとに比べる（効く日だけ動かした変更・月の途中の行も拾う）
+        const cols = new Set<string>();
+        for (const d of changeDaysIn(header, [b, a], m)) for (const c of effectiveDiffColumns(def, header, effectiveRowAt(header, b, d), effectiveRowAt(header, a, d))) cols.add(c);
+        if (cols.size === 0) continue;
         differs = true;
         for (const c of cols) columns.add(c);
       } else if (periodSignature(header, b, m, def.valueColumn ?? "allocation") !== periodSignature(header, a, m, def.valueColumn ?? "allocation")) {

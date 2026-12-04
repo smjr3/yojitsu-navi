@@ -183,7 +183,7 @@ function monthPoolDays(month: YearMonth, holidays: HolidayLookup): string[] {
 
 /**
  * 月 m に在籍している営業日（§119・§186）。月の中で効く行が変わる月だけ日ごとに在籍・不在を見て数え、
- * 月の全部か 0 なら null。祝日は HolidaySet（§49 の国民の祝日の補完込み）を渡す。
+ * 月の全部なら null（0 日なら present 0 を返す。月初の土日だけ在籍した月も稼働 0）。祝日は HolidaySet（§49 の国民の祝日の補完込み）を渡す。
  * at は日付（YYYY-MM-DD）でも引ける関数（createEffectiveIndex の at）
  */
 export function monthPresenceAt(
@@ -201,7 +201,7 @@ export function monthPresenceAt(
     const r = at(memberId, d);
     return !!r && !isLeftRecord(r);
   }).length;
-  return present === 0 || present === pool.length ? null : { present, total: pool.length };
+  return present === pool.length ? null : { present, total: pool.length };
 }
 
 /**
@@ -219,16 +219,18 @@ export function scopeShareAt(
   const last = at(memberId, month);
   if (first === last) return 1;
   const pool = monthPoolDays(month, holidays);
-  const inDays = pool.filter((d) => {
+  let inDays = 0;
+  let presentDays = 0;
+  for (const d of pool) {
     const r = at(memberId, d);
-    return !!r && !isLeftRecord(r) && inScope(r.teamId || null);
-  }).length;
-  const anyOut = pool.some((d) => {
-    const r = at(memberId, d);
-    return !!r && !isLeftRecord(r) && !inScope(r.teamId || null);
-  });
-  // 範囲の外にいた日が無い月は 1（在籍・不在の日割りは monthPresenceAt）。範囲にいたのが営業日でない日だけなら 0
-  return !anyOut ? 1 : inDays / pool.length;
+    if (!r || isLeftRecord(r)) continue;
+    presentDays++;
+    if (inScope(r.teamId || null)) inDays++;
+  }
+  // 在籍した日のうちの割合（不在の日割りは monthPresenceAt で掛けるので、ここでは二重に引かない）。
+  // 範囲の外にいた日が無い月は 1。範囲にいたのが営業日でない日だけなら 0
+  if (presentDays === inDays) return 1;
+  return inDays / presentDays;
 }
 
 /**

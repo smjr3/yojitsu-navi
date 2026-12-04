@@ -11,7 +11,7 @@ import { parseDataset } from "../../src/core/csv.js";
 import { computeMonthCost, createLaborProvider, indexWorklogs } from "../../src/core/cost.js";
 import { createMasterIndex, memberAt, monthPresenceAt, monthRateFor, rateFor, scopeShareAt } from "../../src/core/masters.js";
 import { validateDataset } from "../../src/core/validate.js";
-import { parseMasterDoc, planSourcesFromDocs } from "../../src/core/masterEdit.js";
+import { impactOfChange, parseMasterDoc, planSourcesFromDocs } from "../../src/core/masterEdit.js";
 import { planView } from "../../src/core/plan.js";
 import { orgChartAt } from "../../src/core/orgChart.js";
 import { buildModel } from "../../src/core/model.js";
@@ -187,5 +187,47 @@ describe("Codex レビュー 2（§186）", () => {
     const at = (id: string, m: string) => idx.members.at(id, m);
     expect(scopeShareAt(at, "M1", "2026-08", (t) => t === "T1", [])).toBe(0);
     expect(scopeShareAt(at, "M1", "2026-08", (t) => t === "T2", [])).toBe(1);
+  });
+});
+
+describe("Codex レビュー 3（§186）", () => {
+  it("月の初めの営業日から不在の月は、在籍 0 日（全部の月とみなさない）", () => {
+    // 2026-08: 1・2 日は土日
+    const idx = createMasterIndex(dataset({ members: [member({ memberId: "M1", effectiveFrom: "2025-04" }), member({ memberId: "M1", effectiveFrom: "2026-08", status: "left", effectiveDate: "2026-08-03" })] }));
+    expect(monthPresenceAt((id, m) => idx.members.at(id, m), "M1", "2026-08", [])).toEqual({ present: 0, total: 21 });
+  });
+
+  it("異動と不在が同じ月: 所属の割合は在籍した日のうちの割合（不在を二重に引かない）", () => {
+    // 7/10 に T1 → T2、7/20 から不在。在籍 13 営業日のうち T1 7 日・T2 6 日
+    const idx = createMasterIndex(dataset({ members: [member({ memberId: "M1", teamId: "T1", effectiveFrom: "2025-04" }), member({ memberId: "M1", teamId: "T2", effectiveFrom: "2026-07", effectiveDate: "2026-07-10" }), member({ memberId: "M1", teamId: "T2", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-20" })] }));
+    const at = (id: string, m: string) => idx.members.at(id, m);
+    const p = monthPresenceAt(at, "M1", "2026-07", [])!;
+    expect(p).toEqual({ present: 13, total: 23 });
+    expect((scopeShareAt(at, "M1", "2026-07", (t) => t === "T1", []) * p.present) / p.total).toBeCloseTo(7 / 23);
+    expect((scopeShareAt(at, "M1", "2026-07", (t) => t === "T2", []) * p.present) / p.total).toBeCloseTo(6 / 23);
+  });
+
+  it("リソース計画: 月の中で 2 回異動した人は間の組織にも出る", () => {
+    const TEAMS = "team_id,name,parent_team_id,effective_from\nT1,一課,,2026-04\nT2,二課,,2026-04\nT3,三課,,2026-04\n";
+    const MEMBERS = ["member_id,name,kind,title,department,section,team_id,effective_from,status,effective_date", "M1,異動,employee,一般,,,T1,2026-04,,", "M1,異動,employee,一般,,,T2,2026-07,,2026-07-10", "M1,異動,employee,一般,,,T3,2026-07,,2026-07-20"].join("\n");
+    const v = planView(planSourcesFromDocs({ teams: parseMasterDoc("teams", TEAMS), members: parseMasterDoc("members", MEMBERS), assignments: parseMasterDoc("assignments", "member_id,contract_id,start_month,end_month,allocation\n") }, "contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount\n"), "T2", ["2026-07"]);
+    const row = v.rows.find((r) => r.memberId === "M1")!;
+    expect(row.teamShare[0]).toBeCloseTo(6 / 23);
+  });
+
+  it("影響: 効く日だけ動かした変更も過去の月に影響あり", () => {
+    const header = ["key", "hourly_rate", "effective_from", "effective_date"];
+    const before = [["一般", "5000", "2025-04", ""], ["一般", "6000", "2026-07", "2026-07-16"]];
+    const after = [["一般", "5000", "2025-04", ""], ["一般", "6000", "2026-07", "2026-07-10"]];
+    expect(impactOfChange("rates", header, before, after, { fromMonth: "2026-04", toMonth: "2026-10" }).months).toEqual(["2026-07"]);
+  });
+
+  it("不在の期間に付いた作業時間: 月の中で戻ってまた不在になっても、その日に不在なら警告", () => {
+    const d = dataset({
+      members: [member({ memberId: "M1", effectiveFrom: "2025-04" }), member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-10" }), member({ memberId: "M1", effectiveFrom: "2026-07", effectiveDate: "2026-07-15" }), member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-20" })],
+      worklogs: [worklog({ date: "2026-07-13", memberId: "M1", hours: 2 }), worklog({ date: "2026-07-16", memberId: "M1", hours: 3 })],
+    });
+    const w = validateDataset(d).find((i) => i.code === "WORKLOG_AFTER_LEFT");
+    expect(w?.ref).toMatchObject({ memberId: "M1", hours: 2 });
   });
 });

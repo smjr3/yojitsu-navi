@@ -381,6 +381,13 @@ function validateAssignmentsAfterLeft(dataset: Dataset, push: IssueSink): void {
   }
 }
 
+/** YYYY-MM-DD の前の日 */
+function dayBefore(d: string): string {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() - 1);
+  return t.toISOString().slice(0, 10);
+}
+
 /** 不在になった日より後に付いた作業時間（§35。日付の無い不在の行は月の 1 日から §185）。実績には数える（単価は不在の行の役職）が、入力の誤りの可能性が高いので警告。メンバーごとにまとめる */
 function validateWorkAfterLeft(dataset: Dataset, push: IssueSink): void {
   const file = "worklogs";
@@ -389,14 +396,14 @@ function validateWorkAfterLeft(dataset: Dataset, push: IssueSink): void {
   const hit = new Map<string, { memberId: string; memberName: string; leftFrom: string; hours: number; first: string; last: string; count: number }>();
   for (const w of dataset.worklogs) {
     if (!isValidISODate(w.date) || !Number.isFinite(w.hours) || w.hours <= 0) continue;
-    const rec = memberAt(masters, w.memberId, monthOfDate(w.date));
+    // 作業時間の日付の時点の行（§186。月の中で何度変わっても、その日に不在かで見る）
+    const rec = memberAt(masters, w.memberId, w.date);
     if (!isLeftRecord(rec)) continue;
-    // 不在になる日（§119）を書いた月は、その日からの実績
-    // 前月も不在なら（在籍・不在が変わらない行）日付は使わない
-    const month = monthOfDate(w.date);
-    const prev = rec!.effectiveFrom === month ? at(w.memberId, addMonths(month, -1)) : null;
+    // 不在になる日（§119）を書いた行は、その日からの実績。その前の日も不在なら（在籍・不在が変わらない行）日付は使わない
+    const start = effectiveStartDateOf(rec!);
+    const prev = memberAt(masters, w.memberId, dayBefore(start));
     const leftDate = prev && !isLeftRecord(prev) ? effectiveDateOf(rec) : null;
-    if (leftDate ? w.date < leftDate : isWorkingAt(at, w.memberId, monthOfDate(w.date), () => true)) continue;
+    if (!leftDate && isWorkingAt(at, w.memberId, monthOfDate(w.date), () => true)) continue;
     const acc = hit.get(w.memberId);
     if (acc) {
       acc.hours += w.hours;

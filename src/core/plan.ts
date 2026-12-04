@@ -135,7 +135,17 @@ export function planView(src: PlanSources, teamId: string | null, months: readon
   };
   // 所属メンバー（members ファイルの初出順）。不在した月より後（不在した月も計画・実績が無ければ）は所属に数えない（§35）
   // 月の途中で異動した人（§186）は、月の初めの所属でも数える（その月は両方の組織に出す）
-  const inTeamAt = (id: string, m: YearMonth) => working(id, m) && (inScope(memberIdx.at(id, m)?.teamId, m) || inScope(memberIdx.at(id, `${m}-01`)?.teamId, m));
+  const inTeamAt = (id: string, m: YearMonth) => {
+    if (!working(id, m)) return false;
+    const last = memberIdx.at(id, m);
+    const first = memberIdx.at(id, `${m}-01`);
+    if (inScope(last?.teamId, m) || inScope(first?.teamId, m)) return true;
+    if (first === last) return false;
+    // 月の中で 2 回以上異動した人は、間の所属も見る
+    const end = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+    for (let d = 2; d < end; d++) if (inScope(memberIdx.at(id, `${m}-${String(d).padStart(2, "0")}`)?.teamId, m)) return true;
+    return false;
+  };
   for (const id of memberIdx.keys()) {
     if (ms.some((m) => inTeamAt(id, m))) add(id);
   }
