@@ -303,3 +303,17 @@ describe("Codex レビュー 8（§186）", () => {
     expect([...gitlabUsernameIndex(rows, "2026-07")].map(([u]) => u)).toEqual(["new_user"]);
   });
 });
+
+describe("Codex レビュー 9（§186）", () => {
+  it("運用保守以外の作業種別の行も、所属は作業時間の日付の時点", () => {
+    const d = dataset({
+      teams: [team("T1", null, "2025-04"), team("T2", null, "2025-04")],
+      members: [member({ memberId: "M1", teamId: "T1", effectiveFrom: "2025-04" }), member({ memberId: "M1", teamId: "T2", effectiveFrom: "2026-07", effectiveDate: DAY })],
+      rates: [rate("SE", 1000)],
+      taskTypes: [{ task: "社内会議", category: "outside", group: "会社業務" }],
+      worklogs: [worklog({ date: "2026-07-10", memberId: "M1", hours: 8, customerName: "", projectName: "", task: "社内会議" }), worklog({ date: "2026-07-20", memberId: "M1", hours: 8, customerName: "", projectName: "", task: "社内会議" })],
+    });
+    const rows = buildModel(d, { asOf: "2026-10-27" }).workRows.filter((r) => r.category === "outside" && r.month === "2026-07");
+    expect(rows.map((r) => [r.teamId, r.hours])).toEqual([["T1", 8], ["T2", 8]]);
+  });
+});

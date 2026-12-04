@@ -337,7 +337,9 @@ export function buildWorkRows(results: readonly ContractResult[], outside: reado
     const customerName = contract ? contract.customerName : w.customerName;
     const cKey = customerKey(customerName);
     const task = classifier.classifyWorklog(w).label;
-    const key = [o.month, w.memberId, o.contractId ?? "", cKey, task].join(SEP);
+    // 所属は作業時間の日付の時点（§186。月の途中で異動した人は前後で行を分ける）
+    const teamId = memberAt(masters, w.memberId, w.date)?.teamId || null;
+    const key = [o.month, w.memberId, o.contractId ?? "", cKey, task, teamId ?? ""].join(SEP);
     const hit = acc.get(key);
     if (hit) {
       hit.hours += w.hours;
@@ -348,7 +350,7 @@ export function buildWorkRows(results: readonly ContractResult[], outside: reado
       month: o.month,
       memberId: w.memberId,
       memberName: member?.name ?? w.memberName,
-      teamId: member?.teamId ? member.teamId : null,
+      teamId,
       contractId: o.contractId,
       customerKey: cKey,
       customerName,
@@ -375,7 +377,8 @@ function compareWorkRows(a: WorkRow, b: WorkRow): number {
     cmp(a.contractId ?? "￿", b.contractId ?? "￿") ||
     cmp(a.customerKey, b.customerKey) ||
     cmp(a.category, b.category) ||
-    cmp(a.task, b.task)
+    cmp(a.task, b.task) ||
+    cmp(a.teamId ?? "", b.teamId ?? "")
   );
 }
 
