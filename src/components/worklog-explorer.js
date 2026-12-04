@@ -18,7 +18,7 @@ import { memberHref, contractHref } from "./links.js";
 import { STATUS_LABELS, EMPTY_VALUE, formatHours, integer, monthJa, periodJa } from "./format.js";
 
 /** 対象の案件の作業時間を読み、期間・人で絞る（今日より先の月は出さない。状態は今日に合わせた月の状態 §75） */
-export async function loadWorklogEntries(model, { contractIds, period, memberIds = null, task = null, month = null }) {
+export async function loadWorklogEntries(model, { contractIds, period, memberIds = null, task = null, month = null, keep = null }) {
   const members = memberIds ? new Set(memberIds) : null;
   const nameOf = worklogMemberNamer(model);
   const files = await Promise.all([...new Set(contractIds)].map((id) => bd.fetchWorklogs(id)));
@@ -32,7 +32,9 @@ export async function loadWorklogEntries(model, { contractIds, period, memberIds
         // 今日より先の日付は数えない（§178）
         if (w.date > model.meta.asOf) continue;
         if (members && !members.has(w.memberId)) continue;
-        if (task !== null && w.task !== task) continue;
+        // 作業種別の内訳と同じ表記で照合する（分類表の「含む」・作業名からの抜き出しでは元の作業名と違う）
+        if (task !== null && (w.taskLabel ?? w.task) !== task) continue;
+        if (keep && !keep(w, m.month, data.contractId)) continue;
         out.push({ ...w, contractId: w.contractId ?? data.contractId, memberName: nameOf(w), month: m.month, status });
       }
     }
@@ -136,7 +138,10 @@ export function workTaskDetailSpec({ model, rows, task, category, month = null, 
               lazy: async () => {
                 const memberIds = [...byMember.keys()];
                 const p = month ? { from: month, to: month } : period;
-                const entries = (await loadWorklogEntries(model, { contractIds, period: p, memberIds, task })).sort((a, b) => a.date.localeCompare(b.date));
+                // 表で絞った人・案件・月の組み合わせだけ（チームで絞ったとき、応援の人の他チームの案件などを混ぜない）
+                const combos = new Set(target.map((r) => `${r.memberId}\u0000${r.contractId}\u0000${r.month}`));
+                const keep = (w, wm, cid) => combos.has(`${w.memberId}\u0000${w.contractId ?? cid}\u0000${wm}`);
+                const entries = (await loadWorklogEntries(model, { contractIds, period: p, memberIds, task, keep })).sort((a, b) => a.date.localeCompare(b.date));
                 if (entries.length === 0) return html`<p class="yn-note">${T.breakdown.noWorklogsInRange}</p>`;
                 const limit = 500;
                 const nameOf = (e) => (known.has(e.memberId) ? h("a", { href: memberHref(e.memberId) }, e.memberName) : e.memberName);

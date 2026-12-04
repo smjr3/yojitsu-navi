@@ -324,7 +324,7 @@ if (vm?.exists && workRows) {
 
 ```js
 // 作業時間（元データ）。案件詳細と同じ部品で、案件の列つき（§187）
-if (vm && workRows) {
+if (vm?.exists && workRows) {
   const ids = [...new Set(filterWorkRows(workRows, { period: vm.period, contractIds: vm.contractIds }).filter((r) => r.category === "contract" && r.contractId).map((r) => r.contractId))];
   const el = worklogSection({ model, contractIds: ids, period: vm.period, unit: vm.unit, memberIds: null, showContract: true, exportName: `team_${vm.teamId}_worklogs`, hint: fmt(T.team.worklogHint, { team: vm.name }) });
   if (el) display(el);
