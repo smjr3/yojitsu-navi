@@ -67,6 +67,17 @@ test("通知する期間（§188）: 既定は 3 か月。選ぶと settings.csv
   await expect(page.locator("#yn-me-csv-settings")).toHaveValue(/notice_months,6/);
 });
 
+test("通知する期間: CSV に「１２」と書いても 12 か月を選んだ状態で出す（既定に見せない）", async ({ page }) => {
+  await gotoPage(page, "/masters?view=settings");
+  await page.getByRole("button", { name: "CSV で編集" }).click();
+  const area = page.locator("#yn-me-csv-settings");
+  await area.fill(`${await area.inputValue()}notice_months,１２\n`);
+  await page.getByRole("button", { name: "反映" }).click();
+  await page.getByRole("button", { name: "表で編集" }).click();
+  await expect(page.locator("#yn-me-setting-notice_months")).toHaveValue("12");
+  await expect(page.locator(".yn-me-setting-issue")).toHaveCount(0);
+});
+
 test("欄を書き換えてすぐ別のタブを押しても、押した操作が効き、書いた値は残る", async ({ page }) => {
   await gotoPage(page, "/masters?view=settings");
   await page.locator("#yn-me-setting-worklog_entry_url").fill("https://example.com/changed");

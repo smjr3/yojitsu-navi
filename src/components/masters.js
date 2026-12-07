@@ -1665,11 +1665,14 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       ${["yen", "thousandYen", "millionYen"].map((u) => html`<option value=${u} selected=${unitValue === u}>${unitName(u)}</option>`)}
     </select>`;
     // 確認が必要な実績を通知する期間（§188）。選ぶだけ（読めない値を入れられないように）
-    const noticeValue = valueOf("notice_months");
+    // CSV で「06」「１２」と書いた値も、読める月数ならその月を選んだ状態で出す（既定のままに見せない）
+    const noticeRaw = valueOf("notice_months");
+    const noticeParsed = parseNoticeMonths(noticeRaw);
+    const noticeValue = noticeParsed !== null ? String(noticeParsed) : noticeRaw;
     const noticeSelect = html`<select class="yn-input" id="yn-me-setting-notice_months" data-fk="setting:notice_months" disabled=${!editable} onchange=${onChange("notice_months")}>
       <option value="" selected=${noticeValue === ""}>${fmt(L.noticeMonthsDefault, { n: NOTICE_MONTHS })}</option>
       ${Array.from({ length: NOTICE_MONTHS_MAX - NOTICE_MONTHS_MIN + 1 }, (_, i) => String(NOTICE_MONTHS_MIN + i)).map((n) => html`<option value=${n} selected=${noticeValue === n}>${fmt(L.noticeMonthsOption, { n })}</option>`)}
-      ${noticeValue !== "" && parseNoticeMonths(noticeValue) === null ? html`<option value=${noticeValue} selected>${noticeValue}</option>` : null}
+      ${noticeValue !== "" && noticeParsed === null ? html`<option value=${noticeValue} selected>${noticeValue}</option>` : null}
     </select>`;
     // 1 日の実働時間（§183）: 「7:45」も 7.75 にして書く。過去の月の計画が変わるので、変わるときは確かめてから書く
     const hoursNow = config.configHoursPerBusinessDay ?? config.hoursPerBusinessDay;
