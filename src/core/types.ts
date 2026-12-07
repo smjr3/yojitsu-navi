@@ -59,6 +59,8 @@ export interface Config {
   configDefaultUnit?: MoneyUnit;
   /** config.json に書いた 1 日の実働時間（環境の設定 §183 で上書きする前）。読み込みが入れる */
   configHoursPerBusinessDay?: number;
+  /** 確認が必要な実績を通知する月数（今月を含む。1〜12）。環境の設定（§188）で入れる。省略 = NOTICE_MONTHS（3） */
+  noticeMonths?: number;
   /** 作業名から案件名を抜き出して紐付ける（§97）。省略 = 使わない */
   projectFromTask?: ProjectFromTaskConfig;
   /** 作業名の括弧内を作業種別（タスク）にする（§101）。省略 = 使わない */

@@ -10,7 +10,7 @@ import type { ValidationIssue } from "./validate.js";
 import { T } from "../i18n/index.js";
 
 /** 項目（key の値）。並びはタブの入力欄の順 */
-export const SITE_SETTING_KEYS = ["worklog_entry_url", "links", "default_unit", "hours_per_business_day"] as const;
+export const SITE_SETTING_KEYS = ["worklog_entry_url", "links", "default_unit", "hours_per_business_day", "notice_months"] as const;
 export type SiteSettingKey = (typeof SITE_SETTING_KEYS)[number];
 
 export const MONEY_UNITS: readonly MoneyUnit[] = ["yen", "thousandYen", "millionYen"];
@@ -57,6 +57,18 @@ export function parseDayHours(text: string): number | null {
   return Number.isFinite(h) && h > 0 && h <= 24 ? h : null;
 }
 
+/** 確認が必要な実績を通知する月数の範囲（§188。今月を含む） */
+export const NOTICE_MONTHS_MIN = 1;
+export const NOTICE_MONTHS_MAX = 12;
+
+/** 「通知する期間」の欄（§188）を月数にする。全角の数字も読む。1〜12 の整数でなければ null（使わない） */
+export function parseNoticeMonths(text: string): number | null {
+  const s = text.normalize("NFKC").trim();
+  if (!/^\d{1,2}$/.test(s)) return null;
+  const n = Number(s);
+  return n >= NOTICE_MONTHS_MIN && n <= NOTICE_MONTHS_MAX ? n : null;
+}
+
 /** settings.csv の行（key → value。同じ key は後の行） */
 export function settingsMap(rows: ReadonlyArray<{ key: string; value: string }>): Map<string, string> {
   const out = new Map<string, string>();
@@ -82,6 +94,9 @@ export function applySiteSettings(config: Config, rows: ReadonlyArray<{ key: str
   out.configHoursPerBusinessDay = config.configHoursPerBusinessDay ?? config.hoursPerBusinessDay;
   const dayHours = parseDayHours(m.get("hours_per_business_day") ?? "");
   if (dayHours !== null) out.hoursPerBusinessDay = dayHours;
+  // 確認が必要な実績を通知する期間（§188）。空なら NOTICE_MONTHS（3 か月）
+  const noticeMonths = parseNoticeMonths(m.get("notice_months") ?? "");
+  if (noticeMonths !== null) out.noticeMonths = noticeMonths;
   return out;
 }
 
@@ -105,6 +120,7 @@ export function validateSiteSettings(rows: ReadonlyArray<{ key: string; value: s
     if (key === "worklog_entry_url" && !isWebUrl(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_URL", file, ...at, message: T.checks.settingInvalidUrl });
     if (key === "default_unit" && !(MONEY_UNITS as readonly string[]).includes(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_UNIT", file, ...at, message: T.checks.settingInvalidUnit });
     if (key === "hours_per_business_day" && parseDayHours(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_HOURS", file, ...at, message: T.checks.settingInvalidHours });
+    if (key === "notice_months" && parseNoticeMonths(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_NOTICE_MONTHS", file, ...at, message: T.checks.settingInvalidNoticeMonths });
     if (key === "links") {
       const bad = parseSiteLinks(r.value).bad;
       if (bad.length > 0) issues.push({ severity: "warning", code: "SETTING_INVALID_LINKS", file, ...at, message: T.checks.settingInvalidLinks.replace("{lines}", bad.join("、")) });
