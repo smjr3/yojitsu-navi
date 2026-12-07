@@ -5,7 +5,7 @@
  * - ビルドの設定（site-settings.js）と計算コア（siteSettings.ts）は同じ読み方
  */
 import { describe, expect, it } from "vitest";
-import { applySiteSettings, parseDayHours, parseNoticeMonths, parseSiteLinks, validateSiteSettings, type Config } from "../../src/core/index.js";
+import { applySiteSettings, compareWorkPlan, parseClosingDay, parseDayHours, parseGapHours, parseGapPercent, parseNoticeMonths, parseSiteLinks, parseStandardHours, planGapKindOf, planGapThresholds, validateSiteSettings, type Config } from "../../src/core/index.js";
 import { impactOfChange } from "../../src/core/masterEdit.js";
 import { siteLinksOf, siteSettingsOf } from "../../src/components/site-settings.js";
 
@@ -107,5 +107,53 @@ describe("1 日の実働時間（§183）", () => {
     expect(imp([["hours_per_business_day", "7.75"]], []).months).toHaveLength(3);
     expect(imp([], [["links", "勤怠 https://b.example/a"]]).months).toEqual([]);
     expect(imp([], [["notice_months", "6"]]).months).toEqual([]);
+  });
+});
+
+describe("1 人月の標準時間・月の確定日・計画とのずれの目安（§189）", () => {
+  const base = { ...config, standardHoursPerMonth: 160, closingBusinessDay: 3 } as Config;
+  it("読み方（全角・桁区切り・% も読む。範囲外・小数の日・文字は null）", () => {
+    expect(parseStandardHours("１５５．５")).toBe(155.5);
+    for (const bad of ["", "0", "745", "-1", "abc"]) expect(parseStandardHours(bad)).toBeNull();
+    expect(parseClosingDay("５")).toBe(5);
+    expect(parseClosingDay("10")).toBe(10);
+    for (const bad of ["", "0", "11", "2.5", "x"]) expect(parseClosingDay(bad)).toBeNull();
+    expect(parseGapPercent("30")).toBe(0.3);
+    expect(parseGapPercent("５０％")).toBe(0.5);
+    for (const bad of ["", "0", "101", "12.5", "0.3"]) expect(parseGapPercent(bad)).toBeNull();
+    expect(parseGapHours("0")).toBe(0);
+    expect(parseGapHours("7.5")).toBe(7.5);
+    for (const bad of ["", "-1", "745", "x"]) expect(parseGapHours(bad)).toBeNull();
+  });
+  it("値があれば重ね、上書きする前の config.json の値を残す。空・読めない値は今までどおり", () => {
+    const c = applySiteSettings(base, [row("standard_hours_per_month", "155"), row("closing_business_day", "5"), row("plan_gap_ratio", "50"), row("plan_gap_min_hours", "8")]);
+    expect([c.standardHoursPerMonth, c.configStandardHoursPerMonth, c.closingBusinessDay, c.configClosingBusinessDay]).toEqual([155, 160, 5, 3]);
+    expect(planGapThresholds(c)).toEqual({ ratio: 0.5, minHours: 8 });
+    const d = applySiteSettings(base, [row("standard_hours_per_month", "x"), row("closing_business_day", "11"), row("plan_gap_ratio", ""), row("plan_gap_min_hours", "-1")]);
+    expect([d.standardHoursPerMonth, d.closingBusinessDay]).toEqual([160, 3]);
+    expect(planGapThresholds(d)).toEqual({ ratio: 0.3, minHours: 16 });
+    // 2 回重ねても config.json の値を覚えている
+    expect(applySiteSettings(c, []).configStandardHoursPerMonth).toBe(160);
+  });
+  it("読めない値は確認要求（公開は止めない）", () => {
+    const codes = validateSiteSettings([row("standard_hours_per_month", "0"), row("closing_business_day", "15"), row("plan_gap_ratio", "200"), row("plan_gap_min_hours", "x")]).map((i) => [i.code, i.severity]);
+    expect(codes).toEqual([
+      ["SETTING_INVALID_STANDARD_HOURS", "warning"],
+      ["SETTING_INVALID_CLOSING_DAY", "warning"],
+      ["SETTING_INVALID_GAP_RATIO", "warning"],
+      ["SETTING_INVALID_GAP_HOURS", "warning"],
+    ]);
+    expect(validateSiteSettings([row("standard_hours_per_month", "150"), row("closing_business_day", "1"), row("plan_gap_ratio", "30%"), row("plan_gap_min_hours", "0")])).toEqual([]);
+  });
+  it("ずれの判定は変えた目安で（作業時間の計画との比較も同じ）", () => {
+    // 計画 100h・実績 120h: 既定（30%・16h）ではずれなし、10%・8h なら多い
+    expect(planGapKindOf(100, 120)).toBeNull();
+    const t = planGapThresholds({ planGapRatio: 0.1, planGapMinHours: 8 });
+    expect(planGapKindOf(100, 120, t.ratio, t.minHours)).toBe("over");
+    const judged = { from: "2026-04", to: "2026-04" };
+    const plans = [{ month: "2026-04", hours: 100 }] as unknown as Parameters<typeof compareWorkPlan>[0];
+    const rows = [{ month: "2026-04", hours: 120, category: "contract" }] as unknown as Parameters<typeof compareWorkPlan>[1];
+    expect(compareWorkPlan(plans, rows, judged).kind).toBeNull();
+    expect(compareWorkPlan(plans, rows, judged, t).kind).toBe("over");
   });
 });

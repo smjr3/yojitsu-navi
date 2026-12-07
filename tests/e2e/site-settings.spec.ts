@@ -3,6 +3,7 @@
  * - 5 つの入力欄（作業時間の登録先 URL・ほかのシステムへのリンク・金額の単位の既定・1 日の実働時間・通知する期間）に settings.csv の値が入る
  * - 確認が必要な実績を通知する期間（§188）は 1〜12 か月から選ぶ。空は既定（3 か月）
  * - 1 日の実働時間は過去の月の計画が変わるので、確かめてから書く（§183）
+ * - 1 人月の標準時間・月の確定日・計画とのずれの目安（§189）: 選ぶ欄・数の欄。数はそろえて書き、読めない値は知らせる
  * - 変えると「変更」のしるし、読めない値は欄の下に知らせる。CSV の編集にも切り替えられる
  * - 登録先 URL があれば、ベルに「作業時間の登録へ」（メンバー詳細には出さない。§184）、コピーの文の最後に URL
  * - 390px・ダークで横スクロールしない
@@ -149,4 +150,36 @@ test("390px・ダーク: 環境の設定が収まり、横スクロールしな�
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   const { sw, cw } = await page.evaluate(() => ({ sw: document.scrollingElement!.scrollWidth, cw: document.scrollingElement!.clientWidth }));
   expect(sw).toBeLessThanOrEqual(cw + 1);
+});
+
+test("1 人月の標準時間・月の確定日・計画とのずれの目安（§189）", async ({ page }) => {
+  await gotoPage(page, "/masters?view=settings");
+  const L = T.siteSettings;
+  const closing = page.locator("#yn-me-setting-closing_business_day");
+  await expect(closing.locator("option:checked")).toHaveText(L.closingFromConfig.replace("{n}", String(model.config.closingBusinessDay)));
+  await expect(closing.locator("option")).toHaveCount(11);
+  await closing.selectOption("5");
+  const ratio = page.locator("#yn-me-setting-plan_gap_ratio");
+  await expect(ratio.locator("option:checked")).toHaveText(L.gapRatioDefault.replace("{n}", "30"));
+  await ratio.selectOption("50");
+  const std = page.locator("#yn-me-setting-standard_hours_per_month");
+  await expect(std).toHaveAttribute("placeholder", L.hoursFromConfig.replace("{hours}", String(model.config.standardHoursPerMonth)));
+  await std.fill("１５０");
+  await std.press("Tab");
+  await expect(std).toHaveValue("150");
+  const gapHours = page.locator("#yn-me-setting-plan_gap_min_hours");
+  await gapHours.fill("x");
+  await gapHours.press("Tab");
+  await expect(page.locator(".yn-me-setting-issue")).toHaveText([T.checks.settingInvalidGapHours.replace(/^settings\.csv: /, "")]);
+  await expect(page.locator(".yn-me-setting.is-changed")).toHaveCount(4);
+  await page.locator('[data-fk="csvmode:settings:csv"]').click();
+  const csv = page.locator("#yn-me-csv-settings");
+  await expect(csv).toHaveValue(/closing_business_day,5/);
+  await expect(csv).toHaveValue(/plan_gap_ratio,50/);
+  await expect(csv).toHaveValue(/standard_hours_per_month,150/);
+  // CSV に選択肢に無い読める値（25%）を書いても、欄はその値を選んだまま（既定に戻して見せない）
+  await csv.fill((await csv.inputValue()).replace("plan_gap_ratio,50", "plan_gap_ratio,25"));
+  await page.locator('[data-fk="csv:apply:settings"]').click();
+  await page.locator('[data-fk="csvmode:settings:table"]').click();
+  await expect(page.locator("#yn-me-setting-plan_gap_ratio option:checked")).toHaveText(L.gapRatioOption.replace("{n}", "25"));
 });

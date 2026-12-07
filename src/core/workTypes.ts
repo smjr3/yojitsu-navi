@@ -9,7 +9,7 @@
 import { isValidISODate, monthOfDate, monthRange } from "./calendar.js";
 import { NONE_CUSTOMER_KEY, NONE_CUSTOMER_LABEL, customerKey } from "./customers.js";
 import { createEffectiveIndex, effectiveDateOf, isLeftRecord, leaveKindOf, leftMonthOf, memberAt, type EffectiveIndex, type MasterIndex } from "./masters.js";
-import { planGapKindOf, type PlanGapKind } from "./planGaps.js";
+import { PLAN_GAP_MIN_HOURS, PLAN_GAP_RATIO, planGapKindOf, type PlanGapKind, type PlanGapThresholds } from "./planGaps.js";
 import { createKeywordRouter } from "./mapping.js";
 import { normalizeCode, normalizeKeyword, normalizeName } from "./normalize.js";
 import type { ProjectMatcher } from "./projectFromTask.js";
@@ -869,7 +869,7 @@ export interface WorkPlanCompare {
  * 計画と運用保守の実績を比べる（§150）。判定・差は確定した月（judged）だけ（速報の月は実績が途中なので入れない。§64 と同じ）。
  * rows は運用保守以外を含んでよい（数えない）
  */
-export function compareWorkPlan(plans: readonly WorkPlanRow[], rows: readonly WorkRow[], judged: Period | null): WorkPlanCompare {
+export function compareWorkPlan(plans: readonly WorkPlanRow[], rows: readonly WorkRow[], judged: Period | null, gap: PlanGapThresholds = { ratio: PLAN_GAP_RATIO, minHours: PLAN_GAP_MIN_HOURS }): WorkPlanCompare {
   const byMonth = new Map<YearMonth, WorkPlanMonth>();
   const at = (month: YearMonth): WorkPlanMonth => {
     let m = byMonth.get(month);
@@ -882,11 +882,11 @@ export function compareWorkPlan(plans: readonly WorkPlanRow[], rows: readonly Wo
   let actualHours = 0;
   for (const m of byMonth.values()) {
     if (!m.judged) continue;
-    m.kind = planGapKindOf(m.plannedHours, m.actualHours);
+    m.kind = planGapKindOf(m.plannedHours, m.actualHours, gap.ratio, gap.minHours);
     plannedHours += m.plannedHours;
     actualHours += m.actualHours;
   }
-  return { plannedHours, actualHours, diffHours: actualHours - plannedHours, kind: judged ? planGapKindOf(plannedHours, actualHours) : null, byMonth };
+  return { plannedHours, actualHours, diffHours: actualHours - plannedHours, kind: judged ? planGapKindOf(plannedHours, actualHours, gap.ratio, gap.minHours) : null, byMonth };
 }
 
 
