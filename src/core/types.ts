@@ -59,6 +59,8 @@ export interface Config {
   configDefaultUnit?: MoneyUnit;
   /** config.json に書いた 1 日の実働時間（環境の設定 §183 で上書きする前）。読み込みが入れる */
   configHoursPerBusinessDay?: number;
+  /** 確認が必要な実績を通知する月数（今月を含む。1〜12）。環境の設定（§188）で入れる。省略 = NOTICE_MONTHS（3） */
+  noticeMonths?: number;
   /** config.json に書いた確定日（翌月の第 N 営業日。環境の設定 §189 で上書きする前）。読み込みが入れる */
   configClosingBusinessDay?: number;
   /** config.json に書いた 1.0 人月の標準時間（環境の設定 §189 で上書きする前）。読み込みが入れる */

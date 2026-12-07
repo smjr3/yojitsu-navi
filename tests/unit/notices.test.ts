@@ -89,6 +89,14 @@ describe("buildNotices", () => {
     expect(n.items.M1!.find((i) => i.kind === "outOfPeriod")!.startMonth).toBe("2027-01");
   });
 
+  it("通知する期間は環境の設定で変えられる（§188）。4 か月なら 7 月の分も出る", () => {
+    const n = buildNotices({ asOfMonth: "2026-10", months: ["2026-10"], viewers: { "2026-10": ["M2"] }, unmapped: groups, unmappedByMember: byMember.map((x) => ({ ...x, days: [] })), members, teams, noticeMonths: 4 });
+    expect(n.months).toBe(4);
+    expect(n.items.M2!.map((i) => i.month)).toEqual(["2026-10", "2026-07"]);
+    const one = buildNotices({ asOfMonth: "2026-10", months: ["2026-10"], viewers: { "2026-10": ["M1"] }, unmapped: groups, unmappedByMember: byMember.map((x) => ({ ...x, days: [] })), members, teams, noticeMonths: 1 });
+    expect(one.items.M1!.map((i) => i.month)).toEqual(["2026-10"]);
+  });
+
   it("対応表の期間外は、契約の期間外と言わない（種類を分ける）", () => {
     const g: UnmappedWorklogGroup[] = [{ customerName: "顧客A", projectName: "続く案件", hours: 0, count: 0, firstDate: "2026-10-01", lastDate: "2026-10-01", members: [], reason: "RULE_OUT_OF_PERIOD" }];
     const n = buildNotices({ asOfMonth: "2026-10", months: ["2026-10"], viewers: { "2026-10": ["M1"] }, unmapped: g, unmappedByMember: [{ group: 0, memberId: "M1", month: "2026-10", hours: 1, count: 1, lastDate: "2026-10-01", days: [{ date: "2026-10-01", task: "保守", hours: 1 }] }], members, teams });

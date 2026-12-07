@@ -4,14 +4,14 @@
  * データ確認の「案件に紐付かない作業時間」「契約期間外の実績」（§103）と同じ判定結果（Model.unmapped）を、人・月に分けて出すだけ。
  * 判定はやり直さない。取り込み後のビルドで作り、data/my-month.json に入れる（画面は重い計算をしない）。
  *  - 本人の分と、同じチーム（リーダーなら率いるチームと配下のチーム）のメンバーの分
- *  - 期間は今月を含む直近 NOTICE_MONTHS か月（古い分は通知しない。データ確認には残る）
+ *  - 期間は今月を含む直近 NOTICE_MONTHS か月（環境の設定 notice_months で 1〜12 に変えられる。§188。古い分は通知しない。データ確認には残る）
  */
 import { addMonths } from "./calendar.js";
 import { periodBounds } from "./periodDates.js";
 import { effectiveStartDateOf, teamTreeAt } from "./masters.js";
 import type { MemberRecord, TeamRecord, UnmappedMemberMonth, UnmappedWorklogGroup, YearMonth } from "./types.js";
 
-/** 通知する月の数（今月を含む） */
+/** 通知する月の数の既定（今月を含む。環境の設定 notice_months が無いとき。§188） */
 export const NOTICE_MONTHS = 3;
 
 /**
@@ -44,7 +44,7 @@ export interface NoticeItem {
 }
 
 export interface NoticesPayload {
-  /** 通知する月の数（今月を含む。NOTICE_MONTHS。画面は閲覧した月から数える） */
+  /** 通知する月の数（今月を含む。環境の設定か NOTICE_MONTHS。画面は閲覧した月から数える） */
   months: number;
   /** 社員番号 → 確認が必要な実績（新しい月 → 時間の多い順） */
   items: Record<string, NoticeItem[]>;
@@ -152,9 +152,12 @@ export function buildNotices(input: {
   unmappedByMember: readonly UnmappedMemberMonth[];
   members: readonly MemberRecord[];
   teams: readonly TeamRecord[];
+  /** 通知する月の数（今月を含む。省略 = NOTICE_MONTHS。§188） */
+  noticeMonths?: number;
 }): NoticesPayload {
+  const span = input.noticeMonths ?? NOTICE_MONTHS;
   const last = input.months.reduce((a, b) => (b > a ? b : a), input.asOfMonth);
-  const first = addMonths(input.asOfMonth, -(NOTICE_MONTHS - 1));
+  const first = addMonths(input.asOfMonth, -(span - 1));
   const items = noticeItemsByMember({ from: first, to: last, unmapped: input.unmapped, unmappedByMember: input.unmappedByMember });
 
   const current = recordsAt(input.members, input.asOfMonth);
@@ -205,5 +208,5 @@ export function buildNotices(input: {
     outItems[id] = items[id]!;
     outNames[id] = names[id]!;
   }
-  return { months: NOTICE_MONTHS, items: outItems, names: outNames, teams };
+  return { months: span, items: outItems, names: outNames, teams };
 }

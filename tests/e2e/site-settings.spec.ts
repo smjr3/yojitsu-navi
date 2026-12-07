@@ -1,6 +1,7 @@
 /**
  * マスタ編集「環境の設定」タブ（SPEC §175）
- * - 4 つの入力欄（作業時間の登録先 URL・ほかのシステムへのリンク・金額の単位の既定・1 日の実働時間）に settings.csv の値が入る
+ * - 5 つの入力欄（作業時間の登録先 URL・ほかのシステムへのリンク・金額の単位の既定・1 日の実働時間・通知する期間）に settings.csv の値が入る
+ * - 確認が必要な実績を通知する期間（§188）は 1〜12 か月から選ぶ。空は既定（3 か月）
  * - 1 日の実働時間は過去の月の計画が変わるので、確かめてから書く（§183）
  * - 1 人月の標準時間・月の確定日・計画とのずれの目安（§189）: 選ぶ欄・数の欄。数はそろえて書き、読めない値は知らせる
  * - 変えると「変更」のしるし、読めない値は欄の下に知らせる。CSV の編集にも切り替えられる
@@ -53,6 +54,29 @@ test("環境の設定: 入力欄に今の値。変えると変更のしるし、
   // CSV の編集にも切り替えられ、値が入っている
   await page.locator('[data-fk="csvmode:settings:csv"]').click();
   await expect(page.locator("#yn-me-csv-settings")).toHaveValue(/default_unit,thousandYen/);
+});
+
+test("通知する期間（§188）: 既定は 3 か月。選ぶと settings.csv に月数で書く", async ({ page }) => {
+  await gotoPage(page, "/masters?view=settings");
+  const sel = page.locator("#yn-me-setting-notice_months");
+  await expect(sel).toHaveValue("");
+  await expect(sel.locator("option")).toHaveCount(13);
+  await expect(sel.locator("option").first()).toHaveText(T.siteSettings.noticeMonthsDefault.replace("{n}", "3"));
+  await sel.selectOption("6");
+  await expect(page.locator(".yn-me-setting.is-changed")).toHaveCount(1);
+  await page.locator('[data-fk="csvmode:settings:csv"]').click();
+  await expect(page.locator("#yn-me-csv-settings")).toHaveValue(/notice_months,6/);
+});
+
+test("通知する期間: CSV に「１２」と書いても 12 か月を選んだ状態で出す（既定に見せない）", async ({ page }) => {
+  await gotoPage(page, "/masters?view=settings");
+  await page.getByRole("button", { name: "CSV で編集" }).click();
+  const area = page.locator("#yn-me-csv-settings");
+  await area.fill(`${await area.inputValue()}notice_months,１２\n`);
+  await page.getByRole("button", { name: "反映" }).click();
+  await page.getByRole("button", { name: "表で編集" }).click();
+  await expect(page.locator("#yn-me-setting-notice_months")).toHaveValue("12");
+  await expect(page.locator(".yn-me-setting-issue")).toHaveCount(0);
 });
 
 test("欄を書き換えてすぐ別のタブを押しても、押した操作が効き、書いた値は残る", async ({ page }) => {
