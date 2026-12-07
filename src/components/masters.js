@@ -1705,14 +1705,16 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         }}>${T.masters.cancel}</button></div></div>`
       : null;
     // 選ぶ欄（§189）: CSV に「03」「３」と書いた値も、読める値ならその値を選んだ状態で出す。読めない値はそのまま 1 つ足して出す（確認要求は欄の下）
-    const choice = (key, parse, toValue, defaultLabel, options) => {
+    // 選択肢に無いが読める値（CSV に書いた 25% など）も、その値の名前で 1 つ足して選んだ状態にする（既定に戻して見せない）
+    const choice = (key, parse, toValue, defaultLabel, options, labelOf) => {
       const raw = valueOf(key);
       const parsed = parse(raw);
       const value = parsed !== null ? toValue(parsed) : raw;
+      const extra = value !== "" && !options.some(([v]) => v === value) ? [[value, parsed !== null ? labelOf(value) : value]] : [];
       return html`<select class="yn-input" id=${`yn-me-setting-${key}`} data-fk=${`setting:${key}`} disabled=${!editable} onchange=${onChange(key)}>
         <option value="" selected=${value === ""}>${defaultLabel}</option>
         ${options.map(([v, label]) => html`<option value=${v} selected=${value === v}>${label}</option>`)}
-        ${value !== "" && parsed === null ? html`<option value=${value} selected>${value}</option>` : null}
+        ${extra.map(([v, label]) => html`<option value=${v} selected>${label}</option>`)}
       </select>`;
     };
     // 数の欄（§189）: 読める値は数にそろえて書く（「１６０」→ 160）。読めない値はそのまま書き、確認要求を欄の下に出す
@@ -1727,8 +1729,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const stdInput = numberInput("standard_hours_per_month", parseStandardHours, fmt(L.hoursFromConfig, { hours: decimal(stdNow, 4) }));
     const closingNow = config.configClosingBusinessDay ?? config.closingBusinessDay;
     const closingDays = Array.from({ length: CLOSING_DAY_MAX - CLOSING_DAY_MIN + 1 }, (_, i) => String(CLOSING_DAY_MIN + i));
-    const closingSelect = choice("closing_business_day", parseClosingDay, String, fmt(L.closingFromConfig, { n: closingNow }), closingDays.map((n) => [n, fmt(L.closingOption, { n })]));
-    const gapRatioSelect = choice("plan_gap_ratio", parseGapPercent, (r) => String(Math.round(r * 100)), fmt(L.gapRatioDefault, { n: Math.round(PLAN_GAP_RATIO * 100) }), PLAN_GAP_PERCENTS.map((n) => [String(n), fmt(L.gapRatioOption, { n })]));
+    const closingSelect = choice("closing_business_day", parseClosingDay, String, fmt(L.closingFromConfig, { n: closingNow }), closingDays.map((n) => [n, fmt(L.closingOption, { n })]), (n) => fmt(L.closingOption, { n }));
+    const gapRatioSelect = choice("plan_gap_ratio", parseGapPercent, (r) => String(Math.round(r * 100)), fmt(L.gapRatioDefault, { n: Math.round(PLAN_GAP_RATIO * 100) }), PLAN_GAP_PERCENTS.map((n) => [String(n), fmt(L.gapRatioOption, { n })]), (n) => fmt(L.gapRatioOption, { n }));
     const gapHoursInput = numberInput("plan_gap_min_hours", parseGapHours, fmt(L.gapHoursDefault, { hours: PLAN_GAP_MIN_HOURS }));
     parts.panel.replaceChildren(html`<section id="yn-me-panel" class="yn-me-panel" role="tabpanel" aria-labelledby=${`yn-me-tab-${fileId}`}>
       <div class="yn-me-panel-head">

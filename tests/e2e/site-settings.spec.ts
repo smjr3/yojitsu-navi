@@ -153,4 +153,9 @@ test("1 人月の標準時間・月の確定日・計画とのずれの目安（
   await expect(csv).toHaveValue(/closing_business_day,5/);
   await expect(csv).toHaveValue(/plan_gap_ratio,50/);
   await expect(csv).toHaveValue(/standard_hours_per_month,150/);
+  // CSV に選択肢に無い読める値（25%）を書いても、欄はその値を選んだまま（既定に戻して見せない）
+  await csv.fill((await csv.inputValue()).replace("plan_gap_ratio,50", "plan_gap_ratio,25"));
+  await page.locator('[data-fk="csv:apply:settings"]').click();
+  await page.locator('[data-fk="csvmode:settings:table"]').click();
+  await expect(page.locator("#yn-me-setting-plan_gap_ratio option:checked")).toHaveText(L.gapRatioOption.replace("{n}", "25"));
 });

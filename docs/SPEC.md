@@ -3152,6 +3152,6 @@ flowchart LR
   - `plan_gap_ratio`「計画とのずれの比率」: 10〜100%（10% ごと）から選ぶ。CSV では 1〜100 の整数（`30` か `30%`）。空なら 30%（`PLAN_GAP_RATIO`）。
   - `plan_gap_min_hours`「計画とのずれの時間差」: 0〜744 時間、小数可。空なら 16 時間（`PLAN_GAP_MIN_HOURS`）。
 - **変わるもの**: 標準時間 = 作業時間画面・作業種別の内訳などの実績の人月と、その説明の「÷ ◯h」。確定日 = 月の確定・速報の境目（§8）と、それを使う計画とのずれ・着地見込みの対象の月。ずれの目安 = メンバー一覧の「計画とのずれ」、体制図の色「計画とのずれ」、作業時間の計画との比較（§150）と、その「?」の数字。予算・実績の金額は変わらない。
-- **値の扱い**: 読めない値は使わずに確認要求（`SETTING_INVALID_STANDARD_HOURS`・`SETTING_INVALID_CLOSING_DAY`・`SETTING_INVALID_GAP_RATIO`・`SETTING_INVALID_GAP_HOURS`。公開は止めない）。全角の数字も読み、数の欄は数にそろえて書く。上書きする前の config.json の値は `configStandardHoursPerMonth`・`configClosingBusinessDay` に残す（欄の「config.json のまま」）。ずれの目安は `planGapThresholds(config)` で引く。
+- **値の扱い**: 読めない値は使わずに確認要求（`SETTING_INVALID_STANDARD_HOURS`・`SETTING_INVALID_CLOSING_DAY`・`SETTING_INVALID_GAP_RATIO`・`SETTING_INVALID_GAP_HOURS`。公開は止めない）。全角の数字も読み、数の欄は数にそろえて書く。CSV に選択肢に無い読める値（`plan_gap_ratio,25` など）を書いたときは、選ぶ欄にその値（「25% 以上」）を足して選んだ状態で出す（既定に戻して見せない）。上書きする前の config.json の値は `configStandardHoursPerMonth`・`configClosingBusinessDay` に残す（欄の「config.json のまま」）。ずれの目安は `planGapThresholds(config)` で引く。
 - 影響の確かめ（§183 の「適用する」）は出さない（計画の時間・金額は変わらないため）。
 - 再発防止: `tests/unit/site-settings.test.ts`（読み方・重ね方・確認要求・ずれの判定）、`tests/e2e/site-settings.spec.ts`（入力欄・選択肢・読めない値）。
