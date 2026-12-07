@@ -19,6 +19,7 @@ import {
   orgChartAt,
   personMonths,
   planGapKindOf,
+  planGapThresholds,
   setForecastPeriod,
 } from "../core/index.js";
 import { memberRecordAt } from "../core/members.js";
@@ -165,6 +166,7 @@ export function orgChartView({ model, store, state, month, color, onChange, rest
     const total = html`<li class="yn-org-tip-total"><span>${T.orgChart.tipTotal}</span><span class="num">${showActual ? html`${T.orgChart.tipActual} ${hoursText(p.actualHours)}<br>` : ""}${planLabel} ${hoursText(p.plannedHours)}</span></li>`;
     return html`<div>${head}<p>${monthJa(month)}</p>${sub.map((t) => html`<p>${t}</p>`)}${p.lines.length ? html`<ul class="yn-plan-tip-list">${rows}${total}</ul>` : html`<p>${T.orgChart.tipNoLoad}</p>`}</div>`;
   };
+  const gapAt = planGapThresholds(model.config);
   const levelClass = (p) => {
     if ((p.change === "left" || p.change === "away")) return "is-left";
     if (kindMode) {
@@ -174,7 +176,7 @@ export function orgChartView({ model, store, state, month, color, onChange, rest
     }
     if (gapMode) {
       if (!confirmed || (p.plannedHours <= 0 && p.actualHours <= 0)) return "is-none";
-      const k = planGapKindOf(p.plannedHours, p.actualHours);
+      const k = planGapKindOf(p.plannedHours, p.actualHours, gapAt.ratio, gapAt.minHours);
       return k === "over" || k === "unplanned" ? "is-over" : k === "under" || k === "noActual" ? "is-under" : "is-full";
     }
     // 計画なしはリソース計画（§116）と同じ赤紫（is-empty）。ずれの表示の「データなし」（is-none）とは分ける

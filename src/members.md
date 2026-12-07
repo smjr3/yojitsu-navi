@@ -12,7 +12,7 @@ title: メンバー別
 ```js
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
-import { PLAN_GAP_MIN_HOURS, PLAN_GAP_RATIO, UNASSIGNED_TEAM_ID, aggregateMembers, normalizeName, ownTeamScope, planGaps } from "./core/index.js";
+import { UNASSIGNED_TEAM_ID, planGapThresholds, aggregateMembers, normalizeName, ownTeamScope, planGaps } from "./core/index.js";
 import { mergeMemberAggregates, teamGuests } from "./core/members.js";
 import { createStore } from "./components/state.js";
 import { onTextInput } from "./components/text-input.js";
@@ -397,11 +397,12 @@ if (vm) {
 ```js
 // 計画とのずれ（§64）: メンバーごとの計画と実績の表の下に置く（§68）。確定した月だけで、メンバー × 案件の計画時間と実績時間を比べる。検索欄には連動しない
 if (vm) {
-  const gaps = planGaps(model, { period: vm.fullPeriod, memberIds: vm.memberIds ?? undefined, includeOutside: vm.includeOutside, guests: { memberIds: vm.plannedGuestIds, contractIds: vm.scope.contractIds } });
+  const gapAt = planGapThresholds(model.config);
+  const gaps = planGaps(model, { ...gapAt, period: vm.fullPeriod, memberIds: vm.memberIds ?? undefined, includeOutside: vm.includeOutside, guests: { memberIds: vm.plannedGuestIds, contractIds: vm.scope.contractIds } });
   const jp = gaps.judgedPeriod;
   const status = !jp ? T.members.gapNoConfirmed : gaps.rows.length ? fmt(T.members.gapStatus, { period: periodJa(jp), n: gaps.rows.length }) : fmt(T.members.gapNone, { period: periodJa(jp) });
   const toPlan = html`<a class="yn-btn yn-btn-sm" id="yn-gap-plan-link" href=${state.team ? `./plan?team=${encodeURIComponent(state.team)}` : "./plan"}>${T.members.gapToPlan}</a>`;
-  display(html`<div id="yn-plan-gaps">${sectionTitle(T.members.gapTitle, fmt(T.members.gapHint, { ratio: formatPercent(PLAN_GAP_RATIO), hours: formatHours(PLAN_GAP_MIN_HOURS) }), gaps.rows.length ? toPlan : null, status)}</div>`);
+  display(html`<div id="yn-plan-gaps">${sectionTitle(T.members.gapTitle, fmt(T.members.gapHint, { ratio: formatPercent(gapAt.ratio), hours: formatHours(gapAt.minHours) }), gaps.rows.length ? toPlan : null, status)}</div>`);
   if (gaps.rows.length) {
     const guestOrigin = new Map(vm.rows.filter((r) => r.origin).map((r) => [r.memberId, r.origin]));
     const byId = new Map(model.contracts.map((r) => [r.contract.contractId, r.contract]));

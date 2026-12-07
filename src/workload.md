@@ -20,6 +20,7 @@ import {
   aggregateWork,
   bucketWork,
   compareWorkPlan,
+  planGapThresholds,
   confirmedPeriodOf,
   customerKey,
   dayUnitRange,
@@ -196,7 +197,7 @@ const vm = (() => {
   const totals = workTotals(rows, elapsed);
   // 計画と比べるのは確定した月だけ（§64 と同じ。速報の月は実績が途中）
   const judged = confirmedPeriodOf(model.meta, period);
-  const planTotal = compareWorkPlan(plans, rows, judged);
+  const planTotal = compareWorkPlan(plans, rows, judged, planGapThresholds(model.config));
   const planByMonth = new Map();
   for (const p of plans) planByMonth.set(p.month, (planByMonth.get(p.month) ?? 0) + p.hours);
   const series = workMonthlySeries(rows, period, model.meta).map((p) => ({ ...p, plannedHours: planByMonth.get(p.month) ?? 0 }));
@@ -473,7 +474,7 @@ if (vm) {
   const noContract = (r) => r.rowKind === "customer" && r.key !== NONE_CUSTOMER_KEY && !contractCustomers.has(r.key);
   // 表の 1 行（元の行・内訳の行で共通）。kind = まとめ方（team・customer・contract・member）
   const makeRow = (g, kind, plans, sub = false) => {
-    const cmp = compareWorkPlan(plans ?? [], g.rows, judged);
+    const cmp = compareWorkPlan(plans ?? [], g.rows, judged, planGapThresholds(model.config));
     const row = { ...g, name: g.label, rowKind: kind, plans: plans ?? [], cmp, plannedHours: cmp.plannedHours, diffHours: cmp.diffHours, gapKind: cmp.kind, hasSub: !sub && kind !== "team" && g.rows.length > 0 };
     if (kind === "member") {
       row.teamName = g.teamId ? teamName(model, g.teamId, tree) : T.members.noTeam;
@@ -624,7 +625,7 @@ if (vm) {
   ];
   // 合計行（不在の人を隠したときは表に出ている人だけ）
   const sumRows = leftN ? rows.flatMap((r) => r.rows) : vm.rows;
-  const sumCmp = leftN ? compareWorkPlan(rows.flatMap((r) => r.plans), sumRows, judged) : vm.planTotal;
+  const sumCmp = leftN ? compareWorkPlan(rows.flatMap((r) => r.plans), sumRows, judged, planGapThresholds(model.config)) : vm.planTotal;
   const summaryRow = { name: fmt(T.work.totalRow, { n: rows.length }), teamName: null, totals: workTotals(sumRows, elapsedMonthCount(period, model.meta.asOfMonth)), rows: sumRows, cmp: sumCmp, plannedHours: sumCmp.plannedHours, diffHours: sumCmp.diffHours, gapKind: sumCmp.kind };
   display(
     dataTable({

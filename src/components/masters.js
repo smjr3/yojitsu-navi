@@ -12,7 +12,7 @@ import { createFilterPopover, matchesFilter, isActiveFilter, parseDateFilterInpu
 import { html } from "htl";
 import { h, onDialogClose } from "./dom.js";
 import { T, fmt, rich } from "../i18n/index.js";
-import { addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, monthRange, planOutsideTypes, parseCsvTable, parseDayHours, parseNumberCell, parsePercentCell, parseTaskCategory, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
+import { addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, monthRange, planOutsideTypes, parseCsvTable, parseDayHours, parseClosingDay, parseGapHours, parseGapPercent, parseStandardHours, CLOSING_DAY_MIN, CLOSING_DAY_MAX, PLAN_GAP_PERCENTS, PLAN_GAP_RATIO, PLAN_GAP_MIN_HOURS, parseNumberCell, parsePercentCell, parseTaskCategory, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
 import {
   DRAFT_STORAGE_KEY,
   DRAFT_SESSION_KEY,
@@ -1704,6 +1704,32 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           focusKey("setting:hours_per_business_day");
         }}>${T.masters.cancel}</button></div></div>`
       : null;
+    // 選ぶ欄（§189）: CSV に「03」「３」と書いた値も、読める値ならその値を選んだ状態で出す。読めない値はそのまま 1 つ足して出す（確認要求は欄の下）
+    const choice = (key, parse, toValue, defaultLabel, options) => {
+      const raw = valueOf(key);
+      const parsed = parse(raw);
+      const value = parsed !== null ? toValue(parsed) : raw;
+      return html`<select class="yn-input" id=${`yn-me-setting-${key}`} data-fk=${`setting:${key}`} disabled=${!editable} onchange=${onChange(key)}>
+        <option value="" selected=${value === ""}>${defaultLabel}</option>
+        ${options.map(([v, label]) => html`<option value=${v} selected=${value === v}>${label}</option>`)}
+        ${value !== "" && parsed === null ? html`<option value=${value} selected>${value}</option>` : null}
+      </select>`;
+    };
+    // 数の欄（§189）: 読める値は数にそろえて書く（「１６０」→ 160）。読めない値はそのまま書き、確認要求を欄の下に出す
+    const onNumber = (key, parse) => (e) => {
+      const raw = e.currentTarget.value.trim();
+      const n = parse(raw);
+      write(key, n === null ? raw : String(Math.round(n * 10000) / 10000));
+    };
+    const numberInput = (key, parse, placeholder) =>
+      html`<input type="text" class="yn-input" id=${`yn-me-setting-${key}`} data-fk=${`setting:${key}`} inputmode="decimal" autocomplete="off" placeholder=${placeholder} value=${valueOf(key)} disabled=${!editable} onchange=${onNumber(key, parse)}>`;
+    const stdNow = config.configStandardHoursPerMonth ?? config.standardHoursPerMonth;
+    const stdInput = numberInput("standard_hours_per_month", parseStandardHours, fmt(L.hoursFromConfig, { hours: decimal(stdNow, 4) }));
+    const closingNow = config.configClosingBusinessDay ?? config.closingBusinessDay;
+    const closingDays = Array.from({ length: CLOSING_DAY_MAX - CLOSING_DAY_MIN + 1 }, (_, i) => String(CLOSING_DAY_MIN + i));
+    const closingSelect = choice("closing_business_day", parseClosingDay, String, fmt(L.closingFromConfig, { n: closingNow }), closingDays.map((n) => [n, fmt(L.closingOption, { n })]));
+    const gapRatioSelect = choice("plan_gap_ratio", parseGapPercent, (r) => String(Math.round(r * 100)), fmt(L.gapRatioDefault, { n: Math.round(PLAN_GAP_RATIO * 100) }), PLAN_GAP_PERCENTS.map((n) => [String(n), fmt(L.gapRatioOption, { n })]));
+    const gapHoursInput = numberInput("plan_gap_min_hours", parseGapHours, fmt(L.gapHoursDefault, { hours: PLAN_GAP_MIN_HOURS }));
     parts.panel.replaceChildren(html`<section id="yn-me-panel" class="yn-me-panel" role="tabpanel" aria-labelledby=${`yn-me-tab-${fileId}`}>
       <div class="yn-me-panel-head">
         <div>
@@ -1719,6 +1745,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         ${field("links", linksInput)}
         ${field("default_unit", unitSelect)}
         ${field("hours_per_business_day", hoursInput, hoursConfirm)}
+        ${field("standard_hours_per_month", stdInput)}
+        ${field("closing_business_day", closingSelect)}
+        ${field("plan_gap_ratio", gapRatioSelect)}
+        ${field("plan_gap_min_hours", gapHoursInput)}
       </div>
     </section>`);
   }

@@ -6,7 +6,7 @@
  * 速報の月は実績が途中なので判定に入れない（「実績なし」「少ない」が誤って出るため）。
  */
 import { aggregateMembers } from "./members.js";
-import type { Model, Period, YearMonth } from "./types.js";
+import type { Config, Model, Period, YearMonth } from "./types.js";
 
 /** unplanned = 計画なしで実績あり、noActual = 計画ありで実績なし、over / under = 計画より多い / 少ない */
 export type PlanGapKind = "unplanned" | "noActual" | "over" | "under";
@@ -15,6 +15,15 @@ export type PlanGapKind = "unplanned" | "noActual" | "over" | "under";
 export const PLAN_GAP_RATIO = 0.3;
 /** ずれとみなす最小の時間差（0.1 人月 = 16 時間。小さな応援・端数は拾わない） */
 export const PLAN_GAP_MIN_HOURS = 16;
+
+/** ずれの目安（環境の設定 §189 で変えた値。無ければ上の既定） */
+export interface PlanGapThresholds {
+  ratio: number;
+  minHours: number;
+}
+export function planGapThresholds(config?: Partial<Pick<Config, "planGapRatio" | "planGapMinHours">> | null): PlanGapThresholds {
+  return { ratio: config?.planGapRatio ?? PLAN_GAP_RATIO, minHours: config?.planGapMinHours ?? PLAN_GAP_MIN_HOURS };
+}
 
 export interface PlanGapRow {
   memberId: string;

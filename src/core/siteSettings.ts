@@ -10,7 +10,7 @@ import type { ValidationIssue } from "./validate.js";
 import { T } from "../i18n/index.js";
 
 /** 項目（key の値）。並びはタブの入力欄の順 */
-export const SITE_SETTING_KEYS = ["worklog_entry_url", "links", "default_unit", "hours_per_business_day"] as const;
+export const SITE_SETTING_KEYS = ["worklog_entry_url", "links", "default_unit", "hours_per_business_day", "standard_hours_per_month", "closing_business_day", "plan_gap_ratio", "plan_gap_min_hours"] as const;
 export type SiteSettingKey = (typeof SITE_SETTING_KEYS)[number];
 
 export const MONEY_UNITS: readonly MoneyUnit[] = ["yen", "thousandYen", "millionYen"];
@@ -57,6 +57,43 @@ export function parseDayHours(text: string): number | null {
   return Number.isFinite(h) && h > 0 && h <= 24 ? h : null;
 }
 
+/** 数（全角・桁区切りも読む）。読めなければ null */
+function numberOf(text: string): number | null {
+  const s = text.normalize("NFKC").trim().replace(/,/g, "");
+  if (!/^\d+(\.\d+)?$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** 確定日（翌月の第 N 営業日。§189）の範囲 */
+export const CLOSING_DAY_MIN = 1;
+export const CLOSING_DAY_MAX = 10;
+/** 「月の確定日」の欄（§189）。1〜10 の整数でなければ null（使わない） */
+export function parseClosingDay(text: string): number | null {
+  const n = numberOf(text);
+  return n !== null && Number.isInteger(n) && n >= CLOSING_DAY_MIN && n <= CLOSING_DAY_MAX ? n : null;
+}
+
+/** 「1.0 人月の標準時間」の欄（§189）。0 より大きく 744（31 日 × 24 時間）以下でなければ null */
+export function parseStandardHours(text: string): number | null {
+  const n = numberOf(text);
+  return n !== null && n > 0 && n <= 744 ? n : null;
+}
+
+/** ずれの比率の選択肢（%。§189） */
+export const PLAN_GAP_PERCENTS: readonly number[] = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+/** 「ずれとみなす比率」の欄（§189。% の整数、「30%」も可）を比率（0.3）にする。1〜100 でなければ null */
+export function parseGapPercent(text: string): number | null {
+  const n = numberOf(text.normalize("NFKC").trim().replace(/%$/, ""));
+  return n !== null && Number.isInteger(n) && n >= 1 && n <= 100 ? n / 100 : null;
+}
+
+/** 「ずれとみなす最小の時間差」の欄（§189）。0 以上 744 以下でなければ null */
+export function parseGapHours(text: string): number | null {
+  const n = numberOf(text);
+  return n !== null && n >= 0 && n <= 744 ? n : null;
+}
+
 /** settings.csv の行（key → value。同じ key は後の行） */
 export function settingsMap(rows: ReadonlyArray<{ key: string; value: string }>): Map<string, string> {
   const out = new Map<string, string>();
@@ -82,6 +119,18 @@ export function applySiteSettings(config: Config, rows: ReadonlyArray<{ key: str
   out.configHoursPerBusinessDay = config.configHoursPerBusinessDay ?? config.hoursPerBusinessDay;
   const dayHours = parseDayHours(m.get("hours_per_business_day") ?? "");
   if (dayHours !== null) out.hoursPerBusinessDay = dayHours;
+  // 確定日・1.0 人月の標準時間（§189）。上書きする前の config.json の値を残す（画面の「config.json のまま」）
+  out.configClosingBusinessDay = config.configClosingBusinessDay ?? config.closingBusinessDay;
+  const closing = parseClosingDay(m.get("closing_business_day") ?? "");
+  if (closing !== null) out.closingBusinessDay = closing;
+  out.configStandardHoursPerMonth = config.configStandardHoursPerMonth ?? config.standardHoursPerMonth;
+  const stdHours = parseStandardHours(m.get("standard_hours_per_month") ?? "");
+  if (stdHours !== null) out.standardHoursPerMonth = stdHours;
+  // 計画と実績のずれの目安（§189）。空なら PLAN_GAP_RATIO・PLAN_GAP_MIN_HOURS
+  const gapRatio = parseGapPercent(m.get("plan_gap_ratio") ?? "");
+  if (gapRatio !== null) out.planGapRatio = gapRatio;
+  const gapHours = parseGapHours(m.get("plan_gap_min_hours") ?? "");
+  if (gapHours !== null) out.planGapMinHours = gapHours;
   return out;
 }
 
@@ -105,6 +154,10 @@ export function validateSiteSettings(rows: ReadonlyArray<{ key: string; value: s
     if (key === "worklog_entry_url" && !isWebUrl(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_URL", file, ...at, message: T.checks.settingInvalidUrl });
     if (key === "default_unit" && !(MONEY_UNITS as readonly string[]).includes(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_UNIT", file, ...at, message: T.checks.settingInvalidUnit });
     if (key === "hours_per_business_day" && parseDayHours(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_HOURS", file, ...at, message: T.checks.settingInvalidHours });
+    if (key === "closing_business_day" && parseClosingDay(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_CLOSING_DAY", file, ...at, message: T.checks.settingInvalidClosingDay });
+    if (key === "standard_hours_per_month" && parseStandardHours(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_STANDARD_HOURS", file, ...at, message: T.checks.settingInvalidStandardHours });
+    if (key === "plan_gap_ratio" && parseGapPercent(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_GAP_RATIO", file, ...at, message: T.checks.settingInvalidGapRatio });
+    if (key === "plan_gap_min_hours" && parseGapHours(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_GAP_HOURS", file, ...at, message: T.checks.settingInvalidGapHours });
     if (key === "links") {
       const bad = parseSiteLinks(r.value).bad;
       if (bad.length > 0) issues.push({ severity: "warning", code: "SETTING_INVALID_LINKS", file, ...at, message: T.checks.settingInvalidLinks.replace("{lines}", bad.join("、")) });

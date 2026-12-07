@@ -97,7 +97,7 @@ export {
   type MemberRateSegment,
   type MemberScope,
 } from "./members.js";
-export { PLAN_GAP_MIN_HOURS, PLAN_GAP_RATIO, confirmedPeriodOf, planGapKindOf, planGaps, type PlanGapKind, type PlanGapResult, type PlanGapRow, type PlanGapScope } from "./planGaps.js";
+export { PLAN_GAP_MIN_HOURS, PLAN_GAP_RATIO, confirmedPeriodOf, planGapKindOf, planGapThresholds, planGaps, type PlanGapKind, type PlanGapThresholds, type PlanGapResult, type PlanGapRow, type PlanGapScope } from "./planGaps.js";
 export {
   UNASSIGNED_TEAM_ID,
   UNASSIGNED_TEAM_LABEL,
@@ -216,6 +216,6 @@ export {
 } from "./timeBuckets.js";
 export { loadLevelOf, orgChartAt, type OrgChange, type OrgChart, type OrgChartNode, type OrgLoadLevel, type OrgLoadLine, type OrgPerson } from "./orgChart.js";
 export { planChangeSummary, type PlanChange, type PlanChangeRun } from "./planChanges.js";
-export { SITE_SETTING_KEYS, MONEY_UNITS, applySiteSettings, isWebUrl, parseDayHours, parseSiteLinks, settingsMap, validateSiteSettings, type SiteLink, type SiteSettingKey } from "./siteSettings.js";
+export { SITE_SETTING_KEYS, MONEY_UNITS, CLOSING_DAY_MAX, CLOSING_DAY_MIN, PLAN_GAP_PERCENTS, applySiteSettings, isWebUrl, parseClosingDay, parseDayHours, parseGapHours, parseGapPercent, parseStandardHours, parseSiteLinks, settingsMap, validateSiteSettings, type SiteLink, type SiteSettingKey } from "./siteSettings.js";
 
 export { contractCoversDate, periodDatesOf, periodText } from "./periodDates.js";

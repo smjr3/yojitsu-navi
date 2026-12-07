@@ -59,6 +59,14 @@ export interface Config {
   configDefaultUnit?: MoneyUnit;
   /** config.json に書いた 1 日の実働時間（環境の設定 §183 で上書きする前）。読み込みが入れる */
   configHoursPerBusinessDay?: number;
+  /** config.json に書いた確定日（翌月の第 N 営業日。環境の設定 §189 で上書きする前）。読み込みが入れる */
+  configClosingBusinessDay?: number;
+  /** config.json に書いた 1.0 人月の標準時間（環境の設定 §189 で上書きする前）。読み込みが入れる */
+  configStandardHoursPerMonth?: number;
+  /** 計画と実績のずれとみなす比率（§64。環境の設定 §189）。省略 = PLAN_GAP_RATIO（0.3） */
+  planGapRatio?: number;
+  /** 計画と実績のずれとみなす最小の時間差（§64。環境の設定 §189）。省略 = PLAN_GAP_MIN_HOURS（16 時間） */
+  planGapMinHours?: number;
   /** 作業名から案件名を抜き出して紐付ける（§97）。省略 = 使わない */
   projectFromTask?: ProjectFromTaskConfig;
   /** 作業名の括弧内を作業種別（タスク）にする（§101）。省略 = 使わない */
