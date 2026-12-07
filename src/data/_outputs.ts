@@ -61,9 +61,10 @@ function memberMonthsOutput(ctx: OutputContext) {
   const period = { from: model.meta.minMonth, to: model.meta.maxMonth };
   const rateHistory: Record<string, ReturnType<typeof memberRateHistory>> = {};
   for (const id of [...ids].sort()) rateHistory[id] = memberRateHistory(parsed.dataset, id, period);
-  // 確認が必要な実績（§157）。ベルと同じ中身を全員分（誰でも確認できるように）。直近 NOTICE_MONTHS か月と翌月（閲覧する日が翌月になっても出せるように）
-  const items = noticeItemsByMember({ from: addMonths(model.meta.asOfMonth, -(NOTICE_MONTHS - 1)), to: addMonths(model.meta.asOfMonth, 1), unmapped: model.unmapped, unmappedByMember: model.unmappedByMember ?? [] });
-  return { asOf: model.meta.asOf, memberMonths: model.memberMonths, rateHistory, notices: { months: NOTICE_MONTHS, items }, _build: buildStamp() };
+  // 確認が必要な実績（§157）。ベルと同じ中身を全員分（誰でも確認できるように）。直近 n か月（環境の設定か NOTICE_MONTHS。§188）と翌月（閲覧する日が翌月になっても出せるように）
+  const noticeMonths = model.config.noticeMonths ?? NOTICE_MONTHS;
+  const items = noticeItemsByMember({ from: addMonths(model.meta.asOfMonth, -(noticeMonths - 1)), to: addMonths(model.meta.asOfMonth, 1), unmapped: model.unmapped, unmappedByMember: model.unmappedByMember ?? [] });
+  return { asOf: model.meta.asOf, memberMonths: model.memberMonths, rateHistory, notices: { months: noticeMonths, items }, _build: buildStamp() };
 }
 
 /** ヘッダー右上の「今月の残り」（SPEC §113）。GitLab のユーザー名がある人だけ。画面は固定のパス data/my-month.json で読む（dynamicPaths） */
@@ -89,6 +90,7 @@ function myMonthOutput(ctx: OutputContext) {
     unmappedByMember: model.unmappedByMember ?? [],
     members: parsed.dataset.members,
     teams: parsed.dataset.teams,
+    ...(model.config.noticeMonths !== undefined ? { noticeMonths: model.config.noticeMonths } : {}),
   });
   return { ...payload, notices, _build: buildStamp() };
 }

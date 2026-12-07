@@ -352,6 +352,7 @@ export default {
     settingInvalidUrl: "settings.csv: 作業時間の登録先は http:// か https:// で始まる URL にしてください（今は使っていません）",
     settingInvalidUnit: "settings.csv: 金額の単位の既定は 円・千円・百万円 のどれかにしてください（今は config.json の値です）",
     settingDuplicateKey: "settings.csv: 項目 {key} が 2 行以上あります（いちばん後の行を使います）",
+    settingInvalidNoticeMonths: "settings.csv: 確認が必要な実績を通知する期間は 1〜12 の月数にしてください（今は 3 か月です）",
     settingInvalidHours: "settings.csv: 1 日の実働時間は 24 以下の時間（例 7.75 か 7:45）にしてください（今は config.json の値です）",
     settingInvalidLinks: "settings.csv: ほかのシステムへのリンクの {lines} 行目が読めません（1 行に「名前 URL」）",
     duplicateHistoryRow: "{file} {row} 行目: {column} {key}・effective_from {effectiveFrom} の行が {prev} 行目と重複しています（どちらか一方にしてください）",
@@ -1717,10 +1718,12 @@ export default {
   // ── マスタ編集: ファイルと列の名前・変更の影響 ──────────────────
   // 環境の設定（§175。マスタ編集のタブの入力欄）
   siteSettings: {
-    fields: { worklog_entry_url: "作業時間の登録先 URL", links: "ほかのシステムへのリンク", default_unit: "金額の単位の既定", hours_per_business_day: "1 日の実働時間" },
+    fields: { worklog_entry_url: "作業時間の登録先 URL", links: "ほかのシステムへのリンク", default_unit: "金額の単位の既定", hours_per_business_day: "1 日の実働時間", notice_months: "確認が必要な実績を通知する期間" },
     linksPlaceholder: "名前 https://…（1 行に 1 つ）",
     unitFromConfig: "config.json のまま（{unit}）",
     hoursFromConfig: "config.json のまま（{hours} 時間）",
+    noticeMonthsDefault: "既定のまま（{n} か月）",
+    noticeMonthsOption: "{n} か月",
     units: { yen: "円", thousandYen: "千円", millionYen: "百万円" },
   },
 
@@ -1850,7 +1853,7 @@ export default {
     customerTeamsWhat: "顧客ごとの既定の担当チーム。1 行 = 1 顧客。",
     customerTeamsEffect: "担当チームが空の案件は、その顧客の既定の担当チームとしてチーム別に集計します。案件に担当チームを書いた案件（例外）はそちらが優先です。",
     customerTeamsHowto: "「＋ 新しい顧客」で顧客名と既定の担当チームを入れます。例外の案件だけ「案件」タブで担当チームを書きます。",
-    settingsWhat: "この環境だけの値（ほかのシステムの URL・金額の単位の既定・1 日の実働時間）。",
+    settingsWhat: "閲覧する全員に効く値（ほかのシステムの URL・金額の単位の既定・1 日の実働時間・確認が必要な実績を通知する期間）。自分の画面だけの表示は各画面で選びます。",
     settingsEffect: "承認すると次の公開から使います。空の項目は config.json の値のままです。",
     settingsHowto: "欄に入れて保存します。リンクは 1 行に「名前 URL」です。1 日の実働時間は 7.75 か 7:45 のように入れます（1 人月 = 月の営業日数 × この時間）。",
     holidaysWhat: "国民の祝日と会社の休日（年末年始など）。1 行 = 1 日。",

@@ -162,7 +162,7 @@ flowchart LR
 
 `myHoursRows(memberMonth, projectName)` は `MemberMonth.byContract` を 1 行ずつ写すだけ（計画・実績の計算は §18.1 と共有）。運用保守以外の行も入れる（「運用保守以外を含む」のチェックに関係なく）。`gitlabUsernameIndex(members, month)` は各メンバーの月の有効な行（無ければいちばん早い行）の `gitlabUsername` を `normalizeGitlabUsername` で比べ、2 人以上に付いた名前は返さない。`buildMyHoursPayload` はユーザー名のある人だけ、基準月と翌月の行と、月ごとのユーザー名 → 社員番号（`users[月]`）を `data/my-month.json` にする。
 
-`buildNotices`（`core/notices.ts`。§157）は `mapWorklogs` が数えた `unmappedByMember`（未紐付けのまとまり `unmapped` の添字 × 社員番号 × 月の時間・件数）を、まとまりの理由で種類（notFound / ended / outOfPeriod）に分け、基準月を含む直近 `NOTICE_MONTHS` か月から翌月までに絞る。見られる範囲は月の有効な行の `teamId` と、`teamTreeAt` の `leaderMemberId` が閲覧する人のチームの `descendantIds`。判定はやり直さないので、データ確認と食い違わない。種類分けと期間の絞り込みは `noticeItemsByMember` にあり、メンバー別の画面用の全員分（`member-months.json` の `notices`）も同じ関数で作る。`unmappedByMember` の行は日・作業名ごとの時間 `days` も持つ（指摘を「◯月◯日のこの作業」まで絞るため）。
+`buildNotices`（`core/notices.ts`。§157）は `mapWorklogs` が数えた `unmappedByMember`（未紐付けのまとまり `unmapped` の添字 × 社員番号 × 月の時間・件数）を、まとまりの理由で種類（notFound / ended / outOfPeriod）に分け、基準月を含む直近 `NOTICE_MONTHS` か月（環境の設定の `notice_months` があればその月数。§188）から翌月までに絞る。見られる範囲は月の有効な行の `teamId` と、`teamTreeAt` の `leaderMemberId` が閲覧する人のチームの `descendantIds`。判定はやり直さないので、データ確認と食い違わない。種類分けと期間の絞り込みは `noticeItemsByMember` にあり、メンバー別の画面用の全員分（`member-months.json` の `notices`）も同じ関数で作る。`unmappedByMember` の行は日・作業名ごとの時間 `days` も持つ（指摘を「◯月◯日のこの作業」まで絞るため）。
 
 ## 作業時間の計画との差（SPEC §150）— `src/core/workTypes.ts`
 
