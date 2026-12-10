@@ -2,6 +2,7 @@
  * 使い方・計算ルールの図（Mermaid。SPEC §170）
  * - 本文の図がすべて描ける（記法の誤りが無い）。図の部品は図のある画面だけで読む
  * - テーマ（表示モード・テーマカラー・文字の大きさ）に合わせて描き、切り替えると描き直す
+ * - 2 回目に開くと覚えた図をそのまま使い、図の部品を読まない（同じ図。テーマを変えれば描き直す。§191）
  * - 390px でページが横にはみ出さない
  * - README・docs の図も、同じ部品で記法が正しいかを確かめる（GitHub・GitLab で描けないまま残さない）
  */
@@ -52,6 +53,32 @@ test("設定・データが図の部品より遅く届いても、図に設定�
   const total = labels.find((t) => t.endsWith("の総額"));
   expect(total).toBeDefined();
   expect(total!.length).toBeGreaterThan("の総額".length);
+});
+
+test("2 回目に開くと覚えた図をそのまま使い、図の部品を読まない。テーマを変えると描き直す（§191）", async ({ page }) => {
+  const loads: string[] = [];
+  page.on("request", (r) => {
+    if (TINY.test(new URL(r.url()).pathname)) loads.push(r.url());
+  });
+  const svgs = () => page.locator(".yn-prose pre.yn-mermaid").evaluateAll((els) => els.map((e) => e.innerHTML));
+  await page.emulateMedia({ colorScheme: "light" });
+  await gotoPage(page, "/guide");
+  await waitDiagrams(page);
+  const first = await svgs();
+  expect(loads).toHaveLength(1);
+  await gotoPage(page, "/guide");
+  await waitDiagrams(page);
+  expect(await svgs()).toEqual(first);
+  expect(loads).toHaveLength(1);
+  // 覚えるのは画面ごと（計算ルールはまだ覚えていないので描く）
+  await gotoPage(page, "/rules");
+  await waitDiagrams(page);
+  expect(loads).toHaveLength(2);
+  // テーマを変えると覚えた図ではなく描き直す
+  const light = await firstNodeFill(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect.poll(() => firstNodeFill(page)).not.toBe(light);
 });
 
 test("ほかの画面は図の部品を読まない", async ({ page }) => {

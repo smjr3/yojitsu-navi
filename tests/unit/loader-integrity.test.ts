@@ -279,6 +279,7 @@ describe("ビルド結果の検証（verifyDist）", () => {
   /** 作業時間の明細は指紋を持たない（増分ビルドで変わらなければ書き換えないため。SPEC §102） */
   const detailStamp = { asOf: "2026-10-27" };
   let ids: string[];
+  let memberIds: string[];
   let manifest: OutputManifest;
   const sha = (p: string) => createHash("sha256").update(readFileSync(p)).digest("hex");
   /** 今の dist の中身どおりの記録（seedRoot の直後に作る。そのあと dist を変えると記録と合わなくなる） */
@@ -287,6 +288,7 @@ describe("ビルド結果の検証（verifyDist）", () => {
     const outputs: Record<string, string> = {};
     for (const n of readdirSync(join(d, "_file", "data"))) outputs[`data/${n.replace(/\.[0-9a-f]{8}\.json$/, ".json")}`] = sha(join(d, "_file", "data", n));
     for (const n of readdirSync(join(d, "data", "worklogs"))) outputs[`data/worklogs/${n}`] = sha(join(d, "data", "worklogs", n));
+    for (const n of readdirSync(join(d, "data", "members"))) outputs[`data/members/${n}`] = sha(join(d, "data", "members", n));
     if (existsSync(join(d, "data", "my-month.json"))) outputs["data/my-month.json"] = sha(join(d, "data", "my-month.json"));
     return { version: 1, hash: HASH, codeHash: FP.codeHash, asOf: FP.asOf, outputs, stats: { aggregates: 6, details: ids.length, written: 0, detailsWritten: 0, unchanged: 0, removed: 0 } };
   }
@@ -300,9 +302,12 @@ describe("ビルド結果の検証（verifyDist）", () => {
     const d = join(dir, "dist");
     mkdirSync(join(d, "_file", "data"), { recursive: true });
     mkdirSync(join(d, "data", "worklogs"), { recursive: true });
+    mkdirSync(join(d, "data", "members"), { recursive: true });
+    memberIds = [...new Set(readFileSync(join(dir, "data", "masters", "members.csv"), "utf-8").trim().split(/\r?\n/).slice(1).map((l) => l.split(",")[0]!))];
+    for (const id of memberIds) writeFileSync(join(d, "data", "members", `${worklogKey(id)}.json`), JSON.stringify({ memberId: id, memberMonths: [], _build: detailStamp }));
     writeFileSync(join(d, "index.html"), "<!doctype html>");
     writeFileSync(join(d, "_file", "data", "model.0123abcd.json"), JSON.stringify({ meta: { asOf: "2026-10-27" }, contracts: ids.map((id) => ({ id })), _build: stamp }));
-    for (const n of ["member-months", "masters", "dataset-issues", "work-hours", "daily", "daily-history", "member-days"]) writeFileSync(join(d, "_file", "data", `${n}.0123abcd.json`), JSON.stringify({ _build: stamp }));
+    for (const n of ["member-months", "member-ids", "masters", "dataset-issues", "work-hours", "daily", "daily-history", "member-days"]) writeFileSync(join(d, "_file", "data", `${n}.0123abcd.json`), JSON.stringify({ _build: stamp }));
     for (const id of ids) writeFileSync(join(d, "data", "worklogs", `${worklogKey(id)}.json`), JSON.stringify({ contractId: id, months: [], _build: detailStamp }));
     writeFileSync(join(d, "data", "my-month.json"), JSON.stringify({ users: {}, members: {}, _build: stamp }));
     manifest = record();
@@ -358,6 +363,17 @@ describe("ビルド結果の検証（verifyDist）", () => {
     expect(p).toContain("ZZZ.json は contracts.csv に無い契約");
     expect(p).toContain(`contractId が ${ids[3]} です`);
     expect(p).toMatch(/契約が 0 件ですが contracts.csv は \d+ 件/);
+  });
+
+  it("メンバーごとのファイル（§191）の欠け・余り・取り違えを見つける", () => {
+    seedRoot();
+    rmSync(join(dir, "dist", "data", "members", `${worklogKey(memberIds[0]!)}.json`));
+    writeFileSync(join(dir, "dist", "data", "members", "ZZZ.json"), JSON.stringify({ memberId: "ZZZ", _build: detailStamp }));
+    writeFileSync(join(dir, "dist", "data", "members", `${worklogKey(memberIds[1]!)}.json`), JSON.stringify({ memberId: memberIds[2], _build: detailStamp }));
+    const p = verify().join("\n");
+    expect(p).toContain(`メンバー ${memberIds[0]} のファイル`);
+    expect(p).toContain("ZZZ.json は members.csv に無いメンバー");
+    expect(p).toContain(`memberId が ${memberIds[2]} です`);
   });
 
   it("ローダの出力の記録が無い・別の入力のもの・中身が記録と違う（古い明細の混入）を見つける", () => {

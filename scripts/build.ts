@@ -83,7 +83,7 @@ async function attempt(asOf: string, forceFull: boolean): Promise<Attempt> {
       return { code: 1, problems: [], full: prep.full };
     }
     console.log(
-      `[build] ローダの出力を作りました（${((Date.now() - started) / 1000).toFixed(1)} 秒）: 集計 ${stats.aggregates} 件、作業時間の明細 ${stats.details} 件のうち ${stats.detailsWritten} 件を更新` +
+      `[build] ローダの出力を作りました（${((Date.now() - started) / 1000).toFixed(1)} 秒）: 集計 ${stats.aggregates} 件、作業時間の明細 ${stats.details} 件のうち ${stats.detailsWritten} 件を更新、メンバーごと ${stats.members ?? 0} 件` +
         `（同じ中身で触らなかったもの ${stats.unchanged} 件${stats.removed ? `、消したもの ${stats.removed} 件` : ""}）`,
     );
   }

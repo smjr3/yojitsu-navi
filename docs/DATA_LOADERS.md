@@ -43,7 +43,7 @@ flowchart TD
 - 出力は `emitJson(() => 値)` / `emitText(() => 文字列)` で書く。中で例外が出たら何も書かずに **終了コード 1** で止まる（ビルドも止まる）。
 - 書く前に `findInvalidJsonValue` で NaN・±Infinity・`undefined`・関数・循環参照を探し、見つかれば場所（`contracts[3].budget` など）を付けて失敗する。空の出力も失敗。
 - `console.log` / `console.info` は標準エラーに回す（出力に混ざらない）。ログは標準エラーへ。
-- JSON の出力には `_build: { inputHash, asOf }` を付ける（作業時間の明細だけは `{ asOf }`。下の 6.）。
+- JSON の出力には `_build: { inputHash, asOf }` を付ける（作業時間の明細とメンバーごとのファイルだけは `{ asOf }`。下の 6.）。
 - 出力の中身は `src/data/_outputs.ts` に書き、ローダはそれを呼ぶだけにする（`npm run build` がまとめて作るため）。新しいローダは `AGGREGATE_OUTPUTS` にも足す。
 
 ## 3. ビルド結果を検証してから公開（`scripts/verify-dist.ts`）
@@ -53,8 +53,9 @@ flowchart TD
 - `index.html` があり、`_file/data/*.json` がすべて読めて、`_build` の指紋・基準日が今回のものと一致する
 - ローダの出力の記録（`src/.observablehq/cache/.yojitsu-outputs.json`）が今回の指紋のもので、`dist/` の各出力の中身（sha256）が記録と一致する
 - 使い方・計算ルールの画面は `model` ではなく小さい `page-meta`（基準日・年度・設定値だけ。SPEC §190）を読む
-- 必須の出力（`model`・`member-months`・`masters`・`dataset-issues`・`daily`・`daily-history`・`member-days`）がちょうど 1 つずつある（`daily-history`・`member-days` はグラフの日・週。画面は選んだときだけ読む。SPEC §130）。`work-hours` には運用保守の計画 `p` も入る（作業時間の計画との差。SPEC §150）
+- 必須の出力（`model`・`member-months`・`member-ids`・`masters`・`dataset-issues`・`daily`・`daily-history`・`member-days`）がちょうど 1 つずつある（`daily-history`・`member-days` はグラフの日・週。画面は選んだときだけ読む。SPEC §130）。`work-hours` には運用保守の計画 `p` も入る（作業時間の計画との差。SPEC §150）
 - `model` の契約数が `contracts.csv` と一致し、作業時間（`dist/data/worklogs/<契約ID>.json`）が契約ごとに 1 つずつある
+- メンバー詳細が読むその人の分（`dist/data/members/<社員番号>.json`。`members.csv` の社員番号ごと。SPEC §191）が過不足なくあり、記録と一致する。中身は `member-months`・`work-hours` からその人の行を取り出したもの（画面はファイルのある社員番号の一覧 `member-ids` を見て、無い人は取りに行かずに全員分から取り出す）
 - ヘッダー右上の「今月の残り」のデータ `dist/data/my-month.json`（`src/data/my-month.json.ts`。全ページの head のスクリプトがハッシュの無い固定のパスで読むので `dynamicPaths` に入れる。SPEC §113。確認が必要な実績のベル §157 の `notices` も入る。メンバー別の画面用の全員分は `member-months` の `notices`）があり、指紋・記録と一致する
 - ビルド中に入力が変わっていない（ビルド後に指紋を取り直して比べる）
 
@@ -80,6 +81,7 @@ Framework は `src/components`・`src/core`・依存ライブラリを 1 ファ�
 名前の変更に失敗したとき、別のプロセスが同じフォルダを置き終えていた（`.complete` がある）場合だけこちらを捨てて続け、それ以外は止めます（黙って続けない）。Windows で一時的に起きる失敗（`EPERM`・`EACCES`・`EBUSY`）は少し待ってやり直します（SPEC §79.1）。
 ローダ本体は TypeScript のコンパイルを避けるため素の JS（メモが無いときだけ `_worklog-memo.ts` を起動）。
 `npm run build` では下の 6. が先に全契約分をキャッシュに置くので、このローダは動きません（`npm run dev`・単体実行のときだけ使う）。
+メンバーごとのファイル（`src/data/members/[memberId].json.ts`。SPEC §191）も同じで、`npm run build` では 6. が全員分を作り、ローダは開発中だけ 1 人分を作ります（指紋も持たない）。
 
 ファイル名にハッシュが付かないため、画面は `fetch(..., { cache: "no-cache" })` で読みます（古い作業時間を表示しない）。
 
@@ -88,7 +90,7 @@ Framework は `src/components`・`src/core`・依存ライブラリを 1 ファ�
 `npm run build` は `observable build` の前に、全ローダの出力を **1 つのプロセスで** 作ります（データの読み込みと Model の計算は 1 回）。
 
 - キャッシュ（`src/.observablehq/cache/data/`）の中身と比べ、変わったファイルだけを書き換える。作るべき出力に無いファイル（消えた契約の明細・失敗の記録・知らない出力）は消す
-- 作業時間の明細は入力の指紋を持たないので、データのほかの所が変わっても、その契約の明細が同じなら書き換わらない
+- 作業時間の明細とメンバーごとのファイルは入力の指紋を持たないので、データのほかの所が変わっても、中身が同じなら書き換わらない
 - 各出力の sha256 を記録（`.yojitsu-outputs.json`）に書く。記録は作り始めに消し、全部書けてから書く（途中で失敗したら次のビルドは必ず作り直す）。前回の記録が今の指紋のものなら作り直さない
 - キャッシュに出力があるので、`observable build` はローダを動かさずにそれを使う
 

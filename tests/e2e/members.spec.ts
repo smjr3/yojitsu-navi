@@ -286,6 +286,35 @@ test.describe("メンバー詳細 /member", () => {
     await expect(kpiValue(page, 3)).toHaveText("—");
   });
 
+  test("その人の分のファイルだけを読み、全員分は読まない。使えないときは全員分から同じ表示を出す（§191）", async ({ page }) => {
+    const reads: string[] = [];
+    page.on("request", (r) => {
+      const m = /\/(?:data\/members\/[^/]+|_file\/data\/(?:member-months|work-hours))(?:\.[0-9a-f]+)?\.json$/.exec(new URL(r.url()).pathname);
+      if (m) reads.push(m[0]);
+    });
+    const path = `/member?id=M011&from=${FY.from}&to=${FY.to}&${U}`;
+    await gotoPage(page, path);
+    await expect(tableByCaption(page, "案件別の計画と実績").locator("tbody tr").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(reads).toEqual(["/data/members/M011.json"]);
+    await page.waitForTimeout(500);
+    const text = await page.locator("main").innerText();
+
+    // その人の分の計算基準日が model.json と違う（古いファイルが残っていた）: 使わずに全員分から取り出す。表示は同じ
+    reads.length = 0;
+    await page.route(/\/data\/members\/M011\.json$/, async (route) => {
+      const res = await route.fetch();
+      const v = await res.json();
+      await route.fulfill({ response: res, json: { ...v, asOf: "2000-01-01", memberMonths: [] } });
+    });
+    await gotoPage(page, path);
+    await expect(tableByCaption(page, "案件別の計画と実績").locator("tbody tr").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(reads.some((r) => r.includes("member-months"))).toBe(true);
+    expect(reads.some((r) => r.includes("work-hours"))).toBe(true);
+    await expect.poll(() => page.locator("main").innerText()).toBe(text);
+  });
+
   test("存在しない ID は空状態と一覧へのリンク", async ({ page }) => {
     await gotoPage(page, "/member?id=NOPE");
     await expect(page.locator(".yn-empty")).toContainText("メンバー NOPE は見つかりません");
