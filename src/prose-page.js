@@ -63,7 +63,8 @@ import { renderDiagrams } from "./components/diagrams.js";
 \`\`\`
 
 \`\`\`js
-const model = await loadModel(FileAttachment("./data/model.json"));
+// 見出しの基準日・年度と本文の設定値だけを使うので、小さい page-meta.json を読む（model.json は読まない。SPEC §190）
+const model = await loadModel(FileAttachment("./data/page-meta.json"));
 const config = model?.config ?? {};
 const meta = model?.meta ?? {};
 const fyStartMonth = config.fiscalYearStartMonth ?? 4;

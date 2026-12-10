@@ -1,5 +1,5 @@
 /**
- * ビルド（npm run build）: キャッシュの点検 → observable build → ビルド結果の検証
+ * ビルド（npm run build）: キャッシュの点検 → observable build → 画面の部品を束ねる → ビルド結果の検証
  *
  *   npm run build                                  # 計算基準日は今日（JST）
  *   YOJITSU_AS_OF=2026-10-27 npm run build         # 計算基準日を固定
@@ -22,6 +22,7 @@ import { computeFingerprint, isAsOfFixed, resolveAsOf } from "./lib/inputs.js";
 import { prepareLoaderCache } from "./lib/loader-cache.js";
 import { readManifest, type PrebuildStats } from "./lib/prebuild.js";
 import { verifyDist } from "./verify-dist.js";
+import { bundleModules } from "./lib/bundle-modules.js";
 
 const ROOT = join(fileURLToPath(import.meta.url), "..", "..");
 const OBSERVABLE = join(ROOT, "node_modules", "@observablehq", "framework", "dist", "bin", "observable.js");
@@ -90,6 +91,14 @@ async function attempt(asOf: string, forceFull: boolean): Promise<Attempt> {
   if (code !== 0) {
     console.error(`[build] observable build が失敗しました（終了コード ${code}）`);
     return { code, problems: [], full: prep.full };
+  }
+  // 画面の部品をページごとに束ねる（SPEC §190。読むファイルを減らして表示を速くする）
+  try {
+    const b = await bundleModules(join(ROOT, "dist"));
+    console.log(`[build] 画面の部品を束ねました（${b.pages} ページ。1 ページで読む部品のファイル 最大 ${b.modulesBefore} 個 → ${b.filesAfter} 個）`);
+  } catch (error) {
+    console.error(`[build] 画面の部品を束ねられませんでした: ${error instanceof Error ? error.message : String(error)}`);
+    return { code: 1, problems: [], full: prep.full };
   }
   const after = computeFingerprint(ROOT, { asOf });
   const problems = after.hash === fp.hash ? verifyDist(ROOT, fp) : ["ビルドの途中で入力ファイル（data/ など）が変わりました。もう一度ビルドしてください"];

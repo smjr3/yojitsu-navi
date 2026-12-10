@@ -51,6 +51,24 @@ function modelOutput(ctx: OutputContext) {
   };
 }
 
+/**
+ * 使い方・計算ルールの画面が読む小さな Model（SPEC §190）。見出しの基準日・年度と本文の設定値だけを使うので、
+ * 案件・メンバーの数値（model.json の大半）は入れない。画面で計算基準日を今日にする（rebaseModel）のに要るものは残す
+ */
+function pageMetaOutput(ctx: OutputContext) {
+  const model = ctx.model();
+  return {
+    meta: model.meta,
+    config: model.config,
+    holidays: model.holidays,
+    teams: model.teams,
+    teamTree: model.teamTree,
+    rootTeamIds: model.rootTeamIds,
+    contracts: [],
+    _build: buildStamp(),
+  };
+}
+
 /** メンバー別の画面（/members, /member）が読むデータ（SPEC §18） */
 function memberMonthsOutput(ctx: OutputContext) {
   const parsed = ctx.parsed();
@@ -162,6 +180,7 @@ function mastersOutput(ctx: OutputContext) {
  */
 export const AGGREGATE_OUTPUTS = {
   model: modelOutput,
+  "page-meta": pageMetaOutput,
   "member-months": memberMonthsOutput,
   daily: dailyOutput,
   "daily-history": dailyHistoryOutput,

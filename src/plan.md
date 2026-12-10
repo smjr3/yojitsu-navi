@@ -17,8 +17,10 @@ import { UNASSIGNED_TEAM_ID } from "./core/index.js";
 ```
 
 ```js
+// masters.json は model.json と並行して読む（読み終わるのを待ってから取りに行くと、その分だけ表示が遅れる。§190）
+const mastersLoading = FileAttachment("./data/masters.json").json().catch((error) => ({ error }));
 const model = await loadModel(FileAttachment("./data/model.json"), { skeleton: "page-skeleton" });
-const mastersData = model ? await FileAttachment("./data/masters.json").json().catch((error) => ({ error })) : null;
+const mastersData = model ? await mastersLoading : null;
 ```
 
 ```js

@@ -163,12 +163,15 @@ export function dateIso(iso) {
   return typeof iso === "string" && iso.length >= 10 ? iso.slice(0, 10) : EMPTY_VALUE;
 }
 
+let jstDateTimeFormat = null;
+
 /** ISO 日時 → "2026-10-27 09:00"（日本時間） */
 export function dateTimeJst(iso) {
   if (typeof iso !== "string" || iso === "") return EMPTY_VALUE;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  const parts = new Intl.DateTimeFormat("ja-JP", {
+  // 書式は 1 回だけ作って使い回す（作るのが重い。§190）
+  jstDateTimeFormat ??= new Intl.DateTimeFormat("ja-JP", {
     timeZone: "Asia/Tokyo",
     year: "numeric",
     month: "2-digit",
@@ -176,7 +179,8 @@ export function dateTimeJst(iso) {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-  }).formatToParts(d);
+  });
+  const parts = jstDateTimeFormat.formatToParts(d);
   const get = (t) => parts.find((p) => p.type === t)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
 }

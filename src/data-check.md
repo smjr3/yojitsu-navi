@@ -24,8 +24,10 @@ import { mastersHref, officialProjectLookup, registerContractHref, unlinkedByCan
 ```
 
 ```js
+// 2 つのファイルは並行して読む（§190）
+const issuesLoading = loadJson(FileAttachment("./data/dataset-issues.json"));
 const model = await loadModel(FileAttachment("./data/model.json"), { skeleton: "page-skeleton" });
-const issuesData = await loadJson(FileAttachment("./data/dataset-issues.json"));
+const issuesData = await issuesLoading;
 ```
 
 ```js

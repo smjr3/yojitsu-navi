@@ -21,7 +21,8 @@ flowchart TD
   tmp --> pre["prebuild：全ローダの出力を 1 プロセスで作る<br>変わったファイルだけ書き換える"]
   pre -->|"例外・NaN・空の出力"| fail["何も書かずに終了コード 1"]
   pre --> ob["observable build<br>キャッシュの出力を使う"]
-  ob --> v{"verify-dist<br>指紋・sha256・件数が合う？"}
+  ob --> bundle["画面の部品をページごとに束ねる<br>（bundle-modules）"]
+  bundle --> v{"verify-dist<br>指紋・sha256・件数が合う？"}
   v -->|"合う"| ok["dist/ を公開できる"]
   v -->|"合わない（初回）"| full["キャッシュを捨てて 1 回だけフルビルド"]
   full --> v2{"もう一度検証"}
@@ -51,12 +52,21 @@ flowchart TD
 
 - `index.html` があり、`_file/data/*.json` がすべて読めて、`_build` の指紋・基準日が今回のものと一致する
 - ローダの出力の記録（`src/.observablehq/cache/.yojitsu-outputs.json`）が今回の指紋のもので、`dist/` の各出力の中身（sha256）が記録と一致する
+- 使い方・計算ルールの画面は `model` ではなく小さい `page-meta`（基準日・年度・設定値だけ。SPEC §190）を読む
 - 必須の出力（`model`・`member-months`・`masters`・`dataset-issues`・`daily`・`daily-history`・`member-days`）がちょうど 1 つずつある（`daily-history`・`member-days` はグラフの日・週。画面は選んだときだけ読む。SPEC §130）。`work-hours` には運用保守の計画 `p` も入る（作業時間の計画との差。SPEC §150）
 - `model` の契約数が `contracts.csv` と一致し、作業時間（`dist/data/worklogs/<契約ID>.json`）が契約ごとに 1 つずつある
 - ヘッダー右上の「今月の残り」のデータ `dist/data/my-month.json`（`src/data/my-month.json.ts`。全ページの head のスクリプトがハッシュの無い固定のパスで読むので `dynamicPaths` に入れる。SPEC §113。確認が必要な実績のベル §157 の `notices` も入る。メンバー別の画面用の全員分は `member-months` の `notices`）があり、指紋・記録と一致する
 - ビルド中に入力が変わっていない（ビルド後に指紋を取り直して比べる）
 
 単体でも `npm run verify:dist` で実行できます。キャッシュを使ったビルドが検証で落ちたら、`npm run build` は 1 回だけフルビルドでやり直します（それでも落ちたら `dist/` を消して失敗）。
+
+## 3.1 画面の部品を束ねる（`scripts/lib/bundle-modules.ts`。SPEC §190）
+
+Framework は `src/components`・`src/core`・依存ライブラリを 1 ファイルずつ出すので、1 画面で 100 個以上のファイルを読むことになる。`npm run build` は `observable build` の直後に、各ページが読むモジュールを esbuild でページごとにまとめ直す（`dist/_import/bundle/<ページ>.<hash>.js` と、ページ間で共通の `c.<hash>.js`）。
+
+- 中身は元のモジュールのまま（使われない部分を落とし、空白を詰めるだけ。変数名は変えない）。Framework 本体（`_observablehq/`）は束ねない。
+- 置き場所は元のモジュールと同じ深さ（部品が `import.meta.url` からの相対でデータを指すため）。元のファイルは消さない。
+- 束ね損ねた読み込みが残ったらビルドを失敗にする。`npm run dev` では束ねない（元のまま）。
 
 ## 4. ファイルは一時ファイルに書いてから置き換える（`scripts/lib/atomic.ts`）
 

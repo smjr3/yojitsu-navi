@@ -3165,3 +3165,15 @@ flowchart LR
 - **値の扱い**: 読めない値は使わずに確認要求（`SETTING_INVALID_STANDARD_HOURS`・`SETTING_INVALID_CLOSING_DAY`・`SETTING_INVALID_GAP_RATIO`・`SETTING_INVALID_GAP_HOURS`。公開は止めない）。全角の数字も読み、数の欄は数にそろえて書く。CSV に選択肢に無い読める値（`plan_gap_ratio,25` など）を書いたときは、選ぶ欄にその値（「25% 以上」）を足して選んだ状態で出す（既定に戻して見せない）。上書きする前の config.json の値は `configStandardHoursPerMonth`・`configClosingBusinessDay` に残す（欄の「config.json のまま」）。ずれの目安は `planGapThresholds(config)` で引く。
 - 影響の確かめ（§183 の「適用する」）は出さない（計画の時間・金額は変わらないため）。
 - 再発防止: `tests/unit/site-settings.test.ts`（読み方・重ね方・確認要求・ずれの判定）、`tests/e2e/site-settings.spec.ts`（入力欄・選択肢・読めない値）。
+
+## 190. 画面の表示を速くする（部品をまとめる・データを並行して読む）（2026-12-10 依頼者）
+
+依頼者「もっと表示スピードとか速くしたい」「スペック関係なくサクサク」「無駄を省いて」「徹底的に改善点を探して」。本番に近い量のデモデータで、CPU を 4 倍遅くした条件（遅い PC の想定）と回線の遅れを付けた条件で、全画面の表示と主な操作を測って無駄を探した（§107・§129 で済んだ対策は繰り返さない）。
+
+- **部品をページごとに束ねる**: Framework は画面の部品（`src/components`・`src/core`・d3 などの依存）を 1 ファイルずつ出し、1 画面で 60〜120 個ほど読んでいた。ファイルごとの通信（再訪問ではサーバーへの更新確認）と読み込みの処理が、遅い回線・遅い PC ほど効く。`npm run build` が `observable build` の後にページごとに束ね直す（`scripts/lib/bundle-modules.ts`。1 画面で読む部品のファイルは十数個）。中身は元のモジュールのままで、画面・計算は変わらない。詳しくは docs/DATA_LOADERS.md 3.1。esbuild は Framework も使っているもので、`package.json` の依存に明記した。
+- **データを並行して読む**: リソース計画・マスタ編集の `masters.json`、データ確認の `dataset-issues.json` を、`model.json` を読み終えてから取りに行っていたのを、同時に読み始めるようにした。
+- **使い方・計算ルールは全データを読まない**: 見出しの基準日・年度と本文の設定値しか使わないのに `model.json`（案件・メンバーの数値をすべて含む）を読んでいた。小さい `page-meta.json`（`meta`・`config`・祝日・組織。案件は空）を読む（`src/data/page-meta.json.ts`）。
+- **小さな無駄**: 取得日時の表示（`dateTimeJst`）が呼ぶたびに日時の書式を作っていたのを 1 回だけにした。文言（`src/i18n/ja.js`）で同じキーを 2 回書いていた 3 か所（後の値だけが効いていた）の先の行を消した（表示は変わらない）。
+- 見送った・効果が無かったもの: ヘッダーの高さの測り直しの位置を変える（時間が移るだけ）。行の仮想化・1 ページのアプリ化（見た目・作りが大きく変わる）。
+- 再発防止: `tests/unit/bundle-modules.test.ts`（束ねた入口が元と同じ値を返す・Framework 本体は束ねない・`import.meta.url` の深さが同じ・`src/` に同じキーの重複が無い）。E2E は束ねた `dist/` で全件動く。
+
