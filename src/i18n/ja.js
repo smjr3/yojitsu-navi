@@ -669,7 +669,6 @@ export default {
     colContractId: "案件ID",
     colCustomerProject: "顧客 / 案件",
     // 計算根拠の表: 案件（顧客 / 案件名）と契約期間（ID は出さない。§31.1）
-    colContract: "案件（顧客 / 案件名）",
     colContractPeriod: "契約期間",
     colMonthlyBase: "契約期間の営業日",
     colMonthsInPeriod: "期間内の月数",
@@ -1770,7 +1769,6 @@ export default {
     colStartMonth: "開始月",
     colStartDate: "開始日",
     colEndDate: "終了日",
-    colEndMonth: "終了月",
     colAllocation: "配分（人月）",
     outside: "運用保守以外の予定",
     colPersonMonths: "運用保守以外の予定（人月）",
@@ -1974,7 +1972,6 @@ export default {
     errNetwork: "GitLab に接続できませんでした",
     errOther: "保存できませんでした",
     errPartial: "コミットは保存しました（申請は未作成）",
-    openInGitlab: "開く（GitLab）",
     modeMr: "新しいブランチに保存してリーダーに申請します（承認されると反映）。",
     modeDirect: "{branch} に直接コミットします。",
     mrTitleSuffix: "（申請のタイトル）",
