@@ -3155,10 +3155,85 @@ li.is-jumped,
 .yn-me-dialog {
   width: min(640px, calc(100vw - 32px));
 }
+/* 登録・修正の画面は広く（§194）。削除・保存の確認などはこれまでの幅 */
+.yn-me-dialog:has(.yn-me-rowform) {
+  width: min(880px, calc(100vw - 32px));
+}
 .yn-me-fields {
+  display: block;
+}
+/* まとまり（§194）: 見出し＋横に並ぶ欄。広い画面では 3 列、狭いと 1 列 */
+.yn-me-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
   gap: 0 16px;
+}
+.yn-me-grid .yn-me-field.is-wide {
+  grid-column: 1 / -1;
+}
+.yn-me-fgroup {
+  margin: 4px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--yn-hairline);
+}
+.yn-me-fixed + .yn-me-small,
+.yn-me-fixed + .yn-me-fields,
+.yn-me-small + .yn-me-fields {
+  margin-top: 12px;
+}
+.yn-me-fgroup:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.yn-me-fgroup-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 0;
+  font-size: calc(13px * var(--yn-fs));
+  font-weight: 700;
+  color: var(--yn-text-2);
+}
+/* いつから効くか（適用開始日）は先頭に、薄い面で（§194） */
+.yn-me-when {
+  margin: 8px 0;
+  padding: 0 12px;
+  border-radius: var(--yn-radius);
+  background: var(--yn-wash);
+}
+.yn-me-when .yn-me-field {
+  max-width: 320px;
+}
+/* 修正・変更の追加で変えた欄（§194） */
+.yn-me-field.is-changed {
+  margin: 8px -8px;
+  padding: 4px 8px;
+  border-radius: var(--yn-radius-sm);
+  background: var(--yn-accent-bg);
+}
+.yn-me-field.is-changed > label::before,
+.yn-me-field.is-changed > .yn-me-label-row > label::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--yn-accent);
+  vertical-align: middle;
+}
+.yn-me-was {
+  font-size: calc(12px * var(--yn-fs));
+  color: var(--yn-text-muted);
+  overflow-wrap: anywhere;
+}
+.yn-me-was s {
+  color: var(--yn-text-2);
+}
+.yn-me-field-err {
+  font-size: calc(12px * var(--yn-fs));
+  font-weight: 600;
+  color: var(--yn-danger-text);
 }
 .yn-me-fields[hidden],
 .yn-me-confirm[hidden] {
@@ -3177,8 +3252,18 @@ li.is-jumped,
   resize: vertical;
   min-height: 3.2em;
 }
+/* 必須の印（§194）。赤は超過だけに使うので（§131）枠の小さな札に */
 .yn-me-req {
-  color: var(--yn-text-muted);
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--yn-hairline-strong);
+  border-radius: 4px;
+  font-size: calc(11px * var(--yn-fs));
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--yn-text-2);
+  vertical-align: 1px;
 }
 .yn-me-colname {
   font: 400 calc(11px * var(--yn-fs)) var(--monospace);
@@ -3199,6 +3284,34 @@ li.is-jumped,
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
+}
+/* 登録・修正の画面のボタンは下に固定（§194。スマホ幅でも書き終えてすぐ押せる） */
+.yn-me-dialog:has(.yn-me-rowform) .yn-me-form-foot {
+  position: sticky;
+  bottom: -16px;
+  z-index: 2;
+  align-items: center;
+  margin: 16px -16px -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--yn-hairline);
+  background: var(--yn-card);
+}
+.yn-me-foot-note {
+  margin-right: auto;
+  font-size: calc(12px * var(--yn-fs));
+  color: var(--yn-text-muted);
+}
+.yn-me-foot-buttons,
+.yn-me-foot-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.yn-me-foot-ask > span {
+  font-weight: 600;
+  font-size: calc(13px * var(--yn-fs));
 }
 .yn-me-impact {
   padding: 8px 12px;

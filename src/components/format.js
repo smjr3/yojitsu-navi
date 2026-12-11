@@ -220,3 +220,10 @@ export function profitLabel(value) {
 export function leaveLabel(kind) {
   return kind === "temporary" ? T.members.leave.temporary : T.members.leave.permanent;
 }
+/** 数の文字に 3 桁ごとのカンマを付ける（入力欄で見せる形。§194。数でなければそのまま返す） */
+export function groupDigits(text) {
+  const t = String(text ?? "").trim();
+  const m = /^(-?)(\d+)(\.\d+)?$/.exec(t.replace(/[,，]/g, ""));
+  if (!m) return String(text ?? "");
+  return `${m[1]}${m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${m[3] ?? ""}`;
+}

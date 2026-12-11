@@ -1,7 +1,7 @@
 /**
  * リソース計画 /plan（SPEC §23・§36）と、組織の種別・リーダーの表示（§21・§22）
  */
-import { test, expect, gotoPage, pickCombo, usePlanFiscalYear, teamValue } from "./helpers/app.js";
+import { test, expect, gotoPage, pickCombo, pickComboValue, usePlanFiscalYear, teamValue } from "./helpers/app.js";
 import { AS_OF, ROOT_DIR } from "./constants.js";
 import { buildMastersPayload } from "../../src/data/_masters.js";
 import { addRow, parseMasterDoc, planSourcesFromDocs, serializeMasterDoc } from "../../src/core/masterEdit.js";
@@ -179,7 +179,7 @@ test("組織の種別とリーダー: チーム一覧の列、チーム詳細の
   const d = page.locator("dialog.yn-me-dialog[open]");
   await d.locator("#yn-me-f-team_id").fill("G1111");
   await d.locator("#yn-me-f-name").fill("監視班");
-  await d.locator("#yn-me-f-parent_team_id").selectOption("T111");
+  await pickComboValue(d.locator("#yn-me-f-parent_team_id"), "T111");
   await d.locator("#yn-me-f-level").fill("班");
   await pickCombo(d.locator("#yn-me-f-leader_member_id"), "小林");
   await d.locator('[data-role="submit"]').click();

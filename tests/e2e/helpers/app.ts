@@ -192,6 +192,35 @@ export async function pickCombo(input: Locator, text: string, option?: string | 
   await expect(list).toBeHidden();
 }
 
+/**
+ * 候補から選ぶ欄（§31.2）を押して候補を出し、値 value の候補を押す。value 省略時は空でない最初の候補。選んだ値を返す
+ * （登録・修正の画面の組織の欄など、文字を打たずに選ぶとき。§194）
+ */
+export async function pickComboValue(input: Locator, value?: string): Promise<string> {
+  await input.click();
+  const list = input.page().locator(`#${await input.getAttribute("aria-controls")}`);
+  await expect(list).toBeVisible();
+  const opt = value === undefined ? list.locator('li[role="option"]:not([data-value=""])').first() : list.locator(`li[data-value="${value}"]`);
+  const picked = (await opt.getAttribute("data-value"))!;
+  await opt.click();
+  await expect(list).toBeHidden();
+  return picked;
+}
+/** 候補から選ぶ欄の値（hidden の欄）。input は見えている欄のロケータ */
+export function comboValue(input: Locator): Locator {
+  return input.locator("xpath=..").locator('input[type="hidden"]');
+}
+/** 候補から選ぶ欄の候補の値の一覧（空 = なし は除く） */
+export async function comboValues(input: Locator): Promise<string[]> {
+  await input.click();
+  const list = input.page().locator(`#${await input.getAttribute("aria-controls")}`);
+  await expect(list).toBeVisible();
+  const values = await list.locator('li[role="option"]').evaluateAll((lis) => lis.map((li) => (li as HTMLElement).dataset.value ?? "").filter((v) => v !== ""));
+  await input.press("Escape");
+  await expect(list).toBeHidden();
+  return values;
+}
+
 /** 組織の選択欄（文字で探せる選択欄。§117）。全ページの絞り込み = "filter"、リソース計画 = "plan" */
 const TEAM_COMBO = { filter: "#yn-filter-team", plan: "#yn-me-plan-team" } as const;
 /** 組織の選択欄の値（チーム ID。空 = すべて） */
