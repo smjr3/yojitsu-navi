@@ -9,7 +9,7 @@
  */
 import { readFileSync } from "node:fs";
 import type { Page, Request, Route } from "@playwright/test";
-import { test, expect, useDarkTheme, gotoPage, type ErrorLog } from "./helpers/app.js";
+import { test, expect, useDarkTheme, gotoPage, comboValue, comboValues, pickComboValue, type ErrorLog } from "./helpers/app.js";
 import { ROOT_DIR } from "./constants.js";
 import { buildMastersPayload } from "../../src/data/_masters.js";
 import { MASTER_FILES, parseMasterDoc, serializeMasterDoc, addRow, deleteRow, updateRow } from "../../src/core/masterEdit.js";
@@ -457,9 +457,9 @@ test("影響ダイアログ: 所属チームだけ変える行の追加は「組
   // 変える月は既定で翌月（過去を変えない）
   await expect(d.locator("#yn-me-f-effective_from")).toHaveValue("2026-11-01");
   const team = d.locator("#yn-me-f-team_id");
-  const current = await team.inputValue();
-  const other = await team.locator("option").evaluateAll((opts, cur) => opts.map((o) => (o as HTMLOptionElement).value).find((v) => v !== "" && v !== cur)!, current);
-  await team.selectOption(other);
+  const current = await comboValue(team).inputValue();
+  const other = (await comboValues(team)).find((v) => v !== current)!;
+  await pickComboValue(team, other);
   await d.locator("#yn-me-f-effective_from").fill("2026-04-01");
   await d.locator('[data-role="submit"]').click();
   const impact = d.locator(".yn-me-impact");
@@ -468,7 +468,7 @@ test("影響ダイアログ: 所属チームだけ変える行の追加は「組
   await expect(impact).toContainText("実績・残予算・消化率・着地見込みは変わりません");
   await expect(impact).toHaveAttribute("data-cost-changes", "false");
   await d.getByRole("button", { name: "入力に戻る" }).click();
-  await team.selectOption(current);
+  await pickComboValue(team, current);
   await d.locator("#yn-me-f-title").selectOption("部長");
   await d.locator('[data-role="submit"]').click();
   await expect(impact).toContainText("時間単価と、実績・残予算・消化率・着地見込みが変わります");
@@ -648,7 +648,8 @@ test("取り込みモード（memberSource.adapter = csv）: columns に書い�
   await expect(row.getByRole("button", { name: /履歴を削除/ })).toHaveCount(0);
   await row.first().getByRole("button", { name: /履歴を修正/ }).click();
   const d = page.locator("dialog.yn-me-dialog[open]");
-  for (const name of ["member_id", "name", "kind", "title"]) await expect(d.locator(`[name="${name}"]`)).toBeDisabled();
+  // 変えられない欄は入力欄にせず値だけ（§194）
+  for (const name of ["member_id", "name", "kind", "title"]) await expect(d.locator(`[name="${name}"]`)).toHaveAttribute("type", "hidden");
   for (const name of ["division", "department", "section", "team_id", "effective_from"]) await expect(d.locator(`[name="${name}"]`)).toBeEnabled();
   await page.keyboard.press("Escape");
 });
@@ -660,7 +661,7 @@ test("社員番号・氏名は人事から取り込むため、保存済みの�
   // 今の値の修正
   await group(page, "M001").getByRole("button", { name: /の今の値/ }).click();
   for (const name of ["member_id", "name"]) {
-    await expect(d.locator(`[name="${name}"]`)).toBeDisabled();
+    await expect(d.locator(`[name="${name}"]`)).toHaveAttribute("type", "hidden");
     await expect(d.locator(`#yn-me-f-${name}-hint`)).toHaveText("人事データから取り込むため変更できません");
   }
   for (const name of ["kind", "title", "division", "department", "section", "team_id", "effective_from"]) await expect(d.locator(`[name="${name}"]`)).toBeEnabled();
@@ -672,7 +673,7 @@ test("社員番号・氏名は人事から取り込むため、保存済みの�
   await expect(group(page, "M001")).toContainText("佐藤 健一");
   // 「＋ 変更」でも氏名は前の履歴のまま
   await group(page, "M001").getByRole("button", { name: /の変更を追加/ }).click();
-  await expect(d.locator('[name="name"]')).toBeDisabled();
+  await expect(d.locator('[name="name"]')).toHaveAttribute("type", "hidden");
   await expect(d.locator('[name="name"]')).toHaveValue("佐藤 健一");
   await page.keyboard.press("Escape");
   // 新しいメンバーは社員番号・氏名を入力する

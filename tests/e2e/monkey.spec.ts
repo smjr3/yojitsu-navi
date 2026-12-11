@@ -100,6 +100,9 @@ for (const path of PAGES) {
             });
             await page.keyboard.press("Escape");
             if (onSelect && (await page.locator("dialog[open]").count()) > 0) await page.keyboard.press("Escape");
+            // 入力したあとの登録・修正の画面は、破棄してよいかを確かめる（SPEC §194）。「破棄して閉じる」で閉じる
+            const discard = page.locator('dialog[open] [data-role="discard"]');
+            if (await discard.isVisible().catch(() => false)) await discard.click();
             await expect(page.locator("dialog[open]"), `Esc でダイアログが閉じる (step ${step})`).toHaveCount(0);
             log("  → Escape closed dialog");
           }

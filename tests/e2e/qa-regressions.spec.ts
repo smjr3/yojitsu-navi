@@ -107,8 +107,8 @@ test("スマホ幅のマスタ編集: 行を追加して表が右へスクロー
   // 親組織に自分自身を指す ID を入れてエラーの行を作る（リーダー・親組織は候補から選ぶ欄なので、存在しない値は ID 欄で作る）
   await dlg.locator('[name="team_id"]').fill("NOPE");
   await dlg.locator('[name="name"]').fill("自分が親");
-  await dlg.locator('[name="parent_team_id"]').evaluate((el: HTMLSelectElement) => {
-    el.append(new Option("NOPE", "NOPE", true, true));
+  await dlg.locator('input[type="hidden"][name="parent_team_id"]').evaluate((el: HTMLInputElement) => {
+    el.value = "NOPE";
   });
   await dlg.locator('[data-role="submit"]').click();
   if (await page.locator("dialog[open] .yn-me-confirm").isVisible().catch(() => false)) await page.locator('dialog[open] [data-role="submit"]').click();
@@ -179,7 +179,9 @@ test("マスタ編集の「＋ 変更」では対象の ID を変えられない
   await gotoPage(page, "/masters");
   await page.getByRole("button", { name: /^佐藤 健一 の変更を追加/ }).first().click();
   const d = page.locator("dialog.yn-me-dialog[open]");
-  await expect(d.locator("#yn-me-f-member_id")).toBeDisabled();
+  // 変えられない欄は入力欄にせず値だけ（§194）
+  await expect(d.locator("#yn-me-f-member_id")).toHaveAttribute("type", "hidden");
+  await expect(d.locator(".yn-me-fixed")).toContainText("M001");
   await expect(d.locator("#yn-me-f-member_id-hint")).toHaveText("変更の追加では変えられません");
   // 所属チームは名前で選ぶ欄なので「英数字の ID」の注記は出さない
   await expect(d.locator("#yn-me-f-team_id-hint")).toHaveText("");

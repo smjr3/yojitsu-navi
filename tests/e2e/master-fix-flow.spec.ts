@@ -4,7 +4,7 @@
  * - マスタ編集: 値の入った「＋ 新しい案件」、未設定の絞り込み、顧客の既定の担当チーム、仮の単価
  */
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, gotoPage, useDarkTheme, tableByCaption, dataRows, headerIndex, col, cell, cellText } from "./helpers/app.js";
+import { test, expect, gotoPage, useDarkTheme, pickComboValue, tableByCaption, dataRows, headerIndex, col, cell, cellText } from "./helpers/app.js";
 
 /** 追加・修正のダイアログを確定する（過去に影響があると確認の画面が出るので、もう一度押す） */
 async function submitDialog(page: Page, dialog: Locator): Promise<void> {
@@ -134,7 +134,7 @@ test("未設定・仮の値: データ確認の「マスタで直す」で担当
   await page.getByRole("button", { name: "＋ 新しい顧客" }).click();
   const dialog = page.locator("dialog[open]");
   await dialog.locator("#yn-me-f-customer_name").fill(customer);
-  await dialog.locator("#yn-me-f-team_id").selectOption({ index: 1 });
+  await pickComboValue(dialog.locator("#yn-me-f-team_id"));
   await submitDialog(page, dialog);
   await page.locator("#yn-me-tab-contracts").click();
   await page.locator("#yn-me-q-contracts").fill("");
