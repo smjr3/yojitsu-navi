@@ -27,13 +27,15 @@ describe("使い方・計算ルールの図", () => {
     expect(diagramHtml(text)).toBe(text);
   });
 
-  it.each(["guide.txt", "rules.txt"])("%s に図があり、すべて pre.yn-mermaid になり、差し込み口が置き換わる", (file) => {
+  // 使い方は図が要る所だけに入れる（中身の薄い図は入れない。SPEC §195）ので、ページごとの数は決めない
+  const guideFiles = readdirSync(join(ROOT, "src", "i18n", "guide")).map((f) => `guide/${f}`);
+  it.each(["rules.txt", ...guideFiles])("%s の図はすべて pre.yn-mermaid になり、差し込み口が置き換わる", (file) => {
     const raw = readFileSync(join(ROOT, "src", "i18n", file), "utf-8");
     const count = raw.match(/^```mermaid$/gm)?.length ?? 0;
-    expect(count).toBeGreaterThanOrEqual(5);
+    if (file === "rules.txt") expect(count).toBeGreaterThanOrEqual(5);
     const body = readProse(file) as string;
     expect(body).not.toMatch(/```mermaid/);
-    expect(body.match(/<pre class="yn-mermaid">/g)?.length).toBe(count);
+    expect(body.match(/<pre class="yn-mermaid">/g)?.length ?? 0).toBe(count);
     const pres = [...body.matchAll(/<pre class="yn-mermaid">([\s\S]*?)<\/pre>/g)].map((m) => m[1]!).join("\n");
     expect(pres).not.toMatch(/(?<!\$)\{(project|contract|customer|team|member)\}/);
     if (file === "rules.txt") expect(pres).toContain("${contract}");

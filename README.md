@@ -214,7 +214,7 @@ src/*.md                 画面（Observable Framework）
 src/components/          画面の部品（KPI・表・グラフ・計算根拠・フィルタ・マスタ編集）
 src/fonts/               画面フォント BIZ UDPゴシック（woff2）とライセンス（OFL.txt）
 src/data/                データローダ（docs/DATA_LOADERS.md）
-src/i18n/                画面の文言（ja.js）と計算ルール・使い方の画面の本文（rules.txt・guide.txt）
+src/i18n/                画面の文言（ja.js）と計算ルール・使い方の画面の本文（rules.txt・guide/）
 src/style.css            デザイントークンとスタイル（ライト／ダーク・テーマカラー・文字の大きさ）
 tests/                   unit / property / integration / fuzz / e2e
 ```

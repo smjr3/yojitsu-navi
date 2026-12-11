@@ -83,6 +83,7 @@ import { buildHref, savedState } from "./state.js";
 import { targetChip, targetPct, targetSpec } from "./targets.js";
 import { numberButton } from "./breakdown.js";
 import { infoTip } from "./layout.js";
+import { dialogGuideKey, guideHref } from "./guide-links.js";
 import { TOKEN_STORAGE_KEY, clearToken, getToken, gitlabFetch } from "./gitlab-client.js";
 import { fileDiff, mergeRequestsPanel } from "./mr-list.js";
 import { newErrorsAfterMerge, pendingFor, pendingKeysOf, withPendingDuplicates } from "../core/mrPending.js";
@@ -922,7 +923,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       focusKey(`tab:${active}`);
     };
     parts.draft.replaceChildren(html`<section class="yn-me-banner" role="region" aria-labelledby="yn-me-draft-title">
-      <div class="yn-title-with-tip"><h2 id="yn-me-draft-title" class="yn-me-banner-title">${T.masters.draftTitle}</h2>${infoTip(`${T.masters.draftRestoreHint}${T.masters.draftLocked}${T.masters.draftNotSavedUntilChoice}`, { label: T.masters.draftTipLabel })}</div>
+      <div class="yn-title-with-tip"><h2 id="yn-me-draft-title" class="yn-me-banner-title">${T.masters.draftTitle}</h2>${infoTip(`${T.masters.draftRestoreHint}${T.masters.draftLocked}${T.masters.draftNotSavedUntilChoice}`, { guide: guideHref("下書き"), label: T.masters.draftTipLabel })}</div>
       <p>${dateTimeJst(d.savedAt)} ${T.masters.draftSavedAt} ${counts.join("、")}</p>
       ${stale.length
         ? html`<div class="yn-me-stale" role="alert">
@@ -1585,7 +1586,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         <div>
           <div class="yn-title-with-tip"><h2 class="yn-section-title">${def.label}${csv.on && !csvBlocked ? html`<span class="yn-me-path"> ${meta.path}</span>` : null}</h2>${infoTip(
             html`<span class="yn-me-help"><strong>${T.masters.helpWhat}</strong> ${help.what}</span><span class="yn-me-help"><strong>${T.masters.helpEffect}</strong> ${help.effect}</span><span class="yn-me-help"><strong>${T.masters.helpHowto}</strong> ${help.howto}</span>`,
-            { label: fmt(T.layout.aboutSection, { title: def.label }) },
+            { label: fmt(T.layout.aboutSection, { title: def.label }), guide: guideHref(def.label), title: def.label },
           )}</div>
         </div>
       </div>
@@ -1748,7 +1749,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         <div>
           <div class="yn-title-with-tip"><h2 class="yn-section-title">${def.label}</h2>${infoTip(
             html`<span class="yn-me-help"><strong>${T.masters.helpWhat}</strong> ${help.what}</span><span class="yn-me-help"><strong>${T.masters.helpEffect}</strong> ${help.effect}</span><span class="yn-me-help"><strong>${T.masters.helpHowto}</strong> ${help.howto}</span>`,
-            { label: fmt(T.layout.aboutSection, { title: def.label }) },
+            { label: fmt(T.layout.aboutSection, { title: def.label }), guide: guideHref(def.label), title: def.label },
           )}</div>
         </div>
       </div>
@@ -1790,7 +1791,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         rerender();
         focusKey(on ? `csv:text:${fileId}` : `csvmode:${fileId}:table`);
       }}>${label}</button>`;
-    return html`<div class="yn-title-with-tip yn-me-editmode-row"><div class="yn-seg yn-me-editmode" role="group" aria-label=${T.csvEdit.modeLabel}>${btn(false, T.csvEdit.modeTable)}${btn(true, T.csvEdit.modeCsv)}</div>${infoTip(T.csvEdit.lead, { label: T.csvEdit.tipLabel })}</div>`;
+    return html`<div class="yn-title-with-tip yn-me-editmode-row"><div class="yn-seg yn-me-editmode" role="group" aria-label=${T.csvEdit.modeLabel}>${btn(false, T.csvEdit.modeTable)}${btn(true, T.csvEdit.modeCsv)}</div>${infoTip(T.csvEdit.lead, { label: T.csvEdit.tipLabel, guide: guideHref("CSV 編集") })}</div>`;
   }
 
   // ---- CSV で直接編集（§25） ---------------------------------------------------
@@ -2154,7 +2155,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     });
     dialog.replaceChildren(html`<div class="yn-dialog-inner yn-plan-future-dialog">
       <header class="yn-dialog-head">
-        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${F.title}</h2>${infoTip(html`<span class="yn-me-help">${rich(F.help)}</span>`, { label: T.masters.dialogTipLabel })}</div>
+        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${F.title}</h2>${infoTip(html`<span class="yn-me-help">${rich(F.help)}</span>`, { label: T.masters.dialogTipLabel, guide: guideHref("先の作業時間を取り込む") })}</div>
         <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onclick=${() => dialog.close()}>×</button>
       </header>
       <div class="yn-dialog-body">${form}</div>
@@ -2732,7 +2733,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         <div>
           <div class="yn-title-with-tip"><h2 class="yn-section-title">${T.planEdit.title}</h2>${infoTip(
             html`<span class="yn-me-help">${rich(T.plan.helpWhat)}</span><span class="yn-me-help">${rich(T.plan.helpHowto, { perDay: decimal(config.hoursPerBusinessDay, 4) })}</span><span class="yn-me-help">${rich(T.plan.helpKeys)}</span><span class="yn-me-help">${rich(T.plan.helpFit)}</span><span class="yn-me-help">${rich(T.planEdit.helpHistory)}</span><span class="yn-me-help">${T.planEdit.legend}</span><span class="yn-me-help">${T.plan.unitHelp}</span><span class="yn-me-help">${T.plan.sortFilterHelp}</span><span class="yn-me-help">${rich(T.plan.targetAlertHelp)}</span><span class="yn-me-help">${rich(T.plan.amountHelp)}</span>`,
-            { label: fmt(T.layout.aboutSection, { title: T.planEdit.title }) },
+            { label: fmt(T.layout.aboutSection, { title: T.planEdit.title }), guide: guideHref(T.planEdit.title), title: T.planEdit.title },
           )}</div>
         </div>
       </div>
@@ -3006,7 +3007,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     });
     dialog.replaceChildren(html`<div class="yn-dialog-inner">
       <header class="yn-dialog-head">
-        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${fmt(T.planEdit.changeTitle, { name: r.name, target: label })}</h2>${infoTip(fmt(T.planEdit.changeLead, { name: r.name, target: label }), { label: T.masters.dialogTipLabel })}</div>
+        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${fmt(T.planEdit.changeTitle, { name: r.name, target: label })}</h2>${infoTip(fmt(T.planEdit.changeLead, { name: r.name, target: label }), { label: T.masters.dialogTipLabel, guide: guideHref("@change") })}</div>
         <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onclick=${() => dialog.close()}>×</button>
       </header>
       <div class="yn-dialog-body">${form}</div>
@@ -3263,7 +3264,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     };
     const form = html`<form class="yn-plan-pop-form" novalidate>
       <header class="yn-plan-pop-head">
-        <div class="yn-title-with-tip"><h2 id="yn-plan-pop-title" class="yn-plan-pop-title">${fmt(T.plan.editTitle, { name, month: monthJa(month) })}</h2>${infoTip(T.plan.editLead, { label: T.masters.dialogTipLabel })}</div>
+        <div class="yn-title-with-tip"><h2 id="yn-plan-pop-title" class="yn-plan-pop-title">${fmt(T.plan.editTitle, { name, month: monthJa(month) })}</h2>${infoTip(T.plan.editLead, { label: T.masters.dialogTipLabel, guide: guideHref("@cell") })}</div>
         <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onclick=${() => cellEditor.close()}>×</button>
       </header>
       ${inputs.length
@@ -3857,7 +3858,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           const pair = pairs[c.name];
           const value = pair ? pairedDateValue(initial, c.name, pair) : c.input === "target" ? (tType || tId ? `${tType}:${tId}` : "") : (initial[c.name] ?? "").trim();
           return html`<div class="yn-me-field">
-            ${((label) => (c.input === "status" ? html`<span class="yn-me-label-row">${label}${infoTip(html`${T.masters.statusTip.map((t, i) => html`${i ? html`<br>` : ""}${t}`)}`, { label: T.masters.statusTipLabel })}</span>` : label))(html`<label for=${`yn-me-f-${c.name}`}>${pair ? pair.label : withOutside && c.input === "project" ? T.masters.colWork : c.label}${c.required ? html`<span class="yn-me-req" aria-hidden="true"> *</span>` : null}</label>`)}
+            ${((label) => (c.input === "status" ? html`<span class="yn-me-label-row">${label}${infoTip(html`${T.masters.statusTip.map((t, i) => html`${i ? html`<br>` : ""}${t}`)}`, { label: T.masters.statusTipLabel, guide: guideHref("在籍") })}</span>` : label))(html`<label for=${`yn-me-f-${c.name}`}>${pair ? pair.label : withOutside && c.input === "project" ? T.masters.colWork : c.label}${c.required ? html`<span class="yn-me-req" aria-hidden="true"> *</span>` : null}</label>`)}
             ${fieldFor(fileId, pair ? { ...c, input: "date" } : c, value, disabled, { withOutside, projectName: (initial.project_name ?? "").trim() })}
             <span class="yn-me-field-hint" id=${`yn-me-f-${c.name}-hint`}>${keyLocked ? T.masters.keyLocked : disabled && lockedByDef(c.name) ? T.masters.importedReadonly : disabled ? T.masters.hrReadonly : pair ? pair.hint : fileId === "members" && c.name === "member_id" ? T.masters.hintMemberKey : c.name === "team_id" && c.input !== "text" ? "" : fileId === "targets" && c.name === "start_month" ? T.masters.hintTargetStart : fileId === "targets" && c.name === "end_month" ? T.masters.hintEndMonth : fileId === "contracts" ? (CONTRACT_HINTS[c.name] ?? FIELD_HINTS[c.name] ?? "") : (FIELD_HINTS[c.name] ?? "")}${fileId === "contracts" && c.name === "team_id" && customerDefaults().size > 0 ? T.masters.hintContractTeamDefault : ""}</span>
           </div>`;
@@ -4081,7 +4082,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
 
     dialog.replaceChildren(html`<div class="yn-dialog-inner">
       <header class="yn-dialog-head">
-        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${title}</h2>${infoTip(lead, { label: T.masters.dialogTipLabel })}</div>
+        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${title}</h2>${infoTip(lead, { label: T.masters.dialogTipLabel, guide: guideHref(dialogGuideKey(fileId, mode, template)) })}</div>
         <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onclick=${() => dialog.close()}>×</button>
       </header>
       <div class="yn-dialog-body">${form}</div>
@@ -4328,7 +4329,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       return html`<li class=${cls}><button type="button" class="yn-me-issue-link" data-fk=${fk} onclick=${() => revealIssue(i)}>${body}</button></li>`;
     };
     parts.check.replaceChildren(html`<section class="yn-me-section" aria-labelledby="yn-me-check-title">
-      <div class="yn-title-with-tip"><h2 id="yn-me-check-title" class="yn-section-title">${T.masters.validationTitle}</h2>${infoTip(html`<span class="yn-me-help">${T.masters.validationOk}</span><span class="yn-me-help">${T.masters.issueListHelp}</span><span class="yn-me-help">${T.masters.worklogWarningsNote}</span>`, { label: fmt(T.layout.aboutSection, { title: T.masters.validationTitle }) })}</div>
+      <div class="yn-title-with-tip"><h2 id="yn-me-check-title" class="yn-section-title">${T.masters.validationTitle}</h2>${infoTip(html`<span class="yn-me-help">${T.masters.validationOk}</span><span class="yn-me-help">${T.masters.issueListHelp}</span><span class="yn-me-help">${T.masters.worklogWarningsNote}</span>`, { label: fmt(T.layout.aboutSection, { title: T.masters.validationTitle }), guide: guideHref(T.masters.validationTitle) })}</div>
       ${status}
       ${all.length ? html`<ul class="yn-me-issue-list" aria-label=${T.masters.issueListAria}>${shown.map(item)}</ul>` : null}
       ${all.length > ISSUE_PREVIEW
@@ -4392,7 +4393,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         })
       : html`<p class="yn-me-empty">${T.masters.noDiff}</p>`;
     parts.diff.replaceChildren(html`<section class="yn-me-section" aria-labelledby="yn-me-diff-title">
-      <div class="yn-title-with-tip"><h2 id="yn-me-diff-title" class="yn-section-title">${T.masters.diffTitle}</h2>${infoTip(T.masters.diffNote, { label: fmt(T.layout.aboutSection, { title: T.masters.diffTitle }) })}</div>
+      <div class="yn-title-with-tip"><h2 id="yn-me-diff-title" class="yn-section-title">${T.masters.diffTitle}</h2>${infoTip(T.masters.diffNote, { label: fmt(T.layout.aboutSection, { title: T.masters.diffTitle }), guide: guideHref(T.masters.diffTitle) })}</div>
       ${body}
     </section>`);
   }
@@ -4506,7 +4507,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const pair = (b, a, f) => html`<span class="yn-me-impact-before">${f(b)}</span> <span aria-hidden="true">${T.plan.impact.arrow}</span><span class="visually-hidden">${T.plan.impact.arrowSr}</span> ${f(a)}`;
     const rate = (gp, budget) => (budget > 0 ? gp / budget : null);
     const pct = (v) => html`<span class=${v !== null && v < 0 ? "is-neg" : null}>${formatPercent(v)}</span>`;
-    const head = html`<div class="yn-title-with-tip"><h2 id="yn-me-impact-title" class="yn-section-title">${T.plan.impact.title}</h2>${infoTip(fmt(T.plan.impact.tip, { period: periodJa(period) }), { label: fmt(T.layout.aboutSection, { title: T.plan.impact.title }) })}</div>`;
+    const head = html`<div class="yn-title-with-tip"><h2 id="yn-me-impact-title" class="yn-section-title">${T.plan.impact.title}</h2>${infoTip(fmt(T.plan.impact.tip, { period: periodJa(period) }), { label: fmt(T.layout.aboutSection, { title: T.plan.impact.title }), guide: guideHref(T.plan.impact.title) })}</div>`;
     if (r.rows.length === 0 && r.targets.length === 0) {
       parts.impact.replaceChildren(html`<section class="yn-me-section yn-me-impact" aria-labelledby="yn-me-impact-title">${head}<p class="yn-me-empty" data-role="impact-none">${T.plan.impact.none}</p></section>`);
       return;
@@ -4823,7 +4824,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           ${r.commitUrl ? html`<li>${T.masters.commitLabel} <a href=${r.commitUrl} target="_blank" rel="noopener">${r.commitId ? r.commitId.slice(0, 8) : T.masters.open}（GitLab）</a></li>` : null}
           ${r.commitMode === "mr" ? html`<li>${T.masters.branchLabel} <code>${r.branch}</code></li>` : null}
         </ul>
-        <p>${r.commitMode === "mr" ? T.masters.afterMrShort : T.masters.afterCommitShort} ${infoTip(r.commitMode === "mr" ? T.masters.afterMr : T.masters.afterCommit, { label: T.masters.afterSaveTipLabel })}</p>
+        <p>${r.commitMode === "mr" ? T.masters.afterMrShort : T.masters.afterCommitShort} ${infoTip(r.commitMode === "mr" ? T.masters.afterMr : T.masters.afterCommit, { label: T.masters.afterSaveTipLabel, guide: guideHref(T.mr.title) })}</p>
         <p><button type="button" class="yn-btn" data-fk="save:restart" onclick=${() => resetAll()}>${T.masters.startOver}</button></p>
       </div>`;
     }
@@ -4880,7 +4881,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       body = html`<div class="yn-me-save-body">
         ${data.gitAvailable ? null : html`<p class="yn-note yn-note-warn">${T.masters.noBaseWarning}</p>`}
         <div class="yn-me-field">
-          <label for="yn-me-message">${T.masters.commitMessage}${cfg.gitlab.commitMode === "mr" ? T.masters.mrTitleSuffix : ""}</label>
+          <label for="yn-me-message">${cfg.gitlab.commitMode === "mr" ? T.masters.mrTitleLabel : T.masters.commitMessage}</label>
           ${msgInput}
         </div>
         <p class="yn-me-actions">
@@ -4917,7 +4918,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     }
     const saveTitle = `${T.masters.saveTitle1}${mode === "gitlab" ? "GitLab" : T.masters.csvDownload}）`;
     parts.save.replaceChildren(html`<section class="yn-me-section yn-me-save" aria-labelledby="yn-me-save-title">
-      <div class="yn-title-with-tip"><h2 id="yn-me-save-title" class="yn-section-title" tabindex="-1" data-fk="save:heading">${saveTitle}</h2>${infoTip(help, { label: fmt(T.layout.aboutSection, { title: saveTitle }) })}</div>
+      <div class="yn-title-with-tip"><h2 id="yn-me-save-title" class="yn-section-title" tabindex="-1" data-fk="save:heading">${saveTitle}</h2>${infoTip(help, { label: fmt(T.layout.aboutSection, { title: saveTitle }), guide: guideHref("保存") })}</div>
       ${otherPageNote()}
       ${body}
       ${renderOutcome()}

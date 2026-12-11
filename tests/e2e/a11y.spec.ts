@@ -4,7 +4,7 @@
  */
 import { test, expect, useDarkTheme, gotoPage, kpiValue, dialog } from "./helpers/app.js";
 
-const PAGES = ["/", "/teams", "/teams?view=table", "/contracts", "/contracts?view=table", "/contract?id=C008", "/contract?id=NOPE", "/rules", "/guide", "/data-check"];
+const PAGES = ["/", "/teams", "/teams?view=table", "/contracts", "/contracts?view=table", "/contract?id=C008", "/contract?id=NOPE", "/rules", "/guide", "/guide-basics", "/guide-screens", "/guide-plan", "/guide-masters", "/guide-approval", "/guide-settings", "/guide-data-check", "/guide-faq", "/data-check"];
 
 test("Tab でフィルタ・並べ替え見出し・行リンク・Excel 出力ボタンに到達できる", async ({ page }) => {
   await gotoPage(page, "/contracts?view=table");

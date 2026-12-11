@@ -95,16 +95,17 @@ describe("画面文言 ja.js", () => {
     expect([...prose.matchAll(/<li><a href="#(\d+)">/g)].map((m) => m[1])).toEqual(ids);
   });
 
-  it("使い方の本文 guide.txt: 差し込み口はすべて既知の名前。目次は番号つきの見出しすべてを指す", () => {
-    const page = execFileSync(process.execPath, [join(ROOT, "src", "guide.md.js")], { encoding: "utf-8" });
-    const prose = page.slice(page.indexOf('<div class="yn-prose')).replace(/```[\s\S]*?```/g, "");
-    expect([...prose.matchAll(/(?<!\$)\{(\w+)\}/g)].map((m) => m[0])).toEqual([]);
-    const ids = [...prose.matchAll(/<h2 id="(\d+)"/g)].map((m) => m[1]);
-    expect(ids.length).toBeGreaterThanOrEqual(5);
-    const toc = [...prose.matchAll(/<li><a href="#(\d+)">/g)].map((m) => m[1]);
-    expect(toc).toEqual(ids);
-    // 本文のリンク #番号 の行き先がある
-    for (const m of prose.matchAll(/\]\(#(\d+)\)/g)) expect(ids, `#${m[1]}`).toContain(m[1]);
+  it("使い方の各ページ（src/i18n/guide/*.txt）: 差し込み口はすべて既知の名前。左の目次はそのページの見出しすべてを指す（SPEC §195）", () => {
+    for (const p of T.guide.pages as Array<{ slug: string }>) {
+      const page = execFileSync(process.execPath, [join(ROOT, "src", `${p.slug}.md.js`)], { encoding: "utf-8" });
+      const prose = page.slice(page.indexOf('<div class="yn-prose')).replace(/```[\s\S]*?```/g, "");
+      expect([...prose.matchAll(/(?<!\$)\{(\w+)\}/g)].map((m) => m[0]), p.slug).toEqual([]);
+      expect(prose, p.slug).not.toMatch(/\{#[a-z0-9-]+\}/);
+      const ids = [...prose.matchAll(/<h2 id="([a-z0-9-]+)"/g)].map((m) => m[1]);
+      expect(ids.length, p.slug).toBeGreaterThanOrEqual(3);
+      const toc = [...prose.matchAll(/<ol class="yn-guide-sections">([\s\S]*?)<\/ol>/g)].flatMap((m) => [...m[1]!.matchAll(/href="#([a-z0-9-]+)"/g)].map((x) => x[1]));
+      expect(toc, p.slug).toEqual(ids);
+    }
   });
 
   it("利用者に見える文言で、README・docs・リポジトリの文書へ誘導しない（§47）", () => {
@@ -112,7 +113,7 @@ describe("画面文言 ja.js", () => {
     const texts: Array<[string, string]> = [
       ...leaves(T).map(([k, v]) => [`ja.js ${k}`, String(v)] as [string, string]),
       ["rules.txt", strip(readFileSync(join(ROOT, "src", "i18n", "rules.txt"), "utf-8"))],
-      ["guide.txt", strip(readFileSync(join(ROOT, "src", "i18n", "guide.txt"), "utf-8"))],
+      ...readdirSync(join(ROOT, "src", "i18n", "guide")).map((f) => [`guide/${f}`, strip(readFileSync(join(ROOT, "src", "i18n", "guide", f), "utf-8"))] as [string, string]),
     ];
     const bad = texts.filter(([, v]) => /README|docs\/|SPEC\.md|リポジトリ|\.md\b/.test(v)).map(([k]) => k);
     expect(bad).toEqual([]);

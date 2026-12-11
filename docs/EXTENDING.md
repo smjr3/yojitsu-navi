@@ -37,7 +37,7 @@ flowchart TD
 | `observablehq.config.js` | `pages` に足す（詳細画面は不要） |
 | `src/components/nav-items.js` | 上部のタブ（`NAV`）・右上（`TOOLS`）・「⋯」（`MORE`）のどれかに足す。詳細画面は一覧のタブの `match` に足す |
 | `src/i18n/ja.js` | タブの名前（`app.nav`）・見出し・文言 |
-| `src/i18n/guide.txt` | 使い方 |
+| `src/i18n/guide/*.txt`・`src/components/guide-links.js` | 使い方（画面の見方と、行える操作すべての手順）と、画面の「?」から使い方の節へのリンク（`GUIDE_LINKS`）。無いとテストで止まる（SPEC §195） |
 | `src/data/<名前>.json.ts` | 画面だけが使う重いデータがあるとき。全画面が読む `model.json` に足すと全画面が遅くなるので、画面ごとのファイルに分ける（[DATA_LOADERS.md](DATA_LOADERS.md)） |
 
 - 検査: どこからも行けない画面（タブに足し忘れ）は止まる。

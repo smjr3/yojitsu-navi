@@ -72,7 +72,7 @@ flowchart LR
 | `/contracts` 案件一覧 | どの契約が悪いか・いつ終わるか | 並べ替え可能な一覧 ＋ 絞り込み（超過見込み／消化率超過／速報含む／終了が近い／期間外も表示／検索）＋ 合計行。開くと期間の帯の表示（`contract-timeline.js`、§132・§177。今月の速報は斜線、名前の列は幅を変えられる §187）。「期間｜表」の表は `view=table` |
 | `/contract?id=` 案件詳細 | この契約はなぜ悪いか | 基本情報 → KPI → 月次推移 → 月ごとの予実 → メンバー別実績 → 方式ごとの着地比較 → 作業時間（遅延読み込み） |
 | `/rules` 計算ルール | 数値はどう計算されているか | SPEC を人向けに。config.json の値を `${...}` で差し込む。目次・見出しの id は使い方と同じ |
-| `/guide` 使い方 | どう見て、どう操作するか | 利用者向けのマニュアル。本文は `src/i18n/guide.txt`、組み立ては計算ルールと共通の `src/prose-page.js`。外部の文書へ誘導しない（§47）。1024px 以上は目次を本文の左に固定、本文・表・図は残りの幅いっぱい（§171） |
+| `/guide`・`/guide-*` 使い方 | どう見て、どう操作するか | 利用者向けのマニュアル。やりたいこと別の 9 ページ（§195）。本文は `src/i18n/guide/*.txt`、組み立ては計算ルールと共通の `src/prose-page.js`。各画面の「?」の最後から該当の節へリンク。外部の文書へ誘導しない（§47）。1024px 以上は目次を本文の左に固定、本文・表・図は残りの幅いっぱい（§171） |
 | `/data-check` データ確認 | 数値の精度を下げている要因は何か | 未紐付け・キーワードに合致しない作業・未登録の作業コード（この 3 つは「作業した人」の列と「案件ごと／人ごと」の切り替え。§100）・作業名が変わった作業コード（§92）・正式な案件IDの無い案件・マスタに無い正式な案件（§98。一覧を取り込んだときだけ。正式な案件IDの無い案件の候補なら「同じ案件名の案件」。§103.3）・単価なし（人ごと）・マスタに無いメンバー（KPI に人数）・除外・警告一覧・検証結果。上に件数付きの目次、項目は見出しで開閉、表は先頭 10 行＋「すべて表示」（§127。作業種別の内訳・作業時間・計画とのずれも同じ） |
 
 すべての一覧の数値列は同じ順序: **予算・実績・残予算・残予算率・消化率・着地差**（`table.js` の `standardColumns()`）。
@@ -193,11 +193,11 @@ Playwright のスモークテスト（全ページのコンソールエラー 0�
 
 ## 読み物の図（`diagrams.js`。SPEC §170）
 
-使い方・計算ルールの本文（`src/i18n/guide.txt`・`rules.txt`）の ` ```mermaid ` は、`prose-page.js` が `<pre class="yn-mermaid">` にし、`renderDiagrams()` が図にします。Framework の組み込みの mermaid は CDN（`npm:`）から読むので使いません。
+使い方・計算ルールの本文（`src/i18n/guide/*.txt`・`rules.txt`）の ` ```mermaid ` は、`prose-page.js` が `<pre class="yn-mermaid">` にし、`renderDiagrams()` が図にします。Framework の組み込みの mermaid は CDN（`npm:`）から読むので使いません。
 
 ```mermaid
 flowchart LR
-  txt["guide.txt・rules.txt<br>の mermaid のブロック"] -->|"prose-page.js"| pre["pre.yn-mermaid<br>記法のまま（透明）"]
+  txt["guide/*.txt・rules.txt<br>の mermaid のブロック"] -->|"prose-page.js"| pre["pre.yn-mermaid<br>記法のまま（透明）"]
   pre --> q{"図がある画面？"}
   q -->|"ある"| load["図の部品を読む<br>_file/vendor/mermaid-tiny.*.js"]
   load --> theme["テーマの色・文字を CSS から読む<br>--yn-card・--yn-accent・--yn-fs など"]

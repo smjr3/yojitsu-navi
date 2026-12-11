@@ -8,6 +8,7 @@
 import { html } from "htl";
 import { T, fmt } from "../i18n/index.js";
 import { infoTip } from "./layout.js";
+import { guideHref } from "./guide-links.js";
 import { integer } from "./format.js";
 
 const memoKey = (id) => `yojitsu-navi:fold:${location.pathname}:${id}`;
@@ -42,7 +43,7 @@ export function foldSection({ id, title, hint = null, count = null, tone = "warn
   const btn = html`<button type="button" class="yn-fold-toggle" aria-controls=${bodyId}>${caret}<span>${title}</span></button>`;
   const body = html`<div class="yn-fold-body" id=${bodyId}></div>`;
   const el = html`<section class="yn-fold" id=${id}>
-    <div class="yn-section-head yn-fold-head"><div class="yn-title-with-tip"><h2 class="yn-section-title">${btn}</h2>${hint ? infoTip(hint, { label: fmt(T.layout.aboutSection, { title }) }) : null}${countChip(count, tone)}</div></div>
+    <div class="yn-section-head yn-fold-head"><div class="yn-title-with-tip"><h2 class="yn-section-title">${btn}</h2>${hint ? infoTip(hint, { label: fmt(T.layout.aboutSection, { title }), guide: guideHref(title), title }) : null}${countChip(count, tone)}</div></div>
     ${body}
   </section>`;
   const apply = () => {

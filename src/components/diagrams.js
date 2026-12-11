@@ -1,5 +1,5 @@
 // 読み物の画面（使い方・計算ルール）の図（Mermaid 記法。SPEC §170）。
-// 本文（src/i18n/guide.txt・rules.txt）の ```mermaid は prose-page.js が <pre class="yn-mermaid"> にし、ここで図にする。
+// 本文（src/i18n/guide/*.txt・rules.txt）の ```mermaid は prose-page.js が <pre class="yn-mermaid"> にし、ここで図にする。
 // 図の部品（@mermaid-js/tiny、約 3MB。src/vendor/mermaid-tiny.js.js がモジュールにして出す）は図のある画面を開いたときだけ読む（ほかの画面は読まない）。
 // 色・文字はアプリのテーマに合わせる: 表示モード・テーマカラー・文字の大きさ（<html data-theme data-accent data-text-size>）を
 // CSS の値から読み、変わったら描き直す。

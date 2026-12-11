@@ -20,7 +20,8 @@ export function navItems(T) {
   // マスタ編集・使い方・データ確認・計算ルールは目立つ場所に置かない（§45・§47・§52）。マージ待ちの件数は「⋯」にも出す
   const MORE = [
     { name: T.app.nav.masters, path: "/masters", badge: true },
-    { name: T.app.nav.guide, path: "/guide" },
+    // 使い方は複数のページ（ja.guide.pages。SPEC §195）。どのページも ⋯ の「使い方」から入る
+    { name: T.app.nav.guide, path: "/guide", match: T.guide.pages.map((p) => `/${p.slug}`) },
     { name: T.app.nav.dataCheck, path: "/data-check" },
     { name: T.app.nav.rules, path: "/rules" },
   ];
