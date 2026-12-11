@@ -32,16 +32,25 @@ import { memberHoursFigure } from "./components/series-figure.js";
 import { lazyJson } from "./components/chart-units.js";
 import { dataTable, contractNameCell } from "./components/table.js";
 import * as bd from "./components/breakdown.js";
+import { fetchMemberDetail } from "./components/member-data.js";
 import { EMPTY_VALUE, money, moneySigned, varianceNote, formatHours, formatPercent, dateJa, leaveLabel, monthJa, periodJa, periodCompact, STATUS_LABELS } from "./components/format.js";
 ```
 
 ```js
-// model.json（全ページ共通）と member-months.json（メンバー別だけ）を並行して読む
+// model.json（全ページ共通）とその人の分のデータ（SPEC §191）を並行して読む。その人の分が無い（マスタに無い ID）・
+// 読めない・計算基準日が合わないときは、全員分（member-months.json）から取り出す（中身は同じ）
+const memberId = new URLSearchParams(location.search).get("id") ?? "";
 const loaded = await loadJson(
   {
     json: async () => {
-      const [m, d] = await Promise.all([FileAttachment("./data/model.json").json().then(withToday), FileAttachment("./data/member-months.json").json()]);
-      return { model: { ...m, memberMonths: d.memberMonths }, rateHistory: d.rateHistory ?? {}, notices: d.notices ?? null };
+      // ファイルがあるのはマスタ（members.csv）にいる人だけ。一覧（小さい）で確かめてから取りに行く（無い人に取りに行くと 404 が残る）
+      const ownLoading = FileAttachment("./data/member-ids.json")
+        .json()
+        .then((v) => (Array.isArray(v?.ids) && v.ids.includes(memberId) ? fetchMemberDetail(memberId) : null))
+        .catch(() => null);
+      const [raw, own] = await Promise.all([FileAttachment("./data/model.json").json(), ownLoading]);
+      const d = own && own.asOf === raw.meta?.asOf ? own : { ...(await FileAttachment("./data/member-months.json").json()), work: null };
+      return { model: { ...withToday(raw), memberMonths: d.memberMonths }, rateHistory: d.rateHistory ?? {}, notices: d.notices ?? null, work: d.work ?? null };
     },
   },
   { skeleton: "page-skeleton" },
@@ -49,7 +58,6 @@ const loaded = await loadJson(
 const model = loaded?.model ?? null;
 const rateHistory = loaded?.rateHistory ?? {};
 const notices = loaded?.notices ?? null;
-const memberId = new URLSearchParams(location.search).get("id") ?? "";
 const records = model ? memberRecordsOf(model, memberId) : [];
 // グラフの日・週（§130）。日ごとの時間は日・週を選んだときに初めて読む
 const memberDays = lazyJson(FileAttachment("./data/member-days.json"));
@@ -304,11 +312,11 @@ if (vm) {
 ```
 
 ```js
-// 工数の明細（SPEC §30）。この表だけが使うので、他の表示を待たせずに後から読む
+// 工数の明細（SPEC §30）。その人の分のデータに入っている（§191）。無ければ全員分（work-hours.json）を他の表示を待たせずに後から読む
 import { decodeWorkRows, filterWorkRows, monthRange } from "./core/index.js";
 import { workTaskSection } from "./components/work.js";
 import { worklogSection } from "./components/worklog-explorer.js";
-const workRows = FileAttachment("./data/work-hours.json").json().then((d) => decodeWorkRows(d)).catch(() => null);
+const workRows = loaded?.work ? Promise.resolve(decodeWorkRows(loaded.work)) : FileAttachment("./data/work-hours.json").json().then((d) => decodeWorkRows(d)).catch(() => null);
 ```
 
 ```js

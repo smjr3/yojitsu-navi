@@ -68,6 +68,20 @@ describe("データローダ（別プロセス）", () => {
     expect(JSON.parse(unknown.stdout)).toMatchObject({ contractId: "NOPE", notFound: true });
   }, scaled(180_000));
 
+  it("メンバーごとのファイル（§191。開発中だけ動く）: その人の分を出し、引数が無ければ非 0", async () => {
+    const file = "src/data/members/[memberId].json.ts";
+    const r = await run(file, ["--memberId=M011"]);
+    expect(r.status, r.stderr).toBe(0);
+    const v = JSON.parse(r.stdout);
+    expect(v).toMatchObject({ memberId: "M011", asOf: "2026-10-27", _build: { asOf: "2026-10-27" } });
+    expect(v.memberMonths.length).toBeGreaterThan(0);
+    expect(v.memberMonths.every((m: { memberId: string }) => m.memberId === "M011")).toBe(true);
+    expect(Object.keys(v.rateHistory)).toEqual(["M011"]);
+    const none = await run(file);
+    expect(none.status).not.toBe(0);
+    expect(none.stdout).toBe("");
+  }, scaled(120_000));
+
   it("引数が無いと非 0 で終わり、標準出力は空", async () => {
     const r = await run("src/data/worklogs/[contractId].json.js");
     expect(r.status).not.toBe(0);

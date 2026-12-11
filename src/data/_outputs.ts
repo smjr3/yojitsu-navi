@@ -70,7 +70,15 @@ function pageMetaOutput(ctx: OutputContext) {
 }
 
 /** メンバー別の画面（/members, /member）が読むデータ（SPEC §18） */
+const memberMonthsMemo = new WeakMap<OutputContext, ReturnType<typeof computeMemberMonths>>();
+
 function memberMonthsOutput(ctx: OutputContext) {
+  let v = memberMonthsMemo.get(ctx);
+  if (!v) memberMonthsMemo.set(ctx, (v = computeMemberMonths(ctx)));
+  return v;
+}
+
+function computeMemberMonths(ctx: OutputContext) {
   const parsed = ctx.parsed();
   const model = ctx.model();
   const ids = new Set<string>();
@@ -83,6 +91,51 @@ function memberMonthsOutput(ctx: OutputContext) {
   const noticeMonths = model.config.noticeMonths ?? NOTICE_MONTHS;
   const items = noticeItemsByMember({ from: addMonths(model.meta.asOfMonth, -(noticeMonths - 1)), to: addMonths(model.meta.asOfMonth, 1), unmapped: model.unmapped, unmappedByMember: model.unmappedByMember ?? [] });
   return { asOf: model.meta.asOf, memberMonths: model.memberMonths, rateHistory, notices: { months: noticeMonths, items }, _build: buildStamp() };
+}
+
+/** メンバーごとのファイル（data/members/<key>.json）を作るメンバー（members.csv の社員番号。observablehq.config.js の dynamicPaths と同じ） */
+export function memberDetailIds(ctx: OutputContext): string[] {
+  return [...new Set(ctx.parsed().dataset.members.map((m) => m.memberId).filter((id) => id !== ""))];
+}
+
+/**
+ * メンバー詳細（/member）が読むその人の分だけのデータ（SPEC §191）。中身は member-months.json と work-hours.json から
+ * その人の行を取り出したもの（並び・値は同じ）。全員分を読まずに済むようにする。ファイルが無い人（マスタに無い ID）は画面が全員分から取り出す
+ */
+export function memberDetailOf(ctx: OutputContext, memberId: string) {
+  return memberDetailsOf(ctx, [memberId]).get(memberId)!;
+}
+
+export function memberDetailsOf(ctx: OutputContext, ids: readonly string[] = memberDetailIds(ctx)) {
+  const all = memberMonthsOutput(ctx);
+  const model = ctx.model();
+  const want = new Set(ids);
+  const months = new Map<string, (typeof all.memberMonths)[number][]>();
+  for (const mm of all.memberMonths) if (want.has(mm.memberId)) (months.get(mm.memberId) ?? months.set(mm.memberId, []).get(mm.memberId)!).push(mm);
+  const rows = new Map<string, (typeof model.workRows)[number][]>();
+  for (const r of model.workRows) if (want.has(r.memberId)) (rows.get(r.memberId) ?? rows.set(r.memberId, []).get(r.memberId)!).push(r);
+  const out = new Map<string, ReturnType<typeof memberDetailPayload>>();
+  for (const id of ids) out.set(id, memberDetailPayload(all, id, months.get(id) ?? [], rows.get(id) ?? []));
+  return out;
+}
+
+function memberDetailPayload(all: ReturnType<typeof computeMemberMonths>, memberId: string, memberMonths: Model["memberMonths"], workRows: Model["workRows"]) {
+  const pick = <T,>(rec: Record<string, T>): Record<string, T> => (Object.hasOwn(rec, memberId) ? { [memberId]: rec[memberId]! } : {});
+  return {
+    memberId,
+    asOf: all.asOf,
+    memberMonths,
+    rateHistory: pick(all.rateHistory),
+    notices: { months: all.notices.months, items: pick(all.notices.items) },
+    work: encodeWorkRows(workRows),
+    // 入力の指紋は持たない（データのどこかが変わるたびに全員分を書き換えないように。作業時間の明細と同じ。古いものの混入はビルド後の検証で見つける）
+    _build: { asOf: resolveAsOf() },
+  };
+}
+
+/** メンバーごとのファイル（data/members/<key>.json）がある社員番号（SPEC §191）。メンバー詳細が model.json と並行して読み、無い人には取りに行かない（404 を出さない） */
+function memberIdsOutput(ctx: OutputContext) {
+  return { ids: memberDetailIds(ctx), _build: buildStamp() };
 }
 
 /** ヘッダー右上の「今月の残り」（SPEC §113）。GitLab のユーザー名がある人だけ。画面は固定のパス data/my-month.json で読む（dynamicPaths） */
@@ -182,6 +235,7 @@ export const AGGREGATE_OUTPUTS = {
   model: modelOutput,
   "page-meta": pageMetaOutput,
   "member-months": memberMonthsOutput,
+  "member-ids": memberIdsOutput,
   daily: dailyOutput,
   "daily-history": dailyHistoryOutput,
   "member-days": memberDaysOutput,

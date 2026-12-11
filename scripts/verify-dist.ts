@@ -9,8 +9,9 @@
  *   - ローダの出力の記録（.yojitsu-outputs.json。scripts/lib/prebuild.ts）が今の指紋のもので、全出力の中身のハッシュが記録と一致する
  *     （作業時間の明細は増分ビルドで変わらなければ書き換えないので、指紋を持たない。古い明細の混入はこちらで見つける。SPEC §102）
  *   - 計算基準日がすべて同じ（ビルドが日付をまたいでも混ざらない）
- *   - 必須の出力（model / member-months / masters / dataset-issues）がちょうど 1 つずつある
+ *   - 必須の出力（model / member-months / member-ids / masters / dataset-issues など）がちょうど 1 つずつある
  *   - 契約の件数が contracts.csv と一致し、契約ごとの作業時間の明細が過不足なくある
+ *   - メンバーごとのファイル（dist/data/members/*.json。SPEC §191）が members.csv の社員番号と過不足なくある
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
@@ -22,7 +23,7 @@ import { createHash } from "node:crypto";
 import { readManifest, type OutputManifest } from "./lib/prebuild.js";
 
 /** ページが必ず読むローダの出力（dist/_file/data/<name>.<hash>.json） */
-export const REQUIRED_OUTPUTS = ["model", "member-months", "masters", "dataset-issues", "daily", "daily-history", "member-days"] as const;
+export const REQUIRED_OUTPUTS = ["model", "member-months", "member-ids", "masters", "dataset-issues", "daily", "daily-history", "member-days"] as const;
 
 interface Stamped {
   _build?: { inputHash?: unknown; asOf?: unknown };
@@ -86,7 +87,7 @@ export function verifyDist(rootDir: string, fp: Fingerprint, distDir: string = j
 
   // ローダの出力（ページから FileAttachment で読むもの）
   const fileDir = join(distDir, "_file", "data");
-  const files = listJson(fileDir).filter((p) => !p.startsWith(join(fileDir, "worklogs")));
+  const files = listJson(fileDir).filter((p) => !p.startsWith(join(fileDir, "worklogs")) && !p.startsWith(join(fileDir, "members")));
   for (const p of files) {
     const v = read(p);
     if (v !== undefined) checkStamp(p, v);
@@ -129,6 +130,23 @@ export function verifyDist(rootDir: string, fp: Fingerprint, distDir: string = j
     if (v.notFound) problems.push(`${rel(p)} は契約 ${id} を見つけられませんでした`);
   }
   for (const name of actual) if (!expected.has(name)) problems.push(`dist/data/worklogs/${name} は contracts.csv に無い契約の明細です`);
+  // メンバー詳細が読むその人の分（§191）
+  const mDir = join(distDir, "data", "members");
+  const memberFiles = new Map([...new Set(dataset.members.map((m) => m.memberId).filter((id) => id !== ""))].map((id) => [`${worklogKey(id)}.json`, id]));
+  const actualMembers = existsSync(mDir) ? readdirSync(mDir).filter((n) => n.endsWith(".json")) : [];
+  for (const [name, id] of memberFiles) {
+    if (!actualMembers.includes(name)) {
+      problems.push(`メンバー ${id} のファイル dist/data/members/${name} がありません`);
+      continue;
+    }
+    const p = join(mDir, name);
+    const v = read(p) as { memberId?: unknown } | undefined;
+    if (v === undefined) continue;
+    checkStamp(p, v, false);
+    checkRecorded(p, `data/members/${name}`);
+    if (v.memberId !== id) problems.push(`${rel(p)} の memberId が ${String(v.memberId)} です（${id} のはず）`);
+  }
+  for (const name of actualMembers) if (!memberFiles.has(name)) problems.push(`dist/data/members/${name} は members.csv に無いメンバーのファイルです`);
   // ヘッダー右上の「今月の残り」（§113）。全ページの head のスクリプトが固定のパスで読む
   const myMonth = join(distDir, "data", "my-month.json");
   if (!existsSync(myMonth)) problems.push("dist/data/my-month.json がありません（observablehq.config.js の dynamicPaths）");

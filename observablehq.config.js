@@ -83,12 +83,12 @@ function siteSettings() {
 }
 const SITE = siteSettings();
 
-/** data/contracts.csv の契約ID（作業時間の明細の動的パス用）。読めなければ空 */
-function contractIds() {
+/** CSV の ID 列の値（重複・空は除く）。読めなければ空 */
+function csvIds(path, column) {
   try {
-    const rows = parseCsv(decode(readFileSync(new URL("./data/contracts.csv", import.meta.url))));
+    const rows = parseCsv(decode(readFileSync(new URL(path, import.meta.url))));
     const header = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
-    const idx = Math.max(0, header.indexOf("contract_id"));
+    const idx = Math.max(0, header.indexOf(column));
     const ids = new Set();
     for (const row of rows.slice(1)) {
       const id = (row[idx] ?? "").trim();
@@ -99,6 +99,10 @@ function contractIds() {
     return [];
   }
 }
+
+const contractIds = () => csvIds("./data/contracts.csv", "contract_id");
+// メンバー詳細が読むその人の分（SPEC §191）
+const memberIds = () => csvIds("./data/masters/members.csv", "member_id");
 
 // 上部ナビゲーション（タブ・右上のリンク・「⋯」の中）は src/components/nav-items.js。新しい画面はそこに足す
 const { NAV, TOOLS, MORE } = navItems(ja);
@@ -312,7 +316,8 @@ export default {
   // 契約ごとの作業時間の明細（src/data/worklogs/[contractId].json.js）を dist/data/worklogs/<id>.json に出力する
   // ファイル名は worklogKey(id)（英数字以外の ID は "~"＋16進。ローダ・画面の fetchWorklogs も同じ関数を使う）
   // ヘッダー右上の「今月の残り」（§113）は全ページの head のスクリプトが読むので、固定のパス dist/data/my-month.json に出す
-  dynamicPaths: [...contractIds().map((id) => `/data/worklogs/${worklogKey(id)}.json`), "/data/my-month.json"],
+  // メンバー詳細（/member）はその人の分だけを固定のパス dist/data/members/<社員番号>.json で読む（SPEC §191）
+  dynamicPaths: [...contractIds().map((id) => `/data/worklogs/${worklogKey(id)}.json`), ...memberIds().map((id) => `/data/members/${worklogKey(id)}.json`), "/data/my-month.json"],
   head,
   toc: false,
   pager: false,

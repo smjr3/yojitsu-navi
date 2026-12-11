@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { worklogKey } from "../../src/components/worklog-key.js";
-import { AGGREGATE_OUTPUTS, createContext, worklogDetailOf } from "../../src/data/_outputs.js";
+import { AGGREGATE_OUTPUTS, createContext, memberDetailsOf, worklogDetailOf } from "../../src/data/_outputs.js";
 import { useInputHash } from "../../src/data/_shared.js";
 import { serializeChecked } from "./json-out.js";
 import { writeFileAtomic } from "./atomic.js";
@@ -47,6 +47,8 @@ export interface PrebuildStats {
   unchanged: number;
   /** 消したファイルの数 */
   removed: number;
+  /** メンバーごとのファイルの数（SPEC §191。前の版の記録には無い） */
+  members?: number;
 }
 
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
@@ -98,13 +100,16 @@ export function prebuildOutputs(rootDir: string, fp: { hash: string; codeHash: s
       const id = r.contract.contractId;
       texts.set(`data/worklogs/${worklogKey(id)}.json`, serializeChecked(worklogDetailOf(model, id)));
     }
+    // メンバー詳細が読むその人の分（SPEC §191）
+    for (const [id, detail] of memberDetailsOf(ctx)) texts.set(`data/members/${worklogKey(id)}.json`, serializeChecked(detail));
   } finally {
     useInputHash(null);
     if (savedAsOf === undefined) delete process.env.YOJITSU_AS_OF;
     else process.env.YOJITSU_AS_OF = savedAsOf;
   }
 
-  const stats: PrebuildStats = { aggregates: Object.keys(AGGREGATE_OUTPUTS).length, details: texts.size - Object.keys(AGGREGATE_OUTPUTS).length, written: 0, detailsWritten: 0, unchanged: 0, removed: 0 };
+  const members = [...texts.keys()].filter((k) => k.startsWith("data/members/")).length;
+  const stats: PrebuildStats = { aggregates: Object.keys(AGGREGATE_OUTPUTS).length, details: texts.size - Object.keys(AGGREGATE_OUTPUTS).length - members, written: 0, detailsWritten: 0, unchanged: 0, removed: 0, members };
   const outputs: Record<string, string> = {};
   for (const [rel, text] of texts) {
     if (!text || text.length < 2) throw new Error(`${rel} の出力が空です`);

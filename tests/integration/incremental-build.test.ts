@@ -5,6 +5,7 @@
  *   - データの一部（1 件の作業時間・1 つの契約の金額）だけを変えると、作業時間の明細は影響のある契約の分だけ書き換わる
  *   - 作るべき出力に無いもの（消えた契約の明細・失敗の記録）は消す
  *   - 集計の出力の一覧（AGGREGATE_OUTPUTS）は src/data のローダと過不足なく対応する
+ *   - メンバーごとのファイル（data/members/<id>.json。§191）は全員分（member-months・work-hours）からその人の行を取り出したものと同じ
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
@@ -13,6 +14,7 @@ import { createTestProject } from "../fixtures/project.js";
 import { CACHE_DIR, MANIFEST_FILE } from "../../scripts/lib/loader-cache.js";
 import { prebuildOutputs, readManifest } from "../../scripts/lib/prebuild.js";
 import { AGGREGATE_OUTPUTS } from "../../src/data/_outputs.js";
+import { decodeWorkRows } from "../../src/core/index.js";
 import { scaled } from "../test-env.js";
 
 const REPO = join(__dirname, "..", "..");
@@ -39,9 +41,9 @@ describe("増分ビルド: ローダの出力をまとめて作り、変わっ�
     dir = createTestProject("yn-incr-");
     const first = prebuildOutputs(dir, FP("a"));
     const keys = Object.keys(first.outputs);
-    expect(keys.filter((k) => !k.startsWith("data/worklogs/")).sort()).toEqual(Object.keys(AGGREGATE_OUTPUTS).map((n) => `data/${n}.json`).sort());
+    expect(keys.filter((k) => !k.startsWith("data/worklogs/") && !k.startsWith("data/members/")).sort()).toEqual(Object.keys(AGGREGATE_OUTPUTS).map((n) => `data/${n}.json`).sort());
     expect(first.stats.details).toBeGreaterThan(5);
-    expect(first.stats).toMatchObject({ written: keys.length, unchanged: 0, detailsWritten: first.stats.details });
+    expect(first.stats).toMatchObject({ written: keys.length, unchanged: 0, detailsWritten: first.stats.details, members: keys.filter((k) => k.startsWith("data/members/")).length });
     expect(existsSync(join(dir, CACHE_DIR, MANIFEST_FILE))).toBe(true);
     // 集計は入力の指紋を持ち、明細は持たない（計算基準日だけ）
     expect(JSON.parse(readFileSync(cacheFile("data/model.json"), "utf-8"))._build).toEqual({ inputHash: "a".repeat(64), asOf: "2026-10-27" });
@@ -111,6 +113,29 @@ describe("増分ビルド: ローダの出力をまとめて作り、変わっ�
     writeFileSync(join(dir, "config.json"), "{broken");
     expect(() => prebuildOutputs(dir, FP("c"))).toThrow();
     expect(readManifest(dir)).toBeNull();
+  }, scaled(60_000));
+
+  it("メンバーごとのファイルは members.csv の全員分あり、全員分から取り出したものと同じ（並び・値とも）", () => {
+    dir = createTestProject("yn-incr-");
+    const m = prebuildOutputs(dir, FP("a"));
+    const read = (rel: string) => JSON.parse(readFileSync(cacheFile(rel), "utf-8"));
+    const all = read("data/member-months.json");
+    const work = decodeWorkRows(read("data/work-hours.json"));
+    const ids = [...new Set(readFileSync(join(dir, "data", "masters", "members.csv"), "utf-8").trim().split("\n").slice(1).map((l) => l.split(",")[0]!.trim()))];
+    expect(Object.keys(m.outputs).filter((k) => k.startsWith("data/members/")).sort()).toEqual(ids.map((id) => `data/members/${id}.json`).sort());
+    let withRows = 0;
+    for (const id of ids) {
+      const v = read(`data/members/${id}.json`);
+      expect(v.memberId).toBe(id);
+      expect(v.asOf).toBe(all.asOf);
+      expect(v._build).toEqual({ asOf: "2026-10-27" });
+      expect(v.memberMonths).toEqual(all.memberMonths.filter((x: { memberId: string }) => x.memberId === id));
+      expect(v.rateHistory).toEqual(id in all.rateHistory ? { [id]: all.rateHistory[id] } : {});
+      expect(v.notices).toEqual({ months: all.notices.months, items: id in all.notices.items ? { [id]: all.notices.items[id] } : {} });
+      expect(decodeWorkRows(v.work)).toEqual(work.filter((r) => r.memberId === id));
+      if (v.memberMonths.length && v.work.r.length) withRows++;
+    }
+    expect(withRows).toBeGreaterThan(5);
   }, scaled(60_000));
 
   it("集計の出力の一覧は src/data のローダ（*.json.ts）と過不足なく対応する（ローダを足したら _outputs.ts にも足す）", () => {
