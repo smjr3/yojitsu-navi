@@ -807,6 +807,8 @@ export interface Model {
   taskCodeChanges?: TaskCodeChange[];
   /** メンバーマスタに無い社員番号の作業（§100） */
   unknownMembers?: UnknownMemberWork[];
+  /** 先の日付まで登録された作業時間（人 × 契約 × 月。§192）。リソース計画に取り込む材料。model.json には入れず data/future-work.json で配る */
+  futureWork?: FutureWork[];
   /** 顧客なし等で除外した工数の合計 */
   excludedHours: number;
   /**
@@ -1046,4 +1048,14 @@ export interface ForecastTotals {
   forecastGrossProfit: number;
   deficitContractIds: string[];
   contractCount: number;
+}
+
+/** 先の日付まで登録された作業時間（人 × 契約 × 月。§192）。今月は今日までの分も含む */
+export interface FutureWork {
+  memberId: string;
+  contractId: string;
+  month: YearMonth;
+  hours: number;
+  /** この契約に先の日付の分があるか（false = 同じ人 × 月のほかの契約にだけある。案件ごとに合わせて数えるため出す） */
+  future: boolean;
 }

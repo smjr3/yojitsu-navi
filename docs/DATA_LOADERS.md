@@ -53,7 +53,7 @@ flowchart TD
 - `index.html` があり、`_file/data/*.json` がすべて読めて、`_build` の指紋・基準日が今回のものと一致する
 - ローダの出力の記録（`src/.observablehq/cache/.yojitsu-outputs.json`）が今回の指紋のもので、`dist/` の各出力の中身（sha256）が記録と一致する
 - 使い方・計算ルールの画面は `model` ではなく小さい `page-meta`（基準日・年度・設定値だけ。SPEC §190）を読む
-- 必須の出力（`model`・`member-months`・`member-ids`・`masters`・`dataset-issues`・`daily`・`daily-history`・`member-days`）がちょうど 1 つずつある（`daily-history`・`member-days` はグラフの日・週。画面は選んだときだけ読む。SPEC §130）。`work-hours` には運用保守の計画 `p` も入る（作業時間の計画との差。SPEC §150）
+- 必須の出力（`model`・`member-months`・`member-ids`・`masters`・`dataset-issues`・`daily`・`daily-history`・`member-days`・`future-work`）がちょうど 1 つずつある（`daily-history`・`member-days` はグラフの日・週。画面は選んだときだけ読む。SPEC §130。`future-work` はリソース計画の「先の作業時間を取り込む」が読む人 × 案件 × 月の時間。SPEC §192）。`work-hours` には運用保守の計画 `p` も入る（作業時間の計画との差。SPEC §150）
 - `model` の契約数が `contracts.csv` と一致し、作業時間（`dist/data/worklogs/<契約ID>.json`）が契約ごとに 1 つずつある
 - メンバー詳細が読むその人の分（`dist/data/members/<社員番号>.json`。`members.csv` の社員番号ごと。SPEC §191）が過不足なくあり、記録と一致する。中身は `member-months`・`work-hours` からその人の行を取り出したもの（画面はファイルのある社員番号の一覧 `member-ids` を見て、無い人は取りに行かずに全員分から取り出す）
 - ヘッダー右上の「今月の残り」のデータ `dist/data/my-month.json`（`src/data/my-month.json.ts`。全ページの head のスクリプトがハッシュの無い固定のパスで読むので `dynamicPaths` に入れる。SPEC §113。確認が必要な実績のベル §157 の `notices` も入る。メンバー別の画面用の全員分は `member-months` の `notices`）があり、指紋・記録と一致する

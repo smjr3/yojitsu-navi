@@ -307,7 +307,7 @@ describe("ビルド結果の検証（verifyDist）", () => {
     for (const id of memberIds) writeFileSync(join(d, "data", "members", `${worklogKey(id)}.json`), JSON.stringify({ memberId: id, memberMonths: [], _build: detailStamp }));
     writeFileSync(join(d, "index.html"), "<!doctype html>");
     writeFileSync(join(d, "_file", "data", "model.0123abcd.json"), JSON.stringify({ meta: { asOf: "2026-10-27" }, contracts: ids.map((id) => ({ id })), _build: stamp }));
-    for (const n of ["member-months", "member-ids", "masters", "dataset-issues", "work-hours", "daily", "daily-history", "member-days"]) writeFileSync(join(d, "_file", "data", `${n}.0123abcd.json`), JSON.stringify({ _build: stamp }));
+    for (const n of ["member-months", "member-ids", "masters", "dataset-issues", "work-hours", "daily", "daily-history", "member-days", "future-work"]) writeFileSync(join(d, "_file", "data", `${n}.0123abcd.json`), JSON.stringify({ _build: stamp }));
     for (const id of ids) writeFileSync(join(d, "data", "worklogs", `${worklogKey(id)}.json`), JSON.stringify({ contractId: id, months: [], _build: detailStamp }));
     writeFileSync(join(d, "data", "my-month.json"), JSON.stringify({ users: {}, members: {}, _build: stamp }));
     manifest = record();

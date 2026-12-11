@@ -47,8 +47,8 @@ function naiveRate(memberId: string, month: YearMonth): number {
 const OUTSIDE_TASKS = new Set(["提案", "運用設計", "見積"]);
 
 function naiveMonthlyCost(customer: RegExp, month: YearMonth): { cost: number; hours: number; rows: number } {
-  // 契約外の作業種別（task-types.csv で「契約外」。SPEC §30）は契約の実績に入らない
-  const rows = ds.worklogs.filter((w) => customer.test(w.customerName) && isValidISODate(w.date) && w.date.startsWith(month) && Number.isFinite(w.hours) && w.hours > 0 && !OUTSIDE_TASKS.has(w.task));
+  // 契約外の作業種別（task-types.csv で「契約外」。SPEC §30）は契約の実績に入らない。今日より先の日付の分も入らない（§178）
+  const rows = ds.worklogs.filter((w) => customer.test(w.customerName) && isValidISODate(w.date) && w.date <= AS_OF && w.date.startsWith(month) && Number.isFinite(w.hours) && w.hours > 0 && !OUTSIDE_TASKS.has(w.task));
   const hoursByMember = new Map<string, number>();
   for (const w of rows) hoursByMember.set(w.memberId, (hoursByMember.get(w.memberId) ?? 0) + w.hours);
   let cost = 0;
