@@ -39,7 +39,8 @@ describe("generate-dummy", () => {
     expect(months).toHaveLength(14);
     const holidays = new Set(g.holidays.map((h) => h.date));
     for (const w of [...g.worklogsByMonth.values()].flat()) {
-      expect(w.date <= "2025-05-15").toBe(true);
+      // 先の日付の分は、リソース計画に取り込む見本（§192）の今月の残りの日だけ
+      if (w.date > "2025-05-15") expect([w.memberId, w.date.slice(0, 7), w.hours]).toEqual(["M005", "2025-05", 8]);
       const dow = new Date(w.date + "T00:00:00Z").getUTCDay();
       expect(dow).not.toBe(0);
       expect(dow).not.toBe(6);

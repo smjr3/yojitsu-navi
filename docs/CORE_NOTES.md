@@ -35,6 +35,7 @@ flowchart LR
 | §2 / §4.2 | `CONTRACT_INVALID` / 重複で除外した契約を指すルール | 「存在しない契約」と同じ扱い（`MAPPING_UNKNOWN_CONTRACT`） |
 | §4.2 | `UNMAPPED_WORKLOG` 警告の粒度 | 未紐付けグループ `(顧客名, 案件名, 理由)` ごとに 1 件（時間・件数・期間を持つ）。`model.unmapped` と同じ粒度 |
 | §178 | 日付が asOf より後の行 | `buildModel` の入口で `withoutFutureWorklogs(dataset, asOf)` が除く（元の配列は変えない。該当が無ければ同じ Dataset）。Model・日別・メンバー別・工数の明細・未紐付け・作業コードの点検のどれにも入らない。画面で asOf を進めても（§75）足し直さず、次のビルドで入る。データ確認の中身の点検も `validateDataset(dataset, { asOf })` で同じ行を除く（日付・時間の不正は全行） |
+| §192 | 先の日付の行（計画の材料） | `buildModel` が元の行から今月以降だけを実績と同じ規則で紐付け直し（`futureWorkOf`）、先の日付の分がある人 × 契約 × 月の時間を `model.futureWork` に入れる（今月は今日までの分も合計。紐付かない分・運用保守以外は入らない）。`model.json` からは外し `data/future-work.json` で配る。計画に書く人月は `raisedAllocation(current, share, hours, monthHours)`（今の計画より多いときだけ。小数 2 桁に切り上げ） |
 | §4.2 | hours 不正・日付不正の行 | 警告なしで無視。`MappingResult.ignoredCount` に件数だけ持つ（validate では warning `WORKLOG_INVALID_HOURS` / `WORKLOG_INVALID_DATE` として件数を表示） |
 | §97 | 作業名の案件名が同じ契約を複数指す（顧客の違う同じ案件名など） | 顧客名では絞らない。期間で絞り、2 件以上なら従来どおり `MAPPING_AMBIGUOUS`（契約ID昇順の先頭）。未紐付けのまとめは `(顧客名, 抜き出した案件名, 理由)`（`UnmappedWorklogGroup.fromTask`） |
 | §97 | 同じ別名が複数の案件名を指す | 照合に使わず（未登録の案件）、検証で `ALIAS_DUPLICATE`（error） |

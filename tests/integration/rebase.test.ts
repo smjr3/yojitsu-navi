@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildModel } from "../../src/core/model.js";
-import { addMonths, isWorklogStale, rebaseModel, todayJst, viewerAsOf } from "../../src/core/index.js";
+import { addMonths, isWorklogStale, rebaseModel, todayJst, viewerAsOf, withoutFutureWorklogs } from "../../src/core/index.js";
 import type { Dataset, Model } from "../../src/core/types.js";
 import { loadDataset } from "../../scripts/lib/load.js";
 import { join } from "node:path";
@@ -51,7 +51,8 @@ describe("rebaseModel", () => {
   ])("%s: その日にビルドした Model と同じ", (_label, days) => {
     const asOf = plusDays(days);
     const rebased = rebaseModel(base, asOf);
-    const fresh = buildModel(dataset, { asOf, generatedAt: GEN });
+    // 取り込んだ日（BASE）の時点で先の日付だった作業時間は、置き換えでは足し直さない（§178。次のビルドで入る）ので、その日のビルドも同じデータで比べる
+    const fresh = buildModel(withoutFutureWorklogs(dataset, BASE), { asOf, generatedAt: GEN });
     expect(comparable(rebased)).toEqual(comparable(fresh));
   });
 

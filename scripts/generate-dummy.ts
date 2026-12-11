@@ -29,7 +29,7 @@ import type { Worklog, YearMonth } from "../src/core/types.js";
 import { allHolidays } from "./lib/holidays.js";
 import { formatWorklogCsv, sortWorklogs } from "./lib/csv.js";
 import { resolveAsOf } from "./lib/inputs.js";
-import { DIVISION_NAME, eachDay, FyCalendar, monthCount, Rng, splitHours, weekday, ymOf } from "./lib/dummy-util.js";
+import { DIVISION_NAME, eachDay, FyCalendar, monthCount, pad2, Rng, splitHours, weekday, ymOf } from "./lib/dummy-util.js";
 import { generateScale } from "./dummy-scale.js";
 
 export { mulberry32 } from "./lib/dummy-util.js";
@@ -729,6 +729,22 @@ export function generate(opts: GenOptions): Generated {
   // 顧客名が空の契約内の作業（除外される。§4.2-1）。顧客名が空でも契約外（社内会議 = 会社業務）は除外しない（§50.2）
   if (opts.asOf >= c.d(0, 5, 13)) {
     push({ date: c.d(0, 5, 13), memberId: "M014", memberName: "佐々木 美月", customerName: "", projectName: "", task: "問い合わせ対応", hours: 1.5 });
+  }
+
+  // 先の日付まで登録した作業時間（SPEC §192 の見本。§178 で実績には入らない。乱数は使わない）:
+  // M005 が今月の残りの営業日に勘定系周辺システム保守へ 8h ずつ（計画 0.3 より多くなり、リソース計画の「先の作業時間を取り込む」に出る）
+  {
+    const month = ymOf(opts.asOf);
+    const [y, mo] = month.split("-").map(Number) as [number, number];
+    const monthEnd = `${month}-${pad2(new Date(Date.UTC(y, mo, 0)).getUTCDate())}`;
+    const m005 = memberAt(MEMBERS, "M005", month);
+    if (m005 && opts.asOf < monthEnd) {
+      for (const date of eachDay(opts.asOf, monthEnd)) {
+        const wd = weekday(date);
+        if (date === opts.asOf || wd === 0 || wd === 6 || holidaySet.has(date)) continue;
+        push({ date, memberId: m005.member_id, memberName: m005.name, customerName: "みなと銀行株式会社", projectName: "勘定系周辺システム保守", task: "監視・運用", hours: 8 });
+      }
+    }
   }
 
   // 他部署の人のヘルプ（§72。別の乱数列。基本シナリオの数値は変わらない）

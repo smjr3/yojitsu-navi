@@ -70,6 +70,7 @@ import {
   shiftPlanRange,
 } from "../core/plan.js";
 import { teamTreeAt } from "../core/masters.js";
+import { raisedAllocation } from "../core/futureWork.js";
 import { todayJst } from "../core/calendar.js";
 import { compareContracts, compareId, compareText, personComparator, sortedBy, teamComparator } from "../core/order.js";
 import { effectiveSaveMode, fetchCurrentUser, gitlabConfigured, saveToGitLab, webFileUrl } from "../core/gitlab.js";
@@ -291,7 +292,7 @@ function stampEl(doc, row, nameOf = (u) => u) {
   return html`<span class="yn-me-hint yn-me-plan-stamp" data-role="stamp">${by && at ? fmt(T.planEdit.stamp, { by, at }) : fmt(T.planEdit.stampOne, { v: by || at })}</span>`;
 }
 
-export function mastersEditor({ data, config, asOfMonth, minMonth, model = null, views = LEDGER_VIEWS, initialView = null, initialTeam = null, initialMember = null, initialContract = null, initialJump = null, initialQuery = null, initialUnset = null, initialAdd = null, fetchImpl = null, now = () => new Date() }) {
+export function mastersEditor({ data, config, asOfMonth, minMonth, model = null, views = LEDGER_VIEWS, initialView = null, initialTeam = null, initialMember = null, initialContract = null, initialJump = null, initialQuery = null, initialUnset = null, initialAdd = null, futureWork = null, fetchImpl = null, now = () => new Date() }) {
   const VIEW_IDS = [...views];
   /** この画面で編集するファイル */
   const pageFiles = VIEW_IDS.flatMap((v) => VIEW_FILES[v] ?? []);
@@ -1872,8 +1873,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     return { key, label: c.project || c.customer, sub: c.project ? c.customer : "", contracts: cIndex().projects.get(key)?.contracts ?? [] };
   }
   /** メンバーの期間付きの行（アサイン or 契約外予定）。value は数値（数値でなければ NaN） */
-  function memberPeriodRows(fileId, memberId) {
-    const doc = docs[fileId];
+  function memberPeriodRows(fileId, memberId, doc = docs[fileId]) {
     const vcol = MASTER_FILES[fileId].valueColumn;
     return doc.rows
       .filter((r) => cellOf(doc, r, "member_id") === memberId)
@@ -1972,6 +1972,193 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     if (pieces.some((p) => (p.startDate ?? "") !== "")) d = withColumn(d, "start_date");
     if (pieces.some((p) => (p.endDate ?? "") !== "")) d = withColumn(d, "end_date");
     return d;
+  }
+
+  // ---- 先の作業時間を取り込む（§192） ------------------------------------------
+  /** h() で作った要素にイベントを付けて返す */
+  const listen = (el, type, fn) => {
+    el.addEventListener(type, fn);
+    return el;
+  };
+  /**
+   * 表示中の組織の人の、計画より多く作業時間が登録された人 × 案件 × 月（今月以降）。
+   * 案件ごとにまとめ（月の途中で契約が切り替わる案件は合わせる）、今の計画（編集中のデータ）と比べて多いときだけ出す（下げない）。
+   * その月に同じ案件の行が 2 つ以上ある（どの行を増やすか決まらない。§173 と同じ）・人月が読めない行は出さない
+   */
+  function futureProposals(memberIds) {
+    if (!futureWork?.length || !memberIds.length) return [];
+    const order = new Map(memberIds.map((id, i) => [id, i]));
+    const hol = holidayCache().set;
+    const acc = new Map();
+    for (const f of futureWork) {
+      if (!order.has(f.memberId) || f.month < asOfMonth) continue;
+      const p = projectOfContract(f.contractId);
+      if (p.key.startsWith("c:")) continue;
+      const k = `${f.memberId}|${p.key}|${f.month}`;
+      let x = acc.get(k);
+      if (!x) acc.set(k, (x = { memberId: f.memberId, key: p.key, label: p.label, sub: p.sub, month: f.month, hours: 0 }));
+      x.hours += f.hours;
+    }
+    const out = [];
+    for (const x of acc.values()) {
+      const rows = memberPeriodRows("assignments", x.memberId).filter((r) => projectOfContract(r.contractId).key === x.key && r.startMonth <= x.month && x.month <= r.endMonth);
+      if (rows.length > 1) continue;
+      let current = 0;
+      let share = 0;
+      if (rows.length === 1) {
+        const r = rows[0];
+        if (r.text.trim() !== "" && !Number.isFinite(r.value)) continue;
+        current = Number.isFinite(r.value) ? r.value : 0;
+        share = periodShareAt(r, x.month, hol);
+      } else {
+        const p = cIndex().projects.get(x.key);
+        if (!p || !contractsCover(p.contracts, x.month, x.month)) continue;
+        for (const sg of contractSegments(p.contracts, x.month, x.month)) share += periodShareAt(sg, x.month, hol);
+      }
+      const monthHours = hoursOfMonth(x.month);
+      const next = raisedAllocation(current, share, x.hours, monthHours);
+      if (next === null) continue;
+      out.push({ ...x, id: `${x.memberId}|${x.key}|${x.month}`, current: current * share, after: next * share, next, planned: x.hours / monthHours });
+    }
+    // 並び: 人（表と同じ順）→ 月（古い順）→ 案件名
+    return out.sort((a, b) => order.get(a.memberId) - order.get(b.memberId) || compareText(a.month, b.month) || compareText(a.label, b.label) || compareText(a.key, b.key));
+  }
+
+  /** 選んだ取り込みを当てたアサインの文書（その月だけ書き換え、隣り合う同じ人月の行はまとめ直す。§31.4 と同じ） */
+  function futureAppliedDoc(items) {
+    let doc = docs.assignments;
+    const touched = new Map();
+    const touch = (memberId, contractId) => (touched.get(memberId) ?? touched.set(memberId, new Set()).get(memberId)).add(contractId);
+    for (const x of items) {
+      const value = String(x.next);
+      // 前の取り込みで行が分かれていることがあるので、毎回いまの文書から探す
+      const rows = memberPeriodRows("assignments", x.memberId, doc).filter((r) => projectOfContract(r.contractId).key === x.key && r.startMonth <= x.month && x.month <= r.endMonth);
+      if (rows.length > 1) continue;
+      if (rows.length === 1) {
+        const a = rows[0];
+        const pieces = editMonthAllocation({ startMonth: a.startMonth, endMonth: a.endMonth, startDate: a.startDate ?? "", endDate: a.endDate ?? "", allocation: a.text }, x.month, value, "month");
+        doc = withDateColumns(doc, pieces);
+        doc = updateRow(doc, a.rowId, { start_month: pieces[0].startMonth, end_month: pieces[0].endMonth, start_date: pieces[0].startDate ?? "", end_date: pieces[0].endDate ?? "", allocation: pieces[0].allocation });
+        for (const pc of pieces.slice(1)) doc = addRow(doc, { member_id: x.memberId, contract_id: a.contractId, start_month: pc.startMonth, end_month: pc.endMonth, start_date: pc.startDate ?? "", end_date: pc.endDate ?? "", allocation: pc.allocation }).doc;
+        touch(x.memberId, a.contractId);
+      } else {
+        const p = cIndex().projects.get(x.key);
+        const segs = p ? contractSegments(p.contracts, x.month, x.month) : [];
+        if (segs.some((sg) => sg.startDate || sg.endDate)) doc = withDateColumns(doc, segs);
+        for (const sg of segs) {
+          doc = addRow(doc, { member_id: x.memberId, contract_id: sg.contractId, start_month: sg.startMonth, end_month: sg.endMonth, ...(sg.startDate || sg.endDate ? { start_date: sg.startDate ?? "", end_date: sg.endDate ?? "" } : {}), allocation: value }).doc;
+          touch(x.memberId, sg.contractId);
+        }
+      }
+    }
+    for (const [memberId, ids] of touched) {
+      for (const contractId of ids) {
+        const rows = doc.rows
+          .filter((r) => cellOf(doc, r, "member_id") === memberId && cellOf(doc, r, "contract_id") === contractId)
+          .map((r) => ({ id: r.id, startMonth: cellOf(doc, r, "start_month"), endMonth: cellOf(doc, r, "end_month"), startDate: cellOf(doc, r, "start_date"), endDate: cellOf(doc, r, "end_date"), allocation: cellOf(doc, r, "allocation") }));
+        const { keep, drop } = mergeAdjacent(rows, new Set(rows.filter((r) => doc.originals[r.id]).map((r) => r.id)));
+        for (const [id, period] of keep) doc = updateRow(doc, id, { start_month: period.startMonth, end_month: period.endMonth, start_date: period.startDate ?? "", end_date: period.endDate ?? "" });
+        for (const id of drop) doc = deleteRow(doc, id);
+      }
+    }
+    return doc;
+  }
+
+  /** ツールバーの「先の作業時間を取り込む（n）」。取り込めるものが無ければ出さない */
+  function futureButton(memberIds, editable) {
+    const items = futureProposals(memberIds);
+    if (!items.length) return null;
+    return listen(h("button", { type: "button", class: "yn-btn yn-me-plan-future", "data-fk": "plan:future", disabled: !editable }, fmt(T.plan.future.button, { n: integer(items.length) })), "click", () => openFutureDialog(items));
+  }
+
+  /** 取り込みの一覧（選んで「取り込む」。今月など過去の数字が変わる月があるときは確認してから） */
+  function openFutureDialog(items) {
+    const F = T.plan.future;
+    const names = memberNames();
+    const checks = new Map();
+    const submit = h("button", { type: "submit", class: "yn-btn yn-btn-primary" }, F.apply);
+    const note = h("div", { class: "yn-plan-future-note" });
+    let pending = null;
+    const update = () => {
+      const n = [...checks.values()].filter((c) => c.checked).length;
+      submit.disabled = n === 0;
+      all.checked = n === items.length;
+      all.indeterminate = n > 0 && n < items.length;
+      pending = null;
+      note.replaceChildren();
+      submit.textContent = F.apply;
+    };
+    const all = listen(h("input", { type: "checkbox", checked: true, "aria-label": F.selectAll }), "change", () => {
+      for (const c of checks.values()) c.checked = all.checked;
+      update();
+    });
+    const body = items.map((x) => {
+      const c = listen(h("input", { type: "checkbox", checked: true, "aria-label": fmt(F.rowAria, { name: names.get(x.memberId) || x.memberId, project: x.label, month: monthJa(x.month) }) }), "change", update);
+      checks.set(x.id, c);
+      return h("tr", null, [
+        h("td", null, c),
+        h("td", null, names.get(x.memberId) || fmt(T.masters.unknownMemberValue, { id: x.memberId })),
+        h("td", { class: "yn-plan-future-project", title: x.sub ? `${x.label}（${x.sub}）` : x.label }, x.label),
+        h("td", null, monthJa(x.month)),
+        h("td", { class: "num" }, decimal(x.hours, 2)),
+        h("td", { class: "num" }, x.current > 0 ? pm(x.current) : h("span", { class: "yn-muted" }, "—")),
+        h("td", { class: "num yn-plan-future-after" }, pm(x.after)),
+      ]);
+    });
+    const cancel = listen(h("button", { type: "button", class: "yn-btn" }, T.masters.cancel), "click", () => dialog.close());
+    const form = h("form", { class: "yn-plan-future-form" }, [
+      h("div", { class: "yn-table-wrap yn-plan-future-wrap" }, h("table", { class: "yn-table yn-table-compact yn-plan-future-table" }, [
+        h("caption", { class: "visually-hidden" }, F.title),
+        h("thead", null, h("tr", null, [
+          h("th", { scope: "col" }, all),
+          h("th", { scope: "col" }, F.colMember),
+          h("th", { scope: "col" }, F.colProject),
+          h("th", { scope: "col" }, F.colMonth),
+          h("th", { scope: "col", class: "num" }, F.colHours),
+          h("th", { scope: "col", class: "num" }, F.colPlan),
+          h("th", { scope: "col", class: "num" }, F.colAfter),
+        ])),
+        h("tbody", null, body),
+      ])),
+      note,
+      h("div", { class: "yn-me-form-foot" }, [cancel, submit]),
+    ]);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const picked = items.filter((x) => checks.get(x.id)?.checked);
+      if (!picked.length) return;
+      const next = pending ?? futureAppliedDoc(picked);
+      if (next === docs.assignments) {
+        dialog.close();
+        return;
+      }
+      // 今月など、計算基準月までの数字が変わるときは確認してから（§31.4 と同じ）
+      if (!pending) {
+        const impact = impactBetween(docs.assignments, next, range, impactContext());
+        if (impact.months.length) {
+          pending = next;
+          note.replaceChildren(impactNote("assignments", impact, fmt(T.masters.pastNote, { month: monthJa(asOfMonth) })));
+          submit.textContent = fmt(T.plan.applyWithImpact, { n: impact.months.length });
+          submit.focus();
+          return;
+        }
+      }
+      returnFocusKey = "plan:future";
+      dialog.close();
+      for (const x of picked) plan.open.add(x.memberId);
+      savePlanList();
+      commit("assignments", next, "plan:future");
+    });
+    dialog.replaceChildren(html`<div class="yn-dialog-inner yn-plan-future-dialog">
+      <header class="yn-dialog-head">
+        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${F.title}</h2>${infoTip(html`<span class="yn-me-help">${rich(F.help)}</span>`, { label: T.masters.dialogTipLabel })}</div>
+        <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onclick=${() => dialog.close()}>×</button>
+      </header>
+      <div class="yn-dialog-body">${form}</div>
+    </div>`);
+    update();
+    if (!dialog.open) dialog.showModal();
+    submit.focus();
   }
 
   function renderPlanPanel() {
@@ -2555,6 +2742,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           <button type="button" class="yn-btn yn-btn-sm" data-fk="plan:next" aria-label=${T.plan.nextMonth} onclick=${() => changeRange(shiftPlanRange(plan.range, 1), "plan:next")}>▶</button>
         </span>
         <button type="button" class="yn-btn yn-btn-primary" data-fk="add:plan" disabled=${!editable} onclick=${() => addFor(null, "add:plan")}>${T.plan.add}</button>
+        ${futureButton(view.rows.map((r) => r.memberId), editable)}
       </div>
       <div class="yn-me-toolbar yn-me-plan-filter">
         ${search}

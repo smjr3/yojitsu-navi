@@ -42,6 +42,8 @@ function modelOutput(ctx: OutputContext) {
     outsideDays: undefined,
     // 未紐付けの人・月ごと（§157）は data/my-month.json の通知を作るのにだけ使う
     unmappedByMember: undefined,
+    // 先の日付まで登録された作業時間（§192）は data/future-work.json で別に配る（リソース計画だけが読む）
+    futureWork: undefined,
     // 工数の明細（§30）は data/work-hours.json で別に配る（工数・詳細画面の作業種別の内訳だけが読む）
     workRows: [],
     /** 作業時間の明細の取得先（契約IDごと）。画面側は相対パスで fetch する */
@@ -222,6 +224,15 @@ function datasetIssuesOutput(ctx: OutputContext) {
   };
 }
 
+/**
+ * リソース計画の「先の作業時間を取り込む」（SPEC §192）が読む、人 × 契約 × 月の登録済みの時間。
+ * 時間だけ（金額・作業の明細は入れない）。先の日付の作業時間が無ければ items は空
+ */
+function futureWorkOutput(ctx: OutputContext) {
+  const model = ctx.model();
+  return { asOf: model.meta.asOf, items: model.futureWork ?? [], _build: buildStamp() };
+}
+
 /** マスタ編集画面用（SPEC §19.2） */
 function mastersOutput(ctx: OutputContext) {
   return { ...buildMastersPayload(ctx.root), _build: buildStamp() };
@@ -243,6 +254,7 @@ export const AGGREGATE_OUTPUTS = {
   "work-hours": workHoursOutput,
   "dataset-issues": datasetIssuesOutput,
   masters: mastersOutput,
+  "future-work": futureWorkOutput,
 } as const satisfies Record<string, (ctx: OutputContext) => unknown>;
 
 export type AggregateName = keyof typeof AGGREGATE_OUTPUTS;

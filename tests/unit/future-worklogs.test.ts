@@ -50,7 +50,12 @@ const withoutFuture = buildModel(ds(pastAndToday), opts);
 
 describe("今日より後の日付の作業時間（§178）", () => {
   it("先の日付の行があっても無くても、Model はまったく同じ（警告・確認要求も増えない）", () => {
-    expect(withFuture).toEqual(withoutFuture);
+    // 違うのはリソース計画に取り込む材料（futureWork。§192）だけ
+    const { futureWork, ...rest } = withFuture;
+    const { futureWork: none, ...restWithout } = withoutFuture;
+    expect(rest).toEqual(restWithout);
+    expect(none).toEqual([]);
+    expect(futureWork!.length).toBeGreaterThan(0);
   });
 
   it("今月は今日の分まで、過去の月は変わらない、先の月は 0", () => {

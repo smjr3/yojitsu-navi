@@ -16,6 +16,7 @@ import { projectMatcherFor } from "./projectFromTask.js";
 import { findTaskCodeIssues, taskCodeWarnings } from "./taskCodes.js";
 import { createMasterIndex, memberAt, teamTreeAt, workedMonthKeys, type MasterIndex } from "./masters.js";
 import { buildMemberMonths } from "./members.js";
+import { futureWorkOf } from "./futureWork.js";
 import { createMonthHours } from "./monthHours.js";
 import { dataThroughOf, lastFinalMonth, monthStatus, type StatusContext } from "./status.js";
 import { buildWorkRows, createTaskClassifier, isOutsideWorklog, keywordUnmatchedGroups, outsideInputs, planOutsideTypes, unclassifiedTaskWarnings } from "./workTypes.js";
@@ -73,6 +74,8 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
   warnings.push(...unclassifiedTaskWarnings(mapping.mappings.filter((m) => m.kind === "assigned" || m.kind === "unmapped").map((m) => m.worklog), classifier));
   const outsideMapping = outsideLogs.length > 0 ? mapWorklogs(outsideLogs, dataset.mappings, contracts, excludedContracts, projects).mappings : [];
   const worklogIndex = indexWorklogs(mapping.assigned);
+  // 先の日付まで登録された作業時間（§192）: リソース計画に取り込む材料。紐付け・運用保守の判定は実績と同じ（元の行から今月以降だけ）
+  const futureWork = futureWorkOf(input.worklogs, asOf, (logs) => mapWorklogs(classifier.enabled ? logs.filter((w) => !isOutsideWorklog(w, classifier)) : logs, dataset.mappings, contracts, excludedContracts, projects).assigned);
   // 作業コードの点検（§92）: 未登録・作業名の変更。見つけるだけで案件は決めない
   const taskCodeFindings = findTaskCodeIssues(dataset.worklogs, dataset.mappings, config.taskCodeCheck, projects);
   warnings.push(...taskCodeWarnings(taskCodeFindings));
@@ -194,6 +197,7 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
     keywordUnmatched: keywordUnmatchedGroups(outsideLogs, classifier),
     unregisteredTaskCodes: taskCodeFindings.unregistered,
     taskCodeChanges: taskCodeFindings.changes,
+    futureWork,
     unknownMembers: unknownMemberWork(mapping.mappings, outsideMapping, masters, contracts),
     excludedHours: mapping.excludedHours,
     // メンバー別の計画と実績（§18.1）
