@@ -6,6 +6,7 @@
  */
 import type { Page } from "@playwright/test";
 import { test, expect, gotoPage, dialog } from "./helpers/app.js";
+import { T } from "../../src/i18n/index.js";
 
 /** 見えている「?」の行き先（リンクが無い「?」は "NONE"） */
 async function tipTargets(page: Page, scope = "body"): Promise<Array<{ label: string; href: string }>> {
@@ -57,8 +58,16 @@ test("マスタ編集のすべてのタブと、新しく足す・変更・修�
     const add = page.locator("#yn-me-panel").getByRole("button", { name: /^＋ 新しい/ });
     if ((await add.count()) > 0) {
       await add.first().click();
+      // 案件は、まず正式な案件から選ぶ画面（§196）。そこも確かめてから、入力の画面へ進む
+      const manual = dialog(page).getByRole("button", { name: T.masters.officialPickManual });
+      if ((await manual.count()) > 0) {
+        await expectAllLinked(page, `マスタ編集「${name}」の正式な案件から選ぶ画面`, "dialog[open]");
+        await manual.click();
+        await expect(dialog(page).locator("form.yn-me-rowform")).toBeVisible();
+      }
       await expectAllLinked(page, `マスタ編集「${name}」の新しく足す画面`, "dialog[open]");
-      await page.keyboard.press("Escape");
+      // 欄にフォーカスがあると Esc は候補の一覧を閉じるだけなので、× で閉じる（何も入れていないので確かめずに閉じる）
+      await dialog(page).getByRole("button", { name: T.breakdown.close }).first().click();
       await expect(dialog(page)).toBeHidden();
     }
     // 変更を足す画面（履歴を持つ台帳だけ）

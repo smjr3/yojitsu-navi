@@ -148,7 +148,7 @@ describe("画面で行える操作が、使い方に書いてある", () => {
     T.planEdit.expandAll, T.planEdit.histToggle, T.planEdit.scopeEnd, T.planEdit.scopeUntil,
     // マスタ編集
     T.masters.edit, T.masters.revert, T.masters.deleteKind, T.masters.undoDelete, T.masters.onlyChanged, T.masters.restoreDraft, T.masters.discardDraft, T.masters.discardAllButton,
-    T.masters.keepMine, T.masters.keepTheirs, T.masters.saveMr, T.masters.backToInput, T.masters.apply, T.masters.confirm, T.masters.add, ...Object.values(T.masters.unsetFilters),
+    T.masters.keepMine, T.masters.keepTheirs, T.masters.saveMr, T.masters.backToInput, T.masters.apply, T.masters.confirm, T.masters.add, T.masters.officialPickLabel, T.masters.officialPickManual, T.masters.discard, T.masters.keepEditing, ...Object.values(T.masters.unsetFilters),
     T.csvEdit.modeTable, T.csvEdit.modeCsv, T.csvEdit.apply, T.csvEdit.reset, T.masters.statusActive, "一時不在", "終了",
     // 申請・承認
     T.mr.refresh, T.mr.showChanges, T.mr.merge, T.mr.confirmMerge, T.mr.close, T.mr.confirmClose, T.mr.remake, T.mr.keepThisMr, T.mr.keepLatest, T.mr.unfoldList,

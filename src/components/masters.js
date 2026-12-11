@@ -3855,7 +3855,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     for (const btn of [manual, cancel]) btn.addEventListener("mousedown", (ev) => ev.preventDefault());
     dialog.replaceChildren(html`<div class="yn-dialog-inner">
       <header class="yn-dialog-head">
-        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${T.ledger.addNew.contracts}</h2>${infoTip(T.masters.officialPickTip, { label: T.masters.dialogTipLabel })}</div>
+        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${T.ledger.addNew.contracts}</h2>${infoTip(T.masters.officialPickTip, { label: T.masters.dialogTipLabel, guide: guideHref("#guide-masters#contract-add") })}</div>
         <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onmousedown=${(ev) => ev.preventDefault()} onclick=${() => dialog.close()}>×</button>
       </header>
       <div class="yn-dialog-body yn-me-official-pick">
