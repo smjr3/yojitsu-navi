@@ -3829,13 +3829,19 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       search: p.customerName,
     }));
     // 押した要素の click が画面の外を押したとして閉じないよう、押し終えてから中身を入れ替える
-    const toForm = (preset) => setTimeout(() => openRowDialog({ fileId: "contracts", mode: "add", preset, focus }), 0);
+    // 待つ間に閉じられた（× や画面の外を押した）ときは登録の画面を開かない
+    const toForm = (preset) =>
+      setTimeout(() => {
+        if (dialog.open && pick.isConnected) openRowDialog({ fileId: "contracts", mode: "add", preset, focus });
+      }, 0);
     const pick = combobox({
       id: "yn-me-official-pick",
       name: "__official_pick",
       options,
       placeholder: T.masters.officialPickPlaceholder,
       onChange: (v) => {
+        // 欄を離れたときの確定（閉じるボタン・画面の外を押したときなど）では進まない。候補を選ぶ・Enter のときだけ
+        if (document.activeElement !== pick.input) return;
         const p = candidates.find((x) => x.projectId === v);
         if (p) toForm({ project_id: p.projectId, customer_name: p.customerName, project_name: p.projectName });
       },
@@ -3849,7 +3855,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     dialog.replaceChildren(html`<div class="yn-dialog-inner">
       <header class="yn-dialog-head">
         <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${T.ledger.addNew.contracts}</h2>${infoTip(T.masters.officialPickTip, { label: T.masters.dialogTipLabel })}</div>
-        <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onclick=${() => dialog.close()}>×</button>
+        <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onmousedown=${(ev) => ev.preventDefault()} onclick=${() => dialog.close()}>×</button>
       </header>
       <div class="yn-dialog-body yn-me-official-pick">
         <div class="yn-me-field"><label for="yn-me-official-pick">${T.masters.officialPickLabel}</label>${pick}</div>

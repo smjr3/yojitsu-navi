@@ -152,4 +152,24 @@ test("新しい案件はまず正式な案件から探す（§195）: 未登録�
   await d.locator('[data-role="manual"]').click();
   await expect(d.locator("#yn-me-f-project_name")).toHaveValue("");
   await expect(d.locator("#yn-me-f-project_name")).toBeEnabled();
+  // 案件名どおりに打ってから × で閉じても、登録の画面には進まない（欄を離れたときの確定で進まない）
+  await page.keyboard.press("Escape");
+  if (await d.locator('[data-role="discard"]').isVisible().catch(() => false)) await d.locator('[data-role="discard"]').click();
+  await page.locator('[data-fk="add:contracts"]').click();
+  await input.fill(name);
+  await d.locator(".yn-dialog-head button.yn-btn-icon").click();
+  await page.waitForTimeout(200);
+  await expect(d).toHaveCount(0);
+  // 画面の外を押して閉じても同じ
+  await page.locator('[data-fk="add:contracts"]').click();
+  await input.fill(name);
+  await page.mouse.click(5, 5);
+  await page.waitForTimeout(200);
+  await expect(d).toHaveCount(0);
+  // Enter で決めたときは進む
+  await page.locator('[data-fk="add:contracts"]').click();
+  await input.fill(name);
+  await input.press("ArrowDown");
+  await input.press("Enter");
+  await expect(d.locator("#yn-me-f-project_name")).toHaveValue(name);
 });
