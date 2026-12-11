@@ -177,7 +177,10 @@ renderDiagrams(document.querySelector(".yn-prose"));
 // 使い方のページの一覧は、狭い画面では畳んでおく（広い画面では左に固定して開いたまま。SPEC §195）
 {
   const box = document.querySelector(".yn-guide-nav-box");
-  if (box && !matchMedia("(min-width: 1024px)").matches) box.open = false;
+  const wide = matchMedia("(min-width: 1024px)");
+  if (box && !wide.matches) box.open = false;
+  // 広い画面では開閉の行を出さないので、幅を広げたら開き直す（畳んだまま開けなくならないように）
+  if (box) wide.addEventListener("change", (e) => (box.open = e.matches));
 }
 \`\`\`
 `;

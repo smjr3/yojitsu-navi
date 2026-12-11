@@ -103,6 +103,10 @@ describe("画面の「?」から使い方へのリンク", () => {
     expect(currentGuidePath("/")).toBe("/");
     expect(currentGuidePath("/index.html")).toBe("/");
     expect(currentGuidePath("/sub/plan.html")).toBe("/plan");
+    // サブフォルダに置いたトップ（GitLab Pages の /<プロジェクト>/）も全体サマリー
+    expect(currentGuidePath("/yojitsu-navi/")).toBe("/");
+    expect(guideHref(null, "/yojitsu-navi/")).toBe("./guide-screens#summary");
+    expect(currentGuidePath("/yojitsu-navi/teams")).toBe("/teams");
     expect(guideHref(null, "/plan")).toBe("./guide-plan#about");
     expect(guideHref("今月の進捗（12月・速報）", "/team")).toBe("./guide-screens#summary");
     expect(guideHref("見出しの無いもの", "/members")).toBe("./guide-screens#members");

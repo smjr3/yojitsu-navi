@@ -88,6 +88,16 @@ for (const width of [390, 320]) {
   });
 }
 
+test("狭い画面で畳んだページの一覧は、幅を広げると開いて左に出る（開閉の行が無い幅で閉じたままにしない）", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 800 });
+  await gotoPage(page, "/guide-basics");
+  const box = page.locator(".yn-guide-nav-box");
+  await expect(box).not.toHaveAttribute("open", "");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(box).toHaveAttribute("open", "");
+  await expect(page.getByRole("navigation", { name: T.guide.pagesLabel }).getByRole("link", { name: "はじめに" })).toBeVisible();
+});
+
 // 広い画面では一覧を本文の左に固定し、本文・表・図は残りの幅いっぱいに使う（SPEC §171）。計算ルールも同じ
 for (const path of ["/guide", "/guide-masters", "/rules"]) {
   test(`1280px: ${path} は目次が左に残り、本文・表・図が残りの幅いっぱい`, async ({ page }) => {

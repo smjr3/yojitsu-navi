@@ -106,7 +106,9 @@ export const GUIDE_LINKS = Object.freeze({
 
 /** 今の画面のパス（"/plan" など。試用版の "plan.html" やサブフォルダに置いた場合も最後の名前で見る） */
 export function currentGuidePath(pathname = typeof location === "undefined" ? "/" : location.pathname) {
-  const last = pathname.replace(/\/+$/, "").split("/").pop()?.replace(/\.html$/, "") ?? "";
+  // 末尾が "/" ならトップ（全体サマリー）。サブフォルダに置いた場合（"/yojitsu-navi/"）も同じ
+  if (pathname === "" || pathname.endsWith("/")) return "/";
+  const last = pathname.split("/").pop()?.replace(/\.html$/, "") ?? "";
   return last === "" || last === "index" ? "/" : `/${last}`;
 }
 
