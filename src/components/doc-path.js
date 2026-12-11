@@ -1,5 +1,5 @@
 /**
- * 契約書の場所（SPEC §180）: contracts.csv の document_path を表示して、ボタンでクリップボードへコピーする。
+ * 契約書の場所（SPEC §180）・原価試算表の場所（§193）: contracts.csv の document_path・cost_estimate_path を表示して、ボタンでクリップボードへコピーする。
  * ファイルサーバーのパス（\\server\share\… など）は文字で出す（ブラウザからは開けない。コピーしてエクスプローラーに貼る）。
  * http(s) の URL だけは普通のリンクにする。表のセルでも使うので dom.js の h() で作る（§107）
  */
@@ -58,15 +58,16 @@ export function copyButton(text, label) {
 }
 
 /**
- * 契約書の場所の表示（パス＋コピーのボタン）。path が空なら null（何も出さない）
+ * 契約書・原価試算表の場所の表示（パス＋コピーのボタン）。path が空なら null（何も出さない）
  * @param {string | undefined} path
  * @param {string} name 読み上げ用の案件名
- * @param {{ compact?: boolean }} [opts] compact = 表のセル用（パスを 1 行で省略し、全体はツールチップ）
+ * @param {{ compact?: boolean, copyLabel?: string }} [opts] compact = 表のセル用（パスを 1 行で省略し、全体はツールチップ）。
+ *   copyLabel = コピーのボタンの読み上げ（{name} 入り。既定は契約書）
  */
 export function docPathView(path, name, opts = {}) {
   if (!path) return null;
   const text = isWebUrl(path)
     ? h("a", { class: "yn-doc-path-text", href: path, target: "_blank", rel: "noopener noreferrer", title: opts.compact ? path : null }, path)
     : h("span", { class: "yn-doc-path-text", title: opts.compact ? path : null }, path);
-  return h("span", { class: opts.compact ? "yn-doc-path is-compact" : "yn-doc-path" }, text, copyButton(path, fmt(T.docPath.copyLabel, { name })));
+  return h("span", { class: opts.compact ? "yn-doc-path is-compact" : "yn-doc-path" }, text, copyButton(path, fmt(opts.copyLabel ?? T.docPath.copyLabel, { name })));
 }

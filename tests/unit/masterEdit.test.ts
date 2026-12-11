@@ -695,6 +695,27 @@ describe("案件（contracts.csv。§80）", () => {
     expect(back.rows.map((r) => rowRecord(back, r).document_path ?? "")).toEqual([path, ""]);
   });
 
+  it("原価試算表の場所（cost_estimate_path。§193）: 契約書の場所と同じ扱い。両方入れると入れた順に見出しの末尾へ足す。数字は変わらない", () => {
+    const before = parseMasterDoc("contracts", CONTRACTS);
+    const def = MASTER_FILES.contracts.columns.find((c) => c.name === "cost_estimate_path")!;
+    expect(def).toMatchObject({ required: false, onlyIfPresent: true, addOnInput: true, listHidden: true });
+    expect(MASTER_FILES.contracts.editableColumns).toContain("cost_estimate_path");
+    const est = "\\\\fileserver\\estimates\\A社\\\"保守\" 原価試算表,2.xlsx";
+    const only = updateRow(withColumn(before, "cost_estimate_path"), "o0", { cost_estimate_path: est });
+    expect(impactBetween(before, only, range).months).toEqual([]);
+    const text1 = serializeMasterDoc(only).text;
+    expect(text1.split("\n")[0]).toBe("contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note,cost_estimate_path");
+    expect(text1.split("\n")[2]).toBe("C2,B社,運用,T1,2025-10-01,2026-09-30,600000,");
+    const both = updateRow(withColumn(only, "document_path"), "o1", { document_path: "https://example.com/c" });
+    const text2 = serializeMasterDoc(both).text;
+    expect(text2.split("\n")[0]).toBe("contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note,cost_estimate_path,document_path");
+    const back = parseMasterDoc("contracts", text2);
+    expect(back.rows.map((r) => [rowRecord(back, r).cost_estimate_path ?? "", rowRecord(back, r).document_path ?? ""])).toEqual([
+      [est, ""],
+      ["", "https://example.com/c"],
+    ]);
+  });
+
   it("変更者・変更日を書く", () => {
     const doc = updateRow(parseMasterDoc("contracts", CONTRACTS), "o0", { total_amount: "1300000" });
     expect(serializeMasterDoc(stampChangedRows(doc, "taro", "2025-10-01")).text.split("\n")[1]).toBe("C1,A社,保守,T1,2025-04-01,2026-03-31,1300000,,taro,2025-10-01");

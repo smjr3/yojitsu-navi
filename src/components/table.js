@@ -1033,6 +1033,8 @@ export function contractInfoColumns({ team = true } = {}) {
     { key: "totalAmount", label: T.columns.totalAmount, type: "money", optional: true },
     // 契約書の場所（§180）。選べる列。セルは 1 行に省略してコピーのボタン（行を開かない）
     { key: "documentPath", label: T.columns.documentPath, type: "text", optional: true, get: (r) => r.contract?.documentPath ?? "", exportValue: (r) => r.contract?.documentPath ?? "", render: (r) => docPathView(r.contract?.documentPath, r.projectName || r.customerName || "", { compact: true }) ?? "" },
+    // 原価試算表の場所（§193）。契約書と同じ作り
+    { key: "costEstimatePath", label: T.columns.costEstimatePath, type: "text", optional: true, get: (r) => r.contract?.costEstimatePath ?? "", exportValue: (r) => r.contract?.costEstimatePath ?? "", render: (r) => docPathView(r.contract?.costEstimatePath, r.projectName || r.customerName || "", { compact: true, copyLabel: T.docPath.costCopyLabel }) ?? "" },
   ];
 }
 

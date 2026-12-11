@@ -129,6 +129,21 @@ describe("parseDataset", () => {
     expect("documentPath" in (parseDataset(files()).dataset.contracts[0] ?? {})).toBe(false);
   });
 
+  it("原価試算表の場所（cost_estimate_path。§193）: 契約書の場所と同じく任意の列。片方だけ・列の順番が違っても読む。空・列なしなら付けない", () => {
+    const est = "\\\\fileserver\\estimates\\A社\\原価試算表 第2版, 最終.xlsx";
+    const doc = "\\\\fileserver\\contracts\\A社";
+    const text = `contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note,cost_estimate_path,document_path\nC1,A,P,,2026-04-01,2027-03-31,100,, ${csvCell(est)} ,${csvCell(doc)}\nC2,B,Q,,2026-04-01,2027-03-31,100,,,${csvCell(doc)}\nC3,C,R,,2026-04-01,2027-03-31,100,,https://example.com/e,\n`;
+    const { dataset, issues } = parseDataset(files({ contracts: text }));
+    expect(issues.filter((i) => i.file === "contracts.csv")).toEqual([]);
+    expect(dataset.contracts.map((c) => [c.costEstimatePath, c.documentPath])).toEqual([
+      [est, doc],
+      [undefined, doc],
+      ["https://example.com/e", undefined],
+    ]);
+    expect("costEstimatePath" in (dataset.contracts[1] ?? {})).toBe(false);
+    expect("costEstimatePath" in (parseDataset(files()).dataset.contracts[0] ?? {})).toBe(false);
+  });
+
   it("note が空なら省略、worklogFetchedAt が無ければ undefined", () => {
     const f = files({ contracts: "contract_id,customer_name,project_name,team_id,start_month,end_month,total_amount\nC1,A,P,,2026-04,2027-03,100\n" });
     delete f.worklogFetchedAt;
