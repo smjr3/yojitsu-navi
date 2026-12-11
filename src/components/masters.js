@@ -1586,7 +1586,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       })
       .filter(Boolean);
     const tableBody = html`<div class="yn-me-toolbar">
-        ${fixedRows && !def.addable ? null : html`<button type="button" class="yn-btn yn-btn-primary" data-fk=${`add:${fileId}`} disabled=${!editable} onclick=${() => openRowDialog({ fileId, mode: "add", focus: `add:${fileId}` })}>${addLabel}</button>`}
+        ${fixedRows && !def.addable ? null : html`<button type="button" class="yn-btn yn-btn-primary" data-fk=${`add:${fileId}`} disabled=${!editable} onclick=${() => (fileId === "contracts" ? openOfficialPick(`add:${fileId}`) : openRowDialog({ fileId, mode: "add", focus: `add:${fileId}` }))}>${addLabel}</button>`}
         ${search}
         <label class="yn-toggle-chip" for=${`yn-me-changed-${fileId}`}>${changedOnly}<span>${T.masters.onlyChanged}</span></label>
         ${showLeft ? html`<label class="yn-toggle-chip" for=${`yn-me-left-${fileId}`} title=${T.masters.showLeftTitle}>${showLeft}<span>${T.members.chipShowLeft}</span></label>` : null}
@@ -3805,6 +3805,70 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   /**
    * 追加（mode: "add"、template があればその行を写して適用開始月を翌月に）／修正（mode: "edit"）
    */
+  /**
+   * 新しい案件は、まず正式な案件（§98 の projects.csv）のうち、まだ案件に結び付いていないものから探して選ぶ（§196）。
+   * 選ぶと顧客名・案件名・正式な案件ID の入った登録の画面へ（データ確認の「案件に登録」と同じ。§103）。
+   * 見つからないときだけ「正式な案件に無い案件として入力」で今の登録の画面へ。正式な案件の一覧が無い・全部登録済みなら、すぐ登録の画面へ。
+   * 自動では結び付けない（選ぶのは人。曖昧な一致はしない）
+   */
+  function openOfficialPick(focus) {
+    if (locked || pendingDraft) return;
+    const doc = docs.contracts;
+    const linked = new Set(doc.rows.map((r) => cellOf(doc, r, "project_id")).filter(Boolean));
+    const candidates = officialProjects().filter((p) => !linked.has(p.projectId));
+    if (candidates.length === 0) {
+      openRowDialog({ fileId: "contracts", mode: "add", focus });
+      return;
+    }
+    returnFocusKey = focus;
+    // 同じ案件名の案件がもう登録されている候補には印（二重登録を避ける。§126 の「同じ案件名の案件」と同じ考え）
+    const names = new Set(doc.rows.map((r) => normalizeName(cellOf(doc, r, "project_name"))));
+    const options = sortedBy(candidates, (a, b) => compareText(a.customerName, b.customerName) || compareText(a.projectName, b.projectName) || compareId(a.projectId, b.projectId)).map((p) => ({
+      value: p.projectId,
+      label: p.projectName,
+      sub: [p.customerName, names.has(normalizeName(p.projectName)) ? T.masters.officialPickSameName : ""].filter(Boolean).join(" ・ "),
+      search: p.customerName,
+    }));
+    // 押した要素の click が画面の外を押したとして閉じないよう、押し終えてから中身を入れ替える
+    // 待つ間に閉じられた（× や画面の外を押した）ときは登録の画面を開かない
+    const toForm = (preset) =>
+      setTimeout(() => {
+        if (dialog.open && pick.isConnected) openRowDialog({ fileId: "contracts", mode: "add", preset, focus });
+      }, 0);
+    const pick = combobox({
+      id: "yn-me-official-pick",
+      name: "__official_pick",
+      options,
+      placeholder: T.masters.officialPickPlaceholder,
+      onChange: (v) => {
+        // 欄を離れたときの確定（閉じるボタン・画面の外を押したときなど）では進まない。候補を選ぶ・Enter のときだけ
+        if (document.activeElement !== pick.input) return;
+        const p = candidates.find((x) => x.projectId === v);
+        if (p) toForm({ project_id: p.projectId, customer_name: p.customerName, project_name: p.projectName });
+      },
+    });
+    const manual = html`<button type="button" class="yn-btn" data-role="manual">${T.masters.officialPickManual}</button>`;
+    manual.addEventListener("click", () => toForm(null));
+    const cancel = html`<button type="button" class="yn-btn">${T.masters.cancel}</button>`;
+    cancel.addEventListener("click", () => dialog.close());
+    // 押した瞬間に検索欄から離れると候補が閉じてボタンの位置がずれ、押した所が画面の外になる。押しても検索欄から離れないように
+    for (const btn of [manual, cancel]) btn.addEventListener("mousedown", (ev) => ev.preventDefault());
+    dialog.replaceChildren(html`<div class="yn-dialog-inner">
+      <header class="yn-dialog-head">
+        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${T.ledger.addNew.contracts}</h2>${infoTip(T.masters.officialPickTip, { label: T.masters.dialogTipLabel })}</div>
+        <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onmousedown=${(ev) => ev.preventDefault()} onclick=${() => dialog.close()}>×</button>
+      </header>
+      <div class="yn-dialog-body yn-me-official-pick">
+        <div class="yn-me-field"><label for="yn-me-official-pick">${T.masters.officialPickLabel}</label>${pick}</div>
+        <div class="yn-me-form-foot">${cancel}${manual}</div>
+      </div>
+    </div>`);
+    if (!dialog.open) dialog.showModal();
+    // 開いたらすぐ候補を出す（打てば絞れる）
+    pick.input.focus();
+    pick.input.click();
+  }
+
   /** 行の追加・修正の画面の Esc の確かめ（§194）を外すためのもの */
   let rowDialogGuard = null;
   function openRowDialog({ fileId, mode, rowId = null, template = null, preset = null, focus }) {

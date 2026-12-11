@@ -85,6 +85,8 @@ test.describe("デモ: 保存の前に止める", () => {
     await expect(page.locator(".yn-mr[aria-busy=\"false\"]")).toHaveCount(1);
     await page.locator("dialog[open]").getByRole("button", { name: "キャンセル" }).click().catch(() => {});
     await page.getByRole("button", { name: /新しい案件/ }).click();
+    // まず正式な案件から探す画面（§196）。ここでは正式な案件に無い案件として入力する
+    await page.locator('dialog[open] [data-role="manual"]').click();
     dialog = page.locator("dialog[open]");
     const second = await dialog.locator("#yn-me-f-contract_id").inputValue();
     expect(second).toMatch(/^C\d+$/);

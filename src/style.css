@@ -7003,3 +7003,14 @@ summary:has(> .yn-disc)::-webkit-details-marker {
     display: none !important;
   }
 }
+
+/* 新しい案件の前に正式な案件を探す画面（§196）。候補は欄の下に並べて（重ねない）、下のボタンを隠さない */
+.yn-me-official-pick .yn-combo-list {
+  position: static;
+  max-height: min(50vh, 420px);
+  margin-top: 4px;
+}
+/* 候補はいつも下に並ぶので、開く印は出さない（欄を押せば開く） */
+.yn-me-official-pick .yn-combo-toggle {
+  display: none;
+}
