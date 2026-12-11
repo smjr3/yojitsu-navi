@@ -673,7 +673,7 @@ test("社員番号・氏名は人事から取り込むため、保存済みの�
   await expect(group(page, "M001")).toContainText("佐藤 健一");
   // 「＋ 変更」でも氏名は前の履歴のまま
   await group(page, "M001").getByRole("button", { name: /の変更を追加/ }).click();
-  await expect(d.locator('[name="name"]')).toBeDisabled();
+  await expect(d.locator('[name="name"]')).toHaveAttribute("type", "hidden");
   await expect(d.locator('[name="name"]')).toHaveValue("佐藤 健一");
   await page.keyboard.press("Escape");
   // 新しいメンバーは社員番号・氏名を入力する
