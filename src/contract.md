@@ -121,6 +121,7 @@ if (vm) {
     <div><dt>${T.breakdown.totalAmount}</dt><dd class="num">${money(c.totalAmount, vm.unit)}</dd></div>
     ${c.note ? html`<div><dt>${T.contract.note}</dt><dd>${c.note}</dd></div>` : null}
     ${c.documentPath ? html`<div class="yn-facts-wide"><dt>${T.contract.documentPath}</dt><dd>${docPathView(c.documentPath, c.projectName || c.customerName)}</dd></div>` : null}
+    ${c.costEstimatePath ? html`<div class="yn-facts-wide"><dt>${T.contract.costEstimatePath}</dt><dd>${docPathView(c.costEstimatePath, c.projectName || c.customerName, { copyLabel: T.docPath.costCopyLabel })}</dd></div>` : null}
   </dl>`);
 }
 ```

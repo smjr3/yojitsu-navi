@@ -862,9 +862,16 @@ const DUMMY_DOCUMENT_PATHS: Readonly<Record<string, string>> = {
   C011: "https://example.com/contracts/data-platform",
 };
 
-/** 案件の行に契約書の場所（§180）を足す。見本の無い案件は空 */
-export function withDocumentPaths<T extends ContractRow>(contracts: readonly T[]): Array<T & { document_path: string }> {
-  return contracts.map((c) => ({ ...c, document_path: DUMMY_DOCUMENT_PATHS[c.contract_id] ?? "" }));
+/** 原価試算表の場所（§193。contracts.csv の cost_estimate_path）の見本。ファイル・フォルダ・URL の 3 通り。ほかの案件は空 */
+const DUMMY_COST_ESTIMATE_PATHS: Readonly<Record<string, string>> = {
+  C001: "\\\\fileserver\\estimates\\青葉物流\\倉庫管理システム保守 原価試算表.xlsx",
+  C003: "\\\\fileserver\\estimates\\みなと銀行",
+  C011: "https://example.com/estimates/data-platform",
+};
+
+/** 案件の行に契約書の場所（§180）と原価試算表の場所（§193）を足す。見本の無い案件は空 */
+export function withDocumentPaths<T extends ContractRow>(contracts: readonly T[]): Array<T & { document_path: string; cost_estimate_path: string }> {
+  return contracts.map((c) => ({ ...c, document_path: DUMMY_DOCUMENT_PATHS[c.contract_id] ?? "", cost_estimate_path: DUMMY_COST_ESTIMATE_PATHS[c.contract_id] ?? "" }));
 }
 
 /** 担当チームを空にして顧客の既定（§103.6）を使う案件の例。顧客の既定は元の担当チームと同じなので数字は変わらない */
@@ -911,7 +918,7 @@ export function writeDummy(opts: WriteOptions): { members: number; contracts: nu
   writeFileSync(join(out, "contracts.csv"), csv(
       withDocumentPaths(ct.contracts).map((r) => ({ ...r, ...contractDateCells({ startMonth: r.start_month, endMonth: r.end_month, ...(r.start_date ? { startDate: r.start_date } : {}), ...(r.end_date ? { endDate: r.end_date } : {}) }) })),
       // 契約期間は開始日・終了日（§181）
-      ["contract_id", "project_id", "customer_name", "project_name", "team_id", "start_date", "end_date", "total_amount", "note", "document_path"],
+      ["contract_id", "project_id", "customer_name", "project_name", "team_id", "start_date", "end_date", "total_amount", "note", "document_path", "cost_estimate_path"],
     ));
   writeFileSync(join(out, "projects.csv"), csv(pj.projects, ["project_id", "customer_name", "project_name"]));
   writeFileSync(join(out, "customer-teams.csv"), csv(ct.customerTeams, ["customer_name", "team_id", "note"]));
