@@ -1996,11 +1996,14 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       if (p.key.startsWith("c:")) continue;
       const k = `${f.memberId}|${p.key}|${f.month}`;
       let x = acc.get(k);
-      if (!x) acc.set(k, (x = { memberId: f.memberId, key: p.key, label: p.label, sub: p.sub, month: f.month, hours: 0 }));
+      if (!x) acc.set(k, (x = { memberId: f.memberId, key: p.key, label: p.label, sub: p.sub, month: f.month, hours: 0, future: false }));
       x.hours += f.hours;
+      // 先の日付の分があるかは案件ごとに見る（月の途中で契約が切り替わる案件は、前の契約の今日までの分も合わせて数える）
+      if (f.future !== false) x.future = true;
     }
     const out = [];
     for (const x of acc.values()) {
+      if (!x.future) continue;
       const rows = memberPeriodRows("assignments", x.memberId).filter((r) => projectOfContract(r.contractId).key === x.key && r.startMonth <= x.month && x.month <= r.endMonth);
       if (rows.length > 1) continue;
       let current = 0;

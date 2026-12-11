@@ -1056,4 +1056,6 @@ export interface FutureWork {
   contractId: string;
   month: YearMonth;
   hours: number;
+  /** この契約に先の日付の分があるか（false = 同じ人 × 月のほかの契約にだけある。案件ごとに合わせて数えるため出す） */
+  future: boolean;
 }

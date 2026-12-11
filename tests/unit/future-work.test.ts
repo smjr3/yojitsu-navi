@@ -44,8 +44,8 @@ describe("先の日付の作業時間のまとめ（§192）", () => {
       opts,
     );
     expect(m.futureWork).toEqual([
-      { memberId: "M1", contractId: "C1", month: "2026-10", hours: 22 },
-      { memberId: "M1", contractId: "C1", month: "2026-11", hours: 15 },
+      { memberId: "M1", contractId: "C1", month: "2026-10", hours: 22, future: true },
+      { memberId: "M1", contractId: "C1", month: "2026-11", hours: 15, future: true },
     ]);
   });
 
@@ -61,7 +61,31 @@ describe("先の日付の作業時間のまとめ（§192）", () => {
       ),
       opts,
     );
-    expect(m.futureWork).toEqual([{ memberId: "M1", contractId: "C1", month: "2026-10", hours: 2 }]);
+    expect(m.futureWork).toEqual([{ memberId: "M1", contractId: "C1", month: "2026-10", hours: 2, future: true }]);
+  });
+
+  it("月の途中で契約が切り替わる案件: 先の分が無い前の契約の今日までの分も future: false で出す（案件ごとに合わせて数える）", () => {
+    const m = buildModel(
+      ds(
+        [
+          worklog({ date: "2026-10-06", memberId: "M1", customerName: C, projectName: P, hours: 40 }), // 前の契約（10/15 まで）
+          worklog({ date: "2026-10-20", memberId: "M1", customerName: C, projectName: P, hours: 20 }), // 次の契約・今日まで
+          worklog({ date: "2026-10-28", memberId: "M1", customerName: C, projectName: P, hours: 8 }), // 次の契約・先の日付
+        ],
+        {
+          contracts: [
+            contract({ contractId: "C1", customerName: C, projectName: P, teamId: "T1", startMonth: "2026-04", endMonth: "2026-10", endDate: "2026-10-15" }),
+            contract({ contractId: "C2", customerName: C, projectName: P, teamId: "T1", startMonth: "2026-10", endMonth: "2027-03", startDate: "2026-10-16" }),
+          ],
+          mappings: [rule(C, P, "C1"), rule(C, P, "C2")],
+        },
+      ),
+      opts,
+    );
+    expect(m.futureWork).toEqual([
+      { memberId: "M1", contractId: "C1", month: "2026-10", hours: 40, future: false },
+      { memberId: "M1", contractId: "C2", month: "2026-10", hours: 28, future: true },
+    ]);
   });
 
   it("先の日付の行が無ければ空（紐付けをやり直さない）", () => {
