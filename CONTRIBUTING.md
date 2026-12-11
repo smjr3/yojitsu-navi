@@ -20,7 +20,7 @@ PR を出す前に確認すること:
   - 設定・運用・公開 → [docs/OPERATIONS.md](docs/OPERATIONS.md)、[docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md)、npmjs.com への公開 → [docs/RELEASE.md](docs/RELEASE.md)
   - テスト → [tests/e2e/README.md](tests/e2e/README.md)
 - [ ] README・docs に画像（スクリーンショット・バッジ）を載せていない・リポジトリに画像ファイルを置いていない（画面を変えるたびに古くなり、npm パッケージも大きくなるため。画面は `npm run dev` で確かめる）。どうしても必要な画像だけ `tests/unit/docs-links.test.ts` の `IMAGE_ALLOWLIST` に理由つきで足す（今は 0 件）
-- [ ] 流れ・手順・判断の分かれ道・ファイルや数値の関係は、文章に加えて Mermaid の図（` ```mermaid ` のコードブロック）でも示した（SPEC §170）。図はテキストなので画像の禁止に当たらない。文章は消さずに残し、図と食い違わないように両方直す。npm のページに出る `packages/app/README.md` には図を入れない（npm は Mermaid を描かない）。アプリの使い方・計算ルール（`src/i18n/guide.txt`・`rules.txt`）にも同じ書き方で図を置ける（画面が開いたときだけ図の部品を読む）
+- [ ] 流れ・手順・判断の分かれ道・ファイルや数値の関係は、文章に加えて Mermaid の図（` ```mermaid ` のコードブロック）でも示した（SPEC §170）。図はテキストなので画像の禁止に当たらない。文章は消さずに残し、図と食い違わないように両方直す。npm のページに出る `packages/app/README.md` には図を入れない（npm は Mermaid を描かない）。アプリの使い方・計算ルール（`src/i18n/guide/*.txt`・`rules.txt`）にも同じ書き方で図を置ける（画面が開いたときだけ図の部品を読む）
 - [ ] 文書の中のリンク・ファイル名・コマンドが今も存在する
 - [ ] PR の説明に「ドキュメント: 何を直したか」を書いた（直す必要が無ければ理由）
 
@@ -53,7 +53,7 @@ flowchart LR
 - 表の行・マスなど数の多い部品は `h()`（`src/components/dom.js`）で作る（`` html`` `` は呼ぶたびに HTML を解析するので重い。SPEC §107）
 - ダイアログを閉じた後の片付けは `onDialogClose()`（`src/components/dom.js`）で付ける（close イベントは遅れて届くので、直接つなぐと開き直した中身を消す。SPEC §176）
 - 検索・絞り込みの文字の欄は `onTextInput()`（`src/components/text-input.js`）で反映する（日本語の変換中に描き直すと文字が確定される。SPEC §105）
-- 画面の文言は `src/i18n/ja.js`・`src/i18n/rules.txt`・`src/i18n/guide.txt` に集める（[docs/TEXTS.md](docs/TEXTS.md)）。画面を変えたら「使い方」（`guide.txt`）も同じ PR で直す
+- 画面の文言は `src/i18n/ja.js`・`src/i18n/rules.txt`・`src/i18n/guide/*.txt` に集める（[docs/TEXTS.md](docs/TEXTS.md)）。**行える操作すべてに、このアプリを初めて使う人が読んで操作できる使い方があること**: 画面・操作を変えたら「使い方」（`guide/*.txt`）と「?」からのリンク（`src/components/guide-links.js`）も同じ PR で直す（SPEC §195。`tests/unit/guide-pages.test.ts`・`tests/e2e/guide-links.spec.ts` が検査）
 - Windows・Linux のどちらでも動かす（本番の Runner は Windows。SPEC §79）: `.gitlab-ci.yml` の `script` にシェルの構文を書かず `scripts/ci/*.mjs` に入れる。`bash`・`grep` などに頼らない、パスは `path` で扱う、文字列の並べ替えは言語を指定する、npm は `scripts/lib/npm.mjs` で起動する。テストのタイムアウトは `scaled()`、性能の判定は `measure()`、長く待つ別プロセスは `runAsync()`（`tests/test-env.ts`。SPEC §79.1）
 - ビルドは必ず `npm run build`（`npx observable build` を直接使わない。[docs/DATA_LOADERS.md](docs/DATA_LOADERS.md)）
 - 文書・コメント・設定に個人のアカウント名や外部サービスのアカウント情報を書かない（例外は `packages/app/package.json` の `repository.url` だけ。npm の trusted publishing に要る。SPEC §121）

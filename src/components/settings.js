@@ -8,6 +8,7 @@ import { T, fmt } from "../i18n/index.js";
 import { ACCESS_LEVELS, checkConnection, effectiveSaveMode, TOKEN_WARN_DAYS, tokenDaysLeft, tokenPageUrl, webProjectUrl } from "../core/gitlab.js";
 import { cachedTokenExpiry, clearToken, demoCanMerge, getToken, gitlabFetch, publishMrCount, resetDemo, setDemoCanMerge, setToken, tokenRemembered } from "./gitlab-client.js";
 import { infoTip, sectionTitle } from "./layout.js";
+import { guideHref } from "./guide-links.js";
 import { ACCENTS, TEXT_SIZES } from "./appearance.js";
 
 /** ビルド時に head へ入れたバージョン情報（observablehq.config.js の buildInfo）。無い項目は出さない */
@@ -150,7 +151,7 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
       }
     });
     return html`<div class="yn-settings-field">
-      <div class="yn-title-with-tip"><label class="yn-me-label" for="yn-set-token">${T.settings.tokenLabel}</label>${infoTip(`${demo ? T.settings.tokenDemoHelp : T.settings.tokenHelp} ${T.settings.rememberHint}`, { label: T.settings.tokenTipLabel })}</div>
+      <div class="yn-title-with-tip"><label class="yn-me-label" for="yn-set-token">${T.settings.tokenLabel}</label>${infoTip(`${demo ? T.settings.tokenDemoHelp : T.settings.tokenHelp} ${T.settings.rememberHint}`, { label: T.settings.tokenTipLabel, guide: guideHref("トークン") })}</div>
       <div class="yn-me-inline">${input}<button type="button" class="yn-btn yn-btn-primary" data-role="token-save" onclick=${save}>${T.settings.tokenSave}</button>${tokenLink()}</div>
       <label class="yn-settings-check-label" for="yn-set-remember">${remember} ${T.settings.remember}</label>
     </div>`;
@@ -166,7 +167,7 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
       focus("#yn-set-demo-role");
     });
     return html`<div class="yn-settings-field yn-settings-demo">
-      <div class="yn-title-with-tip"><label class="yn-settings-check-label" for="yn-set-demo-role">${role} ${T.settings.demoRole}</label>${infoTip(T.settings.demoRoleHint, { label: T.settings.demoRoleTipLabel })}</div>
+      <div class="yn-title-with-tip"><label class="yn-settings-check-label" for="yn-set-demo-role">${role} ${T.settings.demoRole}</label>${infoTip(T.settings.demoRoleHint, { label: T.settings.demoRoleTipLabel, guide: guideHref("デモ") })}</div>
       <p><button type="button" class="yn-btn yn-btn-sm" data-role="demo-reset" onclick=${() => {
         resetDemo();
         notice = T.settings.demoResetDone;

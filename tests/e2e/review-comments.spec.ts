@@ -140,10 +140,12 @@ test.describe("リソース計画: 名前列の幅", () => {
 });
 
 test("使い方: リーダー層向けの表記、画面の表に計算ルールを並べない、着地見込みは選んだ期間の終わりと明記", async ({ page }) => {
+  await gotoPage(page, "/guide-masters");
+  await expect(page.locator("#observablehq-main")).not.toContainText("リーダー向け");
+  await expect(page.getByRole("heading", { level: 2, name: "マスタ編集とは" })).toBeVisible();
   await gotoPage(page, "/guide");
   const main = page.locator("#observablehq-main");
   await expect(main).not.toContainText("リーダー向け");
-  await expect(main.getByRole("heading", { name: /マスタ編集（リーダー層向け）/ })).toBeVisible();
   await expect(main).not.toContainText("選んだ期間に関係なく");
   await expect(main).toContainText("選んだ期間の終わり");
   await expect(main).not.toContainText("☾");

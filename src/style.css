@@ -2290,6 +2290,265 @@ th[aria-sort="descending"] .yn-sort-icon {
   }
 }
 
+/* 使い方（複数ページ。SPEC §195）: 左の目次はページの一覧＋開いているページの節。狭い画面では本文の上に畳む */
+.yn-prose h3 {
+  font-size: calc(16px * var(--yn-fs-big));
+  margin: 24px 0 6px;
+  scroll-margin-top: calc(var(--yn-sticky-h, 0px) + 12px);
+}
+.yn-prose .yn-anchor {
+  scroll-margin-top: calc(var(--yn-sticky-h, 0px) + 12px);
+}
+.yn-guide-nav-box > summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  background: var(--yn-wash);
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: calc(14px * var(--yn-fs));
+}
+.yn-guide-nav-box[open] > summary {
+  border-radius: 8px 8px 0 0;
+}
+.yn-prose-toc ol.yn-guide-pages {
+  display: block;
+  margin: 0;
+  border-radius: 0 0 8px 8px;
+}
+.yn-guide-pages > li > a {
+  display: block;
+  padding: 2px 0;
+}
+.yn-guide-pages > li.is-current > a {
+  font-weight: 700;
+  color: var(--yn-text-1);
+  text-decoration: none;
+}
+.yn-prose-toc ol.yn-guide-sections {
+  display: block;
+  margin: 2px 0 6px;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--theme-foreground-focus, var(--yn-link));
+  background: none;
+  font-size: calc(13px * var(--yn-fs));
+}
+@media (min-width: 1024px) {
+  .yn-guide-nav-box > summary {
+    display: none;
+  }
+  .yn-prose-toc ol.yn-guide-pages {
+    border-radius: 8px;
+  }
+}
+.yn-guide-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 40px 0 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--yn-hairline);
+}
+.yn-guide-pager a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 48%;
+  padding: 8px 12px;
+  border: 1px solid var(--yn-hairline);
+  border-radius: var(--yn-radius-sm);
+  text-decoration: none;
+}
+.yn-guide-pager a:hover {
+  border-color: var(--yn-link);
+}
+.yn-guide-pager small {
+  color: var(--yn-text-muted);
+  font-size: calc(12px * var(--yn-fs));
+}
+.yn-guide-pager-next {
+  margin-left: auto;
+  text-align: right;
+}
+/* 画面の見取り図（実物の部品の見た目で描いた図。画像は置かない決まりのため HTML で描く。SPEC §195） */
+.yn-gshot {
+  margin: 12px 0 16px;
+}
+.yn-gshot-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--yn-wash);
+  border: 1px solid var(--yn-hairline);
+  border-radius: var(--yn-radius);
+  overflow-x: auto;
+  font-size: calc(13px * var(--yn-fs));
+}
+.yn-gshot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.yn-gshot-row > * {
+  flex-shrink: 0;
+}
+.yn-gshot-row.is-bar,
+.yn-gshot-row.is-head,
+.yn-gshot-row.is-cell {
+  padding: 6px 8px;
+  background: var(--yn-card);
+  border: 1px solid var(--yn-hairline);
+  border-radius: var(--yn-radius-sm);
+}
+.yn-gshot-row.is-head {
+  font-weight: 600;
+  color: var(--yn-text-2);
+}
+.yn-gshot-row.is-sub {
+  margin-left: 16px;
+}
+.yn-gshot-row.is-meta {
+  color: var(--yn-text-muted);
+  gap: 12px;
+}
+.yn-gshot-row.is-alert {
+  padding: 6px 8px;
+  border-radius: var(--yn-radius-sm);
+  background: var(--yn-danger-bg);
+  color: var(--yn-danger-text);
+}
+.yn-gshot-gap {
+  flex: 1 1 8px;
+}
+.yn-gshot-logo {
+  font-weight: 700;
+  color: var(--yn-link);
+  margin-right: 6px;
+}
+.yn-gshot-tab {
+  padding: 2px 6px;
+  color: var(--yn-text-2);
+}
+.yn-gshot-tab.is-on {
+  color: var(--yn-text-1);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--yn-link);
+}
+.yn-gshot-title {
+  font-size: calc(18px * var(--yn-fs));
+  font-weight: 700;
+  color: var(--yn-text-1);
+}
+.yn-gshot-title.is-small {
+  font-size: calc(15px * var(--yn-fs));
+}
+.yn-gshot-label {
+  color: var(--yn-text-muted);
+}
+.yn-gshot-text.is-warn {
+  color: var(--yn-warn-text);
+}
+.yn-gshot-select {
+  padding: 2px 8px;
+  min-width: 4em;
+  background: var(--yn-card);
+  border: 1px solid var(--yn-hairline-strong);
+  border-radius: var(--yn-radius-sm);
+  color: var(--yn-text-2);
+}
+.yn-gshot-seg {
+  display: inline-flex;
+  border: 1px solid var(--yn-hairline-strong);
+  border-radius: var(--yn-radius-sm);
+  overflow: hidden;
+  background: var(--yn-card);
+}
+.yn-gshot-seg > span {
+  padding: 2px 8px;
+  color: var(--yn-text-2);
+}
+.yn-gshot-seg > span + span {
+  border-left: 1px solid var(--yn-hairline);
+}
+.yn-gshot-seg > span.is-on {
+  background: var(--yn-wash);
+  color: var(--yn-text-1);
+  font-weight: 600;
+}
+.yn-gshot-icon {
+  padding: 0 2px;
+}
+.yn-gshot-th,
+.yn-gshot-td {
+  min-width: 6em;
+  padding: 0 6px;
+}
+.yn-gshot-th i {
+  font-style: normal;
+  margin-left: 4px;
+  color: var(--yn-text-muted);
+}
+.yn-gshot-th.is-grip {
+  min-width: 0;
+  color: var(--yn-link);
+}
+.yn-gshot-td.is-under {
+  background: var(--yn-under-bg);
+}
+.yn-gshot-td.is-over {
+  background: var(--yn-warn-bg);
+}
+.yn-gshot-band,
+.yn-gshot-chart {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 28px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.yn-gshot-band {
+  min-width: 160px;
+  background: color-mix(in srgb, var(--yn-series-budget) 18%, transparent);
+}
+.yn-gshot-band i,
+.yn-gshot-chart i {
+  width: 22px;
+  background: var(--yn-series-cost);
+}
+.yn-gshot-chart i {
+  background: var(--yn-series-budget);
+}
+.yn-gshot-band i.is-over {
+  background: var(--yn-danger);
+}
+.yn-gshot-band i.is-prelim {
+  background: repeating-linear-gradient(45deg, var(--yn-series-cost) 0 3px, transparent 3px 6px);
+}
+/* 見取り図の番号（下の箇条書きの番号と対応） */
+.yn-gmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--yn-accent);
+  color: var(--yn-on-accent);
+  font: 700 calc(11px * var(--yn-fs))/1 var(--sans-serif);
+}
+/* 「?」の吹き出しの最後の「使い方で詳しく」（SPEC §195） */
+.yn-tip-guide {
+  display: block;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--yn-hairline);
+  font-weight: 600;
+}
+
 /* ---------------------------------------------------------------------------
  * 印刷
  * ------------------------------------------------------------------------- */

@@ -6,6 +6,7 @@ import { dateIso, dateTimeJst, fiscalYearLabel } from "./format.js";
 import { isWorklogStale, rebaseModel, viewerAsOf } from "../core/index.js";
 import { T, fmt } from "../i18n/index.js";
 import { setMemberTipModel } from "./member-tip.js";
+import { guideHref } from "./guide-links.js";
 
 /** 速報バッジ（期間に速報月を含むとき） */
 export function preliminaryBadge(includes) {
@@ -58,7 +59,7 @@ export function pageHeader({ model, title, lead, breadcrumbs = [], includesPreli
   return html`<header class="yn-page-header">
     ${crumbs}
     <div class="yn-page-title-row">
-      <div class="yn-title-with-tip"><h1 class="yn-page-title">${title}</h1>${lead ? infoTip(lead, { label: tipLabel(T.layout.aboutPage, title) }) : null}</div>
+      <div class="yn-title-with-tip"><h1 class="yn-page-title">${title}</h1>${lead ? infoTip(lead, { label: tipLabel(T.layout.aboutPage, title), guide: guideHref(null), title: typeof title === "string" ? title : null }) : null}</div>
       ${extra}
     </div>
     ${meta
@@ -79,10 +80,12 @@ const tipLabel = (template, title) => (typeof title === "string" ? fmt(template,
 /**
  * 説明の「?」アイコン。カーソルを合わせる・フォーカスする・押すと吹き出しで説明を出す（Esc で閉じる）。
  * 画面を簡潔に保つため、操作案内や補足は本文に出さずここに入れる。
+ * guide（"./guide-plan#cell" など。components/guide-links.js の guideHref）を渡すと、最後に「使い方で詳しく」のリンクを付ける（SPEC §195）
  */
-export function infoTip(content, { label = T.layout.infoLabel } = {}) {
+export function infoTip(content, { label = T.layout.infoLabel, guide = null, title = null } = {}) {
   const id = `yn-tip-${++tipSeq}`;
-  const pop = html`<span class="yn-tip-pop" role="tooltip" id=${id}>${content}</span>`;
+  const more = guide ? html`<a class="yn-tip-guide" href=${guide} aria-label=${title ? fmt(T.guide.moreAria, { title }) : null}>${T.guide.more} ›</a>` : null;
+  const pop = html`<span class="yn-tip-pop" role="tooltip" id=${id}>${content}${more}</span>`;
   const btn = html`<button type="button" class="yn-tip-btn" aria-label=${label} aria-describedby=${id} aria-expanded="false">?</button>`;
   const root = html`<span class="yn-tip">${btn}${pop}</span>`;
   let pinned = false;
@@ -102,7 +105,11 @@ export function infoTip(content, { label = T.layout.infoLabel } = {}) {
   };
   // 吹き出しは position: fixed なので、開いている間にスクロールしたら閉じる
   const onScroll = (e) => e.target !== pop && hide(); // 長い説明を吹き出しの中でスクロールしたときは閉じない
+  // マウスを「?」から吹き出しの中のリンクへ動かす間（すき間を通る）に閉じないよう、少し待ってから閉じる
+  let hideTimer = 0;
   const show = () => {
+    clearTimeout(hideTimer);
+    if (root.classList.contains("is-open")) return;
     root.classList.add("is-open");
     place();
     // 吹き出しが近くの別の「?」やボタンに重なっても押せるように、読むだけの吹き出しはクリックを素通りさせる。
@@ -120,9 +127,15 @@ export function infoTip(content, { label = T.layout.infoLabel } = {}) {
   };
   btn.addEventListener("click", () => (pinned && root.classList.contains("is-open") ? hide() : ((pinned = true), show())));
   root.addEventListener("mouseenter", show);
-  root.addEventListener("mouseleave", () => pinned || hide());
+  root.addEventListener("mouseleave", () => {
+    if (pinned) return;
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, more ? 250 : 0);
+  });
   btn.addEventListener("focus", show);
-  btn.addEventListener("blur", hide);
+  // フォーカスが吹き出しの中のリンクへ移ったときは閉じない（Tab で「使い方で詳しく」へ進める）
+  btn.addEventListener("blur", (e) => (e.relatedTarget && pop.contains(e.relatedTarget) ? null : hide()));
+  more?.addEventListener("blur", (e) => (e.relatedTarget === btn ? null : hide()));
   btn.addEventListener("keydown", (e) => e.key === "Escape" && hide());
   return root;
 }
@@ -133,7 +146,7 @@ export function infoTip(content, { label = T.layout.infoLabel } = {}) {
  */
 export function sectionTitle(title, hint, actions = null, status = null, switcher = null) {
   return html`<div class="yn-section-head">
-    <div><div class="yn-title-with-tip"><h2 class="yn-section-title">${title}</h2>${hint ? infoTip(hint, { label: tipLabel(T.layout.aboutSection, title) }) : null}</div>${status ? html`<p class="yn-section-hint">${status}</p>` : null}</div>
+    <div><div class="yn-title-with-tip"><h2 class="yn-section-title">${title}</h2>${hint ? infoTip(hint, { label: tipLabel(T.layout.aboutSection, title), guide: guideHref(typeof title === "string" ? title : ""), title: typeof title === "string" ? title : null }) : null}</div>${status ? html`<p class="yn-section-hint">${status}</p>` : null}</div>
     ${actions ? html`<div class="yn-section-actions">${actions}</div>` : null}
     ${switcher ? html`<div class="yn-section-switch">${switcher}</div>` : null}
   </div>`;

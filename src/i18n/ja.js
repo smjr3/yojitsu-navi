@@ -4,7 +4,7 @@
  * ─────────────────────────────────────────────────────────────
  *  画面に出る見出し・説明・ボタン名・警告・Excel の列名などはここにまとめています。
  *  文言を直すときは、このファイルの "…" の中だけを書き換えてください。
- *  （計算ルール画面の本文は同じフォルダの rules.txt、使い方画面の本文は guide.txt にあります）
+ *  （計算ルール画面の本文は同じフォルダの rules.txt、使い方画面の本文は guide/ フォルダ にあります）
  *
  *  書き換えのルール
  *   - 左側の名前（例: title:）は変えない。プログラムがこの名前で文言を探します。
@@ -1685,10 +1685,29 @@ export default {
     defaultCostType: "工数 × 単価",
   },
 
-  // ── 使い方（本文は guide.txt） ───────────────────────────
+  // ── 使い方（本文は guide/*.txt） ───────────────────────────
   guide: {
-    lead: "予実ナビの画面の見かたと操作のしかたです。見るだけの方は 1〜6、リソース計画・マスタ編集を使うリーダーの方は 7〜9 も見てください。",
+    lead: "予実ナビの画面の見かたと操作のしかたです。左の一覧から、知りたいことのページを開いてください。初めての方は「はじめに」から読んでください。",
     tocLabel: "目次",
+    // 使い方のページ（並びはこの順。本文は src/i18n/guide/<file>.txt、画面の行き先は /<slug>）
+    pages: [
+      { slug: "guide", file: "index", title: "はじめに" },
+      { slug: "guide-basics", file: "basics", title: "画面の見方と共通の操作" },
+      { slug: "guide-screens", file: "screens", title: "各画面の見方" },
+      { slug: "guide-plan", file: "plan", title: "リソース計画を入れる" },
+      { slug: "guide-masters", file: "masters", title: "マスタ編集" },
+      { slug: "guide-approval", file: "approval", title: "申請と承認" },
+      { slug: "guide-settings", file: "settings", title: "設定・お知らせ" },
+      { slug: "guide-data-check", file: "data-check", title: "データ確認の対処" },
+      { slug: "guide-faq", file: "faq", title: "困ったとき・用語集" },
+    ],
+    // ページの一覧（左の目次）の名前と、前後のページへのリンク
+    pagesLabel: "使い方のページ",
+    prev: "前のページ",
+    next: "次のページ",
+    // 画面の「?」の吹き出しの最後のリンク（使い方の該当する節へ）
+    more: "使い方で詳しく",
+    moreAria: "{title}を使い方で詳しく見る",
     // 本文の図（Mermaid）の読み上げ用の名前
     diagramLabel: "図",
   },
@@ -2012,7 +2031,8 @@ export default {
     errPartial: "コミットは保存しました（申請は未作成）",
     modeMr: "新しいブランチに保存してリーダーに申請します（承認されると反映）。",
     modeDirect: "{branch} に直接コミットします。",
-    mrTitleSuffix: "（申請のタイトル）",
+    // 申請として保存するときの入力欄の名前（GitLab の言葉を使わない。§195）
+    mrTitleLabel: "申請のタイトル",
     saveMr: "変更を申請する",
     saveDirect: "GitLab に保存（直接コミット）",
     oneCommit: "{files} を 1 つのコミットで保存します。",

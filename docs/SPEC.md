@@ -897,7 +897,7 @@ GitHub Actions の無料枠を使い切ったため、CI の分数を減らす�
 ## 47. 使い方（利用者向けのマニュアル。2026-10-29 要望）
 「データ確認・計算ルールに並べて使い方のマニュアルも。エンドユーザーにリポジトリの README を見てもらう形は無しに」への対応。
 - 画面 `/guide`「使い方」を右端「⋯」のメニュー（`MORE`）の先頭に置く（使い方 → データ確認 → 計算ルール）。
-- 本文は `src/i18n/guide.txt`（Markdown。計算ルールの `rules.txt` と同じ書き方・同じ差し込み口 `{threshold}` など）。ページの組み立ては計算ルールと共通の `src/prose-page.js`。「## 番号. 名前」の見出しから先頭の目次を自動で作り、見出しの id は番号（`#7` でリソース計画の節）。
+- 本文は `src/i18n/guide.txt`（Markdown。計算ルールの `rules.txt` と同じ書き方・同じ差し込み口 `{threshold}` など）。ページの組み立ては計算ルールと共通の `src/prose-page.js`。「## 番号. 名前」の見出しから先頭の目次を自動で作り、見出しの id は番号（`#7` でリソース計画の節）。**§195 でやりたいこと別の複数ページ（`src/i18n/guide/*.txt`）にし、見出しの id は名前（`{#…}`）に変えた。**
 - 内容: 予実ナビでわかること（用語）、画面の移り方、表示条件、数値の読み方、着地見込みの切り替え、よくある使い方、リソース計画（セルの色: 1.0 未満は青・1.0 超は黄）、マスタ編集（＋ 変更・検証・下書き・保存＝ブランチ＋MR、マージはリーダー層〈Maintainer〉だけ）、設定（トークン）、データ確認、困ったとき。見るだけの人は 1〜6、リーダーは 7〜9。
 - アプリの中で完結させる: 利用者に見える文言（`ja.js`・`rules.txt`・`guide.txt`）で README・docs・リポジトリへ誘導しない。データ確認・計算ルールの画面の説明（「?」）にあった README・`docs/SPEC.md` への誘導も外した。リンクはアプリ内の画面・節だけ。
 - スクリーンショットは載せない（画面を変えるたびに古くなるため）。代わりに各画面へのリンクを置き、実際の画面を開いて確かめられるようにする。
@@ -2918,7 +2918,7 @@ flowchart LR
     r["README・CONTRIBUTING・docs/・tests/e2e/README"]
   end
   subgraph app["アプリ（使い方・計算ルール）"]
-    t["guide.txt・rules.txt"] -->|"prose-page.js"| pre["pre.yn-mermaid"]
+    t["guide/*.txt・rules.txt"] -->|"prose-page.js"| pre["pre.yn-mermaid"]
     pre -->|"図のある画面だけ"| lib["@mermaid-js/tiny を読む"]
     lib --> th["テーマの色・文字で SVG に"]
   end
@@ -2927,7 +2927,7 @@ flowchart LR
 
 - **書き方**: 流れ・手順・判断の分かれ道・ファイルや数値の関係は、文章に加えて Mermaid の図（` ```mermaid `）でも示す。**文章は残す**（2026-12-03 依頼者が選択。SPEC は仕様の正なので、細かい条件を図に置き換えて落とさない。図と文章が食い違わないよう両方直す）。図はテキストなので画像の禁止（§37・CONTRIBUTING）に当たらない。
 - **文書**: README・CONTRIBUTING・docs/ のすべて（SPEC・DATA・DATA_LOADERS・OPERATIONS・DEPLOY_GITLAB・RELEASE・EXTENDING・UI_NOTES・CORE_NOTES・TEXTS・DUMMY_DATA・PROJECT_HANDOVER）と tests/e2e/README に図を足した。GitHub・GitLab は図として描く。npm のページに出る `packages/app/README.md` には入れない（npm は Mermaid を描かず記法のまま出るため）。
-- **アプリの使い方・計算ルール**: 本文（`src/i18n/guide.txt`・`rules.txt`）に同じ書き方で図を置く。`prose-page.js` が ` ```mermaid ` を `<pre class="yn-mermaid">` にし、`src/components/diagrams.js` の `renderDiagrams()` が描く。Framework の組み込みの mermaid は CDN（`npm:`）から読むので使わない（§「ライブラリの読み込み」）。
+- **アプリの使い方・計算ルール**: 本文（`src/i18n/guide/*.txt`・`rules.txt`）に同じ書き方で図を置く。`prose-page.js` が ` ```mermaid ` を `<pre class="yn-mermaid">` にし、`src/components/diagrams.js` の `renderDiagrams()` が描く。Framework の組み込みの mermaid は CDN（`npm:`）から読むので使わない（§「ライブラリの読み込み」）。
   - **図の部品は図のある画面だけで読む**（2026-12-03 依頼者が選択）: 依存 `@mermaid-js/tiny`（Mermaid の軽量版。依存なし・約 2.8 MB、gzip で約 0.76 MB）を、ローダ `src/vendor/mermaid-tiny.js.js` がモジュールの形にして `_file/vendor/` に出す（配布物は `<script>` 向けで、最後の行の `globalThis` への代入を `export default` に置き換えるだけ。docs/DATA_LOADERS.md 7.）。ほかの画面は読まない。本体の `mermaid`（約 130 MB）は依存込みのパッケージが大きくなるので使わない。SVG に書き出してコミットするのは画像の禁止に当たるので使わない。
   - **テーマを守る**（依頼者）: 色はアプリの CSS の値（カードの面 `--yn-card`・文字 `--yn-text-1`/`--yn-text-2`・テーマカラー `--yn-accent`・線 `--yn-hairline-strong`・面 `--yn-wash`）を読んで Mermaid の `base` テーマに当てる。文字はアプリのフォント、大きさは文字の大きさの設定（`--yn-fs`）に合わせる。`<html>` の `data-theme`・`data-accent`・`data-text-size` が変わったら描き直す。
   - 狭い画面では元の 75% までは縮め、それより狭いときは枠の中で横にスクロールする。描く前は記法を透明にして高さだけ取る。描けない記法は記法のまま出す（本文は図が無くても読めるように書く）。
@@ -3231,6 +3231,21 @@ flowchart LR
 - **金額・単価のカンマ**: 金額・時間単価の欄は 3 桁ごとにカンマを付けて見せる（欄を離れたとき・開いたとき）。CSV にはカンマなしで書く（`,`・`，` を除く）。
 - 実装: `src/components/masters.js` の `openRowDialog`（`FORM_GROUPS`・`fieldBlock`・`tryClose`）・`fieldFor`（`team` は `combobox`、`number` は `groupDigits`）・`teamTreeOptions`、`src/style.css` の `.yn-me-fgroup`・`.yn-me-when`・`.yn-me-field.is-changed`・`.yn-me-form-foot`。
 - 再発防止: `tests/e2e/form-ux.spec.ts`、`tests/unit/group-digits.test.ts`。
+
+## 195. 使い方を初めての人向けに書き直し、画面の「?」から該当の節へ（2026-12-11 依頼者）
+
+依頼者「マニュアルが薄い。マスタの編集など、このアプリを何も知らない人を想定した案内になっていない。利用者から質問攻めにあっている。実ページからマニュアルの該当ページへのリンクも」「1 ページに無理に収めなくてよい。分割して見やすく」「行うことのできる全ての操作に手厚いマニュアルが存在すること」「必要に応じて図解。中身の薄い図は不要」。
+
+- **決まり（今後の変更でも守る）**: 画面で行える操作すべてに、このアプリを初めて使う人が読んで操作できる使い方がある。画面・操作を変える変更は、同じ変更で使い方と「?」からのリンクも直す。
+- **ページ**: やりたいこと別の 9 ページ（依頼者がカードで選択）。`/guide` はじめに（役割別の道案内・用語の最小限）、`/guide-basics` 画面の見方と共通の操作、`/guide-screens` 各画面の見方、`/guide-plan` リソース計画を入れる、`/guide-masters` マスタ編集、`/guide-approval` 申請と承認、`/guide-settings` 設定・お知らせ、`/guide-data-check` データ確認の対処、`/guide-faq` 困ったとき・用語集。順番と名前は `ja.js` の `guide.pages`、本文は `src/i18n/guide/<file>.txt`、ページは `src/guide*.md.js` から `guidePage()`（`src/prose-page.js`）。
+- **書き方**: 各操作に「どこで・何を押す・何を入れる・どうなる（反映まで）」と、つまずきやすい点を書く。マスタ編集はタブごとに、足す・変える（日付から効く変更）・直す（入れ間違い）・終了の違いを例で示す。用語集は画面の言葉で。
+- **見つけ方**: 左にページの一覧（今のページは節まで開く。1024px 未満は畳み、押すと開く）、上にパンくず（使い方 › ページ名）、下に前後のページ。「⋯」の使い方はどのページでも選択中の表示。
+- **画面からのリンク**: 見出し横などの「?」の吹き出しの最後に「使い方で詳しく ›」を出し、該当の節を開く（依頼者がカードで選択。画面の見た目・説明文は増やさない）。行き先は `src/components/guide-links.js`（`GUIDE_LINKS`: 画面のパスと見出しの名前 → 節、`DIALOG_GUIDE`: マスタ編集のダイアログ）。吹き出しはマウスでリンクへ動かしても閉じない。使い方のページの中の「?」には出さない。
+- **節の行き先**: 見出しを `## 名前 {#行き先}` と書き、id は名前の英字（番号にしない。節を足しても「?」のリンクが変わらないように）。古い `/guide#7` のような番号のリンクは入口のページの先頭が開く。
+- **図**: 文章だけでは追いにくい流れ・判断の分かれ道にだけ Mermaid の図を置く（申請から反映まで、予定 → 速報 → 確定、変更か修正かの判断、承認の流れ、データ確認の流れ）。中身の薄い図は入れない。画面の配置は「見取り図」（`figure.yn-gshot`。HTML と CSS の枠で画像は使わない、読み上げは図の名前だけ）に番号を付け、直後の番号付きの説明と対応させる。
+- あわせて、マスタ編集の保存欄の見出しを、申請するときは「申請のタイトル」にした（使い方と画面の言葉をそろえる）。
+- 導入先: 作業なし。`guide.txt` を書き換えていた導入先は、`guide/` の該当ページに書き直す（古いファイルは読まない）。
+- 再発防止: `tests/unit/guide-pages.test.ts`（ページと本文・ローダの対応、見出しに行き先があり重複しない、本文のリンクの行き先がある、`GUIDE_LINKS`・`DIALOG_GUIDE` の行き先がある、すべての画面・マスタのタブ・ダイアログに行き先がある、画面のボタン「＋ …」などの操作の文言が使い方に書いてある）、`tests/e2e/guide-links.spec.ts`（全画面・マスタ編集の全タブとダイアログ・リソース計画の「?」にリンクがあり開ける）、`tests/e2e/guide.spec.ts`（一覧・前後のページ・はみ出し・見取り図）、`a11y.spec.ts` に全ページを追加。
 
 ## 196. 新しい案件は、まず正式な案件から探す（2026-12-11 依頼者）
 

@@ -17,6 +17,7 @@ import { mergeRemade, prepareRemake, rebaseRemake, remakeMergeRequest } from "..
 import { getToken, publishMrCount } from "./gitlab-client.js";
 import { dateTimeJst, integer } from "./format.js";
 import { infoTip } from "./layout.js";
+import { guideHref } from "./guide-links.js";
 
 const PIPE_CHIP = { success: "yn-chip-ok", failed: "yn-chip-warn" };
 
@@ -628,7 +629,7 @@ export function mergeRequestsPanel({ cfg, fetchImpl, now = () => new Date(), des
     };
     el.replaceChildren(html`<section class=${`yn-me-section yn-mr${n && !open ? " is-folded" : ""}`} aria-labelledby="yn-mr-title" aria-busy=${state.status === "loading" || state.loadingChanges ? "true" : "false"}>
       <div class="yn-mr-bar">
-        <div class="yn-title-with-tip"><h2 id="yn-mr-title" class="yn-section-title">${T.mr.title}${n ? html` <span class="yn-mr-count">${fmt(T.mr.countLabel, { n: integer(n) })}</span>` : null}</h2>${infoTip(cfg.mode === "demo" ? `${T.mr.hint} ${T.mr.demoNote}` : T.mr.hint, { label: fmt(T.layout.aboutSection, { title: T.mr.title }) })}</div>
+        <div class="yn-title-with-tip"><h2 id="yn-mr-title" class="yn-section-title">${T.mr.title}${n ? html` <span class="yn-mr-count">${fmt(T.mr.countLabel, { n: integer(n) })}</span>` : null}</h2>${infoTip(cfg.mode === "demo" ? `${T.mr.hint} ${T.mr.demoNote}` : T.mr.hint, { label: fmt(T.layout.aboutSection, { title: T.mr.title }) , guide: guideHref(T.mr.title) })}</div>
         ${n ? html`<div class="yn-mr-tally">${attention ? html`<span class="yn-chip yn-chip-warn"><span aria-hidden="true">!</span> ${fmt(T.mr.attentionCount, { n: integer(attention) })}</span>` : null}${mineN ? html`<span class="yn-chip yn-chip-neutral">${fmt(T.mr.mineCount, { n: integer(mineN) })}</span>` : null}</div>` : null}
         <div class="yn-mr-bar-actions">
           ${n ? html`<button type="button" class="yn-btn yn-btn-sm" aria-expanded=${String(open)} aria-controls="yn-mr-list" data-fk="mr:list" onclick=${toggleList}>${open ? T.mr.foldList : fmt(T.mr.unfoldList, { n: integer(n) })}</button>` : null}
