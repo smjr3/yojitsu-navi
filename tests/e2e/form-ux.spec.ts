@@ -127,7 +127,7 @@ for (const width of [390, 1280]) {
   });
 }
 
-test("新しい案件はまず正式な案件から探す（§195）: 未登録の正式な案件を選ぶと顧客名・案件名の入った登録へ。無ければ「正式な案件に無い案件として入力」", { tag: "@smoke" }, async ({ page }) => {
+test("新しい案件はまず正式な案件から探す（§196）: 未登録の正式な案件を選ぶと顧客名・案件名の入った登録へ。無ければ「正式な案件に無い案件として入力」", { tag: "@smoke" }, async ({ page }) => {
   await gotoPage(page, "/masters?view=contracts");
   await page.locator('[data-fk="add:contracts"]').click();
   const d = dialog(page);

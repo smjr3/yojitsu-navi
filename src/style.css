@@ -6745,7 +6745,7 @@ summary:has(> .yn-disc)::-webkit-details-marker {
   }
 }
 
-/* 新しい案件の前に正式な案件を探す画面（§195）。候補は欄の下に並べて（重ねない）、下のボタンを隠さない */
+/* 新しい案件の前に正式な案件を探す画面（§196）。候補は欄の下に並べて（重ねない）、下のボタンを隠さない */
 .yn-me-official-pick .yn-combo-list {
   position: static;
   max-height: min(50vh, 420px);

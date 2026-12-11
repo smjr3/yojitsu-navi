@@ -3232,7 +3232,7 @@ flowchart LR
 - 実装: `src/components/masters.js` の `openRowDialog`（`FORM_GROUPS`・`fieldBlock`・`tryClose`）・`fieldFor`（`team` は `combobox`、`number` は `groupDigits`）・`teamTreeOptions`、`src/style.css` の `.yn-me-fgroup`・`.yn-me-when`・`.yn-me-field.is-changed`・`.yn-me-form-foot`。
 - 再発防止: `tests/e2e/form-ux.spec.ts`、`tests/unit/group-digits.test.ts`。
 
-## 195. 新しい案件は、まず正式な案件から探す（2026-12-11 依頼者）
+## 196. 新しい案件は、まず正式な案件から探す（2026-12-11 依頼者）
 
 依頼者「新規の案件を登録する際に、まず正規の案件が無いか確認させたほうが良い」。§194 の登録の画面にも正式な案件の欄はあるが、選ばずに手で入力できてしまい、取り込み（§98）にある案件を二重に登録しやすい。依頼者がカードで「登録の最初に正式な案件を探す」を選んだ。
 

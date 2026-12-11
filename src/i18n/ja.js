@@ -1949,7 +1949,7 @@ export default {
     // 登録・修正の画面（§194）
     requiredMark: "必須",
     officialProjectField: "正式な案件",
-    // 新しい案件は、まず正式な案件から探す（§195）
+    // 新しい案件は、まず正式な案件から探す（§196）
     officialPickLabel: "正式な案件から選ぶ",
     officialPickPlaceholder: "案件名・顧客名で検索",
     officialPickManual: "正式な案件に無い案件として入力",
