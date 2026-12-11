@@ -21,6 +21,7 @@ const dialog = (page: import("@playwright/test").Page) => page.locator("dialog.y
 test("新しい案件: まとまりの順に並び、案件ID は下の行に値だけ。入力もれは欄の下に出る", { tag: "@smoke" }, async ({ page }) => {
   await gotoPage(page, "/masters?view=contracts");
   await page.locator('[data-fk="add:contracts"]').click();
+  await page.locator('dialog[open] [data-role="manual"]').click();
   const d = dialog(page);
   await expect(d.locator(".yn-me-fgroup-title")).toHaveText([/^どの案件か/, /^期間と金額/, /^担当と資料/]);
   // 各まとまりの欄
@@ -118,9 +119,37 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 700 });
     await gotoPage(page, "/masters?view=contracts");
     await page.locator('[data-fk="add:contracts"]').click();
+    await page.locator('dialog[open] [data-role="manual"]').click();
     const d = dialog(page);
     await expect(d.getByRole("button", { name: "追加する" })).toBeInViewport();
     const overflow = await d.locator(".yn-dialog-body").evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
   });
 }
+
+test("新しい案件はまず正式な案件から探す（§195）: 未登録の正式な案件を選ぶと顧客名・案件名の入った登録へ。無ければ「正式な案件に無い案件として入力」", { tag: "@smoke" }, async ({ page }) => {
+  await gotoPage(page, "/masters?view=contracts");
+  await page.locator('[data-fk="add:contracts"]').click();
+  const d = dialog(page);
+  await expect(d.locator(".yn-dialog-title")).toHaveText("＋ 新しい案件");
+  const input = d.locator("#yn-me-official-pick");
+  await expect(input).toBeFocused();
+  const list = d.locator("#yn-me-official-pick-listbox");
+  await expect(list).toBeVisible();
+  // 候補はまだ案件に結び付いていない正式な案件だけ
+  const first = list.locator('[role="option"]').first();
+  const name = (await first.locator(".yn-combo-label").innerText()).trim();
+  await first.click();
+  // 登録の画面: 正式な案件・顧客名・案件名が入っている（顧客名・案件名は正式な値で変えられない）
+  await expect(d.locator(".yn-me-fgroup-title").first()).toHaveText(/^どの案件か/);
+  await expect(d.locator("#yn-me-f-project_name")).toHaveValue(name);
+  await expect(d.locator("#yn-me-f-project_name")).toBeDisabled();
+  await expect(d.locator('input[type="hidden"][name="project_id"]')).not.toHaveValue("");
+  // 閉じて、正式な案件に無い案件として入力
+  await page.keyboard.press("Escape");
+  if (await d.locator('[data-role="discard"]').isVisible().catch(() => false)) await d.locator('[data-role="discard"]').click();
+  await page.locator('[data-fk="add:contracts"]').click();
+  await d.locator('[data-role="manual"]').click();
+  await expect(d.locator("#yn-me-f-project_name")).toHaveValue("");
+  await expect(d.locator("#yn-me-f-project_name")).toBeEnabled();
+});
