@@ -78,7 +78,7 @@ import { fetchLatestMasters } from "../core/latestMasters.js";
 import { DEMO_BASE_SHA } from "../core/gitlab-mock.js";
 import { docFromCsvText } from "../core/csvEdit.js";
 import { memberHref, teamHref, contractHref } from "./links.js";
-import { contractPeriodJa, dateJa, dateTimeJst, decimal, monthDayJa, formatPercent, integer, leaveLabel, maxFractionFormat, money, moneySigned, monthJa, periodJa, pointsSigned } from "./format.js";
+import { contractPeriodJa, dateJa, groupDigits, dateTimeJst, decimal, monthDayJa, formatPercent, integer, leaveLabel, maxFractionFormat, money, moneySigned, monthJa, periodJa, pointsSigned } from "./format.js";
 import { buildHref, savedState } from "./state.js";
 import { targetChip, targetPct, targetSpec } from "./targets.js";
 import { numberButton } from "./breakdown.js";
@@ -616,6 +616,32 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const level = cellOf(docs.teams, v.row, "level");
       return { id, label: `${cellOf(docs.teams, v.row, "name") || id}${level ? `（${level}）` : ""}` };
     });
+  }
+  /**
+   * 組織の候補を木の順に（§194。親の下に子を字下げ。絞り込み中は上位の名前を補足に出す §117）。
+   * 同じ段の並びは組織のファイルの順。親が見つからない組織と、親子が輪になった組織は一番上の段に出す
+   */
+  function teamTreeOptions() {
+    const latest = latestByKey(docs.teams, "team_id");
+    const info = [...latest.entries()].map(([id, v]) => ({ id, name: cellOf(docs.teams, v.row, "name") || id, level: cellOf(docs.teams, v.row, "level"), parent: cellOf(docs.teams, v.row, "parent_team_id") }));
+    const children = new Map();
+    for (const t of info) {
+      const p = t.parent && t.parent !== t.id && latest.has(t.parent) ? t.parent : "";
+      if (!children.has(p)) children.set(p, []);
+      children.get(p).push(t);
+    }
+    const out = [];
+    const seen = new Set();
+    const walk = (t, depth, path) => {
+      if (seen.has(t.id)) return;
+      seen.add(t.id);
+      out.push({ value: t.id, label: t.name, sub: t.level, depth, path: path.join(" / "), search: path.join(" ") });
+      for (const c of children.get(t.id) ?? []) walk(c, depth + 1, [...path, t.name]);
+    };
+    for (const t of children.get("") ?? []) walk(t, 0, []);
+    // 輪になって上の段から辿れない組織も、選べるように残す
+    for (const t of info) walk(t, 0, []);
+    return out;
   }
   /** メンバーの候補（名前で選ぶ。補足に所属・役職。ID は一致にだけ使う） */
   function memberOptions() {
@@ -3519,7 +3545,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const req = col.required;
     if (col.input === "kind") {
       return html`<select id=${id} name=${col.name} class="yn-select" required=${req} disabled=${disabled}>
-        ${["employee", "partner"].map((k) => html`<option value=${k} selected=${value === k}>${KIND_LABELS[k]}（${k}）</option>`)}
+        ${["employee", "partner"].map((k) => html`<option value=${k} selected=${value === k}>${KIND_LABELS[k]}</option>`)}
         ${value !== "" && value !== "employee" && value !== "partner" ? html`<option value=${value} selected>${value}${T.masters.invalidValue}</option>` : null}
       </select>`;
     }
@@ -3535,12 +3561,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       </select>`;
     }
     if (col.input === "team") {
-      const opts = teamOptions();
-      return html`<select id=${id} name=${col.name} class="yn-select" disabled=${disabled}>
-        <option value="" selected=${value === ""}>${T.masters.noneOption}</option>
-        ${opts.map((o) => html`<option value=${o.id} selected=${value === o.id}>${o.label}</option>`)}
-        ${value !== "" && !opts.some((o) => o.id === value) ? html`<option value=${value} selected>${value}${T.masters.unknownTeam}</option>` : null}
-      </select>`;
+      // 組織は数十件あるので、文字で探せる選択欄（§117 と同じ木の並び。§194）。空 = なし
+      const cb = combobox({ id, name: col.name, options: [{ value: "", label: T.masters.noneOption }, ...teamTreeOptions()], value, required: req, disabled, placeholder: T.masters.noneOption, emptyLabel: "", max: Infinity, selectOnFocus: true, describedBy: `${id}-hint`, unknownLabel: (x) => `${x}${T.masters.unknownTeam}` });
+      cb.classList.add("yn-team-combo");
+      return cb;
     }
     if (col.input === "project") {
       // 案件で選ぶ（値は案件のキー）。ファイルに無い契約を指す既存の行は "c:<ID>" のまま持つ（§31.3）
@@ -3667,7 +3691,16 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       ta.value = value;
       return ta;
     }
-    return html`<input id=${id} name=${col.name} class="yn-input" type="text" value=${value} required=${req} disabled=${disabled} autocomplete="off" inputmode=${col.input === "number" ? "decimal" : null} aria-describedby=${`${id}-hint`}>`;
+    if (col.input === "number") {
+      // 金額・単価は 3 桁ごとにカンマを付けて見せる（§194。保存はカンマなし）
+      const input = html`<input id=${id} name=${col.name} class="yn-input yn-me-number" type="text" value=${groupDigits(value)} required=${req} disabled=${disabled} autocomplete="off" inputmode="decimal" aria-describedby=${`${id}-hint`}>`;
+      input.addEventListener("blur", () => {
+        const v = groupDigits(input.value);
+        if (v !== input.value) input.value = v;
+      });
+      return input;
+    }
+    return html`<input id=${id} name=${col.name} class="yn-input" type="text" value=${value} required=${req} disabled=${disabled} autocomplete="off" aria-describedby=${`${id}-hint`}>`;
   }
 
   /** 過去月への影響の注記。何が変わるかは、過去の月で値が変わる列で出し分ける（§19.1） */
@@ -3675,6 +3708,22 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const eff = describeImpactEffects(fileId, impact.columns);
     return html`<p class="yn-me-impact" role="alert" data-cost-changes=${eff.costChanges ? "true" : "false"}><span aria-hidden="true">!</span> <strong>${T.masters.impact1} ${integer(impact.months.length)} ${T.masters.impact2}</strong><br>${describeImpactMonths(impact.months)} ${T.masters.particleNo}${eff.effects.join("、")}${T.masters.impact3}${eff.note ? html`<strong class="yn-me-impact-safe">${eff.note}</strong>` : null}${tail}</p>`;
   }
+
+  /**
+   * 登録・修正の画面のまとまり（§194）: [見出しのキー（T.masters.formGroups）, 列の並び]。決める順に並べる。
+   * ここに無い列は最後の「その他」へ。いつから効くか（適用開始日）は別に先頭へ出す
+   */
+  const FORM_GROUPS = {
+    members: [["person", ["member_id", "name"]], ["role", ["kind", "title", "status"]], ["affiliation", ["division", "department", "section", "team_id"]]],
+    rates: [["rate", ["key", "hourly_rate", "provisional"]]],
+    teams: [["org", ["team_id", "name", "level"]], ["parent", ["parent_team_id", "leader_member_id"]]],
+    contracts: [["project", ["project_id", "customer_name", "project_name"]], ["periodAmount", ["start_date", "end_date", "total_amount"]], ["charge", ["team_id", "document_path", "cost_estimate_path", "note"]]],
+    customers: [["customer", ["customer_name", "team_id", "note"]]],
+    holidays: [["holiday", ["date", "name"]]],
+    assignments: [["assign", ["member_id", "contract_id"]], ["periodAlloc", ["start_month", "end_month", "allocation"]]],
+    outside: [["assign", ["member_id", "type"]], ["periodAlloc", ["start_month", "end_month", "person_months", "note"]]],
+    targets: [["target", ["target_id"]], ["goal", ["remaining_rate", "start_month", "end_month", "note"]]],
+  };
 
   /** 正式な案件ID の無い案件で変えられる列（§137） */
   const CONTRACT_LINK_COLUMNS = ["customer_name", "project_name", "project_id"];
@@ -3755,6 +3804,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   /**
    * 追加（mode: "add"、template があればその行を写して適用開始月を翌月に）／修正（mode: "edit"）
    */
+  /** 行の追加・修正の画面の Esc の確かめ（§194）を外すためのもの */
+  let rowDialogGuard = null;
   function openRowDialog({ fileId, mode, rowId = null, template = null, preset = null, focus }) {
     if (locked || pendingDraft) return;
     returnFocusKey = focus;
@@ -3843,29 +3894,83 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
             ? T.plan.addLead
             : T.masters.addAssignmentLead;
 
-    const fixedValues = fixedColumns.length
-      ? html`<dl class="yn-me-dl yn-me-fixed" aria-describedby="yn-me-fixed-note">${fixedColumns.map((c) => html`<div><dt>${c.label}</dt><dd>${displayValue(fileId, c.name, (initial[c.name] ?? "").trim()) || "—"}</dd></div>`)}</dl><p class="yn-me-small" id="yn-me-fixed-note">${T.masters.importedReadonly}</p>`
-      : null;
-    const form = html`<form class="yn-me-form" novalidate>
+    // 入力欄の補足（§194: 欄の下には出さず、まとまりの見出しの「?」にまとめる。読み上げ用に欄にも結び付けたまま残す）
+    const hintFor = (c) => {
+      const keyLocked = lockKey(c.name);
+      const disabled = keyLocked || lockImported(c.name);
+      const pair = pairs[c.name];
+      return `${keyLocked ? T.masters.keyLocked : disabled && lockedByDef(c.name) ? T.masters.importedReadonly : disabled ? T.masters.hrReadonly : pair ? pair.hint : fileId === "members" && c.name === "member_id" ? T.masters.hintMemberKey : c.name === "team_id" && c.input !== "text" ? "" : fileId === "targets" && c.name === "start_month" ? T.masters.hintTargetStart : fileId === "targets" && c.name === "end_month" ? T.masters.hintEndMonth : fileId === "contracts" ? (CONTRACT_HINTS[c.name] ?? FIELD_HINTS[c.name] ?? "") : (FIELD_HINTS[c.name] ?? "")}${fileId === "contracts" && c.name === "team_id" && customerDefaults().size > 0 ? T.masters.hintContractTeamDefault : ""}`;
+    };
+    const labelFor = (c) => (pairs[c.name] ? pairs[c.name].label : withOutside && c.input === "project" ? T.masters.colWork : c.input === "officialProject" ? T.masters.officialProjectField : c.label);
+    const fieldName = (c) => (c.input === "project" ? PROJECT_FIELD : c.input === "target" ? TARGET_FIELD : c.name);
+    const valueFor = (c) => {
+      const pair = pairs[c.name];
+      const tType = (initial.target_type ?? "").trim();
+      const tId = (initial.target_id ?? "").trim();
+      return pair ? pairedDateValue(initial, c.name, pair) : c.input === "target" ? (tType || tId ? `${tType}:${tId}` : "") : (initial[c.name] ?? "").trim();
+    };
+    // 変えられない欄（取り込みの列・変更の追加の対象）は入力欄にせず、上に値だけ出す。値は hidden で持つ（§194）
+    const textOnly = shownColumns.filter((c) => lockKey(c.name) || lockImported(c.name));
+    // 案件ID（§103）は続き番号を入れておくので、下の行に値だけ出す（§194）
+    const idInFoot = fileId === "contracts" ? shownColumns.find((c) => c.name === "contract_id" && !textOnly.includes(c)) : null;
+    const inputColumns = shownColumns.filter((c) => !textOnly.includes(c) && c !== idInFoot);
+    const fixedNote = fixedColumns.length ? T.masters.importedReadonly : "";
+    const fixedValues =
+      fixedColumns.length || textOnly.length
+        ? html`<dl class="yn-me-dl yn-me-fixed" aria-describedby=${fixedNote ? "yn-me-fixed-note" : null}>${fixedColumns.map((c) => html`<div><dt>${c.label}</dt><dd>${displayValue(fileId, c.name, (initial[c.name] ?? "").trim()) || "—"}</dd></div>`)}${textOnly.map((c) => {
+            const v = valueFor(c);
+            const shown = pairs[c.name] || c.input === "date" ? (v ? dateJa(v) : "") : displayValue(fileId, c.name, v);
+            return html`<div><dt>${labelFor(c)}</dt><dd>${shown || "—"}<input type="hidden" id=${`yn-me-f-${c.name}`} name=${fieldName(c)} value=${v}><span class="yn-me-field-hint visually-hidden" id=${`yn-me-f-${c.name}-hint`}>${hintFor(c)}</span></dd></div>`;
+          })}</dl>${fixedNote ? html`<p class="yn-me-small" id="yn-me-fixed-note">${fixedNote}</p>` : null}`
+        : null;
+    const fieldBlock = (c, tip = null) => {
+      const label = html`<label for=${`yn-me-f-${c.name}`}>${labelFor(c)}${c.required ? html`<span class="yn-me-req" aria-hidden="true">${T.masters.requiredMark}</span>` : null}</label>`;
+      const labelTip = c.input === "status" ? infoTip(html`${T.masters.statusTip.map((t, i) => html`${i ? html`<br>` : ""}${t}`)}`, { label: T.masters.statusTipLabel }) : tip;
+      return html`<div class=${c.name === "note" ? "yn-me-field is-wide" : "yn-me-field"} data-col=${c.name}>
+        ${labelTip ? html`<span class="yn-me-label-row">${label}${labelTip}</span>` : label}
+        ${fieldFor(fileId, pairs[c.name] ? { ...c, input: "date" } : c, valueFor(c), false, { withOutside, projectName: (initial.project_name ?? "").trim() })}
+        <span class="yn-me-field-hint visually-hidden" id=${`yn-me-f-${c.name}-hint`}>${hintFor(c)}</span>
+      </div>`;
+    };
+    // 決める順のまとまりに分けて並べる（§194）。いつから効くか（適用開始日）は先頭に
+    const whenCol = def.history === "effective" ? inputColumns.find((c) => c.name === "effective_from") : null;
+    const grouped = [];
+    const placed = new Set(whenCol ? [whenCol] : []);
+    for (const [key, names] of FORM_GROUPS[fileId] ?? []) {
+      const cols = names.map((n) => inputColumns.find((c) => c.name === n && !placed.has(c))).filter(Boolean);
+      for (const c of cols) placed.add(c);
+      if (cols.length) grouped.push({ key, cols });
+    }
+    const rest = inputColumns.filter((c) => !placed.has(c));
+    if (rest.length) grouped.push({ key: grouped.length ? "other" : "", cols: rest });
+    const tipOf = (cols, label) => {
+      const lines = cols.map((c) => [labelFor(c), hintFor(c)]).filter(([, t]) => t);
+      return lines.length ? infoTip(html`${lines.map(([l, t], i) => html`${i ? html`<br>` : ""}<strong>${l}</strong>: ${t}`)}`, { label }) : null;
+    };
+    // まとまりが 1 つだけなら見出しは出さない（題名と同じことを言うだけなので）。補足は題名の「?」に足す
+    const single = grouped.length === 1;
+    const groupTitle = (key) => T.masters.formGroups[key] ?? T.masters.formGroups.other;
+    // 変更の追加・修正では「いつから」を先頭に。新しく足すときは、誰・何か（最初のまとまり）を決めてから
+    const whenFirst = mode === "edit" || !!template || grouped.length === 0;
+    const whenBlock = whenCol ? html`<div class="yn-me-when">${fieldBlock(whenCol, single ? null : tipOf([whenCol], fmt(T.masters.groupTipLabel, { group: labelFor(whenCol) })))}</div>` : null;
+    const form = html`<form class="yn-me-form yn-me-rowform" novalidate>
       ${fixedValues}
       <div class="yn-me-fields">
-        ${shownColumns.map((c) => {
-          const keyLocked = lockKey(c.name);
-          const disabled = keyLocked || lockImported(c.name);
-          const tType = (initial.target_type ?? "").trim();
-          const tId = (initial.target_id ?? "").trim();
-          const pair = pairs[c.name];
-          const value = pair ? pairedDateValue(initial, c.name, pair) : c.input === "target" ? (tType || tId ? `${tType}:${tId}` : "") : (initial[c.name] ?? "").trim();
-          return html`<div class="yn-me-field">
-            ${((label) => (c.input === "status" ? html`<span class="yn-me-label-row">${label}${infoTip(html`${T.masters.statusTip.map((t, i) => html`${i ? html`<br>` : ""}${t}`)}`, { label: T.masters.statusTipLabel })}</span>` : label))(html`<label for=${`yn-me-f-${c.name}`}>${pair ? pair.label : withOutside && c.input === "project" ? T.masters.colWork : c.label}${c.required ? html`<span class="yn-me-req" aria-hidden="true"> *</span>` : null}</label>`)}
-            ${fieldFor(fileId, pair ? { ...c, input: "date" } : c, value, disabled, { withOutside, projectName: (initial.project_name ?? "").trim() })}
-            <span class="yn-me-field-hint" id=${`yn-me-f-${c.name}-hint`}>${keyLocked ? T.masters.keyLocked : disabled && lockedByDef(c.name) ? T.masters.importedReadonly : disabled ? T.masters.hrReadonly : pair ? pair.hint : fileId === "members" && c.name === "member_id" ? T.masters.hintMemberKey : c.name === "team_id" && c.input !== "text" ? "" : fileId === "targets" && c.name === "start_month" ? T.masters.hintTargetStart : fileId === "targets" && c.name === "end_month" ? T.masters.hintEndMonth : fileId === "contracts" ? (CONTRACT_HINTS[c.name] ?? FIELD_HINTS[c.name] ?? "") : (FIELD_HINTS[c.name] ?? "")}${fileId === "contracts" && c.name === "team_id" && customerDefaults().size > 0 ? T.masters.hintContractTeamDefault : ""}</span>
-          </div>`;
-        })}
+        ${whenCol && whenFirst ? whenBlock : null}
+        ${grouped.flatMap((g, gi) => [
+          single
+            ? html`<div class="yn-me-grid">${g.cols.map((c) => fieldBlock(c))}</div>`
+            : html`<section class="yn-me-fgroup" data-group=${g.key}>
+                <h3 class="yn-me-fgroup-title">${groupTitle(g.key)}${tipOf(g.cols, fmt(T.masters.groupTipLabel, { group: groupTitle(g.key) }))}</h3>
+                <div class="yn-me-grid">${g.cols.map((c) => fieldBlock(c))}</div>
+              </section>`,
+          ...(whenCol && !whenFirst && gi === 0 ? [whenBlock] : []),
+        ])}
       </div>
       <div class="yn-me-form-msg" role="alert"></div>
       <div class="yn-me-confirm" hidden></div>
     </form>`;
+    const singleTip = single ? grouped[0].cols.concat(whenCol ? [whenCol] : []).map((c) => [labelFor(c), hintFor(c)]).filter(([, t]) => t) : [];
     // 取り込みモードのメンバー追加: 社員番号を選ぶと取り込み列を最新の行から写す
     if (fileId === "members" && importMode && mode === "add") {
       const idInput = form.querySelector('[name="member_id"]');
@@ -3896,8 +4001,60 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const msg = form.querySelector(".yn-me-form-msg");
     const confirmBox = form.querySelector(".yn-me-confirm");
     const submitBtn = html`<button type="submit" class="yn-btn yn-btn-primary" data-role="submit">${mode === "edit" ? T.masters.confirm : T.masters.add}</button>`;
-    const cancelBtn = html`<button type="button" class="yn-btn" onclick=${() => dialog.close()}>${T.masters.cancel}</button>`;
-    form.append(html`<div class="yn-me-form-foot">${cancelBtn}${submitBtn}</div>`);
+    const cancelBtn = html`<button type="button" class="yn-btn" onclick=${() => tryClose()}>${T.masters.cancel}</button>`;
+    const footNote = idInFoot ? html`<span class="yn-me-foot-note">${fmt(T.masters.contractIdShown, { id: valueFor(idInFoot) })}<input type="hidden" id="yn-me-f-contract_id" name="contract_id" value=${valueFor(idInFoot)}></span>` : null;
+    const footButtons = html`<span class="yn-me-foot-buttons">${cancelBtn}${submitBtn}</span>`;
+    const foot = html`<div class="yn-me-form-foot">${footNote}${footButtons}</div>`;
+    form.append(foot);
+    // 開いたときの値（§194）: 閉じる前の確かめと、修正・変更の追加で変えた欄の印に使う
+    const formState = () => [...form.elements].filter((el) => el.name && el.name !== "__allocation_unit").map((el) => `${el.name}=${el.value}`).join("\n");
+    const openedState = formState();
+    const isDirty = () => !!pending || formState() !== openedState;
+    /** 欄の見せている値（選択は選んだ名前、候補から選ぶ欄は名前、日付は年月日） */
+    const shownOf = (box) => {
+      const sel = box.querySelector("select:not(.yn-me-unit)");
+      if (sel) return sel.selectedOptions[0]?.textContent.trim() ?? "";
+      const combo = box.querySelector(".yn-combo-input");
+      if (combo) return combo.value.trim();
+      const el = box.querySelector("input:not([type=hidden]), textarea");
+      if (!el) return "";
+      return el.type === "date" && el.value ? dateJa(el.value) : el.value.trim();
+    };
+    const valueKeyOf = (box) => [...box.querySelectorAll("[name]")].filter((el) => el.name !== "__allocation_unit").map((el) => el.value.trim().replace(/[,，]/g, "")).join("\n");
+    // 修正と変更の追加では、開いたときから変えた欄に印と変更前の値を出す（§194）
+    if (mode === "edit" || template) {
+      const boxes = [...form.querySelectorAll(".yn-me-field[data-col]")].filter((b) => b.dataset.col !== "effective_from");
+      const base = new Map(boxes.map((b) => [b, { key: valueKeyOf(b), shown: shownOf(b) }]));
+      const mark = () => {
+        for (const b of boxes) {
+          const was = base.get(b);
+          const changed = valueKeyOf(b) !== was.key;
+          b.classList.toggle("is-changed", changed);
+          const old = b.querySelector(".yn-me-was");
+          if (changed && !old) b.append(html`<span class="yn-me-was">${T.masters.wasValue} <s>${was.shown || T.masters.emptyValue}</s></span>`);
+          else if (!changed && old) old.remove();
+        }
+      };
+      form.addEventListener("input", mark);
+      form.addEventListener("change", mark);
+    }
+    /** 閉じる（入力があれば、破棄してよいかを下の行で確かめる。§194） */
+    function tryClose() {
+      if (!isDirty()) {
+        dialog.close();
+        return;
+      }
+      const back = html`<button type="button" class="yn-btn">${T.masters.keepEditing}</button>`;
+      const discard = html`<button type="button" class="yn-btn" data-role="discard">${T.masters.discard}</button>`;
+      const ask = html`<span class="yn-me-foot-ask" role="alert"><span>${T.masters.discardAsk}</span>${back}${discard}</span>`;
+      back.addEventListener("click", () => {
+        ask.replaceWith(footButtons);
+        cancelBtn.focus();
+      });
+      discard.addEventListener("click", () => dialog.close());
+      footButtons.replaceWith(ask);
+      back.focus();
+    }
     let pending = null;
 
     const readValues = () => {
@@ -3907,7 +4064,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         if (c.input === "targetType") continue;
         const el = form.querySelector(`[name="${c.input === "project" ? PROJECT_FIELD : c.input === "target" ? TARGET_FIELD : c.name}"]`);
         if (!el) continue;
-        const v = String(el.value ?? "").trim();
+        // 金額・単価は 3 桁ごとのカンマを付けて見せる（§194）。CSV にはカンマなしで書く
+        const v = c.input === "number" ? String(el.value ?? "").trim().replace(/[,，]/g, "") : String(el.value ?? "").trim();
         if (c.input === "target") {
           // 「種類:ID」→ target_type と target_id（顧客名に : があっても最初の : で分ける）
           const at = v.indexOf(":");
@@ -3944,7 +4102,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       confirmBox.replaceChildren();
       form.querySelector(".yn-me-fields").hidden = false;
       submitBtn.textContent = mode === "edit" ? T.masters.confirm : T.masters.add;
-      form.querySelector(`#yn-me-f-${shownColumns[0].name}`)?.focus();
+      form.querySelector(".yn-me-fields :is(input:not([type=hidden]), select, textarea):not([disabled])")?.focus();
     };
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
@@ -3961,10 +4119,19 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       for (const c of shownColumns) {
         const el = form.querySelector(`#yn-me-f-${c.name}`);
         if (!el) continue;
+        // 欄の下にも「入力してください」を出す（§194。下の一行まで目で追わなくてよいように）
+        const box = el.closest(".yn-me-field");
+        box?.querySelector(".yn-me-field-err")?.remove();
         if (missing.includes(c)) {
           el.setAttribute("aria-invalid", "true");
-          el.addEventListener("input", () => el.removeAttribute("aria-invalid"), { once: true });
-          el.addEventListener("change", () => el.removeAttribute("aria-invalid"), { once: true });
+          const err = html`<span class="yn-me-field-err" id=${`yn-me-f-${c.name}-err`}>${T.masters.fieldMissing}</span>`;
+          box?.append(err);
+          const clear = () => {
+            el.removeAttribute("aria-invalid");
+            err.remove();
+          };
+          el.addEventListener("input", clear, { once: true });
+          el.addEventListener("change", clear, { once: true });
         } else el.removeAttribute("aria-invalid");
       }
       if (missing.length) {
@@ -4081,11 +4248,24 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
 
     dialog.replaceChildren(html`<div class="yn-dialog-inner">
       <header class="yn-dialog-head">
-        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${title}</h2>${infoTip(lead, { label: T.masters.dialogTipLabel })}</div>
-        <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onclick=${() => dialog.close()}>×</button>
+        <div class="yn-title-with-tip"><h2 id="yn-me-dialog-title" class="yn-dialog-title">${title}</h2>${infoTip(singleTip.length ? html`${lead}${singleTip.map(([l, t]) => html`<br><strong>${l}</strong>: ${t}`)}` : lead, { label: T.masters.dialogTipLabel })}</div>
+        <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onclick=${() => tryClose()}>×</button>
       </header>
       <div class="yn-dialog-body">${form}</div>
     </div>`);
+    // Esc で閉じるときも、入力があれば確かめる（§194）。前に開いた画面の分は外す。
+    // 閉じたあとに別の画面を開いても効かないよう、このフォームが画面にある間だけ止める（close イベントでは外さない。§176）
+    rowDialogGuard?.abort();
+    rowDialogGuard = new AbortController();
+    dialog.addEventListener(
+      "cancel",
+      (ev) => {
+        if (!form.isConnected || !isDirty()) return;
+        ev.preventDefault();
+        tryClose();
+      },
+      { signal: rowDialogGuard.signal },
+    );
     if (!dialog.open) dialog.showModal();
     // 最初の空の入力欄にフォーカス（リソース計画でメンバーを入れて開いたときは配分から）。無ければ最初の欄。
     // 選択欄（select）は Space でリストが開き Esc がダイアログに届かないので、空でも最初には選ばない

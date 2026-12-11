@@ -7,7 +7,7 @@
  * - 390px・ダークで横スクロールしない
  */
 import { readFileSync } from "node:fs";
-import { test, expect, gotoPage, useDarkTheme } from "./helpers/app.js";
+import { test, expect, gotoPage, useDarkTheme, pickComboValue } from "./helpers/app.js";
 import { ROOT_DIR } from "./constants.js";
 import { buildMastersPayload } from "../../src/data/_masters.js";
 import { parseMasterDoc, rowRecord, serializeMasterDoc, stampChangedRows, updateRow } from "../../src/core/masterEdit.js";
@@ -74,7 +74,7 @@ test("登録済みの案件の顧客名・案件名は直接変えられない�
   await expect(d.locator("#yn-me-f-note")).toHaveValue(rec.note!);
   // 担当チームを変えると、始まっている月のチーム別の集計が変わる確認 → 一覧に新しいチーム名
   const other = rec.team_id === "T121" ? "T111" : "T121";
-  await d.locator("#yn-me-f-team_id").selectOption(other);
+  await pickComboValue(d.locator("#yn-me-f-team_id"), other);
   await d.locator('[data-role="submit"]').click();
   await expect(d.locator(".yn-me-impact")).toContainText("担当チーム");
   await d.locator('[data-role="submit"]').click();
