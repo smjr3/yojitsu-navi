@@ -9,6 +9,7 @@
  */
 import { isValidISODate, monthOfDate, toHolidaySet, isBusinessDay, type HolidayLookup } from "./calendar.js";
 import { compareText } from "./order.js";
+import { endDateOf, firstDayOf, lastDayOf, startDateOf, type DatedPeriod } from "./periodDates.js";
 import type { CostTypeDef, Expense, ExpenseLine, ISODate, YearMonth } from "./types.js";
 
 /** 実績の種類 ID の頭（config.costTypes の labor などと区別する） */
@@ -91,6 +92,39 @@ export function splitExpense(e: Expense, asOf: ISODate, holidays: HolidayLookup)
     const actual = past >= n ? amount : Math.trunc((amount * past) / n);
     return { month, amount, actual };
   });
+}
+
+/** 契約の期間（日付）。DatedPeriod に契約ID を付けたもの */
+export interface ExpenseContractPeriod extends DatedPeriod {
+  contractId: string;
+}
+
+/**
+ * 期間の行（終了日あり）が案件の更新（契約の切り替わり）をまたぐとき、契約ごとの行に分ける（§198）。
+ * 金額は、各契約に入る日（営業日。無ければ暦日）の数で按分（円未満切り捨て・端数は最後の行）。どの契約にも入らない日は数えない。
+ * 一括の行・1 つの契約に収まる行・どの契約にも掛からない行は null（呼び出し側が 1 つの契約を選ぶ）。
+ */
+export function splitExpenseByContracts<E extends { startDate: string; endDate: string; amount: number }>(e: E, contracts: readonly ExpenseContractPeriod[], holidays: HolidayLookup): Array<E & { contractId: string }> | null {
+  const start = String(e.startDate ?? "").trim();
+  const end = String(e.endDate ?? "").trim();
+  if (!isValidISODate(start) || !isValidISODate(end) || end <= start || !Number.isInteger(e.amount)) return null;
+  const set = toHolidaySet(holidays);
+  const segs: Array<{ contractId: string; from: ISODate; to: ISODate; days: number }> = [];
+  for (const c of [...contracts].sort((a, b) => (a.startMonth < b.startMonth ? -1 : a.startMonth > b.startMonth ? 1 : 0))) {
+    const cFrom = startDateOf(c) ?? firstDayOf(c.startMonth);
+    const cTo = endDateOf(c) ?? lastDayOf(c.endMonth);
+    const from = start > cFrom ? start : cFrom;
+    const to = end < cTo ? end : cTo;
+    if (from > to) continue;
+    const all = daysBetween(from, to);
+    const biz = all.filter((d) => isBusinessDay(d, set)).length;
+    segs.push({ contractId: c.contractId, from, to, days: biz > 0 ? biz : all.length });
+  }
+  if (segs.length < 2) return null;
+  const total = segs.reduce((a, x) => a + x.days, 0);
+  const base = segs.map((x) => Math.trunc((e.amount * x.days) / total));
+  const remainder = e.amount - base.reduce((a, b) => a + b, 0);
+  return segs.map((x, i) => ({ ...e, contractId: x.contractId, startDate: x.from, endDate: x.to === x.from ? "" : x.to, amount: i === segs.length - 1 ? base[i]! + remainder : base[i]! }));
 }
 
 function daysBetween(from: ISODate, to: ISODate): ISODate[] {

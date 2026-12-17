@@ -419,7 +419,7 @@ export default {
     expenseInvalidDate: "{file} {row} 行目: {column} の形式が不正です（YYYY-MM-DD）: {value}",
     expensePeriodInverted: "{file} {row} 行目: 開始日 {from} が終了日 {to} より後です",
     expenseInvalidAmount: "{file} {row} 行目: amount（金額）は円の整数にしてください",
-    expenseOutsideContract: "{file} {row} 行目: {contract} の費用の日付 {date} が案件の期間 {period} の外です。期間の外の分は数えません",
+    expenseOutsideContract: "{file} {row} 行目: {contract} の費用の日付 {date} が案件の期間 {period} の月の外です。期間の月の外の分は数えません",
     expenseBudgetOverContract: "{file}: {contract} の費用の予算枠の合計 {sum} が案件の総額 {total} を超えています",
     aliasEmpty: "{file} {row} 行目: alias と project_name の両方を書いてください",
     aliasDuplicate: "{file}: 別名「{alias}」が複数の案件名（{targets}）を指しています（行 {rows}）。1 つにしてください",
@@ -1997,7 +1997,7 @@ export default {
     // メンバーのファイル自身のキー（作業時間・人事データと同じ ID。新しい人を足すときだけ入力）
     hintMemberKey: "作業時間・人事データと同じ ID（新しい人を足すときだけ入力）",
     hintProject: "案件名・顧客名を入力して候補から選ぶ。期間に合わせて契約（更新前後）へ自動で割り当てます",
-    hintExpenseProject: "案件名・顧客名を入力して候補から選ぶ。日付に合わせて契約（更新前後）へ自動で割り当てます",
+    hintExpenseProject: "案件名・顧客名を入力して候補から選ぶ。日付に合わせて契約（更新前後）へ自動で割り当て、期間が更新をまたぐときは金額を日数で分けます",
     hintExpenseType: "外注費・部材費など。今ある種類から選ぶか、新しく入れる",
     hintExpenseDate: "終了日を入れなければ、この日の月に全額",
     hintExpenseEndDate: "入れると、開始日〜終了日の営業日で月に分けます。空なら一括",

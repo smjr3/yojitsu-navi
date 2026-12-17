@@ -16,7 +16,7 @@ import type { Dataset, Expense, YearMonth } from "./types.js";
 import { isUsableExpense } from "./expenses.js";
 import { formatYen } from "./money.js";
 import { HolidaySet } from "./holidays.js";
-import { contractCoversDate, periodBounds, periodDateErrors, periodShareAt, periodText } from "./periodDates.js";
+import { periodBounds, periodDateErrors, periodShareAt, periodText } from "./periodDates.js";
 import { createTaskClassifier, isOutsideWorklog, planOutsideTypes, unclassifiedTaskWarnings } from "./workTypes.js";
 import { normalizeName } from "./normalize.js";
 import { withoutFutureWorklogs } from "./model.js";
@@ -327,8 +327,8 @@ function validateExpenses(dataset: Dataset, file: string, rows: readonly Expense
     else if (end !== "" && isValidISODate(start) && end < start) push({ severity: "error", code: "EXPENSE_PERIOD_INVERTED", message: fmt(T.checks.expensePeriodInverted, { file, row, from: start, to: end }), file, row });
     if (!Number.isFinite(e.amount) || !Number.isInteger(e.amount)) push({ severity: "error", code: "EXPENSE_INVALID_AMOUNT", message: fmt(T.checks.expenseInvalidAmount, { file, row }), file, row });
     if (!contract || !isUsableExpense(e)) return;
-    // 案件の期間の外に入る分は数えない（確認要求）
-    if (!contractCoversDate(contract, start) || !contractCoversDate(contract, end || start)) {
+    // 案件の期間の月の外に入る分は数えない（確認要求）。計算は月ごとに置くので、期間の端の月の中なら日付が期間の前後でも数える
+    if (monthOfDate(start) < contract.startMonth || monthOfDate(end || start) > contract.endMonth) {
       push({ severity: "warning", code: "EXPENSE_OUTSIDE_CONTRACT", message: fmt(T.checks.expenseOutsideContract, { file, row, contract: names.contract(id), date: end ? `${start}〜${end}` : start, period: periodText(contract) }), file, row, ref: { contractId: id } });
     }
     if (isBudget) budgetSum.set(id, (budgetSum.get(id) ?? 0) + e.amount);

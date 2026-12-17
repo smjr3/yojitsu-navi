@@ -12,7 +12,7 @@ import { createFilterPopover, matchesFilter, isActiveFilter, parseDateFilterInpu
 import { html } from "htl";
 import { h, onDialogClose } from "./dom.js";
 import { T, fmt, rich } from "../i18n/index.js";
-import { addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, monthRange, planOutsideTypes, parseCsvTable, parseDayHours, parseClosingDay, parseGapHours, parseGapPercent, parseStandardHours, CLOSING_DAY_MIN, CLOSING_DAY_MAX, PLAN_GAP_PERCENTS, PLAN_GAP_RATIO, PLAN_GAP_MIN_HOURS, parseNoticeMonths, NOTICE_MONTHS, NOTICE_MONTHS_MIN, NOTICE_MONTHS_MAX, parseNumberCell, parsePercentCell, parseTaskCategory, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
+import { addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, monthRange, planOutsideTypes, parseCsvTable, parseDayHours, parseClosingDay, parseGapHours, parseGapPercent, parseStandardHours, CLOSING_DAY_MIN, CLOSING_DAY_MAX, PLAN_GAP_PERCENTS, PLAN_GAP_RATIO, PLAN_GAP_MIN_HOURS, parseNoticeMonths, NOTICE_MONTHS, NOTICE_MONTHS_MIN, NOTICE_MONTHS_MAX, parseNumberCell, parsePercentCell, parseTaskCategory, splitExpenseByContracts, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
 import {
   DRAFT_STORAGE_KEY,
   DRAFT_SESSION_KEY,
@@ -3824,7 +3824,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
    * 案件の契約へ期間の月ごとに割り当て、契約が切り替わる所で行を分ける。アサイン以外はそのまま 1 行
    */
   function resolveProjectRows(fileId, values) {
-    if (fileId === "expenseBudgets" || fileId === "expenses") return [expenseContractRow(values)];
+    if (fileId === "expenseBudgets" || fileId === "expenses") return expenseContractRows(values);
     if (fileId !== "assignments") return [values];
     const v = values.contract_id ?? "";
     if (v.startsWith("c:")) return [{ ...values, contract_id: v.slice(2) }];
@@ -3844,11 +3844,18 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   /**
    * 工数以外の費用（§198）: 案件 → 開始日を期間に含む契約（無ければ開始日に最も近い契約。期間外は検証で知らせる）
    */
-  function expenseContractRow(values) {
+  function expenseContractRows(values) {
     const v = values.contract_id ?? "";
-    if (v.startsWith("c:")) return { ...values, contract_id: v.slice(2) };
+    if (v.startsWith("c:")) return [{ ...values, contract_id: v.slice(2) }];
     const p = cIndex().projects.get(v);
-    if (!p || p.contracts.length === 0) return values;
+    if (!p || p.contracts.length === 0) return [values];
+    // 期間の行が案件の更新をまたぐときは、契約ごとの行に分ける（金額は日数で按分）
+    const amount = parseNumberCell(values.amount ?? "");
+    const split = splitExpenseByContracts({ startDate: values.start_date ?? "", endDate: values.end_date ?? "", amount }, p.contracts, holidayCache().set);
+    if (split) return split.map((x) => ({ ...values, contract_id: x.contractId, start_date: x.startDate, end_date: x.endDate, amount: String(x.amount) }));
+    return [expenseContractRow(values, p)];
+  }
+  function expenseContractRow(values, p) {
     const day = String(values.start_date ?? "").trim();
     const hit = p.contracts.find((c) => /^\d{4}-\d{2}-\d{2}$/.test(day) && contractCoversDate(c, day));
     const near = (c) => (day === "" ? 0 : Math.min(Math.abs(Date.parse(`${c.startMonth}-01`) - Date.parse(day)), Math.abs(Date.parse(`${c.endMonth}-01`) - Date.parse(day))));

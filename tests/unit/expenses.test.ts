@@ -6,7 +6,8 @@ import { buildModel } from "../../src/core/model.js";
 import { parseDataset } from "../../src/core/csv.js";
 import { validateDataset } from "../../src/core/validate.js";
 import { aggregate } from "../../src/core/aggregate.js";
-import { expenseCostTypeId, rebaseExpenseMonth, splitExpense, summarizeExpenses } from "../../src/core/expenses.js";
+import { expenseCostTypeId, rebaseExpenseMonth, splitExpense, splitExpenseByContracts, summarizeExpenses } from "../../src/core/expenses.js";
+import { dailyProgress, encodeDaily } from "../../src/core/daily.js";
 import { rebaseModel } from "../../src/core/rebase.js";
 import type { Expense } from "../../src/core/types.js";
 import { baseConfig, contract, dataset } from "./fixtures.js";
@@ -178,5 +179,44 @@ describe("CSV の読み込みと検証", () => {
   it("validateDataset だけでも同じ（データ確認・CI）", () => {
     const ds = dataset({ contracts: [contract({ contractId: "C1" })], expenses: [ex({ startDate: "2026-05-01", amount: 1 })] });
     expect(validateDataset(ds).filter((i) => i.code.startsWith("EXPENSE_"))).toEqual([]);
+  });
+});
+
+describe("案件の更新をまたぐ期間（マスタ編集の保存で契約ごとに分ける）", () => {
+  const cs = [
+    { contractId: "C1", startMonth: "2026-04", endMonth: "2026-10", endDate: "2026-10-15" },
+    { contractId: "C2", startMonth: "2026-10", endMonth: "2027-03", startDate: "2026-10-16" },
+  ];
+  it("各契約に入る営業日の数で金額を分け、端数は最後。合計は元の金額", () => {
+    const rows = splitExpenseByContracts({ startDate: "2026-10-01", endDate: "2026-10-31", amount: 100_000 }, cs, [])!;
+    // 10/1〜15 の平日 11 日、10/16〜31 の平日 11 日
+    expect(rows.map((r) => [r.contractId, r.startDate, r.endDate, r.amount])).toEqual([
+      ["C1", "2026-10-01", "2026-10-15", 50_000],
+      ["C2", "2026-10-16", "2026-10-31", 50_000],
+    ]);
+  });
+  it("1 つの契約に収まる・一括・形式の誤りは分けない（null）", () => {
+    expect(splitExpenseByContracts({ startDate: "2026-05-01", endDate: "2026-06-30", amount: 1 }, cs, [])).toBeNull();
+    expect(splitExpenseByContracts({ startDate: "2026-10-10", endDate: "", amount: 1 }, cs, [])).toBeNull();
+    expect(splitExpenseByContracts({ startDate: "2026-10-01", endDate: "2026-10-31", amount: Number.NaN }, cs, [])).toBeNull();
+  });
+  it("期間の月の中なら開始日の前の日付でも数えるので、確認要求は月の外だけ", () => {
+    const ds = dataset({ contracts: [contract({ contractId: "C1", startDate: "2026-04-15" })], expenses: [ex({ startDate: "2026-04-10", amount: 1 }), ex({ startDate: "2026-03-31", amount: 1 })] });
+    expect(validateDataset(ds).filter((i) => i.code === "EXPENSE_OUTSIDE_CONTRACT").map((i) => i.row)).toEqual([3]);
+  });
+});
+
+describe("今月の進捗（§61）にも費用の実績が入る", () => {
+  it("一括はその日、期間の行は今日までの営業日に均等。月の実績と合う", () => {
+    const ds = dataset({
+      contracts: [contract({ contractId: "C1", totalAmount: 12_000_000 })],
+      expenses: [ex({ startDate: "2026-10-05", amount: 300_000 }), ex({ startDate: "2026-10-01", endDate: "2026-10-31", amount: 220_000 })],
+    });
+    const model = buildModel(ds, { asOf: "2026-10-15", generatedAt: "t" });
+    const daily = encodeDaily(model);
+    const p = dailyProgress(model, daily, ["C1"])!;
+    const cm = model.contracts[0]!.months.find((m) => m.month === "2026-10")!;
+    expect(Math.round(p.actual)).toBe(cm.cost);
+    expect(daily.days.C1!.find(([d]) => d === 5)![1]).toBeGreaterThanOrEqual(300_000);
   });
 });
