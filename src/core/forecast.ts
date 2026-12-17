@@ -114,6 +114,10 @@ export function forecastForMonths(
   }
   const forecastCost = actualCost + breakdown.remainingCost;
   const forecastGrossProfit = targetBudget - forecastCost;
+  const isDeficit = forecastGrossProfit < 0;
+  // 営業の利益（§199）: 予算 − 利益 を超えて着地すれば予実超過（予算そのものを超えるなら超過見込みのほう）
+  const hasProfit = months.some((cm) => cm.profit !== undefined);
+  const targetProfit = hasProfit ? sum(contractMonthsInTarget.map((m) => byMonth.get(m)?.profit ?? 0)) : 0;
   return {
     contractId: contract.contractId,
     fiscalYear: basis.fiscalYear,
@@ -121,7 +125,8 @@ export function forecastForMonths(
     targetBudget,
     forecastCost,
     forecastGrossProfit,
-    isDeficit: forecastGrossProfit < 0,
+    isDeficit,
+    ...(hasProfit ? { targetProfit, isProfitShort: !isDeficit && targetProfit > 0 && forecastGrossProfit < targetProfit } : {}),
     breakdown,
   };
 }

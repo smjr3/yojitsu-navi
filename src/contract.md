@@ -21,7 +21,8 @@ import { keyOrder, peopleOrder, textOrder, thenBy } from "./components/order.js"
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { docPathView } from "./components/doc-path.js";
 import { mountFilterBar } from "./components/filters.js";
-import { statTile, kpiRow, statusChip } from "./components/kpi.js";
+import { statTile, kpiRow, statusChip, contractForecastStatus } from "./components/kpi.js";
+import { profitView } from "./components/profit-view.js";
 import { chartFigure } from "./components/chart-zoom.js";
 import { dailyFor, dailySection, loadDaily } from "./components/daily.js";
 import { withTargets, burnMeter } from "./components/charts.js";
@@ -119,6 +120,7 @@ if (vm) {
     <div><dt>${fmt(T.contract.mainTeam, { team: model.config.labels?.team ?? T.columns.team })}</dt><dd>${c.teamId ? html`<a href=${store.href("./team", {}, { id: c.teamId })}>${vm.teamLabel}</a>` : html`<span class="yn-chip yn-chip-neutral">${T.numbers.unassignedTeam}</span>`}</dd></div>
     <div><dt>${T.columns.contractPeriod}</dt><dd>${fmt(T.contract.periodValue, { period: contractPeriodJa(c), n: result.months.length })}</dd></div>
     <div><dt>${T.breakdown.totalAmount}</dt><dd class="num">${money(c.totalAmount, vm.unit)}</dd></div>
+    ${profitView() && c.profitAmount ? html`<div><dt>${T.settings.profitTitle}</dt><dd class="num">${money(c.profitAmount, vm.unit)}</dd></div>` : null}
     ${c.note ? html`<div><dt>${T.contract.note}</dt><dd>${c.note}</dd></div>` : null}
     ${c.documentPath ? html`<div class="yn-facts-wide"><dt>${T.contract.documentPath}</dt><dd>${docPathView(c.documentPath, c.projectName || c.customerName)}</dd></div>` : null}
     ${c.costEstimatePath ? html`<div class="yn-facts-wide"><dt>${T.contract.costEstimatePath}</dt><dd>${docPathView(c.costEstimatePath, c.projectName || c.customerName, { copyLabel: T.docPath.costCopyLabel })}</dd></div>` : null}
@@ -167,7 +169,7 @@ if (vm) {
         label: fmt(T.kpi.forecast, { method: methodLabel(f.method, model.config) }),
         value: inTarget ? money(f.forecastGrossProfit, unit) : "—",
         sub: inTarget ? fmt(T.kpi.forecastSub, { budget: money(f.targetBudget, unit), cost: money(f.forecastCost, unit) }) : T.contract.notInTarget,
-        status: !inTarget ? { kind: "neutral", text: T.contract.outOfScope } : f.isDeficit ? { kind: "danger", text: T.breakdown.deficitForecast } : { kind: "ok", text: T.breakdown.surplusForecast },
+        status: !inTarget ? { kind: "neutral", text: T.contract.outOfScope } : contractForecastStatus(f),
         breakdown: () => bd.forecastSpec({ forecast: f, contract: c, unit, config: model.config, model }),
         emphasis: true,
       }),
@@ -178,7 +180,7 @@ if (vm) {
             label: fmt(T.kpi.forecastEnd, { method: methodLabel(fEnd.method, model.config) }),
             value: money(fEnd.forecastGrossProfit, unit),
             sub: fmt(T.kpi.forecastEndSub, { end: monthJa(c.endMonth), budget: money(fEnd.targetBudget, unit), cost: money(fEnd.forecastCost, unit) }),
-            status: fEnd.isDeficit ? { kind: "danger", text: T.breakdown.deficitForecast } : { kind: "ok", text: T.breakdown.surplusForecast },
+            status: contractForecastStatus(fEnd),
             breakdown: () => bd.forecastSpec({ forecast: fEnd, contract: c, unit, config: model.config, model }),
           }),
     ].filter(Boolean), { columns: vm.isWhole ? 5 : 6 }),
@@ -363,6 +365,7 @@ if (vm) {
       html`${fmt(T.contract.forecastCompareHint, { period: periodJa(vm.period), method: methodLabel(vm.method, model.config) })}${FORECAST_METHODS.map((m) => html`<span class="yn-me-help"><strong>${methodLabel(m, model.config)}</strong> ${methodDescription(m, model.config.forecastRecentMonths)}</span>`)}`,
     ),
   );
+  const showProfit = profitView();
   const cards = FORECAST_METHODS.map((m) => {
     const f = result.forecasts[m];
     const b = f.breakdown;
@@ -375,12 +378,13 @@ if (vm) {
     return html`<article class=${`yn-card yn-forecast-card${selected ? " is-selected" : ""}${f.isDeficit && inTarget ? " is-danger" : ""}`} aria-current=${selected ? "true" : null}>
       <h3 class="yn-forecast-title">${methodLabel(m, model.config)}</h3>
       <div class="yn-forecast-value">${inTarget ? bd.numberButton(money(f.forecastGrossProfit, unit), () => bd.forecastSpec({ forecast: f, contract: c, unit, config: model.config, model }), { className: "yn-kpi-value", ariaLabel: fmt(T.contract.forecastAria, { method: methodLabel(m, model.config) }) }) : html`<span class="yn-kpi-value">—</span>`}
-        ${inTarget ? statusChip(f.isDeficit ? "danger" : "ok", f.isDeficit ? T.breakdown.deficitForecast : T.breakdown.surplusForecast) : statusChip("neutral", T.contract.notInTargetChip)}</div>
+        ${inTarget ? ((st) => statusChip(st.kind, st.text, st.title ?? null))(contractForecastStatus(f)) : statusChip("neutral", T.contract.notInTargetChip)}</div>
       <dl class="yn-forecast-facts">
         <div><dt>${T.breakdown.targetBudget}</dt><dd class="num">${money(f.targetBudget, unit)}</dd></div>
         <div><dt>${fmt(T.contract.actualCostMonths, { n: b.actualMonths.length })}</dt><dd class="num">${money(b.actualCost, unit)}</dd></div>
         <div><dt>${fmt(T.contract.remainingCostMonths, { n: b.remainingMonths.length })}</dt><dd class="num">${money(b.remainingCost, unit)}</dd></div>
         <div><dt>${T.breakdown.forecastCost}</dt><dd class="num">${money(f.forecastCost, unit)}</dd></div>
+        ${showProfit && f.targetProfit > 0 ? html`<div><dt>${T.charts.legendProfitCap}</dt><dd class="num">${money(f.targetBudget - f.targetProfit, unit)}</dd></div>` : null}
         ${vm.isWhole
           ? null
           : html`<div class="yn-forecast-end"><dt>${fmt(T.contract.endForecastFact, { end: monthJa(c.endMonth) })}</dt><dd class="num">${bd.numberButton(money(fEnd.forecastGrossProfit, unit), () => bd.forecastSpec({ forecast: fEnd, contract: c, unit, config: model.config, model }), { className: fEnd.isDeficit ? "yn-num-inline yn-danger-text" : "yn-num-inline", ariaLabel: fmt(T.contract.endForecastAria, { method: methodLabel(m, model.config) }) })}</dd></div>`}

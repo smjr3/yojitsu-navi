@@ -198,6 +198,9 @@ export interface SeriesMonth {
   forecastCost: number | null;
   targetCap?: number;
   targetRate?: number;
+  /** 営業の利益と、予算 − 利益（§199。利益のある月だけ） */
+  profit?: number;
+  profitCap?: number;
 }
 
 /** まとめた 1 本の棒 */
@@ -227,6 +230,9 @@ export interface SeriesBucket {
   targetCap?: number;
   /** 含む月の目標の残予算率がそろっていればその率 */
   targetRate?: number;
+  /** 営業の利益と、予算 − 利益（§199。四半期・年度で利益のある月を含むときだけ） */
+  profit?: number;
+  profitCap?: number;
   /** 日の単位: 営業日か */
   businessDay?: boolean;
 }
@@ -246,6 +252,8 @@ interface Acc {
   targetCap: number;
   targetAll: boolean;
   rates: Set<number>;
+  /** 営業の利益（§199。四半期・年度だけ足す。日・週は予算を出さないので 0 のまま） */
+  profit: number;
   businessDay?: boolean;
 }
 
@@ -272,11 +280,15 @@ function finish(a: Acc, unit: ChartUnit): SeriesBucket {
     if (a.rates.size === 1) out.targetRate = [...a.rates][0]!;
   }
   if (a.businessDay !== undefined) out.businessDay = a.businessDay;
+  if (a.profit > 0) {
+    out.profit = a.profit;
+    out.profitCap = a.budget - a.profit;
+  }
   return out;
 }
 
 function newAcc(key: string, from: ISODate, to: ISODate): Acc {
-  return { key, from, to, months: new Set(), statuses: new Set(), budget: 0, cost: 0, hours: 0, allActual: true, anyForecast: false, forecastPart: 0, targetCap: 0, targetAll: true, rates: new Set() };
+  return { key, from, to, months: new Set(), statuses: new Set(), budget: 0, cost: 0, hours: 0, allActual: true, anyForecast: false, forecastPart: 0, targetCap: 0, targetAll: true, rates: new Set(), profit: 0 };
 }
 
 /**
@@ -307,6 +319,7 @@ export function bucketMonths(series: readonly SeriesMonth[], unit: "quarter" | "
       a.targetCap += d.targetCap;
       if (d.targetRate != null) a.rates.add(d.targetRate);
     }
+    a.profit += d.profit ?? 0;
   }
   return [...accs.values()].map((a) => finish(a, unit));
 }

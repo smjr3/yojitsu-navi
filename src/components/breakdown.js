@@ -14,6 +14,7 @@
 import { html } from "htl";
 import { h, onDialogClose } from "./dom.js";
 import { memberHref as memberLink, teamHref as teamLink, contractHref as contractLink } from "./links.js";
+import { profitView } from "./profit-view.js";
 import { T, fmt } from "../i18n/index.js";
 import { EMPTY_VALUE, STATUS_LABELS, methodLabel, dateJa, decimal, formatHours, formatPercent, integer, money as moneyInUnit, monthJa, periodJa, profitLabel } from "./format.js";
 import { grossMarginOf, memberNameAt, worklogMemberNamer } from "./analysis.js";
@@ -502,7 +503,13 @@ export function forecastSpec({ forecast, contract, unit, config, model = null, s
     rows.push({ label: T.breakdown.remainingCost, value: money(b.remainingCost, unit) });
   }
   rows.push({ label: T.breakdown.forecastCost, value: money(forecast.forecastCost, unit) });
-  rows.push({ label: T.breakdown.forecastGp, value: money(forecast.forecastGrossProfit, unit), emphasis: true, note: forecast.isDeficit ? T.breakdown.deficitForecast : T.breakdown.surplusForecast });
+  const withProfit = profitView() && forecast.targetProfit > 0;
+  rows.push({ label: T.breakdown.forecastGp, value: money(forecast.forecastGrossProfit, unit), emphasis: true, note: forecast.isDeficit ? (withProfit ? T.table.chipLoss : T.breakdown.deficitForecast) : withProfit && forecast.isProfitShort ? T.table.chipProfitShort : T.breakdown.surplusForecast });
+  // 営業の利益（§199。設定で入れた人だけ）: 対象期間の利益と、予算 − 利益 を超えるか
+  if (withProfit) {
+    rows.push({ label: T.breakdown.targetProfit, value: money(forecast.targetProfit, unit) });
+    rows.push({ label: T.charts.legendProfitCap, value: money(forecast.targetBudget - forecast.targetProfit, unit), note: T.breakdown.profitShortRule });
+  }
   return {
     title: fmt(T.breakdown.forecastTitle, { customer: contract.customerName, project: contract.projectName }),
     subtitle,

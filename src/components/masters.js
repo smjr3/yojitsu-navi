@@ -685,7 +685,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       return p ? `${p.projectName}（${value}）` : value;
     }
     // 金額は CSV の読み込みと同じ読み方（「48,000,000」「４８００００００」「48000000円」も数値。§80）
-    if (column === "total_amount" || column === "amount") return Number.isFinite(parseNumberCell(value)) ? money(parseNumberCell(value), "yen") : value;
+    if (column === "total_amount" || column === "amount" || column === "profit_amount") return Number.isFinite(parseNumberCell(value)) ? money(parseNumberCell(value), "yen") : value;
     if (column === "remaining_rate") return `${value}%`;
     if (column === "target_type") return T.targets.kinds[value] ?? value;
     // 区分は日本語を主に（CSV の値 employee などは入力欄の選択肢に残す。§115）
@@ -3748,7 +3748,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     members: [["person", ["member_id", "name"]], ["role", ["kind", "title", "status"]], ["affiliation", ["division", "department", "section", "team_id"]]],
     rates: [["rate", ["key", "hourly_rate", "provisional"]]],
     teams: [["org", ["team_id", "name", "level"]], ["parent", ["parent_team_id", "leader_member_id"]]],
-    contracts: [["project", ["project_id", "customer_name", "project_name"]], ["periodAmount", ["start_date", "end_date", "total_amount"]], ["charge", ["team_id", "document_path", "cost_estimate_path", "note"]]],
+    contracts: [["project", ["project_id", "customer_name", "project_name"]], ["periodAmount", ["start_date", "end_date", "total_amount", "profit_amount"]], ["charge", ["team_id", "document_path", "cost_estimate_path", "note"]]],
     customers: [["customer", ["customer_name", "team_id", "note"]]],
     holidays: [["holiday", ["date", "name"]]],
     assignments: [["assign", ["member_id", "contract_id"]], ["periodAlloc", ["start_month", "end_month", "allocation"]]],
@@ -3765,6 +3765,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   const CONTRACT_HINTS = {
     contract_id: T.masters.hintContractId,
     total_amount: T.masters.hintTotalAmount,
+    profit_amount: T.masters.hintProfitAmount,
     // 契約期間は日付（§181）。月の途中は予算を営業日で日割り
     start_date: T.masters.hintContractStartDate,
     end_date: T.masters.hintContractEndDate,

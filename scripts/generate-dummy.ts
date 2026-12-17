@@ -913,6 +913,18 @@ export function withDocumentPaths<T extends ContractRow>(contracts: readonly T[]
   return contracts.map((c) => ({ ...c, document_path: DUMMY_DOCUMENT_PATHS[c.contract_id] ?? "", cost_estimate_path: DUMMY_COST_ESTIMATE_PATHS[c.contract_id] ?? "" }));
 }
 
+/**
+ * 営業の利益（§199。contracts.csv の profit_amount）の見本。契約総額の 10・20・30% を千円単位で切り捨て、
+ * 4 件に 1 件は空（未登録＝0）にする。予実超過（予算 − 利益 を超える）と赤字見込みの両方が出るように率を回す
+ */
+export function withProfitAmounts<T extends ContractRow>(contracts: readonly T[]): Array<T & { profit_amount: string }> {
+  const rates = [0.2, 0.1, 0.3, 0];
+  return contracts.map((c, i) => {
+    const rate = rates[i % rates.length] as number;
+    return { ...c, profit_amount: rate > 0 ? String(Math.floor((c.total_amount * rate) / 1000) * 1000) : "" };
+  });
+}
+
 /** 担当チームを空にして顧客の既定（§103.6）を使う案件の例。顧客の既定は元の担当チームと同じなので数字は変わらない */
 const DUMMY_TEAM_FROM_CUSTOMER = new Set(["C114"]);
 
@@ -955,9 +967,9 @@ export function writeDummy(opts: WriteOptions): { members: number; contracts: nu
   const pj = dummyProjects(g.contracts);
   const ct = dummyCustomerTeams(pj.contracts);
   writeFileSync(join(out, "contracts.csv"), csv(
-      withDocumentPaths(ct.contracts).map((r) => ({ ...r, ...contractDateCells({ startMonth: r.start_month, endMonth: r.end_month, ...(r.start_date ? { startDate: r.start_date } : {}), ...(r.end_date ? { endDate: r.end_date } : {}) }) })),
+      withProfitAmounts(withDocumentPaths(ct.contracts)).map((r) => ({ ...r, ...contractDateCells({ startMonth: r.start_month, endMonth: r.end_month, ...(r.start_date ? { startDate: r.start_date } : {}), ...(r.end_date ? { endDate: r.end_date } : {}) }) })),
       // 契約期間は開始日・終了日（§181）
-      ["contract_id", "project_id", "customer_name", "project_name", "team_id", "start_date", "end_date", "total_amount", "note", "document_path", "cost_estimate_path"],
+      ["contract_id", "project_id", "customer_name", "project_name", "team_id", "start_date", "end_date", "total_amount", "profit_amount", "note", "document_path", "cost_estimate_path"],
     ));
   writeFileSync(join(out, "projects.csv"), csv(pj.projects, ["project_id", "customer_name", "project_name"]));
   writeFileSync(join(out, "customer-teams.csv"), csv(ct.customerTeams, ["customer_name", "team_id", "note"]));

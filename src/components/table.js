@@ -40,6 +40,7 @@ import { html } from "htl";
 import { EMPTY_VALUE, decimal, formatHours, formatPercent, integer, money, periodCompact, withBareMoney } from "./format.js";
 import { numberButton } from "./breakdown.js";
 import { statusChip } from "./kpi.js";
+import { profitView } from "./profit-view.js";
 import { onTextInput } from "./text-input.js";
 import { sortedBy } from "../core/order.js";
 import { T, fmt } from "../i18n/index.js";
@@ -1059,8 +1060,17 @@ function rowDeficit(row) {
 export function rowStatus(row) {
   const chips = [];
   const isTeam = typeof row.deficitCount === "number";
+  // 営業の利益を含めて見る（§199。設定で入れた人だけ）: 予算を超える見込みは「赤字見込み」、予算 − 利益 を超える見込みは「予実超過」（黄）
+  const withProfit = profitView();
   if (isTeam ? teamDeficit(row) : row.isDeficit) {
-    chips.push(isTeam ? { kind: "danger", text: fmt(T.table.chipTeamDeficit, { n: row.deficitCount }), title: fmt(T.table.chipTeamDeficitTitle, { n: row.deficitCount }) } : { kind: "danger", text: T.table.chipDeficit, title: T.table.chipDeficitTitle });
+    chips.push(
+      isTeam
+        ? { kind: "danger", text: fmt(withProfit ? T.table.chipTeamLoss : T.table.chipTeamDeficit, { n: row.deficitCount }), title: fmt(withProfit ? T.table.chipTeamLossTitle : T.table.chipTeamDeficitTitle, { n: row.deficitCount }) }
+        : { kind: "danger", text: withProfit ? T.table.chipLoss : T.table.chipDeficit, title: withProfit ? T.table.chipLossTitle : T.table.chipDeficitTitle },
+    );
+  }
+  if (withProfit && (isTeam ? row.profitShortCount > 0 : row.isProfitShort)) {
+    chips.push(isTeam ? { kind: "warn", text: fmt(T.table.chipTeamProfitShort, { n: row.profitShortCount }), title: fmt(T.table.chipTeamProfitShortTitle, { n: row.profitShortCount }) } : { kind: "warn", text: T.table.chipProfitShort, title: T.table.chipProfitShortTitle });
   }
   if (row.isOverBudget) chips.push({ kind: "danger", text: T.table.chipOverBudget, title: T.table.chipOverBudgetTitle });
   // まとめた行の合計がマイナスでなければ、超過見込みの案件があっても赤にしない（件数は灰色で出す。§67）
@@ -1074,7 +1084,9 @@ export function rowStatus(row) {
 export function statusSortValue(row) {
   const danger = rowDeficit(row) || row.isOverBudget;
   const rate = typeof row.burnRate === "number" && Number.isFinite(row.burnRate) ? row.burnRate : -1;
-  return (danger ? 0 : 1000) - rate;
+  // 予実超過（§199。設定で入れた人だけ）は赤の次
+  const warn = !danger && profitView() && (typeof row.deficitCount === "number" ? row.profitShortCount > 0 : row.isProfitShort);
+  return (danger ? 0 : warn ? 500 : 1000) - rate;
 }
 
 /**

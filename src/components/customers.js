@@ -43,6 +43,7 @@ export function idsRow(model, ids, period, method, extra = {}) {
     forecastGrossProfit: totals.contractCount === 0 ? null : f.forecastGrossProfit,
     deficitCount: f.deficitContractIds.length,
     isDeficit: f.deficitContractIds.length > 0,
+    profitShortCount: f.profitShortContractIds.length,
     hours: totals.hours,
     ...extra,
   };

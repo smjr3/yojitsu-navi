@@ -5,6 +5,7 @@ import { html } from "htl";
 import { h } from "./dom.js";
 import { numberButton } from "./breakdown.js";
 import { T, fmt } from "../i18n/index.js";
+import { profitView } from "./profit-view.js";
 
 /**
  * statTile({
@@ -17,7 +18,7 @@ export function statTile({ label, value, sub = null, compare = null, status = nu
     ? numberButton(value, breakdown, { className: "yn-kpi-value", ariaLabel: fmt(T.layout.kpiBreakdownAria, { label, value }) })
     : html`<span class="yn-kpi-value">${value}</span>`;
   const statusNode = status
-    ? html`<span class=${`yn-chip yn-chip-${status.kind}`}><span class="yn-chip-icon" aria-hidden="true">${chipIcon(status.kind)}</span>${status.text}</span>`
+    ? html`<span class=${`yn-chip yn-chip-${status.kind}`} title=${status.title ?? null}><span class="yn-chip-icon" aria-hidden="true">${chipIcon(status.kind)}</span>${status.text}</span>`
     : null;
   const compareNode = compare
     ? html`<span title=${compare.title ?? null} class=${`yn-kpi-compare${compare.good === true ? " is-good" : compare.good === false ? " is-bad" : ""}`}>
@@ -55,12 +56,28 @@ export function statusChip(kind, text, title = null) {
 }
 
 /**
+ * 1 案件の着地見込みの札（案件詳細の KPI・着地の比べ方のカード）。
+ * 営業の利益を含めて見る（§199）人には、予算を超えるのを「赤字見込み」、予算 − 利益 を超えるのを「予実超過」（黄）で出す
+ */
+export function contractForecastStatus(f) {
+  const withProfit = profitView();
+  if (f.isDeficit) return withProfit ? { kind: "danger", text: T.table.chipLoss, title: T.table.chipLossTitle } : { kind: "danger", text: T.breakdown.deficitForecast };
+  if (withProfit && f.isProfitShort) return { kind: "warn", text: T.table.chipProfitShort, title: T.table.chipProfitShortTitle };
+  return { kind: "ok", text: T.breakdown.surplusForecast };
+}
+
+/**
  * 着地見込みの差（まとめた単位）の状態。合計がマイナスのときだけ赤（§67）。
  * 合計がプラスでも、個々に超過見込みの案件があれば件数を灰色で出す。
  */
 export function forecastStatus(forecast) {
   const n = forecast.deficitContractIds.length;
-  if ((forecast.forecastGrossProfit ?? 0) < 0) return { kind: "danger", text: fmt(T.kpi.deficitCount, { n }) };
+  // 営業の利益を含めて見る（§199。設定で入れた人だけ）: 予算を超えるのは赤字見込み、予算 − 利益 を超える案件は予実超過（黄）
+  const withProfit = profitView();
+  if ((forecast.forecastGrossProfit ?? 0) < 0) return { kind: "danger", text: fmt(withProfit ? T.kpi.lossCount : T.kpi.deficitCount, { n }) };
+  const short = withProfit ? (forecast.profitShortContractIds?.length ?? 0) : 0;
+  // 合計はプラスで個々に赤字見込みの案件もあるときは、両方の件数を出す
+  if (short > 0) return { kind: "warn", text: n > 0 ? fmt(T.kpi.profitShortAndLoss, { short, n }) : fmt(T.kpi.profitShortCount, { n: short }) };
   if (n > 0) return { kind: "neutral", text: fmt(T.kpi.deficitWithin, { n }) };
   return { kind: "ok", text: T.kpi.noDeficit };
 }

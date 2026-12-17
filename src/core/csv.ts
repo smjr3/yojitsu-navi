@@ -345,6 +345,9 @@ export function parseDataset(files: DatasetFiles, options: { asOf?: string } = {
     // 原価試算表の置き場所（§193）も同じ扱い
     const costEstimatePath = r.get("cost_estimate_path").trim();
     if (costEstimatePath !== "") c.costEstimatePath = costEstimatePath;
+    // 営業の利益（§199）は省略可の列。空なら持たない（利益 0）。数値でない・整数でない値は検証で知らせる
+    const profit = r.get("profit_amount").trim();
+    if (profit !== "") c.profitAmount = parseNumberCell(profit);
     // 正式な案件の ID（§98）は省略可の列
     const projectId = r.get("project_id").trim();
     if (projectId !== "") c.projectId = projectId;

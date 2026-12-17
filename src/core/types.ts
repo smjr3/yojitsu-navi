@@ -282,6 +282,8 @@ export interface Contract {
   documentPath?: string;
   /** 原価試算表の置き場所（任意の列 cost_estimate_path。§193）。空なら付けない */
   costEstimatePath?: string;
+  /** 営業が設定した利益（税抜・円。任意の列 profit_amount。§199）。空なら付けない（利益 0 と同じ） */
+  profitAmount?: number;
   /** 正式な案件の ID（案件管理システム。§98）。空 = 未照合 */
   projectId?: string;
   /** true: contracts.csv の team_id が空で、顧客の既定の担当チーム（customer-teams.csv。§103）を使っている */
@@ -555,6 +557,8 @@ export interface ContractMonth {
   status: MonthStatus;
   budget: number;
   budgetBreakdown: BudgetBreakdown;
+  /** 営業の利益をこの月に割った額（予算と同じ営業日按分。§199）。利益のある案件だけ */
+  profit?: number;
   /** 原価の種類別合計 */
   costs: Record<CostTypeId, number>;
   /** 原価合計 */
@@ -646,6 +650,10 @@ export interface Forecast {
   forecastCost: number;
   forecastGrossProfit: number;
   isDeficit: boolean;
+  /** 対象の月の営業の利益（§199。利益のある案件だけ） */
+  targetProfit?: number;
+  /** 予算 − 利益 を超えて着地する見込み（予実超過。予算そのものを超える isDeficit のときは false。§199） */
+  isProfitShort?: boolean;
   breakdown: ForecastBreakdown;
 }
 
@@ -1102,6 +1110,10 @@ export interface ForecastTotals {
   forecastCost: number;
   forecastGrossProfit: number;
   deficitContractIds: string[];
+  /** 対象の月の営業の利益の合計（§199） */
+  targetProfit: number;
+  /** 予実超過（予算 − 利益 を超える。超過見込みの案件は含めない）の案件（§199） */
+  profitShortContractIds: string[];
   contractCount: number;
 }
 

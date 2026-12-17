@@ -16,8 +16,8 @@ export const BUDGET_LINE_WIDTH = 3.5;
 
 export function chartColors(dark) {
   return dark
-    ? { budget: "#3987e5", cost: "#d95926", gp: "#199e70", surface: "#1e2533", text: "#bfc6d2", muted: "#8b93a1", grid: "#2d3545", axis: "#3a4354", danger: "#d03b3b", target: "#b38cf6" }
-    : { budget: "#2a78d6", cost: "#eb6834", gp: "#1baf7a", surface: "#fcfcfb", text: "#52514e", muted: "#898781", grid: "#e1e0d9", axis: "#c3c2b7", danger: "#d03b3b", target: "#7b3fd1" };
+    ? { budget: "#3987e5", cost: "#d95926", gp: "#199e70", surface: "#1e2533", text: "#bfc6d2", muted: "#8b93a1", grid: "#2d3545", axis: "#3a4354", danger: "#d03b3b", target: "#b38cf6", profit: "#e0b341" }
+    : { budget: "#2a78d6", cost: "#eb6834", gp: "#1baf7a", surface: "#fcfcfb", text: "#52514e", muted: "#898781", grid: "#e1e0d9", axis: "#c3c2b7", danger: "#d03b3b", target: "#7b3fd1", profit: "#b58900" };
 }
 
 /** 凡例（HTML。グラフとは独立に読める） */
@@ -40,6 +40,8 @@ export function withTargets(series, targetOf) {
 }
 
 const hasTarget = (series) => series.some((d) => d.targetCap != null);
+/** 営業の利益を差し引いた「予算 − 利益」の線（§199。設定で入れた人だけ seriesWithForecast が付ける） */
+const hasProfitCap = (series) => series.some((d) => d.profitCap != null);
 /**
  * 日・週の単位（§130）は予算を出さない（2026-11-17 依頼者「日次で予算は設定しなくていい」「予算管理は月次から」）。実績・見込み・速報の棒だけで、
  * 予算の線・予算超過の赤・残予算・目標の上限は、グラフ・凡例・ツールチップ・表（Excel）のどれにも出さない。予算との比較は月以上で見る
@@ -213,6 +215,7 @@ export function monthlyChart({ series, unit = "yen", dark = false, width = 640, 
   };
   const noBudget = isDaySeries(data);
   const targets = noBudget ? [] : data.filter((d) => d.targetCap != null);
+  const profitCaps = noBudget ? [] : data.filter((d) => d.profitCap != null);
   const peak = Math.max(0, ...data.map((d) => Math.max(noBudget ? 0 : d.budget, d.cost, d.forecastCost ?? 0, noBudget ? 0 : d.targetCap ?? 0)));
   const axisUnit = peak >= 5e10 ? { label: T.charts.axisHundredMillionYen, div: 1e8 } : peak >= 5e6 ? { label: T.format.units.m, div: 1e6 } : peak >= 5e4 ? { label: T.charts.axisTenThousandYen, div: 1e4 } : { label: T.format.units.yen, div: 1 };
   const axisFormat = (v) => maxFractionFormat(1).format(v / axisUnit.div);
@@ -275,6 +278,8 @@ export function monthlyChart({ series, unit = "yen", dark = false, width = 640, 
       !noBudget && budgetFuture.length ? Plot.line(budgetFuture, { x: "x", y: "y", stroke: c.budget, strokeWidth: BUDGET_LINE_WIDTH, strokeOpacity: 0.55 }) : null,
       // 目標の上限（予算 ×（1 − 目標の残予算率））: 予算と実績の棒をまたぐ紫の破線（§140）。実績の棒が線を超えたら目標を外れている
       !noBudget && targets.length ? Plot.ruleY(targets, { y: "targetCap", x1: (d) => d.i - half - 0.06, x2: (d) => d.i + half + 0.06, stroke: c.target, strokeWidth: 2, strokeDasharray: "4 2" }) : null,
+      // 予算 − 営業の利益（§199）: 黄の点線。実績・見込みの棒が線を超えたら予実超過
+      profitCaps.length ? Plot.ruleY(profitCaps, { y: "profitCap", x1: (d) => d.i - 0.5, x2: (d) => d.i + 0.5, stroke: c.profit, strokeWidth: 2, strokeDasharray: "2 2" }) : null,
       // 粗利（実績）
       noBudget ? null : Plot.line(actual, { x: "i", y: "grossProfit", stroke: c.gp, strokeWidth: 2, curve: "linear" }),
       noBudget ? null : Plot.dot(actual, { x: "i", y: "grossProfit", fill: c.gp, r: dotR, stroke: c.surface, strokeWidth: dotStroke }),
@@ -303,6 +308,7 @@ export function monthlyChart({ series, unit = "yen", dark = false, width = 640, 
             [T.charts.tipCost]: (d) => (d.isActual ? money(d.cost, unit) : fmt(T.charts.forecastValue, { value: money(d.forecastCost, unit) })),
             [T.charts.tipPrelim]: (d) => (hasPrelimValue(d) && d.cost !== 0 ? money(d.cost, unit) : null),
             [T.charts.tipGrossProfit]: (d) => (noBudget ? null : d.isActual ? money(d.grossProfit, unit) : fmt(T.charts.forecastValue, { value: money(d.forecastGrossProfit, unit) })),
+            [T.charts.tipProfitCap]: (d) => (noBudget || d.profitCap == null ? null : fmt(T.charts.profitCapValue, { value: money(d.profitCap, unit), profit: money(d.profit, unit) })),
             [T.charts.tipTarget]: (d) => (noBudget || d.targetCap == null ? null : fmt(T.charts.targetValue, { value: money(d.targetCap, unit), rate: formatPercent(d.targetRate, Math.abs(Math.round(d.targetRate * 100) - d.targetRate * 100) < 1e-9 ? 0 : 1) })),
             [T.charts.tipHours]: (d) => (d.hours > 0 ? formatHours(d.hours) : null),
           },
@@ -332,6 +338,7 @@ export function monthlyLegend(dark, series = null) {
           { label: T.charts.legendGpForecast, color: c.gp, shape: "line-dashed" },
         ]),
     ...(series && !isDaySeries(series) && hasTarget(series) ? [{ label: T.charts.legendTarget, color: c.target, shape: "line-dashed" }] : []),
+    ...(series && !isDaySeries(series) && hasProfitCap(series) ? [{ label: T.charts.legendProfitCap, color: c.profit, shape: "line-dashed" }] : []),
   ]);
 }
 
@@ -351,6 +358,7 @@ export function seriesTable(series, { unit = "yen", exportName = "monthly", labe
     hours: d.hours,
     actualCostPrelim: hasPrelimValue(d) ? d.cost : null,
     targetCap: d.targetCap ?? null,
+    profitCap: d.profitCap ?? null,
   }));
   const noBudget = isDaySeries(series);
   const columns = [
@@ -362,6 +370,7 @@ export function seriesTable(series, { unit = "yen", exportName = "monthly", labe
     { key: "cost", label: T.charts.costActual, type: "money", render: (r, u) => (r.cost === null ? (r.actualCostPrelim !== null && r.actualCostPrelim > 0 ? fmt(T.charts.prelimValue, { value: money(r.actualCostPrelim, u) }) : "—") : money(r.cost, u)), exportValue: (r) => r.cost ?? r.actualCostPrelim },
     { key: "forecastCost", label: T.charts.costForecast, type: "money", render: (r, u) => (r.forecastCost === null ? "—" : money(r.forecastCost, u)) },
     ...(noBudget ? [] : [{ key: "grossProfit", label: T.columns.grossProfit, type: "money", render: (r, u) => (r.grossProfit === null ? (r.forecastGrossProfit === null ? "—" : fmt(T.charts.forecastValue, { value: money(r.forecastGrossProfit, u) })) : money(r.grossProfit, u)), exportValue: (r) => r.grossProfit ?? r.forecastGrossProfit }]),
+    ...(!noBudget && hasProfitCap(series) ? [{ key: "profitCap", label: T.charts.legendProfitCap, type: "money", render: (r, u) => (r.profitCap === null ? "—" : money(r.profitCap, u)) }] : []),
     ...(!noBudget && hasTarget(series) ? [{ key: "targetCap", label: T.charts.legendTarget, type: "money", render: (r, u) => (r.targetCap === null ? "—" : money(r.targetCap, u)) }] : []),
     { key: "hours", label: T.columns.hours, type: "hours", hideOnPhone: true, hideNarrow: true },
   ];
