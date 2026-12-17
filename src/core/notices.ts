@@ -11,7 +11,8 @@
 import { addMonths, closingDateOf, type HolidayLookup } from "./calendar.js";
 import { periodBounds } from "./periodDates.js";
 import { effectiveStartDateOf, teamTreeAt } from "./masters.js";
-import type { Config, ISODate, MemberRecord, TeamRecord, UnmappedMemberMonth, UnmappedWorklogGroup, YearMonth } from "./types.js";
+import { HolidaySet } from "./holidays.js";
+import type { Config, Holiday, ISODate, MemberRecord, TeamRecord, UnmappedMemberMonth, UnmappedWorklogGroup, YearMonth } from "./types.js";
 
 /** 通知する月の数の既定（今月を含む。環境の設定 notice_months が無いとき。§188） */
 export const NOTICE_MONTHS = 3;
@@ -63,8 +64,10 @@ export interface NoticesPayload {
  * 確定日は祝日（holidays.csv）と環境の設定の確定日で決まるので、ビルドで求めて data に入れる（画面は日付を比べるだけ）
  */
 export function noticeClosingDates(months: readonly YearMonth[], config: Pick<Config, "closingBusinessDay">, holidays: HolidayLookup): Record<YearMonth, ISODate> {
+  // 行の無い年の国民の祝日も補う（月の状態 §8・§49 と同じ HolidaySet。CSV の行だけだと確定日が早くなる）
+  const set = holidays instanceof Set ? holidays : new HolidaySet(holidays as readonly Holiday[]);
   const out: Record<YearMonth, ISODate> = {};
-  for (const m of [...new Set(months)].sort()) out[m] = closingDateOf(addMonths(m, -1), config, holidays);
+  for (const m of [...new Set(months)].sort()) out[m] = closingDateOf(addMonths(m, -1), config, set);
   return out;
 }
 

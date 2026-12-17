@@ -100,6 +100,8 @@ describe("buildNotices", () => {
   it("今月＋確定前の前月（§197）: 前月の確定日（閲覧した日で判定）までは前月の分も出す", () => {
     const closing = noticeClosingDates(["2026-10", "2026-11"], { closingBusinessDay: 3 }, []);
     expect(closing).toEqual({ "2026-10": "2026-10-05", "2026-11": "2026-11-04" });
+    // 祝日の行が無い年（holidays.csv が今年までのとき）は国民の祝日を補う（1/1 元日。月の状態 §8・§49 と同じ）
+    expect(noticeClosingDates(["2027-01"], { closingBusinessDay: 3 }, [{ date: "2026-11-03", name: "文化の日" }])).toEqual({ "2027-01": "2027-01-06" });
     const n = buildNotices({ asOfMonth: "2026-10", months: ["2026-10"], viewers: { "2026-10": ["M1"] }, unmapped: groups, unmappedByMember: byMember.map((x) => ({ ...x, days: [] })), members, teams, noticeMonths: 1, closing });
     expect(n.closing).toEqual(closing);
     // ビルドは前月の分も持つ（閲覧した日で画面が絞る）
