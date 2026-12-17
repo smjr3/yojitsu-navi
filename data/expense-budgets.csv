@@ -1,0 +1,4 @@
+contract_id,expense_type,start_date,end_date,amount,vendor,note,updated_by,updated_at
+C011,外注費,2026-04-01,2027-03-31,6000000,,分析作業の一部を外注,suzuki.a,2026-03-25
+C011,部材費,2026-07-10,,1200000,,検証用機器,takahashi.m,2026-03-25
+C002,外注費,2026-04-01,2027-03-31,2400000,,,sato.k,2026-03-25

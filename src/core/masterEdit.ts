@@ -27,7 +27,7 @@ import { T, fmt } from "../i18n/index.js";
  * 画面で編集するファイル（マスタ）の ID。新しいマスタを足すときは、ここと下の MASTER_FILES に 1 件ずつ足す
  * （ほかに直す場所は docs/EXTENDING.md。漏れは tests/unit/extension-registry.test.ts が見つける）
  */
-export type MasterFileId = "members" | "rates" | "teams" | "contracts" | "customerTeams" | "holidays" | "assignments" | "outside" | "targets" | "settings";
+export type MasterFileId = "members" | "rates" | "teams" | "contracts" | "customerTeams" | "holidays" | "assignments" | "outside" | "targets" | "expenseBudgets" | "expenses" | "settings";
 
 /** parseDataset に渡すファイルの項目名（DatasetFiles のうち CSV の本文を持つもの） */
 export type MasterDatasetKey = Exclude<{ [K in keyof DatasetFiles]-?: DatasetFiles[K] extends string | undefined ? K : never }[keyof DatasetFiles], "worklogFetchedAt">;
@@ -38,7 +38,7 @@ export interface MasterColumnDef {
   /** 画面の見出し */
   label: string;
   /** 入力の種類（画面のフォーム部品を決める） */
-  input: "text" | "customer" | "flag" | "month" | "number" | "kind" | "status" | "team" | "member" | "memberKey" | "project" | "rateKey" | "title" | "level" | "org" | "allocation" | "outsideType" | "targetType" | "target" | "percent" | "date" | "officialProject";
+  input: "text" | "customer" | "flag" | "month" | "number" | "kind" | "status" | "team" | "member" | "memberKey" | "project" | "rateKey" | "title" | "level" | "org" | "allocation" | "outsideType" | "targetType" | "target" | "percent" | "date" | "officialProject" | "expenseType";
   required: boolean;
   /** true: CSV に列があるときだけ扱う（無いファイルに見出しを足さない。§98 の project_id） */
   onlyIfPresent?: boolean;
@@ -365,6 +365,45 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
       { name: "note", label: T.masterFiles.colNote, input: "text", required: false },
     ],
   },
+  // 工数以外の費用の予算枠（§197）。1 行 = 1 件。終了日が空なら開始日の月に一括、あれば営業日で按分
+  expenseBudgets: {
+    id: "expenseBudgets",
+    datasetKey: "expenseBudgets",
+    page: "ledger",
+    stamped: true,
+    path: "data/expense-budgets.csv",
+    issueFile: "expense-budgets.csv",
+    label: T.masterFiles.expenseBudgets,
+    history: "list",
+    keyColumns: ["contract_id"],
+    placeAfter: ["contract_id"],
+    timeColumn: "start_date",
+    optional: true,
+    columns: expenseColumns(),
+  },
+  // 工数以外の費用の実績（§197）。予算枠と同じ形。今日より先の日付の分は実績に入れず着地見込みにだけ入る
+  expenses: {
+    id: "expenses",
+    datasetKey: "expenses",
+    page: "ledger",
+    stamped: true,
+    effects: {
+      amount: [0, T.masterFiles.effectExpense, true],
+      start_date: [0, T.masterFiles.effectExpense, true],
+      end_date: [0, T.masterFiles.effectExpense, true],
+      contract_id: [0, T.masterFiles.effectExpense, true],
+      expense_type: [1, T.masterFiles.effectExpenseType, false],
+    },
+    path: "data/expenses.csv",
+    issueFile: "expenses.csv",
+    label: T.masterFiles.expenses,
+    history: "list",
+    keyColumns: ["contract_id"],
+    placeAfter: ["contract_id"],
+    timeColumn: "start_date",
+    optional: true,
+    columns: expenseColumns(),
+  },
   // 環境の設定（§175）。1 行 = 1 項目（key,value）。表ではなく入力欄のフォームで編集する（masters.js の settingsPanel）
   settings: {
     id: "settings",
@@ -387,6 +426,20 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     ],
   },
 };
+
+/** 工数以外の費用（§197）の列。予算枠と実績で同じ */
+function expenseColumns(): MasterColumnDef[] {
+  return [
+    { name: "contract_id", label: T.masterFiles.colProject, input: "project", required: true },
+    { name: "expense_type", label: T.masterFiles.colExpenseType, input: "expenseType", required: true },
+    { name: "start_date", label: T.masterFiles.colExpenseDate, input: "date", required: true },
+    // 空 = 開始日に一括。入れたら開始日〜終了日の営業日で按分
+    { name: "end_date", label: T.masterFiles.colExpenseEndDate, input: "date", required: false },
+    { name: "amount", label: T.masterFiles.colAmount, input: "number", required: true },
+    { name: "vendor", label: T.masterFiles.colVendor, input: "text", required: false },
+    { name: "note", label: T.masterFiles.colNote, input: "text", required: false },
+  ];
+}
 
 /** MASTER_FILES の順（保存・検証の順） */
 export const MASTER_FILE_IDS: readonly MasterFileId[] = Object.freeze(Object.keys(MASTER_FILES) as MasterFileId[]);
@@ -1239,7 +1292,7 @@ export interface EditValidation {
  * 編集後の 4 ファイル ＋ 編集しないファイルで parseDataset（validateDataset を含む）を実行し、
  * 問題を行に結び付ける。作業時間は読み込まない（作業時間に関する警告はビルド後の「データ確認」で見る）
  */
-export function validateEdited(docs: Omit<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams" | "settings"> & Partial<Pick<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams" | "settings">>, context: ContextFiles, config: Config): EditValidation {
+export function validateEdited(docs: Omit<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams" | "settings" | "expenseBudgets" | "expenses"> & Partial<Pick<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams" | "settings" | "expenseBudgets" | "expenses">>, context: ContextFiles, config: Config): EditValidation {
   const ser = {} as Record<MasterFileId, SerializedDoc>;
   // 案件・祝日（§80）の文書が無い呼び出し（以前の形）は、ビルド時の contracts.csv・holidays.csv をそのまま使う
   const ids = MASTER_FILE_IDS.filter((id) => docs[id] !== undefined);

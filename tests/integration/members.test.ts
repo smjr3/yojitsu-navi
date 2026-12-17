@@ -37,17 +37,17 @@ beforeAll(() => {
 });
 
 describe("メンバー別: ダミーデータ全体", () => {
-  it("Σ メンバー実績原価 = Σ 契約原価（年度・全期間・チームの契約）", () => {
+  it("Σ メンバー実績原価 = Σ 契約原価の作業時間の分（年度・全期間・チームの契約。工数以外の費用 §197 は人に付かない）", () => {
     for (const period of [FY2026, FY2025, { from: model.meta.minMonth, to: model.meta.maxMonth }, { from: "2026-10", to: "2026-10" }]) {
       const agg = aggregateMembers(model, { period });
       const totals = aggregate(model, { period });
-      expect(agg.total.actualCost, `${period.from}〜${period.to}`).toBe(totals.cost);
+      expect(agg.total.actualCost, `${period.from}〜${period.to}`).toBe(totals.costs.labor);
       expect(agg.total.actualHours).toBeCloseTo(totals.hours, 6);
     }
     const tree = teamTreeForMonth({ teams: model.teams }, "2026-10");
     for (const teamId of Object.keys(tree)) {
       const ids = contractsForTeam(model, teamId, tree).map((c) => c.contractId);
-      expect(aggregateMembers(model, { period: FY2026, contractIds: ids }).total.actualCost, teamId).toBe(aggregate(model, { period: FY2026, contractIds: ids }).cost);
+      expect(aggregateMembers(model, { period: FY2026, contractIds: ids }).total.actualCost, teamId).toBe(aggregate(model, { period: FY2026, contractIds: ids }).costs.labor);
     }
   });
 
@@ -94,7 +94,8 @@ describe("メンバー別: ダミーデータ全体", () => {
         if (!remaining.has(x.month)) continue;
         for (const row of x.byContract) if (row.contractId === r.contract.contractId) planned += row.plannedCost;
       }
-      expect(planned, r.contract.contractId).toBe(f.breakdown.remainingCost);
+      // 工数以外の費用（§197）は人の計画に付かない
+      expect(planned, r.contract.contractId).toBe(f.breakdown.laborRemainingCost ?? f.breakdown.remainingCost);
     }
   });
 

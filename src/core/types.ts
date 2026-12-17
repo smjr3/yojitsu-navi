@@ -454,6 +454,24 @@ export interface Target {
   note: string;
 }
 
+/**
+ * 工数以外の費用（外注費・部材費など。§197）の 1 行。予算枠（expense-budgets.csv）と実績（expenses.csv）で同じ形。
+ * 終了日が空なら開始日の月に一括、あれば開始日〜終了日の営業日で按分する
+ */
+export interface Expense {
+  contractId: string;
+  /** 費用の種類（外注費・部材費など。マスタを持たず既存の値から選ぶ） */
+  type: string;
+  startDate: string;
+  /** 空 = 開始日に一括 */
+  endDate: string;
+  /** 金額（税抜・円）。数値でなければ NaN */
+  amount: number;
+  /** 取引先（任意。閲覧者全員が読める） */
+  vendor: string;
+  note: string;
+}
+
 export interface Dataset {
   config: Config;
   contracts: Contract[];
@@ -476,6 +494,10 @@ export interface Dataset {
   projects?: Project[];
   /** 顧客の既定の担当チーム（§103）。省略・空 = なし */
   customerTeams?: CustomerTeam[];
+  /** 工数以外の費用の予算枠（§197）。省略・空 = なし */
+  expenseBudgets?: Expense[];
+  /** 工数以外の費用の実績（§197）。省略・空 = なし */
+  expenses?: Expense[];
   /** 作業時間の最終取得日時（ISO 8601）。無ければ undefined */
   worklogFetchedAt?: string;
 }
@@ -542,6 +564,30 @@ export interface ContractMonth {
   worklogs: WorklogEntry[];
   /** この月に有効な営業日数（カレンダー基準の人月換算用） */
   businessDays: number;
+  /** 工数以外の費用（§197）のうち実績に入った額（今日までの分）。無ければ省く */
+  otherCost?: number;
+  /** 工数以外の費用（§197）の登録済みの額（今日より先の分も含む。着地見込みに使う）。無ければ省く */
+  otherScheduled?: number;
+  /** 工数以外の費用の実績の行（この月に入る分。§197）。無ければ省く */
+  expenseLines?: ExpenseLine[];
+  /** 工数以外の費用の予算枠（種類 → この月の額。§197）。無ければ省く */
+  expenseBudgets?: Record<string, number>;
+}
+
+/** 工数以外の費用の行のうち、ある月に入る分（§197） */
+export interface ExpenseLine {
+  type: string;
+  startDate: string;
+  /** 空 = 一括 */
+  endDate: string;
+  vendor: string;
+  note: string;
+  /** 行の金額（全体） */
+  total: number;
+  /** この月に入る額 */
+  amount: number;
+  /** そのうち今日までの分（実績） */
+  actual: number;
 }
 
 export interface ForecastBreakdown {
@@ -560,7 +606,12 @@ export interface ForecastBreakdown {
   averageMonthlyCost: number;
   /** assignment 方式での残り月の見積り明細 */
   assignmentLines: AssignmentForecastLine[];
+  /** 残り月の見積り（作業時間の見積り ＋ 登録済みの工数以外の費用） */
   remainingCost: number;
+  /** remainingCost のうち作業時間の見積り（工数以外の費用が無ければ省く。§197） */
+  laborRemainingCost?: number;
+  /** remainingCost のうち登録済みの工数以外の費用（月ごと、0 の月は省く。§197） */
+  otherRemaining?: Array<{ month: YearMonth; amount: number }>;
   /** 見積りに実績がない（平均の基礎が0か月） */
   noActuals: boolean;
   /** assignment 方式でアサインが1件もない */

@@ -93,7 +93,7 @@ import { planCellActions, planCellEditor, planCellTooltip } from "./plan-cell.js
 import { chartFigure } from "./chart-zoom.js";
 import { planAmountChart, planAmountLegend, planLoadChart, planLoadLegend } from "./work.js";
 import { ledgerGroups, nextChangeOf, periodHistory, replaceRange, valueAt } from "../core/ledger.js";
-import { contractPeriodOfCells, endDateOf, firstDayOf, lastDayOf, periodPresenceAt, periodShareAt, periodText, splitPeriodDate, startDateOf } from "../core/periodDates.js";
+import { contractCoversDate, contractPeriodOfCells, endDateOf, firstDayOf, lastDayOf, periodPresenceAt, periodShareAt, periodText, splitPeriodDate, startDateOf } from "../core/periodDates.js";
 
 /** アサインの案件欄の name（値は案件のキー。保存時に contract_id へ割り当てる） */
 const PROJECT_FIELD = "__project";
@@ -685,7 +685,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       return p ? `${p.projectName}（${value}）` : value;
     }
     // 金額は CSV の読み込みと同じ読み方（「48,000,000」「４８００００００」「48000000円」も数値。§80）
-    if (column === "total_amount") return Number.isFinite(parseNumberCell(value)) ? money(parseNumberCell(value), "yen") : value;
+    if (column === "total_amount" || column === "amount") return Number.isFinite(parseNumberCell(value)) ? money(parseNumberCell(value), "yen") : value;
     if (column === "remaining_rate") return `${value}%`;
     if (column === "target_type") return T.targets.kinds[value] ?? value;
     // 区分は日本語を主に（CSV の値 employee などは入力欄の選択肢に残す。§115）
@@ -756,6 +756,20 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       if (v) n.set(v, (n.get(v) ?? 0) + 1);
     }
     return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja")).map(([v]) => v);
+  }
+  /** 費用の種類の候補（§197）: 予算枠・実績に書かれている種類（多い順）→ 既定の例 */
+  function expenseTypeOptions() {
+    const n = new Map();
+    for (const id of ["expenseBudgets", "expenses"]) {
+      const doc = docs[id];
+      if (!doc) continue;
+      for (const r of doc.rows) {
+        const v = cellOf(doc, r, "expense_type").trim();
+        if (v) n.set(v, (n.get(v) ?? 0) + 1);
+      }
+    }
+    for (const v of T.expenses.typeExamples) if (!n.has(v)) n.set(v, 0);
+    return [...n].sort((a, b) => b[1] - a[1] || compareText(a[0], b[0])).map(([v]) => v);
   }
   /** 役職の候補（§31.5）: 単価マスタの役職（並びもそのまま）→ メンバーに書かれている役職。役職マスタは持たない */
   function titleOptions() {
@@ -1069,6 +1083,14 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       cmp = (a, b) => past(a) - past(b) || (past(a) ? compareId(rec(b).date, rec(a).date) : compareId(rec(a).date, rec(b).date));
     }
     else if (fileId === "targets") cmp = (a, b) => kindRank(rec(a).target_type) - kindRank(rec(b).target_type) || compareText(goalTargetName(rec(a).target_type ?? "", rec(a).target_id ?? ""), goalTargetName(rec(b).target_type ?? "", rec(b).target_id ?? ""));
+    // 工数以外の費用（§197）: 案件の基本の順 → 日付の古い順 → 種類
+    else if (fileId === "expenseBudgets" || fileId === "expenses") {
+      const contractRec = (id) => {
+        const c = cIndex().byId.get(id);
+        return c ? { customerName: c.customer, projectName: c.project, startMonth: c.startDate ?? c.startMonth, contractId: c.id } : { customerName: "", projectName: "", startMonth: "", contractId: id ?? "" };
+      };
+      cmp = (a, b) => compareContracts(contractRec(rec(a).contract_id), contractRec(rec(b).contract_id)) || compareId(rec(a).start_date, rec(b).start_date) || compareText(rec(a).expense_type, rec(b).expense_type);
+    }
     else if (fileId === "assignments" || fileId === "outside") cmp = (a, b) => person(rec(a).member_id, rec(b).member_id) || compareId(rec(a).contract_id ?? rec(a).type, rec(b).contract_id ?? rec(b).type) || compareId(rec(a).start_month, rec(b).start_month);
     else cmp = () => 0;
     return (a, b) => added(a) - added(b) || (added(a) ? 0 : cmp(a, b));
@@ -3574,8 +3596,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       // 候補を開くたびに、フォームの開始月〜終了月に契約があるかで印を付ける（§31.6）
       const periodOf = (root) => {
         const f = root?.closest?.("form");
-        const from = monthOfField(f?.elements?.namedItem?.("start_month")?.value);
-        const to = monthOfField(f?.elements?.namedItem?.("end_month")?.value) || from;
+        const from = monthOfField(f?.elements?.namedItem?.("start_month")?.value ?? f?.elements?.namedItem?.("start_date")?.value);
+        const to = monthOfField(f?.elements?.namedItem?.("end_month")?.value ?? f?.elements?.namedItem?.("end_date")?.value) || from;
         return from && to ? { from, to } : null;
       };
       return combobox({ id, name: PROJECT_FIELD, options: (root) => (withOutside ? [...outsideOptions(), ...projectOptions(periodOf(root))] : projectOptions(periodOf(root))), value: v, required: req, disabled, placeholder: withOutside ? T.masters.workPlaceholder : T.masters.projectPlaceholder, describedBy: `${id}-hint`, unknownLabel: (x) => fmt(T.masters.unknownContractValue, { id: x.replace(/^c:/, "") }) });
@@ -3639,6 +3661,11 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       // 事業本部・部・課（§31.5）。役職と同じく既存の値から選べる。組織のマスタは持たないので、新しい名前もそのまま書ける
       const listId = `${id}-list`;
       return html`<span class="yn-me-combo"><input id=${id} name=${col.name} class="yn-input" type="text" value=${value} disabled=${disabled} list=${listId} autocomplete="off" aria-describedby=${`${id}-hint`}><datalist id=${listId}>${orgOptions(col.name).map((v) => html`<option value=${v}></option>`)}</datalist></span>`;
+    }
+    if (col.input === "expenseType") {
+      // 費用の種類（§197）: マスタを持たず、予算枠・実績にある種類から選ぶか新しく書く（役職・組織と同じ）
+      const listId = `${id}-list`;
+      return html`<span class="yn-me-combo"><input id=${id} name=${col.name} class="yn-input" type="text" value=${value} required=${req} disabled=${disabled} list=${listId} autocomplete="off" aria-describedby=${`${id}-hint`}><datalist id=${listId}>${expenseTypeOptions().map((v) => html`<option value=${v}></option>`)}</datalist></span>`;
     }
     if (col.input === "level") {
       const listId = `${id}-list`;
@@ -3724,6 +3751,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     assignments: [["assign", ["member_id", "contract_id"]], ["periodAlloc", ["start_month", "end_month", "allocation"]]],
     outside: [["assign", ["member_id", "type"]], ["periodAlloc", ["start_month", "end_month", "person_months", "note"]]],
     targets: [["target", ["target_id"]], ["goal", ["remaining_rate", "start_month", "end_month", "note"]]],
+    expenseBudgets: [["expense", ["contract_id", "expense_type"]], ["expenseWhen", ["start_date", "end_date", "amount", "vendor", "note"]]],
+    expenses: [["expense", ["contract_id", "expense_type"]], ["expenseWhen", ["start_date", "end_date", "amount", "vendor", "note"]]],
   };
 
   /** 正式な案件ID の無い案件で変えられる列（§137） */
@@ -3736,6 +3765,15 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     // 契約期間は日付（§181）。月の途中は予算を営業日で日割り
     start_date: T.masters.hintContractStartDate,
     end_date: T.masters.hintContractEndDate,
+  };
+  /** 工数以外の費用（§197）の入力欄の補足 */
+  const EXPENSE_HINTS = {
+    contract_id: T.masters.hintExpenseProject,
+    expense_type: T.masters.hintExpenseType,
+    start_date: T.masters.hintExpenseDate,
+    end_date: T.masters.hintExpenseEndDate,
+    amount: T.masters.hintExpenseAmount,
+    vendor: T.masters.hintExpenseVendor,
   };
   const FIELD_HINTS = {
     effective_from: T.masters.hintEffectiveFrom,
@@ -3786,6 +3824,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
    * 案件の契約へ期間の月ごとに割り当て、契約が切り替わる所で行を分ける。アサイン以外はそのまま 1 行
    */
   function resolveProjectRows(fileId, values) {
+    if (fileId === "expenseBudgets" || fileId === "expenses") return [expenseContractRow(values)];
     if (fileId !== "assignments") return [values];
     const v = values.contract_id ?? "";
     if (v.startsWith("c:")) return [{ ...values, contract_id: v.slice(2) }];
@@ -3800,6 +3839,21 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     // 開始日・終了日（§123）は、入れた期間の端の月を持つ行にだけ付ける
     // 契約が月の途中で切り替わる所（§181）は区間の日付
     return segs.map((sg) => ({ ...values, contract_id: sg.contractId, start_month: sg.startMonth, end_month: sg.endMonth, start_date: sg.startDate ?? (sg.startMonth === values.start_month ? (values.start_date ?? "") : ""), end_date: sg.endDate ?? (sg.endMonth === values.end_month ? (values.end_date ?? "") : "") }));
+  }
+
+  /**
+   * 工数以外の費用（§197）: 案件 → 開始日を期間に含む契約（無ければ開始日に最も近い契約。期間外は検証で知らせる）
+   */
+  function expenseContractRow(values) {
+    const v = values.contract_id ?? "";
+    if (v.startsWith("c:")) return { ...values, contract_id: v.slice(2) };
+    const p = cIndex().projects.get(v);
+    if (!p || p.contracts.length === 0) return values;
+    const day = String(values.start_date ?? "").trim();
+    const hit = p.contracts.find((c) => /^\d{4}-\d{2}-\d{2}$/.test(day) && contractCoversDate(c, day));
+    const near = (c) => (day === "" ? 0 : Math.min(Math.abs(Date.parse(`${c.startMonth}-01`) - Date.parse(day)), Math.abs(Date.parse(`${c.endMonth}-01`) - Date.parse(day))));
+    const pick = hit ?? p.contracts.reduce((a, b) => (near(b) < near(a) ? b : a));
+    return { ...values, contract_id: pick.contractId };
   }
 
   /**
@@ -3964,7 +4018,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const keyLocked = lockKey(c.name);
       const disabled = keyLocked || lockImported(c.name);
       const pair = pairs[c.name];
-      return `${keyLocked ? T.masters.keyLocked : disabled && lockedByDef(c.name) ? T.masters.importedReadonly : disabled ? T.masters.hrReadonly : pair ? pair.hint : fileId === "members" && c.name === "member_id" ? T.masters.hintMemberKey : c.name === "team_id" && c.input !== "text" ? "" : fileId === "targets" && c.name === "start_month" ? T.masters.hintTargetStart : fileId === "targets" && c.name === "end_month" ? T.masters.hintEndMonth : fileId === "contracts" ? (CONTRACT_HINTS[c.name] ?? FIELD_HINTS[c.name] ?? "") : (FIELD_HINTS[c.name] ?? "")}${fileId === "contracts" && c.name === "team_id" && customerDefaults().size > 0 ? T.masters.hintContractTeamDefault : ""}`;
+      return `${keyLocked ? T.masters.keyLocked : disabled && lockedByDef(c.name) ? T.masters.importedReadonly : disabled ? T.masters.hrReadonly : pair ? pair.hint : fileId === "members" && c.name === "member_id" ? T.masters.hintMemberKey : c.name === "team_id" && c.input !== "text" ? "" : fileId === "targets" && c.name === "start_month" ? T.masters.hintTargetStart : fileId === "targets" && c.name === "end_month" ? T.masters.hintEndMonth : fileId === "contracts" ? (CONTRACT_HINTS[c.name] ?? FIELD_HINTS[c.name] ?? "") : fileId === "expenseBudgets" || fileId === "expenses" ? (EXPENSE_HINTS[c.name] ?? "") : (FIELD_HINTS[c.name] ?? "")}${fileId === "contracts" && c.name === "team_id" && customerDefaults().size > 0 ? T.masters.hintContractTeamDefault : ""}`;
     };
     const labelFor = (c) => (pairs[c.name] ? pairs[c.name].label : withOutside && c.input === "project" ? T.masters.colWork : c.input === "officialProject" ? T.masters.officialProjectField : c.label);
     const fieldName = (c) => (c.input === "project" ? PROJECT_FIELD : c.input === "target" ? TARGET_FIELD : c.name);
@@ -4423,6 +4477,11 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         return goalTargetName(issueRowCell(i, "target_type"), issueRowCell(i, "target_id"));
       case "customerTeams":
         return issueRowCell(i, "customer_name");
+      case "expenseBudgets":
+      case "expenses": {
+        const contractId = issueRowCell(i, "contract_id");
+        return [contractId ? projectOfContract(contractId).label : "", issueRowCell(i, "expense_type")].filter(Boolean).join(" ・ ");
+      }
       default:
         // 新しく足したファイル: キー列の値（無ければ空）
         return i.fileId ? MASTER_FILES[i.fileId].keyColumns.map((c) => issueRowCell(i, c)).filter(Boolean).join(" ・ ") : "";

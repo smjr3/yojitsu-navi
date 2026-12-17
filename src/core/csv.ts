@@ -8,7 +8,7 @@ import { CONTRACT_DATE_COLUMNS, CONTRACT_MONTH_COLUMNS, contractPeriodOfCells } 
 import { applySiteSettings, validateSiteSettings } from "./siteSettings.js";
 import { isValidISODate } from "./calendar.js";
 import { normalizeName, splitKeywords } from "./normalize.js";
-import type { Assignment, FetchFailure, OutsidePlan, ProjectAlias, Target, Config, Contract, Dataset, Holiday, MappingRule, Project, CustomerTeam, LeaveKind, MemberKind, MemberRecord, RateRecord, TaskTypeRule, TeamRecord, Worklog } from "./types.js";
+import type { Assignment, Expense, FetchFailure, OutsidePlan, ProjectAlias, Target, Config, Contract, Dataset, Holiday, MappingRule, Project, CustomerTeam, LeaveKind, MemberKind, MemberRecord, RateRecord, TaskTypeRule, TeamRecord, Worklog } from "./types.js";
 import { parseTaskCategory } from "./workTypes.js";
 import { validateDataset, type ValidationIssue } from "./validate.js";
 import { T, fmt } from "../i18n/index.js";
@@ -165,6 +165,10 @@ export interface DatasetFiles {
   customerTeams?: string;
   /** 環境の設定（§175。data/settings.csv）。省略・空 = config.json のまま */
   settings?: string;
+  /** 工数以外の費用の予算枠（§197。data/expense-budgets.csv）。省略・空 = なし */
+  expenseBudgets?: string;
+  /** 工数以外の費用の実績（§197。data/expenses.csv）。省略・空 = なし */
+  expenses?: string;
   /** 月ごとのファイル内容（順不同） */
   worklogs: string[];
   /** worklogs と同じ順のファイル名（警告にファイル名・行番号を出すため。無ければ worklogs[i]） */
@@ -191,6 +195,8 @@ export const REQUIRED_COLUMNS: Record<Exclude<keyof DatasetFiles, "config" | "wo
   projects: ["project_id", "customer_name", "project_name"],
   customerTeams: ["customer_name", "team_id"],
   settings: ["key", "value"],
+  expenseBudgets: ["contract_id", "expense_type", "start_date", "amount"],
+  expenses: ["contract_id", "expense_type", "start_date", "amount"],
   // 期間は start_date / end_date（§181）。前の形式の start_month / end_month のファイルも読む（checkContractPeriodColumns）
   contracts: ["contract_id", "customer_name", "project_name", "team_id", "total_amount"],
   mapping: ["worklog_customer_name", "worklog_project_name", "contract_id"],
@@ -501,6 +507,11 @@ export function parseDataset(files: DatasetFiles, options: { asOf?: string } = {
   if (taskTypes.length > 0) dataset.taskTypes = taskTypes;
   if (outsidePlans.length > 0) dataset.outsidePlans = outsidePlans;
   if (targets.length > 0) dataset.targets = targets;
+  // 工数以外の費用（§197）: 省略可。予算枠と実績は同じ形
+  const expenseBudgets = parseExpenses("expense-budgets.csv", files.expenseBudgets, issues);
+  if (expenseBudgets.length > 0) dataset.expenseBudgets = expenseBudgets;
+  const expenses = parseExpenses("expenses.csv", files.expenses, issues);
+  if (expenses.length > 0) dataset.expenses = expenses;
   // 正式な案件の一覧（§98）。無い・空なら照合しない
   const projects: Project[] =
     (files.projects ?? "").trim() === ""
@@ -598,3 +609,17 @@ export function normalizeWorklogDate(value: string): string {
 
 /** 参考: マッピング側の顧客名正規化（データ確認画面用） */
 export { normalizeName };
+
+/** 工数以外の費用（§197）の CSV。金額は「1,200,000」「１２０００００」「1200000円」も読む（形式の誤りは validateDataset が知らせる） */
+function parseExpenses(file: string, text: string | undefined, issues: ValidationIssue[]): Expense[] {
+  if ((text ?? "").trim() === "") return [];
+  return parseTable(file, text as string, REQUIRED_COLUMNS.expenses, issues).rows.map((r) => ({
+    contractId: r.get("contract_id").trim(),
+    type: r.get("expense_type").trim(),
+    startDate: r.get("start_date").trim(),
+    endDate: r.get("end_date").trim(),
+    amount: parseNumberCell(r.get("amount")),
+    vendor: r.get("vendor").trim(),
+    note: r.get("note"),
+  }));
+}

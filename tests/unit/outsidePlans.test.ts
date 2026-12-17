@@ -122,6 +122,8 @@ describe("マスタ編集での契約外予定", () => {
       assignments: parseMasterDoc("assignments", f.assignments),
       outside: parseMasterDoc("outside", HEADER),
       targets: parseMasterDoc("targets", emptyMasterText("targets")),
+      expenseBudgets: parseMasterDoc("expenseBudgets", emptyMasterText("expenseBudgets")),
+      expenses: parseMasterDoc("expenses", emptyMasterText("expenses")),
       settings: parseMasterDoc("settings", emptyMasterText("settings")),
     };
     const { doc, rowId } = addRow(docs.outside, { member_id: "NOBODY", start_month: "2026-11", end_month: "2026-12", person_months: "0.1" });

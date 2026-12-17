@@ -105,6 +105,13 @@ export function forecastForMonths(
     }
   }
 
+  // 工数以外の費用（§197）は平均で伸ばさず、残り月に登録済みの額（今日より先の分も含む）をそのまま足す
+  const otherRemaining = remainingMonths.map((m) => ({ month: m, amount: byMonth.get(m)?.otherScheduled ?? 0 })).filter((x) => x.amount !== 0);
+  if (otherRemaining.length > 0 || months.some((cm) => cm.otherCost !== undefined || cm.otherScheduled !== undefined)) {
+    breakdown.laborRemainingCost = breakdown.remainingCost;
+    breakdown.otherRemaining = otherRemaining;
+    breakdown.remainingCost += sum(otherRemaining.map((x) => x.amount));
+  }
   const forecastCost = actualCost + breakdown.remainingCost;
   const forecastGrossProfit = targetBudget - forecastCost;
   return {
@@ -164,7 +171,8 @@ function applyAverageMethod(
     breakdown.remainingCost = 0;
     return;
   }
-  breakdown.averageMonthlyCost = sum(used.map((cm) => cm.cost)) / used.length;
+  // 平均は作業時間の実績だけ（工数以外の費用は月の増減が大きく、登録済みの額を別に足す。§197）
+  breakdown.averageMonthlyCost = sum(used.map((cm) => cm.cost - (cm.otherCost ?? 0))) / used.length;
   breakdown.remainingCost = roundYen(breakdown.averageMonthlyCost * remainingMonths.length);
 }
 

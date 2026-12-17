@@ -32,6 +32,7 @@ export const GUIDE_LINKS = Object.freeze({
   "/contract": {
     "": "guide-screens#contract",
     "着地見込み（方式の比較）": "guide-screens#contract-forecast",
+    工数以外の費用: "guide-screens#contract-expenses",
   },
   "/members": {
     "": "guide-screens#members",
@@ -62,6 +63,8 @@ export const GUIDE_LINKS = Object.freeze({
     案件: "guide-masters#contracts",
     顧客: "guide-masters#customers",
     目標: "guide-masters#targets",
+    費用の予算: "guide-masters#expenses",
+    費用の実績: "guide-masters#expenses",
     祝日: "guide-masters#holidays",
     環境の設定: "guide-masters#settings",
     "CSV 編集": "guide-masters#csv",
@@ -146,6 +149,8 @@ export const DIALOG_GUIDE = {
   contracts: { add: "guide-masters#contract-add", edit: "guide-masters#contract-edit" },
   customerTeams: { add: "guide-masters#customers" },
   targets: { add: "guide-masters#targets" },
+  expenseBudgets: { add: "guide-masters#expense-add", edit: "guide-masters#expense-edit" },
+  expenses: { add: "guide-masters#expense-add", edit: "guide-masters#expense-edit" },
   holidays: { add: "guide-masters#holidays" },
   settings: { add: "guide-masters#settings" },
   assignments: { add: "guide-plan#add", next: "guide-plan#change", edit: "guide-plan#history" },

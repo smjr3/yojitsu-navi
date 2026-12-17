@@ -12,9 +12,11 @@ import { createTaskNameExtractor } from "./taskFromName.js";
 import { projectMatcherFor, validateProjectAliases } from "./projectFromTask.js";
 import { findTaskCodeIssues, taskCodeWarnings, validateMappingPeriods } from "./taskCodes.js";
 import { createMasterIndex, isLeftRecord, isWorkingAt, memberAt, effectiveDateOf, effectiveStartDateOf, memberMonthKey, rateFor, teamTreeAt, workedMonthKeys } from "./masters.js";
-import type { Dataset, YearMonth } from "./types.js";
+import type { Dataset, Expense, YearMonth } from "./types.js";
+import { isUsableExpense } from "./expenses.js";
+import { formatYen } from "./money.js";
 import { HolidaySet } from "./holidays.js";
-import { periodBounds, periodDateErrors, periodShareAt, periodText } from "./periodDates.js";
+import { contractCoversDate, periodBounds, periodDateErrors, periodShareAt, periodText } from "./periodDates.js";
 import { createTaskClassifier, isOutsideWorklog, planOutsideTypes, unclassifiedTaskWarnings } from "./workTypes.js";
 import { normalizeName } from "./normalize.js";
 import { withoutFutureWorklogs } from "./model.js";
@@ -304,6 +306,41 @@ function validateTargets(dataset: Dataset, teamIds: ReadonlySet<string>, contrac
   }
 }
 
+/**
+ * 工数以外の費用（§197）。形式の誤り・知らない案件はエラー（金額が消える）。
+ * 案件の期間の外の日付と、予算枠の合計が案件の総額を超えるのは確認要求（期間外の分は数えない）
+ */
+function validateExpenses(dataset: Dataset, file: string, rows: readonly Expense[], isBudget: boolean, push: IssueSink): void {
+  const byId = new Map(dataset.contracts.map((c) => [c.contractId, c]));
+  const budgetSum = new Map<string, number>();
+  rows.forEach((e, i) => {
+    const row = rowOf(i);
+    const id = e.contractId.trim();
+    const start = e.startDate.trim();
+    const end = e.endDate.trim();
+    const contract = byId.get(id);
+    if (id === "") push({ severity: "error", code: "EXPENSE_MISSING_CONTRACT", message: fmt(T.checks.expenseMissingContract, { file, row }), file, row });
+    else if (!contract) push({ severity: "error", code: "EXPENSE_UNKNOWN_CONTRACT", message: fmt(T.checks.expenseUnknownContract, { file, row, id }), file, row, ref: { contractId: id } });
+    if (e.type.trim() === "") push({ severity: "error", code: "EXPENSE_MISSING_TYPE", message: fmt(T.checks.expenseMissingType, { file, row }), file, row });
+    if (!isValidISODate(start)) push({ severity: "error", code: "EXPENSE_INVALID_DATE", message: fmt(T.checks.expenseInvalidDate, { file, row, column: "start_date", value: e.startDate }), file, row });
+    if (end !== "" && !isValidISODate(end)) push({ severity: "error", code: "EXPENSE_INVALID_DATE", message: fmt(T.checks.expenseInvalidDate, { file, row, column: "end_date", value: e.endDate }), file, row });
+    else if (end !== "" && isValidISODate(start) && end < start) push({ severity: "error", code: "EXPENSE_PERIOD_INVERTED", message: fmt(T.checks.expensePeriodInverted, { file, row, from: start, to: end }), file, row });
+    if (!Number.isFinite(e.amount) || !Number.isInteger(e.amount)) push({ severity: "error", code: "EXPENSE_INVALID_AMOUNT", message: fmt(T.checks.expenseInvalidAmount, { file, row }), file, row });
+    if (!contract || !isUsableExpense(e)) return;
+    // 案件の期間の外に入る分は数えない（確認要求）
+    if (!contractCoversDate(contract, start) || !contractCoversDate(contract, end || start)) {
+      push({ severity: "warning", code: "EXPENSE_OUTSIDE_CONTRACT", message: fmt(T.checks.expenseOutsideContract, { file, row, contract: names.contract(id), date: end ? `${start}〜${end}` : start, period: periodText(contract) }), file, row, ref: { contractId: id } });
+    }
+    if (isBudget) budgetSum.set(id, (budgetSum.get(id) ?? 0) + e.amount);
+  });
+  for (const [id, sum] of budgetSum) {
+    const c = byId.get(id);
+    if (c && Number.isFinite(c.totalAmount) && sum > c.totalAmount) {
+      push({ severity: "warning", code: "EXPENSE_BUDGET_OVER_CONTRACT", message: fmt(T.checks.expenseBudgetOverContract, { file, contract: names.contract(id), sum: formatYen(sum), total: formatYen(c.totalAmount) }), file, ref: { contractId: id } });
+    }
+  }
+}
+
 function validateTeams(dataset: Dataset, teamIds: ReadonlySet<string>, memberIds: ReadonlySet<string>, push: IssueSink): void {
   const file = "masters/teams.csv";
   dataset.teams.forEach((t, i) => {
@@ -584,6 +621,8 @@ function validateAll(dataset: Dataset, asOf?: string): ValidationIssue[] {
   validateAssignments(dataset, contractIds, memberIds, push);
   validateOutsidePlans(dataset, memberIds, push);
   validateTargets(dataset, teamIds, contractIds, push);
+  validateExpenses(dataset, "expense-budgets.csv", dataset.expenseBudgets ?? [], true, push);
+  validateExpenses(dataset, "expenses.csv", dataset.expenses ?? [], false, push);
   validateTeams(dataset, teamIds, memberIds, push);
   validateMembers(dataset, teamIds, push);
   validateRates(dataset, push);

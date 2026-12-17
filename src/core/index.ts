@@ -115,6 +115,7 @@ export { applyCustomerTeams, customerTeamIndex, isProvisionalCell, memberStatus,
 export { allocationFromInput, contractSegments, editMonthAllocation, mergeAdjacent, projectKey, type AllocationPiece, type ContractPeriod, type MonthSegment, flattenTeamTree, formatAllocation, hoursFromAllocation, memberTeamAt, planView, type PlanAssignment, type PlanMemberRow, type PlanSources, type PlanView } from "./plan.js";
 export { TARGET_KINDS, evaluateTarget, headlineTarget, isTargetKind, isUsableTarget, sameTargetId, targetContractIds, targetForMonth, targetStartMonth, targetsOf, type TargetEvaluation, type TargetStatus } from "./targets.js";
 export { futureWorkOf, raisedAllocation } from "./futureWork.js";
+export { EXPENSE_COST_PREFIX, expenseCostTypeId, expenseTypesOf, indexExpenses, isExpenseCostType, isUsableExpense, splitExpense, summarizeExpenses, withExpenseCostTypes, type ExpenseMonth, type ExpenseSlice, type ExpenseTypeSummary } from "./expenses.js";
 export { planImpact, type PlanImpact, type PlanImpactRow, type PlanImpactTarget, type PlanInputs } from "./planImpact.js";
 export { buildMyHoursPayload, duplicateGitlabUsernames, gitlabUsernameIndex, myHoursRows, myHoursTotals, normalizeGitlabUsername, type MyHoursContractOf, type MyHoursPayload, type MyHoursRow } from "./myHours.js";
 export { buildNotices, noticeItemsByMember, NOTICE_MONTHS, type NoticeItem, type NoticeKind, type NoticesPayload } from "./notices.js";
