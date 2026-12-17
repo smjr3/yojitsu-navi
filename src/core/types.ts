@@ -61,6 +61,8 @@ export interface Config {
   configHoursPerBusinessDay?: number;
   /** 確認が必要な実績を通知する月数（今月を含む。1〜12）。環境の設定（§188）で入れる。省略 = NOTICE_MONTHS（3） */
   noticeMonths?: number;
+  /** 今月に加えて、前月の確定日までは前月の分も通知する（環境の設定 notice_months = closing。§197。noticeMonths は 1） */
+  noticeUntilClosing?: boolean;
   /** config.json に書いた確定日（翌月の第 N 営業日。環境の設定 §189 で上書きする前）。読み込みが入れる */
   configClosingBusinessDay?: number;
   /** config.json に書いた 1.0 人月の標準時間（環境の設定 §189 で上書きする前）。読み込みが入れる */

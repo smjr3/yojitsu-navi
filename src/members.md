@@ -50,7 +50,7 @@ const store = model ? createStore(model) : null;
 const noticeCounts = new Map();
 if (model?.notices) {
   for (const id of Object.keys(model.notices.items ?? {})) {
-    const n = noticeBell(document, model.notices, { id, month: model.meta.asOfMonth, months: model.notices.months, only: true }, T.notices);
+    const n = noticeBell(document, model.notices, { id, month: model.meta.asOfMonth, months: model.notices.months, today: model.meta.asOf, only: true }, T.notices);
     if (n) noticeCounts.set(id, n.count);
   }
 }

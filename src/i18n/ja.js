@@ -354,7 +354,7 @@ export default {
     settingInvalidUrl: "settings.csv: 作業時間の登録先は http:// か https:// で始まる URL にしてください（今は使っていません）",
     settingInvalidUnit: "settings.csv: 金額の単位の既定は 円・千円・百万円 のどれかにしてください（今は config.json の値です）",
     settingDuplicateKey: "settings.csv: 項目 {key} が 2 行以上あります（いちばん後の行を使います）",
-    settingInvalidNoticeMonths: "settings.csv: 確認が必要な実績を通知する期間は 1〜12 の月数にしてください（今は 3 か月です）",
+    settingInvalidNoticeMonths: "settings.csv: 確認が必要な実績を通知する期間は 1〜12 の月数か closing（今月＋確定前の前月）にしてください（今は 3 か月です）",
     settingInvalidHours: "settings.csv: 1 日の実働時間は 24 以下の時間（例 7.75 か 7:45）にしてください（今は config.json の値です）",
     settingInvalidClosingDay: "settings.csv: 月の確定日は 1〜10 の営業日にしてください（今は config.json の値です）",
     settingInvalidStandardHours: "settings.csv: 1 人月の標準時間は 744 以下の時間（例 160）にしてください（今は config.json の値です）",
@@ -1539,6 +1539,7 @@ export default {
     // メンバー別（一覧の列・メンバー詳細の節）
     sectionTitle: "確認が必要な実績 {n}件",
     sectionHint: "直近{months}か月の作業時間のうち、案件が見つからない・案件の期間外のもの。データ確認と同じ判定です。",
+    sectionHintClosing: "今月（前月の確定日までは前月も）の作業時間のうち、案件が見つからない・案件の期間外のもの。データ確認と同じ判定です。",
     colCount: "確認が必要",
   },
 
@@ -1791,6 +1792,7 @@ export default {
     hoursFromConfig: "config.json のまま（{hours} 時間）",
     noticeMonthsDefault: "既定のまま（{n} か月）",
     noticeMonthsOption: "{n} か月",
+    noticeUntilClosing: "今月＋確定前の前月",
     closingFromConfig: "config.json のまま（翌月の第 {n} 営業日）",
     closingOption: "翌月の第 {n} 営業日",
     gapRatioDefault: "既定のまま（{n}% 以上）",

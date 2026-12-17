@@ -118,7 +118,7 @@ export { futureWorkOf, raisedAllocation } from "./futureWork.js";
 export { EXPENSE_COST_PREFIX, expenseCostTypeId, expenseTypesOf, indexExpenses, isExpenseCostType, isUsableExpense, splitExpense, splitExpenseByContracts, summarizeExpenses, withExpenseCostTypes, type ExpenseContractPeriod, type ExpenseMonth, type ExpenseSlice, type ExpenseTypeSummary } from "./expenses.js";
 export { planImpact, type PlanImpact, type PlanImpactRow, type PlanImpactTarget, type PlanInputs } from "./planImpact.js";
 export { buildMyHoursPayload, duplicateGitlabUsernames, gitlabUsernameIndex, myHoursRows, myHoursTotals, normalizeGitlabUsername, type MyHoursContractOf, type MyHoursPayload, type MyHoursRow } from "./myHours.js";
-export { buildNotices, noticeItemsByMember, NOTICE_MONTHS, type NoticeItem, type NoticeKind, type NoticesPayload } from "./notices.js";
+export { buildNotices, noticeClosingDates, noticeFirstMonth, noticeItemsByMember, NOTICE_MONTHS, type NoticeItem, type NoticeKind, type NoticesPayload } from "./notices.js";
 export { planTargetAlerts, type PlanTargetAlert, type PlanTargetScope } from "./planTargets.js";
 export { contractCapAt, contractPlanAmounts, planBudgetChart, planRoomAt, type ContractCap, type PlanBudgetChart, type PlanBudgetMonth, type PlanRoom } from "./planBudget.js";
 export { hasErrors, validateDataset, type ValidationIssue } from "./validate.js";
@@ -218,6 +218,6 @@ export {
 } from "./timeBuckets.js";
 export { loadLevelOf, orgChartAt, type OrgChange, type OrgChart, type OrgChartNode, type OrgLoadLevel, type OrgLoadLine, type OrgPerson } from "./orgChart.js";
 export { planChangeSummary, type PlanChange, type PlanChangeRun } from "./planChanges.js";
-export { SITE_SETTING_KEYS, MONEY_UNITS, NOTICE_MONTHS_MIN, NOTICE_MONTHS_MAX, CLOSING_DAY_MAX, CLOSING_DAY_MIN, PLAN_GAP_PERCENTS, applySiteSettings, isWebUrl, parseClosingDay, parseDayHours, parseGapHours, parseGapPercent, parseNoticeMonths, parseStandardHours, parseSiteLinks, settingsMap, validateSiteSettings, type SiteLink, type SiteSettingKey } from "./siteSettings.js";
+export { SITE_SETTING_KEYS, MONEY_UNITS, NOTICE_MONTHS_MIN, NOTICE_MONTHS_MAX, NOTICE_UNTIL_CLOSING, isNoticeUntilClosing, CLOSING_DAY_MAX, CLOSING_DAY_MIN, PLAN_GAP_PERCENTS, applySiteSettings, isWebUrl, parseClosingDay, parseDayHours, parseGapHours, parseGapPercent, parseNoticeMonths, parseStandardHours, parseSiteLinks, settingsMap, validateSiteSettings, type SiteLink, type SiteSettingKey } from "./siteSettings.js";
 
 export { contractCoversDate, periodDatesOf, periodText } from "./periodDates.js";

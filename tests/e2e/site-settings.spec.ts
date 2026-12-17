@@ -60,12 +60,24 @@ test("通知する期間（§188）: 既定は 3 か月。選ぶと settings.csv
   await gotoPage(page, "/masters?view=settings");
   const sel = page.locator("#yn-me-setting-notice_months");
   await expect(sel).toHaveValue("");
-  await expect(sel.locator("option")).toHaveCount(13);
+  await expect(sel.locator("option")).toHaveCount(14);
   await expect(sel.locator("option").first()).toHaveText(T.siteSettings.noticeMonthsDefault.replace("{n}", "3"));
   await sel.selectOption("6");
   await expect(page.locator(".yn-me-setting.is-changed")).toHaveCount(1);
   await page.locator('[data-fk="csvmode:settings:csv"]').click();
   await expect(page.locator("#yn-me-csv-settings")).toHaveValue(/notice_months,6/);
+});
+
+test("通知する期間: 「今月＋確定前の前月」（§197）を選ぶと notice_months,closing と書く", async ({ page }) => {
+  await gotoPage(page, "/masters?view=settings");
+  const sel = page.locator("#yn-me-setting-notice_months");
+  await sel.selectOption({ label: T.siteSettings.noticeUntilClosing });
+  await expect(sel).toHaveValue("closing");
+  await page.locator('[data-fk="csvmode:settings:csv"]').click();
+  await expect(page.locator("#yn-me-csv-settings")).toHaveValue(/notice_months,closing/);
+  await page.getByRole("button", { name: "表で編集" }).click();
+  await expect(page.locator("#yn-me-setting-notice_months")).toHaveValue("closing");
+  await expect(page.locator(".yn-me-setting-issue")).toHaveCount(0);
 });
 
 test("通知する期間: CSV に「１２」と書いても 12 か月を選んだ状態で出す（既定に見せない）", async ({ page }) => {

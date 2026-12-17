@@ -211,9 +211,12 @@ export function runMyHours(cfg, w, card, bell) {
   }
   // 今月 = 開いた人の今日（日本時間）の月。基準日を固定したデータ（デモ・テスト）はその月（§75）
   function monthOf(d) {
+    return dayOf(d).slice(0, 7);
+  }
+  function dayOf(d) {
     var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
     var asOf = typeof d.asOf === "string" ? d.asOf : "";
-    return (d.asOfFixed || today < asOf ? asOf : today).slice(0, 7);
+    return d.asOfFixed || today < asOf ? asOf : today;
   }
   // 今出しているボタン（無ければ null）と、出したときのトークン
   var shown = null;
@@ -287,14 +290,14 @@ export function runMyHours(cfg, w, card, bell) {
       toggle(shown, pop.hidden);
     });
     shown = { wrap: wrap, btn: btn, pop: pop };
-    return { id: id, name: m.name, month: month };
+    return { id: id, name: m.name, month: month, today: dayOf(d) };
   }
   function mountBell(d, me, token) {
     if (typeof bell !== "function" || !cfg.noticeLabels) return;
     // 確認が必要な実績は「今月の残り」が出る人だけ。トークンの期限はマスタに無い人にも出す
     var notices = me && d && d.notices ? d.notices : {};
     if (!me && !token) return;
-    var b = bell(doc, notices, { id: me ? me.id : null, name: me ? me.name : "", month: me ? me.month : "", months: notices.months || 3, dataCheckHref: "./data-check", token: token, entryUrl: cfg.worklogEntryUrl || "" }, cfg.noticeLabels);
+    var b = bell(doc, notices, { id: me ? me.id : null, name: me ? me.name : "", month: me ? me.month : "", months: notices.months || 3, today: me ? me.today : "", dataCheckHref: "./data-check", token: token, entryUrl: cfg.worklogEntryUrl || "" }, cfg.noticeLabels);
     if (!b) return;
     var icons = doc.querySelector(".yn-icon-tools");
     if (!icons) return;
