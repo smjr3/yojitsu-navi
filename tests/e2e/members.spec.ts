@@ -61,8 +61,8 @@ test.describe("メンバー一覧 /members", () => {
     expect(await cellText(foot, col(h, "計画額"))).toBe(cellYen(agg.total.plannedCost));
     expect(await cellText(foot, col(h, "実績"))).toBe(cellYen(agg.total.actualCost));
     expect(await cellText(foot, col(h, "稼働率"))).toBe(formatPercent(agg.total.utilization));
-    // 実績の合計は同じ期間の案件実績の合計と一致（コアの不変条件を画面でも）
-    const cost = model.contracts.reduce((a, r) => a + r.months.filter((cm) => CMP.from <= cm.month && cm.month <= CMP.to).reduce((b, cm) => b + cm.cost, 0), 0);
+    // 実績の合計は同じ期間の案件実績（作業時間の分。工数以外の費用は人に付かない §198）の合計と一致（コアの不変条件を画面でも）
+    const cost = model.contracts.reduce((a, r) => a + r.months.filter((cm) => CMP.from <= cm.month && cm.month <= CMP.to).reduce((b, cm) => b + cm.cost - (cm.otherCost ?? 0), 0), 0);
     expect(agg.total.actualCost).toBe(cost);
   });
 

@@ -165,9 +165,12 @@ export function forecastMonthlyCost(model, contractIds, method) {
         add(m, v);
       }
     } else {
-      const base = Math.floor(b.remainingCost / n);
-      b.remainingMonths.forEach((m, i) => add(m, i === n - 1 ? b.remainingCost - base * (n - 1) : base));
+      // 作業時間の見積りは残り月に均等。工数以外の費用（§198）は登録済みの月に
+      const labor = b.laborRemainingCost ?? b.remainingCost;
+      const base = Math.floor(labor / n);
+      b.remainingMonths.forEach((m, i) => add(m, i === n - 1 ? labor - base * (n - 1) : base));
     }
+    for (const x of b.otherRemaining ?? []) add(x.month, x.amount);
   }
   return byMonth;
 }

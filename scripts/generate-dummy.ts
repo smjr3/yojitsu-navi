@@ -19,6 +19,7 @@
  *   data/projects.csv（案件管理システムの正式な案件の一覧。SPEC §98）と contracts.csv の project_id
  *   data/customer-teams.csv（顧客の既定の担当チーム。SPEC §103.6）
  *   data/settings.csv（環境の設定。見本の URL は example.com。SPEC §175）
+ *   data/expense-budgets.csv・data/expenses.csv（工数以外の費用の予算枠と実績。SPEC §198）
  */
 import { contractDateCells } from "../src/core/periodDates.js";
 import { mkdirSync, writeFileSync, readdirSync, unlinkSync, existsSync } from "node:fs";
@@ -817,6 +818,44 @@ function withTargetStamps<T>(rows: readonly T[], asOf: string): Array<T & { upda
   return rows.map((r, i) => ({ ...r, updated_by: STAMP_USERS[(i + 1) % STAMP_USERS.length] as string, updated_at: at }));
 }
 
+export interface ExpenseRow {
+  contract_id: string;
+  expense_type: string;
+  start_date: string;
+  end_date: string;
+  amount: number;
+  vendor: string;
+  note: string;
+}
+
+/**
+ * 工数以外の費用（§198）の見本。日付は基準日の年度からの相対（C011・C002 は今年度の案件）。
+ *  - C011 外注費: 年度の予算枠（期間で按分）に対し、過去の 2 件と今日より先の 1 件（発注済み）
+ *  - C011 部材費: 予算枠を超える実績（枠を超える見込み）
+ *  - C011 ライセンス費: 予算枠の無い突発の費用（予定外）を期間で按分
+ *  - C002 外注費: 予算枠の中の 1 件
+ */
+export function dummyExpenses(asOf: string): { budgets: ExpenseRow[]; actuals: ExpenseRow[] } {
+  const c = new FyCalendar(asOf);
+  const fyEnd = c.d(0, 3, 31);
+  const row = (contract_id: string, expense_type: string, start_date: string, end_date: string, amount: number, vendor: string, note: string): ExpenseRow => ({ contract_id, expense_type, start_date, end_date, amount, vendor, note });
+  return {
+    budgets: [
+      row("C011", "外注費", c.d(0, 4, 1), fyEnd, 6000000, "", "分析作業の一部を外注"),
+      row("C011", "部材費", c.d(0, 7, 10), "", 1200000, "", "検証用機器"),
+      row("C002", "外注費", c.d(0, 4, 1), fyEnd, 2400000, "", ""),
+    ],
+    actuals: [
+      row("C011", "外注費", c.d(0, 5, 20), "", 1500000, "みどりデータ工房", ""),
+      row("C011", "外注費", c.d(0, 8, 20), "", 1800000, "みどりデータ工房", ""),
+      row("C011", "外注費", c.d(0, 1, 20), "", 2000000, "みどりデータ工房", "発注済み"),
+      row("C011", "部材費", c.d(0, 7, 10), "", 1450000, "あおぞら電機", "検証用機器（追加分を含む）"),
+      row("C011", "ライセンス費", c.d(0, 6, 1), fyEnd, 960000, "", "障害対応で急きょ追加"),
+      row("C002", "外注費", c.d(0, 9, 15), "", 800000, "", ""),
+    ],
+  };
+}
+
 /** 正式な案件ID を入れない（未照合のまま保留する）案件の例（§98）。C009 は同じ案件名の候補あり、C021 は候補なし */
 export const DUMMY_UNLINKED_CONTRACTS: ReadonlySet<string> = new Set(["C009", "C021"]);
 
@@ -924,6 +963,12 @@ export function writeDummy(opts: WriteOptions): { members: number; contracts: nu
   writeFileSync(join(out, "customer-teams.csv"), csv(ct.customerTeams, ["customer_name", "team_id", "note"]));
   // 環境の設定（§175）: 作業時間の登録先と、ほかのシステムへのリンクの見本（予約された example.com）
   writeFileSync(join(out, "settings.csv"), csv([{ key: "worklog_entry_url", value: "https://example.com/worktime" }, { key: "links", value: "勤怠 https://example.com/attendance\n案件管理 https://example.com/projects" }], ["key", "value"]));
+  // 工数以外の費用（§198）: 予算枠のある種類・枠を超える種類・予定外の種類・今日より先の日付の実績・期間で按分する行
+  const ex = dummyExpenses(opts.asOf);
+  const expenseColumns = ["contract_id", "expense_type", "start_date", "end_date", "amount", "vendor", "note", "updated_by", "updated_at"] as Array<keyof ExpenseRow | "updated_by" | "updated_at">;
+  writeFileSync(join(out, "expense-budgets.csv"), csv(withTargetStamps(ex.budgets, opts.asOf), expenseColumns));
+  // 実績は日付の日（今日より先の日付は今日）に入れた体
+  writeFileSync(join(out, "expenses.csv"), csv(ex.actuals.map((r, i) => ({ ...r, updated_by: STAMP_USERS[i % STAMP_USERS.length] as string, updated_at: r.start_date < opts.asOf ? r.start_date : opts.asOf })), expenseColumns));
   writeFileSync(join(out, "mapping.csv"), csv(g.mappings, ["worklog_customer_name", "worklog_project_name", "contract_id", "task_include", "task_code", "start_month", "end_month"]));
   writeFileSync(join(out, "assignments.csv"), csv(withStamps(g.assignments, opts.asOf), ["member_id", "contract_id", "start_month", "end_month", "allocation", "updated_by", "updated_at"]));
   writeFileSync(join(out, "outside-plans.csv"), csv(withStamps(g.outsidePlans, opts.asOf), ["member_id", "type", "start_month", "end_month", "person_months", "note", "updated_by", "updated_at"]));

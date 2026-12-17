@@ -13,11 +13,11 @@ title: 案件詳細
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import { aggregate, contractEndForecasts, FORECAST_METHODS, setForecastPeriod } from "./core/index.js";
-import { customerKey, targetForMonth, originTotals, ownTeamScope, teamMemberCosts } from "./core/index.js";
+import { customerKey, targetForMonth, originTotals, ownTeamScope, summarizeExpenses, teamMemberCosts } from "./core/index.js";
 import { customerHref } from "./components/customers.js";
 import { createStore } from "./components/state.js";
 import { seriesWithForecast, forecastMonthlyCost, contractTeamName, treeAt, treeMonthFor, grossMarginOf, memberInfoColumns, worklogMemberNamer } from "./components/analysis.js";
-import { keyOrder, peopleOrder, thenBy } from "./components/order.js";
+import { keyOrder, peopleOrder, textOrder, thenBy } from "./components/order.js";
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { docPathView } from "./components/doc-path.js";
 import { mountFilterBar } from "./components/filters.js";
@@ -315,6 +315,41 @@ if (vm && workRows) {
       detail: { model, period: vm.period },
     }),
   );
+}
+```
+
+```js
+// 工数以外の費用（外注費・部材費など。§198）。登録の無い案件には出さない
+if (vm) {
+  const { contract: c, unit, period } = vm;
+  const rows = summarizeExpenses(result.months, period).map((r) => ({ ...r, key: r.type, remaining: r.unplanned ? null : r.budget - r.forecast }));
+  if (rows.length > 0) {
+    const spec = (r) => bd.expenseTypeSpec({ contract: c, months: result.months, type: r.type, unit, period });
+    display(sectionTitle(T.expenses.sectionTitle, fmt(T.expenses.sectionHint, { period: periodJa(period) })));
+    const columns = [
+      { key: "type", label: T.expenses.colType, type: "text" },
+      { key: "budget", label: T.expenses.colBudget, type: "money", render: (r, u) => (r.unplanned ? EMPTY_VALUE : money(r.budget, u)), breakdown: spec },
+      { key: "actual", label: T.expenses.colActualSum, type: "money", breakdown: spec },
+      { key: "burnRate", label: T.expenses.colBurn, type: "percent", hideOnPhone: true },
+      { key: "forecast", label: T.expenses.colForecast, type: "money", breakdown: spec },
+      { key: "remaining", label: T.expenses.colRemaining, type: "money", hideOnPhone: true },
+      { key: "state", label: T.expenses.colState, type: "status", get: (r) => (r.unplanned ? { kind: "neutral", text: T.expenses.unplanned, title: T.expenses.unplannedTitle } : r.overBudget ? { kind: "danger", text: T.expenses.over, title: null } : { kind: "ok", text: T.expenses.within, title: null }), sortValue: (r) => (r.overBudget ? 0 : r.unplanned ? 1 : 2) },
+    ];
+    const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
+    display(
+      dataTable({
+        columns,
+        rows,
+        unit,
+        caption: T.expenses.sectionTitle,
+        exportName: `contract_${c.contractId}_expenses_${period.from}_${period.to}`,
+        order: textOrder((r) => r.type),
+        sort: { key: "actual", dir: "desc" },
+        summary: { name: T.expenses.total, budget: sum("budget"), actual: sum("actual"), forecast: sum("forecast"), burnRate: null, remaining: null, state: null },
+      }),
+    );
+    display(html`<p class="yn-table-actions"><a class="yn-btn yn-btn-sm" href=${store.href("./masters", {}, { view: "expenses" })}>${T.expenses.register}</a></p>`);
+  }
 }
 ```
 

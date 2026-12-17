@@ -136,6 +136,9 @@ describe("ダミーデータのマスタで往復", () => {
       docs.targets = addRow(docs.targets, { target_type: "team", target_id: anyTeam, end_month: "2027-06", remaining_rate: "18", start_month: "", note: "通期, 目標" }).doc;
       // 環境の設定（§175）: 単位の既定を 1 行追加（改行を含む links はダミーデータのまま往復する）
       docs.settings = addRow(docs.settings, { key: "default_unit", value: "thousandYen" }).doc;
+      // 工数以外の費用（§198）: 予算枠と実績を 1 行ずつ（取引先・メモにカンマ）
+      docs.expenseBudgets = addRow(docs.expenseBudgets, { contract_id: contractId, expense_type: "外注費", start_date: "2026-11-01", end_date: "", amount: "500000", vendor: "", note: "追加, 発注予定" }).doc;
+      docs.expenses = addRow(docs.expenses, { contract_id: contractId, expense_type: "部材費", start_date: "2026-11-02", end_date: "", amount: "120000", vendor: "サンプル, 商会", note: "" }).doc;
 
       const v = validateEdited(docs, p.context, loadDataset(dir).dataset.config);
       expect(v.issues.filter((i) => i.severity === "error")).toEqual([]);
@@ -153,6 +156,8 @@ describe("ダミーデータのマスタで往復", () => {
       expect(dataset.assignments).toHaveLength(docs.assignments.rows.length);
       expect(dataset.outsidePlans?.some((o) => o.memberId === memberId && o.personMonths === 0.2 && o.note === "提案, 準備")).toBe(true);
       expect(dataset.targets?.some((t) => t.kind === "team" && t.targetId === anyTeam && t.endMonth === "2027-06" && Math.abs(t.remainingRate - 0.18) < 1e-9 && t.note === "通期, 目標")).toBe(true);
+      expect(dataset.expenseBudgets?.some((e) => e.contractId === contractId && e.type === "外注費" && e.amount === 500000 && e.note === "追加, 発注予定")).toBe(true);
+      expect(dataset.expenses?.some((e) => e.contractId === contractId && e.type === "部材費" && e.amount === 120000 && e.vendor === "サンプル, 商会")).toBe(true);
       expect(dataset.config.currency.defaultUnit).toBe("thousandYen");
       expect(dataset.config.links?.map((l) => l.name)).toEqual(["勤怠", "案件管理"]);
       expect(runValidation(dir).errors).toEqual([]);

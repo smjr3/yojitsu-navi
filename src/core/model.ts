@@ -8,6 +8,7 @@ import { budgetSchedule, partitionContracts } from "./budget.js";
 import { addMonths, businessDaysInMonth, isValidISODate, isValidYearMonth, monthOfDate, monthRange, fiscalYearMonths, fiscalYearOf } from "./calendar.js";
 import { HolidaySet } from "./holidays.js";
 import { computeMonthCost, createLaborProvider, indexWorklogs, type CostProvider } from "./cost.js";
+import { expenseCostTypeId, expenseTypesOf, indexExpenses, withExpenseCostTypes } from "./expenses.js";
 import { assignmentPlanOf, forecastAllMethodsForMonths, type ForecastContext } from "./forecast.js";
 import { mapWorklogs, type WorklogMapping } from "./mapping.js";
 import { customerKey } from "./customers.js";
@@ -41,7 +42,8 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
   // 今日より後の日付の作業時間は数えない（§178）。元のデータは変えず、計算に使う行だけを選ぶ（警告も出さない）
   const dataset = withoutFutureWorklogs(input, asOf);
   const asOfMonth = monthOfDate(asOf);
-  const config = dataset.config;
+  // 工数以外の費用（§198）の種類は、作業時間などの実績の種類の後ろに足す（表の「列」に種類ごとの実績の列が出る）
+  const config = withExpenseTypes(dataset.config, expenseTypesOf([dataset.expenseBudgets, dataset.expenses]));
   // holidays.csv に行の無い年は国民の祝日で補う（§49）
   const holidays = new HolidaySet(dataset.holidays);
   const statusCtx: StatusContext = { asOf, config, holidays, dataThrough: dataThroughOf(dataset.worklogFetchedAt) };
@@ -83,6 +85,8 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
   // 原価プロバイダ（§7）
   const providers: CostProvider[] = [createLaborProvider(masters, worklogIndex, "labor"), ...(options.extraProviders?.(masters) ?? [])];
   const costTypeIds = config.costTypes.map((t) => t.id);
+  // 工数以外の費用（§198）: 案件 → 月。実績は今日までの分、先の分は着地見込みにだけ入る
+  const expenseIndex = indexExpenses(dataset, asOf, holidays);
 
   // 月ごとの状態・営業日は契約横断で共有できるのでキャッシュ
   const statusCache = new Map<YearMonth, ContractMonth["status"]>();
@@ -116,6 +120,14 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
     const schedule = budgetSchedule(contract, businessDaysOf, holidays);
     const months: ContractMonth[] = schedule.map(({ month, budget, breakdown }) => {
       const mc = computeMonthCost(providers, costTypeIds, contract.contractId, month);
+      const em = expenseIndex.get(contract.contractId)?.get(month);
+      if (em) {
+        for (const [type, v] of em.actualByType) {
+          const id = expenseCostTypeId(type);
+          mc.costs[id] = (mc.costs[id] ?? 0) + v;
+        }
+        mc.cost += em.actual;
+      }
       return {
         contractId: contract.contractId,
         month,
@@ -129,6 +141,12 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
         costLines: mc.costLines,
         worklogs: withTaskLabels(mc.worklogs),
         businessDays: businessDaysOf(month),
+        ...(em && (em.lines.length > 0 || em.budgets.size > 0)
+          ? {
+              ...(em.lines.length > 0 ? { otherCost: em.actual, otherScheduled: em.scheduled, expenseLines: em.lines } : {}),
+              ...(em.budgets.size > 0 ? { expenseBudgets: Object.fromEntries(em.budgets) } : {}),
+            }
+          : {}),
       };
     });
     const assignmentPlan = assignmentPlanOf(forecastCtx, contract);
@@ -212,6 +230,11 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
     outsideTypes: planOutsideTypes(dataset.taskTypes, classifier.enabled),
     targets: dataset.targets ?? [],
   };
+}
+
+/** config の実績の種類に工数以外の費用の種類を足す（無ければ元の config のまま） */
+function withExpenseTypes<C extends { costTypes: Dataset["config"]["costTypes"] }>(config: C, types: readonly string[]): C {
+  return types.length === 0 ? config : { ...config, costTypes: withExpenseCostTypes(config.costTypes, types) };
 }
 
 /** 運用保守以外の作業を 社員番号 → 日付 → 時間 にまとめる（§130） */

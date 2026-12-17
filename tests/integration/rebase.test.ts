@@ -78,9 +78,21 @@ describe("rebaseModel", () => {
   it("実績・予算（作業時間から作る値）と取得日時は変わらない", () => {
     const rebased = rebaseModel(base, plusDays(40));
     expect(rebased.meta.worklogFetchedAt).toBe(base.meta.worklogFetchedAt);
+    // 工数以外の費用（§198）は日付で今日までの分を数え直すので、作業時間の分（cost − otherCost）で比べる
+    const labor = (m: Model["contracts"][number]["months"][number]) => [m.cost - (m.otherCost ?? 0), m.budget, m.hours];
     rebased.contracts.forEach((r, i) => {
-      expect(r.months.map((m) => [m.cost, m.budget, m.hours])).toEqual(base.contracts[i]!.months.map((m) => [m.cost, m.budget, m.hours]));
+      expect(r.months.map(labor)).toEqual(base.contracts[i]!.months.map(labor));
     });
+  });
+
+  it("工数以外の費用（§198）: 置き換えた日までの分が実績になり、登録済みの額は変わらない", () => {
+    const rebased = rebaseModel(base, plusDays(40));
+    const before = base.contracts.find((r) => r.contract.contractId === "C011")!;
+    const after = rebased.contracts.find((r) => r.contract.contractId === "C011")!;
+    const sum = (r: typeof before, k: "otherCost" | "otherScheduled") => r.months.reduce((a, m) => a + (m[k] ?? 0), 0);
+    expect(sum(after, "otherCost")).toBeGreaterThan(sum(before, "otherCost"));
+    expect(sum(after, "otherScheduled")).toBe(sum(before, "otherScheduled"));
+    after.months.forEach((m) => expect(m.cost - (m.otherCost ?? 0)).toBe(before.months.find((x) => x.month === m.month)!.cost - (before.months.find((x) => x.month === m.month)!.otherCost ?? 0)));
   });
 
   it("不正な日付は受け付けない", () => {

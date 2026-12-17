@@ -15,7 +15,7 @@ import { html } from "htl";
 import { h, onDialogClose } from "./dom.js";
 import { memberHref as memberLink, teamHref as teamLink, contractHref as contractLink } from "./links.js";
 import { T, fmt } from "../i18n/index.js";
-import { EMPTY_VALUE, STATUS_LABELS, methodLabel, decimal, formatHours, formatPercent, integer, money as moneyInUnit, monthJa, periodJa, profitLabel } from "./format.js";
+import { EMPTY_VALUE, STATUS_LABELS, methodLabel, dateJa, decimal, formatHours, formatPercent, integer, money as moneyInUnit, monthJa, periodJa, profitLabel } from "./format.js";
 import { grossMarginOf, memberNameAt, worklogMemberNamer } from "./analysis.js";
 import { worklogKey } from "./worklog-key.js";
 import { periodText, RECENT12_MONTHS } from "../core/index.js";
@@ -299,9 +299,11 @@ export function costMonthSpec({ contract, cm, unit, model }) {
     rows: [
       { label: T.breakdown.workHours, value: formatHours(cm.hours) },
       { label: T.breakdown.costLineCount, value: `${cm.costLines.length}` },
+      ...(cm.expenseLines?.length ? [{ label: T.breakdown.laborCost, value: money(cm.cost - (cm.otherCost ?? 0), unit) }, { label: T.breakdown.expenseCost, value: money(cm.otherCost ?? 0, unit) }] : []),
       { label: fmt(T.breakdown.monthCost, { month: monthJa(cm.month) }), value: money(cm.cost, unit), emphasis: true },
     ],
     sections: [
+      ...(cm.expenseLines?.length ? [expenseLinesSection(cm.expenseLines, unit)] : []),
       {
         title: T.breakdown.costLinesByMember,
         table: {
@@ -321,6 +323,42 @@ export function costMonthSpec({ contract, cm, unit, model }) {
         },
       },
     ],
+  };
+}
+
+/** 工数以外の費用の行（§198）。期間の行は、この月に入る額と、そのうち今日までの分 */
+export function expenseLinesSection(lines, unit) {
+  return {
+    title: T.breakdown.expenseLines,
+    table: {
+      columns: [{ label: T.expenses.colType }, { label: T.expenses.colDate }, { label: T.expenses.colVendor }, { label: T.expenses.colNote }, { label: T.expenses.colMonthAmount, align: "num" }, { label: T.expenses.colActual, align: "num" }],
+      rows: lines.map((l) => [l.type, l.endDate ? `${dateJa(l.startDate)}〜${dateJa(l.endDate)}` : dateJa(l.startDate), l.vendor || "—", l.note || "—", money(l.amount, unit), money(l.actual, unit)]),
+    },
+  };
+}
+
+/** 工数以外の費用の 1 種類の内訳（§198）: 期間の月ごとの実績の行と予算枠 */
+export function expenseTypeSpec({ contract, months, type, unit, period }) {
+  const lines = [];
+  const budgets = [];
+  for (const cm of months) {
+    if (cm.month < period.from || cm.month > period.to) continue;
+    for (const l of cm.expenseLines ?? []) if (l.type === type) lines.push([monthJa(cm.month), l.endDate ? `${dateJa(l.startDate)}〜${dateJa(l.endDate)}` : dateJa(l.startDate), l.vendor || "—", l.note || "—", money(l.amount, unit), money(l.actual, unit)]);
+    const b = cm.expenseBudgets?.[type];
+    if (b) budgets.push([monthJa(cm.month), money(b, unit)]);
+  }
+  const sections = [];
+  if (lines.length)
+    sections.push({
+      title: T.breakdown.expenseLines,
+      table: { columns: [{ label: T.expenses.colMonth }, { label: T.expenses.colDate }, { label: T.expenses.colVendor }, { label: T.expenses.colNote }, { label: T.expenses.colMonthAmount, align: "num" }, { label: T.expenses.colActual, align: "num" }], rows: lines },
+    });
+  if (budgets.length) sections.push({ title: T.expenses.budgetLinesTitle, table: { columns: [{ label: T.expenses.colMonth }, { label: T.expenses.colBudget, align: "num" }], rows: budgets } });
+  return {
+    title: fmt(T.expenses.linesTitle, { type, period: periodJa(period) }),
+    subtitle: `${contract.customerName} / ${contract.projectName}`,
+    rows: [],
+    sections,
   };
 }
 
@@ -440,7 +478,7 @@ export function forecastSpec({ forecast, contract, unit, config, model = null, s
   if (method === "assignment") {
     formula.splice(1, 0, T.breakdown.fcFormulaAssignment);
     rows.push({ label: T.breakdown.standardHours, value: fmt(T.breakdown.monthHoursValue, { hours: config.hoursPerBusinessDay }) });
-    rows.push({ label: T.breakdown.remainingCost, value: money(b.remainingCost, unit), note: b.noAssignments ? T.breakdown.noAssignments : null });
+    rows.push({ label: b.otherRemaining ? T.breakdown.remainingLabor : T.breakdown.remainingCost, value: money(b.laborRemainingCost ?? b.remainingCost, unit), note: b.noAssignments ? T.breakdown.noAssignments : null });
     if (b.assignmentLines.length) {
       sections.push({
         title: T.breakdown.assignmentDetails,
@@ -455,7 +493,13 @@ export function forecastSpec({ forecast, contract, unit, config, model = null, s
     formula.splice(1, 0, T.breakdown.fcFormulaAvg, fmt(T.breakdown.fcFormulaAvgBasis, { basis: n }));
     rows.push({ label: T.breakdown.averageBasis, value: fmt(T.breakdown.months, { n: b.averageBasisMonths.length }), note: b.averageBasisMonths.join(", ") || T.breakdown.noActual });
     rows.push({ label: T.breakdown.averageCost, value: money(Math.round(b.averageMonthlyCost), unit), note: b.noActuals ? T.breakdown.noActualZero : fmt(T.breakdown.exactYen, { value: decimal(b.averageMonthlyCost, 2) }) });
-    rows.push({ label: T.breakdown.remainingCost, value: money(b.remainingCost, unit), note: fmt(T.breakdown.avgTimesMonths, { avg: money(Math.round(b.averageMonthlyCost), unit), n: b.remainingMonths.length }) });
+    rows.push({ label: b.otherRemaining ? T.breakdown.remainingLabor : T.breakdown.remainingCost, value: money(b.laborRemainingCost ?? b.remainingCost, unit), note: fmt(T.breakdown.avgTimesMonths, { avg: money(Math.round(b.averageMonthlyCost), unit), n: b.remainingMonths.length }) });
+  }
+  // 工数以外の費用（§198）: 平均で伸ばさず、残り月に登録済みの額を足す
+  if (b.otherRemaining) {
+    formula.splice(formula.length - 2, 0, T.breakdown.fcFormulaExpense);
+    rows.push({ label: T.breakdown.remainingExpense, value: money(b.otherRemaining.reduce((a, x) => a + x.amount, 0), unit), note: b.otherRemaining.length ? b.otherRemaining.map((x) => x.month).join(", ") : T.common.none });
+    rows.push({ label: T.breakdown.remainingCost, value: money(b.remainingCost, unit) });
   }
   rows.push({ label: T.breakdown.forecastCost, value: money(forecast.forecastCost, unit) });
   rows.push({ label: T.breakdown.forecastGp, value: money(forecast.forecastGrossProfit, unit), emphasis: true, note: forecast.isDeficit ? T.breakdown.deficitForecast : T.breakdown.surplusForecast });

@@ -311,6 +311,8 @@ describe("validateEdited", () => {
     assignments: parseMasterDoc("assignments", assignments),
     outside: parseMasterDoc("outside", OUTSIDE_EMPTY),
     targets: parseMasterDoc("targets", TARGETS_EMPTY),
+    expenseBudgets: parseMasterDoc("expenseBudgets", emptyMasterText("expenseBudgets")),
+    expenses: parseMasterDoc("expenses", emptyMasterText("expenses")),
     settings: parseMasterDoc("settings", emptyMasterText("settings")),
   });
 
@@ -370,6 +372,8 @@ describe("下書き", () => {
     assignments: { text: "member_id,contract_id,start_month,end_month,allocation\n", lastCommitId: null },
     outside: { text: OUTSIDE_EMPTY, lastCommitId: null },
     targets: { text: TARGETS_EMPTY, lastCommitId: null },
+    expenseBudgets: { text: emptyMasterText("expenseBudgets"), lastCommitId: null },
+    expenses: { text: emptyMasterText("expenses"), lastCommitId: null },
     settings: { text: emptyMasterText("settings"), lastCommitId: null },
   };
   const pristine = (): Record<MasterFileId, MasterDoc> => ({
@@ -382,6 +386,8 @@ describe("下書き", () => {
     assignments: parseMasterDoc("assignments", bases.assignments.text),
     outside: parseMasterDoc("outside", bases.outside.text),
     targets: parseMasterDoc("targets", bases.targets.text),
+    expenseBudgets: parseMasterDoc("expenseBudgets", bases.expenseBudgets.text),
+    expenses: parseMasterDoc("expenses", bases.expenses.text),
     settings: parseMasterDoc("settings", bases.settings.text),
   });
 

@@ -16,7 +16,7 @@ import { HolidaySet } from "./holidays.js";
 import { contractDailyActuals, datesBetween, fiscalQuarterOf, monthDayPool, weekStartOf, addDays, type DailyHistoryFile } from "./timeBuckets.js";
 import { addMonths, fiscalYearOf, formatYearMonth, monthOfDate } from "./calendar.js";
 import { firstDayOf, lastDayOf } from "./periodDates.js";
-import type { Holiday, ISODate, Model, YearMonth } from "./types.js";
+import type { ContractMonth, ExpenseLine, Holiday, ISODate, Model, YearMonth } from "./types.js";
 
 /** data/daily.json の中身。days[contractId] = [日, 実績額（円・小数）, 時間][] */
 export interface DailyFile {
@@ -80,9 +80,10 @@ export function encodeDaily(model: Model): DailyFile {
   const days: DailyFile["days"] = {};
   const members: DailyFile["members"] = {};
   let lastDate: ISODate | null = null;
+  const pending: Array<[string, Map<number, [number, number, number]>, ContractMonth]> = [];
   for (const c of model.contracts) {
     const cm = c.months.find((m) => m.month === month);
-    if (!cm || cm.worklogs.length === 0) continue;
+    if (!cm || (cm.worklogs.length === 0 && !cm.expenseLines?.length)) continue;
     const byDay = new Map<number, [number, number, number]>();
     const byMember = new Map<string, Map<number, number>>();
     for (const w of cm.worklogs) {
@@ -102,9 +103,41 @@ export function encodeDaily(model: Model): DailyFile {
       for (const [id, mm] of byMember) out[id] = [...mm].sort((a, b) => a[0] - b[0]).map(([d, h]) => [d, Math.round(h * 100) / 100]);
       members[c.contract.contractId] = out;
     }
-    if (byDay.size > 0) days[c.contract.contractId] = [...byDay.values()].sort((a, b) => a[0] - b[0]).map(([d, a, h]) => [d, Math.round(a * 100) / 100, Math.round(h * 100) / 100]);
+    pending.push([c.contract.contractId, byDay, cm]);
+  }
+  // 工数以外の費用（§198）も今月の実績に入れる。作業時間のある最終日より後の分はその日に寄せる（経過した日だけが実績として出るため）
+  const hol = model.holidays instanceof Set ? model.holidays : new HolidaySet(model.holidays as readonly Holiday[]);
+  if (lastDate === null && pending.some(([, , cm]) => cm.expenseLines?.some((l) => l.actual !== 0))) lastDate = asOf;
+  for (const [id, byDay, cm] of pending) {
+    for (const [date, amount] of expenseDailyActuals(cm.expenseLines ?? [], month, asOf, hol)) {
+      const d = Number((lastDate !== null && date > lastDate ? lastDate : date).slice(8, 10));
+      const acc = byDay.get(d) ?? [d, 0, 0];
+      acc[1] += amount;
+      byDay.set(d, acc);
+    }
+    if (byDay.size > 0) days[id] = [...byDay.values()].sort((a, b) => a[0] - b[0]).map(([d, a, h]) => [d, Math.round(a * 100) / 100, Math.round(h * 100) / 100]);
   }
   return { asOf, month, lastDate, days, members };
+}
+
+/** 費用の行のうち今月の今日までの実績を日に置く: 一括はその日、期間の行は期間内の今日までの営業日に均等（無ければ暦日） */
+function expenseDailyActuals(lines: readonly ExpenseLine[], month: YearMonth, asOf: ISODate, hol: HolidayLookup): Array<[ISODate, number]> {
+  const out: Array<[ISODate, number]> = [];
+  for (const l of lines) {
+    if (l.actual === 0) continue;
+    if (!l.endDate) {
+      out.push([l.startDate, l.actual]);
+      continue;
+    }
+    const from = l.startDate > `${month}-01` ? l.startDate : `${month}-01`;
+    const last = lastDayOf(month);
+    const to = [l.endDate, last, asOf].sort()[0]!;
+    const all = datesBetween(from, to);
+    const biz = all.filter((d) => isBusinessDay(d, hol));
+    const pool = biz.length > 0 ? biz : all.length > 0 ? all : [to];
+    pool.forEach((d) => out.push([d, l.actual / pool.length]));
+  }
+  return out;
 }
 
 /**
