@@ -1081,8 +1081,8 @@ export function contractPeriodsOf(doc: MasterDoc | null | undefined): Array<{ st
   return doc.rows.map((r) => contractPeriodOfCells((c) => cellOf(doc, r, c)));
 }
 
-/** 案件（§80）の月 m の中身: その月に期間が掛かる行の「予算の月割り・担当チーム・顧客・案件名」 */
-const CONTRACT_COLUMNS = ["contract_id", "customer_name", "project_name", "team_id", "start_date", "end_date", "total_amount"] as const;
+/** 案件（§80）の月 m の中身: その月に期間が掛かる行の「予算の月割り・営業の利益（§199）・担当チーム・顧客・案件名」 */
+const CONTRACT_COLUMNS = ["contract_id", "customer_name", "project_name", "team_id", "start_date", "end_date", "total_amount", "profit_amount"] as const;
 function contractMonthSignature(header: readonly string[], rows: readonly CellRow[], m: YearMonth): string {
   const at = (r: CellRow, c: string) => (r[header.indexOf(c)] ?? "").trim();
   return rows

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { forecastTotals } from "../../src/core/aggregate.js";
 import { parseDataset, type DatasetFiles } from "../../src/core/csv.js";
-import { MASTER_FILES } from "../../src/core/masterEdit.js";
+import { impactBetween, MASTER_FILES, parseMasterDoc, updateRow } from "../../src/core/masterEdit.js";
 import { buildModel, usableProfit } from "../../src/core/model.js";
 import { bucketMonths, type SeriesMonth } from "../../src/core/timeBuckets.js";
 import { validateDataset } from "../../src/core/validate.js";
@@ -92,6 +92,14 @@ describe("営業の利益（§199）", () => {
     const def = MASTER_FILES.contracts.columns.find((c) => c.name === "profit_amount")!;
     expect(def).toMatchObject({ required: false, onlyIfPresent: true, addOnInput: true, input: "number" });
     expect(MASTER_FILES.contracts.editableColumns).toContain("profit_amount");
+  });
+
+  it("マスタ編集「案件」: 利益だけ変えても、期間の過去の月の確認と影響（営業の利益の見方）を出す", () => {
+    const before = parseMasterDoc("contracts", "contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note,profit_amount\nC1,A社,保守,T1,2025-04-01,2026-03-31,1200000,,\n");
+    const after = updateRow(before, "o0", { profit_amount: "300000" });
+    const imp = impactBetween(before, after, { fromMonth: "2025-01", toMonth: "2025-12" });
+    expect(imp.months).toEqual(["2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12"]);
+    expect(imp.columns).toEqual(["profit_amount"]);
   });
 
   it("四半期・年度: 利益を足し、予算 − 利益 を出す。利益の無い期間は出さない", () => {
