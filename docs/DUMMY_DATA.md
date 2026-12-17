@@ -190,7 +190,7 @@ M010（提案。2026-11〜2027-01 に 0.2）、M013（設計。期間の違う 2
 
 状況は「着地見込み」の方式（計画値）で判定したもの。方式を変えると見込みの判定は変わる。
 
-## 工数以外の費用（`data/expense-budgets.csv`・`data/expenses.csv`。SPEC §197）
+## 工数以外の費用（`data/expense-budgets.csv`・`data/expenses.csv`。SPEC §198）
 
 基準日の年度からの相対。
 

@@ -19,7 +19,7 @@
  *   data/projects.csv（案件管理システムの正式な案件の一覧。SPEC §98）と contracts.csv の project_id
  *   data/customer-teams.csv（顧客の既定の担当チーム。SPEC §103.6）
  *   data/settings.csv（環境の設定。見本の URL は example.com。SPEC §175）
- *   data/expense-budgets.csv・data/expenses.csv（工数以外の費用の予算枠と実績。SPEC §197）
+ *   data/expense-budgets.csv・data/expenses.csv（工数以外の費用の予算枠と実績。SPEC §198）
  */
 import { contractDateCells } from "../src/core/periodDates.js";
 import { mkdirSync, writeFileSync, readdirSync, unlinkSync, existsSync } from "node:fs";
@@ -829,7 +829,7 @@ export interface ExpenseRow {
 }
 
 /**
- * 工数以外の費用（§197）の見本。日付は基準日の年度からの相対（C011・C002 は今年度の案件）。
+ * 工数以外の費用（§198）の見本。日付は基準日の年度からの相対（C011・C002 は今年度の案件）。
  *  - C011 外注費: 年度の予算枠（期間で按分）に対し、過去の 2 件と今日より先の 1 件（発注済み）
  *  - C011 部材費: 予算枠を超える実績（枠を超える見込み）
  *  - C011 ライセンス費: 予算枠の無い突発の費用（予定外）を期間で按分
@@ -963,7 +963,7 @@ export function writeDummy(opts: WriteOptions): { members: number; contracts: nu
   writeFileSync(join(out, "customer-teams.csv"), csv(ct.customerTeams, ["customer_name", "team_id", "note"]));
   // 環境の設定（§175）: 作業時間の登録先と、ほかのシステムへのリンクの見本（予約された example.com）
   writeFileSync(join(out, "settings.csv"), csv([{ key: "worklog_entry_url", value: "https://example.com/worktime" }, { key: "links", value: "勤怠 https://example.com/attendance\n案件管理 https://example.com/projects" }], ["key", "value"]));
-  // 工数以外の費用（§197）: 予算枠のある種類・枠を超える種類・予定外の種類・今日より先の日付の実績・期間で按分する行
+  // 工数以外の費用（§198）: 予算枠のある種類・枠を超える種類・予定外の種類・今日より先の日付の実績・期間で按分する行
   const ex = dummyExpenses(opts.asOf);
   const expenseColumns = ["contract_id", "expense_type", "start_date", "end_date", "amount", "vendor", "note", "updated_by", "updated_at"] as Array<keyof ExpenseRow | "updated_by" | "updated_at">;
   writeFileSync(join(out, "expense-budgets.csv"), csv(withTargetStamps(ex.budgets, opts.asOf), expenseColumns));

@@ -835,7 +835,7 @@ export default {
   },
 
   // ── チーム詳細（メンバー別実績の根拠・組織の変遷） ─────────────────
-  // ── 工数以外の費用（外注費・部材費など。§197） ──
+  // ── 工数以外の費用（外注費・部材費など。§198） ──
   expenses: {
     typeExamples: ["外注費", "部材費"],
     sectionTitle: "工数以外の費用",
@@ -1870,7 +1870,7 @@ export default {
     colEndMonth: "終了月",
     colTargetStart: "開始月",
     colRemainingRate: "目標の残予算率（%）",
-    // 工数以外の費用（expense-budgets.csv・expenses.csv。§197）
+    // 工数以外の費用（expense-budgets.csv・expenses.csv。§198）
     expenseBudgets: "費用の予算",
     expenses: "費用の実績",
     colExpenseType: "費用の種類",

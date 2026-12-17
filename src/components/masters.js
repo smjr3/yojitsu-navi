@@ -757,7 +757,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     }
     return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja")).map(([v]) => v);
   }
-  /** 費用の種類の候補（§197）: 予算枠・実績に書かれている種類（多い順）→ 既定の例 */
+  /** 費用の種類の候補（§198）: 予算枠・実績に書かれている種類（多い順）→ 既定の例 */
   function expenseTypeOptions() {
     const n = new Map();
     for (const id of ["expenseBudgets", "expenses"]) {
@@ -1083,7 +1083,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       cmp = (a, b) => past(a) - past(b) || (past(a) ? compareId(rec(b).date, rec(a).date) : compareId(rec(a).date, rec(b).date));
     }
     else if (fileId === "targets") cmp = (a, b) => kindRank(rec(a).target_type) - kindRank(rec(b).target_type) || compareText(goalTargetName(rec(a).target_type ?? "", rec(a).target_id ?? ""), goalTargetName(rec(b).target_type ?? "", rec(b).target_id ?? ""));
-    // 工数以外の費用（§197）: 案件の基本の順 → 日付の古い順 → 種類
+    // 工数以外の費用（§198）: 案件の基本の順 → 日付の古い順 → 種類
     else if (fileId === "expenseBudgets" || fileId === "expenses") {
       const contractRec = (id) => {
         const c = cIndex().byId.get(id);
@@ -3663,7 +3663,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       return html`<span class="yn-me-combo"><input id=${id} name=${col.name} class="yn-input" type="text" value=${value} disabled=${disabled} list=${listId} autocomplete="off" aria-describedby=${`${id}-hint`}><datalist id=${listId}>${orgOptions(col.name).map((v) => html`<option value=${v}></option>`)}</datalist></span>`;
     }
     if (col.input === "expenseType") {
-      // 費用の種類（§197）: マスタを持たず、予算枠・実績にある種類から選ぶか新しく書く（役職・組織と同じ）
+      // 費用の種類（§198）: マスタを持たず、予算枠・実績にある種類から選ぶか新しく書く（役職・組織と同じ）
       const listId = `${id}-list`;
       return html`<span class="yn-me-combo"><input id=${id} name=${col.name} class="yn-input" type="text" value=${value} required=${req} disabled=${disabled} list=${listId} autocomplete="off" aria-describedby=${`${id}-hint`}><datalist id=${listId}>${expenseTypeOptions().map((v) => html`<option value=${v}></option>`)}</datalist></span>`;
     }
@@ -3766,7 +3766,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     start_date: T.masters.hintContractStartDate,
     end_date: T.masters.hintContractEndDate,
   };
-  /** 工数以外の費用（§197）の入力欄の補足 */
+  /** 工数以外の費用（§198）の入力欄の補足 */
   const EXPENSE_HINTS = {
     contract_id: T.masters.hintExpenseProject,
     expense_type: T.masters.hintExpenseType,
@@ -3842,7 +3842,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   }
 
   /**
-   * 工数以外の費用（§197）: 案件 → 開始日を期間に含む契約（無ければ開始日に最も近い契約。期間外は検証で知らせる）
+   * 工数以外の費用（§198）: 案件 → 開始日を期間に含む契約（無ければ開始日に最も近い契約。期間外は検証で知らせる）
    */
   function expenseContractRow(values) {
     const v = values.contract_id ?? "";

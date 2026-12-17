@@ -23,7 +23,7 @@ flowchart LR
 |---|---|
 | 案件 | 予実を管理する単位。1 案件 = 1 契約（`contracts.csv` の 1 行）。契約の更新・金額変更は同じ案件の別の契約行（別 ID）として持つ（§32） |
 | 予（予算） | 保守契約の総額を契約期間の営業日で按分した月次の予算額（§3・§118） |
-| 実（実績） | 作業時間 × その月に有効な時間単価（`labor`）と、工数以外の費用（外注費・部材費など。種類ごとに `expense:<種類>`。§197）の合計。種類（`costTypes`）を持つ |
+| 実（実績） | 作業時間 × その月に有効な時間単価（`labor`）と、工数以外の費用（外注費・部材費など。種類ごとに `expense:<種類>`。§198）の合計。種類（`costTypes`）を持つ |
 | 残予算 | 予算 − 実績。残予算率 = 残予算 ÷ 予算 |
 | 消化率 | 経過月の累計実績 ÷ 経過月の累計予算。100%超（`burnRateDangerThreshold`）で赤 |
 | 着地見込み | 選んだ期間の終わり時点の実績と残予算の予測。案件（契約）ごとに超過／範囲内（§54） |
@@ -159,7 +159,7 @@ costLines = 作業時間を (memberId) でまとめ、
 cost(c,m)  = Σ amount
 costs[labor] = cost
 ```
-- 実績の種類: 作業時間の `labor` と、工数以外の費用の種類（`expense:<種類>`。登録がある種類だけ `labor` の後ろに足す。§197）。`costs` は `config.costTypes` の全IDをキーに持ち、無い種類は 0。合計 `cost = Σ costs[*]`。
+- 実績の種類: 作業時間の `labor` と、工数以外の費用の種類（`expense:<種類>`。登録がある種類だけ `labor` の後ろに足す。§198）。`costs` は `config.costTypes` の全IDをキーに持ち、無い種類は 0。合計 `cost = Σ costs[*]`。
 - `costLines` にはそのメンバーの当時のチームID（members 有効レコードの `teamId`）を持たせる。
 - `worklogs` に元の作業時間（契約IDと単価・金額付き）を持つ。
 - 作業時間の `date` が不正（`YYYY-MM-DD` でない・存在しない日付）な行は無視する。
@@ -237,7 +237,7 @@ isDeficit           = forecastGrossProfit < 0
 ```
 契約が対象の月に1か月も掛からない場合: `targetBudget = 0, forecastCost = 0, isDeficit = false`、`contractMonthsInTarget = []`。
 全方式（`FORECAST_METHODS` = 計画値・直近 N か月平均・直近12か月平均・全期間平均）を `forecasts` に入れ、画面で切り替える。
-工数以外の費用（§197）がある案件: 平均は作業時間の分だけ（`cost − otherCost`）で取り、残り月（今月を含む）に登録済みの費用（今日より先の日付の分も含む `otherScheduled`）をそのまま足す（平均で伸ばさない）。内訳は `laborRemainingCost`（作業時間の分）と `otherRemaining`（月ごとの費用）。
+工数以外の費用（§198）がある案件: 平均は作業時間の分だけ（`cost − otherCost`）で取り、残り月（今月を含む）に登録済みの費用（今日より先の日付の分も含む `otherScheduled`）をそのまま足す（平均で伸ばさない）。内訳は `laborRemainingCost`（作業時間の分）と `otherRemaining`（月ごとの費用）。
 
 ## 11. 集計（画面側）
 
@@ -3262,7 +3262,7 @@ flowchart LR
 - 実装: `src/components/masters.js` の `openOfficialPick`、`src/style.css` の `.yn-me-official-pick`。
 - 再発防止: `tests/e2e/form-ux.spec.ts`（正式な案件から選ぶと値の入った登録へ・無ければ入力）。
 
-## 197. 工数以外の費用（外注費・部材費など）を予実に入れる（2026-12-17 依頼者）
+## 198. 工数以外の費用（外注費・部材費など）を予実に入れる（2026-12-17 依頼者）
 
 依頼者「外注費や部材などの、工数ではないが予実として管理したい項目が新たに出てきた」。あらかじめ分かっていて予算に積む外注・物品購入もあれば、やむを得ず突然出るものもある。仕様は依頼者がカードで決めた。
 

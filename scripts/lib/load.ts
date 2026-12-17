@@ -96,7 +96,7 @@ export function readDatasetFiles(rootDir: string): DatasetFiles {
   const worklogs = listed.map((f) => readTextAuto(f.path));
   const meta = readWorklogMeta(dir);
   // data/ の CSV（DATA_FILES の全部）。無いファイルは空文字: 必須のファイルは parseDataset が列の欠落で知らせ、
-  // 省略可のファイル（task-types §30.1・outside-plans §36・targets §63・project-aliases §97・projects §98・customer-teams §103・expense-budgets / expenses §197）は「なし」になる
+  // 省略可のファイル（task-types §30.1・outside-plans §36・targets §63・project-aliases §97・projects §98・customer-teams §103・expense-budgets / expenses §198）は「なし」になる
   const csvTexts = Object.fromEntries(Object.entries(DATA_FILES).map(([key, path]) => [key, readOrEmpty(join(rootDir, path))])) as Record<DataFileKey, string>;
   const files: DatasetFiles = {
     config,

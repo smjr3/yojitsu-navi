@@ -307,7 +307,7 @@ function validateTargets(dataset: Dataset, teamIds: ReadonlySet<string>, contrac
 }
 
 /**
- * 工数以外の費用（§197）。形式の誤り・知らない案件はエラー（金額が消える）。
+ * 工数以外の費用（§198）。形式の誤り・知らない案件はエラー（金額が消える）。
  * 案件の期間の外の日付と、予算枠の合計が案件の総額を超えるのは確認要求（期間外の分は数えない）
  */
 function validateExpenses(dataset: Dataset, file: string, rows: readonly Expense[], isBudget: boolean, push: IssueSink): void {

@@ -165,7 +165,7 @@ export function forecastMonthlyCost(model, contractIds, method) {
         add(m, v);
       }
     } else {
-      // 作業時間の見積りは残り月に均等。工数以外の費用（§197）は登録済みの月に
+      // 作業時間の見積りは残り月に均等。工数以外の費用（§198）は登録済みの月に
       const labor = b.laborRemainingCost ?? b.remainingCost;
       const base = Math.floor(labor / n);
       b.remainingMonths.forEach((m, i) => add(m, i === n - 1 ? labor - base * (n - 1) : base));

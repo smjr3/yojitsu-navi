@@ -326,7 +326,7 @@ export function costMonthSpec({ contract, cm, unit, model }) {
   };
 }
 
-/** 工数以外の費用の行（§197）。期間の行は、この月に入る額と、そのうち今日までの分 */
+/** 工数以外の費用の行（§198）。期間の行は、この月に入る額と、そのうち今日までの分 */
 export function expenseLinesSection(lines, unit) {
   return {
     title: T.breakdown.expenseLines,
@@ -337,7 +337,7 @@ export function expenseLinesSection(lines, unit) {
   };
 }
 
-/** 工数以外の費用の 1 種類の内訳（§197）: 期間の月ごとの実績の行と予算枠 */
+/** 工数以外の費用の 1 種類の内訳（§198）: 期間の月ごとの実績の行と予算枠 */
 export function expenseTypeSpec({ contract, months, type, unit, period }) {
   const lines = [];
   const budgets = [];
@@ -495,7 +495,7 @@ export function forecastSpec({ forecast, contract, unit, config, model = null, s
     rows.push({ label: T.breakdown.averageCost, value: money(Math.round(b.averageMonthlyCost), unit), note: b.noActuals ? T.breakdown.noActualZero : fmt(T.breakdown.exactYen, { value: decimal(b.averageMonthlyCost, 2) }) });
     rows.push({ label: b.otherRemaining ? T.breakdown.remainingLabor : T.breakdown.remainingCost, value: money(b.laborRemainingCost ?? b.remainingCost, unit), note: fmt(T.breakdown.avgTimesMonths, { avg: money(Math.round(b.averageMonthlyCost), unit), n: b.remainingMonths.length }) });
   }
-  // 工数以外の費用（§197）: 平均で伸ばさず、残り月に登録済みの額を足す
+  // 工数以外の費用（§198）: 平均で伸ばさず、残り月に登録済みの額を足す
   if (b.otherRemaining) {
     formula.splice(formula.length - 2, 0, T.breakdown.fcFormulaExpense);
     rows.push({ label: T.breakdown.remainingExpense, value: money(b.otherRemaining.reduce((a, x) => a + x.amount, 0), unit), note: b.otherRemaining.length ? b.otherRemaining.map((x) => x.month).join(", ") : T.common.none });

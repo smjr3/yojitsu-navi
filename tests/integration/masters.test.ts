@@ -136,7 +136,7 @@ describe("ダミーデータのマスタで往復", () => {
       docs.targets = addRow(docs.targets, { target_type: "team", target_id: anyTeam, end_month: "2027-06", remaining_rate: "18", start_month: "", note: "通期, 目標" }).doc;
       // 環境の設定（§175）: 単位の既定を 1 行追加（改行を含む links はダミーデータのまま往復する）
       docs.settings = addRow(docs.settings, { key: "default_unit", value: "thousandYen" }).doc;
-      // 工数以外の費用（§197）: 予算枠と実績を 1 行ずつ（取引先・メモにカンマ）
+      // 工数以外の費用（§198）: 予算枠と実績を 1 行ずつ（取引先・メモにカンマ）
       docs.expenseBudgets = addRow(docs.expenseBudgets, { contract_id: contractId, expense_type: "外注費", start_date: "2026-11-01", end_date: "", amount: "500000", vendor: "", note: "追加, 発注予定" }).doc;
       docs.expenses = addRow(docs.expenses, { contract_id: contractId, expense_type: "部材費", start_date: "2026-11-02", end_date: "", amount: "120000", vendor: "サンプル, 商会", note: "" }).doc;
 

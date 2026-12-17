@@ -1,5 +1,5 @@
 /**
- * 工数以外の費用（外注費・部材費など。SPEC §197）
+ * 工数以外の費用（外注費・部材費など。SPEC §198）
  *
  * 予算枠（expense-budgets.csv）と実績（expenses.csv）は同じ形の行。
  *  - 終了日が空なら開始日の月に一括、あれば開始日〜終了日の営業日で月に按分する（予算 §118 と同じ割り方。端数は最後の月）
@@ -148,7 +148,7 @@ export function indexExpenses(input: { expenses?: readonly Expense[]; expenseBud
   return index;
 }
 
-/** 費用の種類ごとの予実（案件詳細の表。§197） */
+/** 費用の種類ごとの予実（案件詳細の表。§198） */
 export interface ExpenseTypeSummary {
   type: string;
   /** 予算枠（期間の月の合計） */

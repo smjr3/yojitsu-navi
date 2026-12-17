@@ -365,7 +365,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
       { name: "note", label: T.masterFiles.colNote, input: "text", required: false },
     ],
   },
-  // 工数以外の費用の予算枠（§197）。1 行 = 1 件。終了日が空なら開始日の月に一括、あれば営業日で按分
+  // 工数以外の費用の予算枠（§198）。1 行 = 1 件。終了日が空なら開始日の月に一括、あれば営業日で按分
   expenseBudgets: {
     id: "expenseBudgets",
     datasetKey: "expenseBudgets",
@@ -381,7 +381,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     optional: true,
     columns: expenseColumns(),
   },
-  // 工数以外の費用の実績（§197）。予算枠と同じ形。今日より先の日付の分は実績に入れず着地見込みにだけ入る
+  // 工数以外の費用の実績（§198）。予算枠と同じ形。今日より先の日付の分は実績に入れず着地見込みにだけ入る
   expenses: {
     id: "expenses",
     datasetKey: "expenses",
@@ -427,7 +427,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
   },
 };
 
-/** 工数以外の費用（§197）の列。予算枠と実績で同じ */
+/** 工数以外の費用（§198）の列。予算枠と実績で同じ */
 function expenseColumns(): MasterColumnDef[] {
   return [
     { name: "contract_id", label: T.masterFiles.colProject, input: "project", required: true },

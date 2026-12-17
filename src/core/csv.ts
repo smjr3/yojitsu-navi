@@ -165,9 +165,9 @@ export interface DatasetFiles {
   customerTeams?: string;
   /** 環境の設定（§175。data/settings.csv）。省略・空 = config.json のまま */
   settings?: string;
-  /** 工数以外の費用の予算枠（§197。data/expense-budgets.csv）。省略・空 = なし */
+  /** 工数以外の費用の予算枠（§198。data/expense-budgets.csv）。省略・空 = なし */
   expenseBudgets?: string;
-  /** 工数以外の費用の実績（§197。data/expenses.csv）。省略・空 = なし */
+  /** 工数以外の費用の実績（§198。data/expenses.csv）。省略・空 = なし */
   expenses?: string;
   /** 月ごとのファイル内容（順不同） */
   worklogs: string[];
@@ -507,7 +507,7 @@ export function parseDataset(files: DatasetFiles, options: { asOf?: string } = {
   if (taskTypes.length > 0) dataset.taskTypes = taskTypes;
   if (outsidePlans.length > 0) dataset.outsidePlans = outsidePlans;
   if (targets.length > 0) dataset.targets = targets;
-  // 工数以外の費用（§197）: 省略可。予算枠と実績は同じ形
+  // 工数以外の費用（§198）: 省略可。予算枠と実績は同じ形
   const expenseBudgets = parseExpenses("expense-budgets.csv", files.expenseBudgets, issues);
   if (expenseBudgets.length > 0) dataset.expenseBudgets = expenseBudgets;
   const expenses = parseExpenses("expenses.csv", files.expenses, issues);
@@ -610,7 +610,7 @@ export function normalizeWorklogDate(value: string): string {
 /** 参考: マッピング側の顧客名正規化（データ確認画面用） */
 export { normalizeName };
 
-/** 工数以外の費用（§197）の CSV。金額は「1,200,000」「１２０００００」「1200000円」も読む（形式の誤りは validateDataset が知らせる） */
+/** 工数以外の費用（§198）の CSV。金額は「1,200,000」「１２０００００」「1200000円」も読む（形式の誤りは validateDataset が知らせる） */
 function parseExpenses(file: string, text: string | undefined, issues: ValidationIssue[]): Expense[] {
   if ((text ?? "").trim() === "") return [];
   return parseTable(file, text as string, REQUIRED_COLUMNS.expenses, issues).rows.map((r) => ({

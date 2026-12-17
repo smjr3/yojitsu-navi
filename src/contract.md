@@ -319,7 +319,7 @@ if (vm && workRows) {
 ```
 
 ```js
-// 工数以外の費用（外注費・部材費など。§197）。登録の無い案件には出さない
+// 工数以外の費用（外注費・部材費など。§198）。登録の無い案件には出さない
 if (vm) {
   const { contract: c, unit, period } = vm;
   const rows = summarizeExpenses(result.months, period).map((r) => ({ ...r, key: r.type, remaining: r.unplanned ? null : r.budget - r.forecast }));

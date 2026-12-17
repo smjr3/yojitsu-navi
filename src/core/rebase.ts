@@ -7,7 +7,7 @@
  *   - 契約の月の状態（確定・速報・未来）と着地見込み（既定の対象 = 新しい asOf の年度）
  *   - リソース計画の明細（新しい asOf 月より前を落とす）
  *   - 組織の木（asOf 月の組織）
- *   - 工数以外の費用（§197）の今日までの分（実績）と先の分
+ *   - 工数以外の費用（§198）の今日までの分（実績）と先の分
  * 実績・予算そのもの（作業時間から作る値）は変わらない。取り込んだ時点は meta.worklogFetchedAt のまま。
  */
 import { addMonths, fiscalYearMonths, fiscalYearOf, isValidISODate, monthOfDate, todayJst } from "./calendar.js";
@@ -69,7 +69,7 @@ export function rebaseModel<M extends Pick<Model, "meta" | "config" | "contracts
   const contracts = model.contracts.map((r) => {
     const months = r.months.map((cm) => {
       const status = statusOf(cm.month);
-      // 工数以外の費用（§197）は日付で実績と先の分を分けるので、今日までの分を数え直す
+      // 工数以外の費用（§198）は日付で実績と先の分を分けるので、今日までの分を数え直す
       const re = rebaseExpenseMonth(cm, asOf, holidays);
       return status === re.status ? re : { ...re, status };
     });

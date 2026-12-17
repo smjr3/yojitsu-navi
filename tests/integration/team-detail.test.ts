@@ -37,7 +37,7 @@ describe("ダミーデータのチーム詳細", () => {
     expect(teamPath(before, "T212").map((n) => n.teamId)).toEqual(["HQ", "D2", "S21", "T212"]);
   });
 
-  it("全チーム・未設定・全体でメンバー別原価の合計が集計の原価（作業時間の分。工数以外の費用 §197 は人に付かない）と一致する", () => {
+  it("全チーム・未設定・全体でメンバー別原価の合計が集計の原価（作業時間の分。工数以外の費用 §198 は人に付かない）と一致する", () => {
     const tree = teamTreeForMonth({ teams: model.teams }, "2026-10");
     for (const id of [...Object.keys(tree), UNASSIGNED_TEAM_ID]) {
       const ids = contractsForTeam(model, id, tree).map((c) => c.contractId);

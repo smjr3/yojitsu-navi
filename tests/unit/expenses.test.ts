@@ -1,5 +1,5 @@
 /**
- * 工数以外の費用（外注費・部材費など。SPEC §197）: 月への割り方、実績と先の分、着地見込み、種類ごとの予実、検証
+ * 工数以外の費用（外注費・部材費など。SPEC §198）: 月への割り方、実績と先の分、着地見込み、種類ごとの予実、検証
  */
 import { describe, expect, it } from "vitest";
 import { buildModel } from "../../src/core/model.js";

@@ -42,7 +42,7 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
   // 今日より後の日付の作業時間は数えない（§178）。元のデータは変えず、計算に使う行だけを選ぶ（警告も出さない）
   const dataset = withoutFutureWorklogs(input, asOf);
   const asOfMonth = monthOfDate(asOf);
-  // 工数以外の費用（§197）の種類は、作業時間などの実績の種類の後ろに足す（表の「列」に種類ごとの実績の列が出る）
+  // 工数以外の費用（§198）の種類は、作業時間などの実績の種類の後ろに足す（表の「列」に種類ごとの実績の列が出る）
   const config = withExpenseTypes(dataset.config, expenseTypesOf([dataset.expenseBudgets, dataset.expenses]));
   // holidays.csv に行の無い年は国民の祝日で補う（§49）
   const holidays = new HolidaySet(dataset.holidays);
@@ -85,7 +85,7 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
   // 原価プロバイダ（§7）
   const providers: CostProvider[] = [createLaborProvider(masters, worklogIndex, "labor"), ...(options.extraProviders?.(masters) ?? [])];
   const costTypeIds = config.costTypes.map((t) => t.id);
-  // 工数以外の費用（§197）: 案件 → 月。実績は今日までの分、先の分は着地見込みにだけ入る
+  // 工数以外の費用（§198）: 案件 → 月。実績は今日までの分、先の分は着地見込みにだけ入る
   const expenseIndex = indexExpenses(dataset, asOf, holidays);
 
   // 月ごとの状態・営業日は契約横断で共有できるのでキャッシュ

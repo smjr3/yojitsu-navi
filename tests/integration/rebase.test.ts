@@ -78,14 +78,14 @@ describe("rebaseModel", () => {
   it("実績・予算（作業時間から作る値）と取得日時は変わらない", () => {
     const rebased = rebaseModel(base, plusDays(40));
     expect(rebased.meta.worklogFetchedAt).toBe(base.meta.worklogFetchedAt);
-    // 工数以外の費用（§197）は日付で今日までの分を数え直すので、作業時間の分（cost − otherCost）で比べる
+    // 工数以外の費用（§198）は日付で今日までの分を数え直すので、作業時間の分（cost − otherCost）で比べる
     const labor = (m: Model["contracts"][number]["months"][number]) => [m.cost - (m.otherCost ?? 0), m.budget, m.hours];
     rebased.contracts.forEach((r, i) => {
       expect(r.months.map(labor)).toEqual(base.contracts[i]!.months.map(labor));
     });
   });
 
-  it("工数以外の費用（§197）: 置き換えた日までの分が実績になり、登録済みの額は変わらない", () => {
+  it("工数以外の費用（§198）: 置き換えた日までの分が実績になり、登録済みの額は変わらない", () => {
     const rebased = rebaseModel(base, plusDays(40));
     const before = base.contracts.find((r) => r.contract.contractId === "C011")!;
     const after = rebased.contracts.find((r) => r.contract.contractId === "C011")!;
