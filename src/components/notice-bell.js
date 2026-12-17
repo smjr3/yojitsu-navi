@@ -6,7 +6,7 @@
  *
  * @param {Document} doc
  * @param {{ months?: number, items?: Record<string, Array<{ kind: string, customerName: string, projectName: string, month: string, hours: number, count: number }>>, names?: Record<string, string>, teams?: Record<string, Record<string, string[]>> }} notices
- * @param {{ id: string | null, name?: string, month: string, months: number, dataCheckHref?: string, only?: boolean, token?: { days: number, date: string, href: string } | null, entryUrl?: string }} me  only = メンバー別の画面用（その人の行だけを返す）。token = トークンの期限の知らせ（§167。期限が近いときだけ）。id が null（マスタに無い人）でも token があれば出す。entryUrl = 作業時間を登録するシステム（config.json の worklogEntryUrl）
+ * @param {{ id: string | null, name?: string, month: string, months: number, today?: string, dataCheckHref?: string, only?: boolean, token?: { days: number, date: string, href: string } | null, entryUrl?: string }} me  only = メンバー別の画面用（その人の行だけを返す）。token = トークンの期限の知らせ（§167。期限が近いときだけ）。id が null（マスタに無い人）でも token があれば出す。entryUrl = 作業時間を登録するシステム（config.json の worklogEntryUrl）
  * @param {Record<string, string>} L 文言（T.notices）
  * @returns {{ button: HTMLButtonElement, pop: HTMLElement, count: number } | { list: HTMLElement, count: number } | null} 通知もトークンの知らせも無ければ null（ベルを出さない）
  */
@@ -23,6 +23,9 @@ export function noticeBell(doc, notices, me, L) {
   }
   var to = monthIndex(me.month);
   var from = to - (me.months - 1);
+  // 「今月＋確定前の前月」（§197）: 閲覧した日（me.today）が前月の確定日までなら前月も
+  var closing = notices && notices.closing ? notices.closing[me.month] : null;
+  if (closing && me.today && me.today <= closing) from = Math.min(from, to - 1);
   function inWindow(it) {
     var i = monthIndex(it.month);
     return i >= from && i <= to;

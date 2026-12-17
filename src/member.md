@@ -186,10 +186,10 @@ if (vm) {
 ```js
 // 確認が必要な実績（§157）。ヘッダーのベルと同じ中身を、誰が開いても出す（直近 3 か月。無ければ節ごと出さない）
 if (vm && notices) {
-  const n = noticeBell(document, notices, { id: memberId, name: vm.name, month: model.meta.asOfMonth, months: notices.months, only: true, entryUrl: model.config.worklogEntryUrl ?? "" }, T.notices);
+  const n = noticeBell(document, notices, { id: memberId, name: vm.name, month: model.meta.asOfMonth, months: notices.months, today: model.meta.asOf, only: true, entryUrl: model.config.worklogEntryUrl ?? "" }, T.notices);
   if (n) {
     // コピーは枠の中、最後の行の下の右（§184。何をコピーするか分かる位置。登録先のリンクはベルだけ）
-    display(html`<div id="yn-member-notices">${sectionTitle(fmt(T.notices.sectionTitle, { n: n.count }), fmt(T.notices.sectionHint, { months: notices.months }))}</div>`);
+    display(html`<div id="yn-member-notices">${sectionTitle(fmt(T.notices.sectionTitle, { n: n.count }), notices.closing ? T.notices.sectionHintClosing : fmt(T.notices.sectionHint, { months: notices.months }))}</div>`);
     display(html`<div class="yn-notice-panel">${n.list}<div class="yn-notice-actions">${n.copy}</div></div>`);
   }
 }

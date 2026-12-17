@@ -6,7 +6,7 @@
  * Model の計算は 1 回だけ）、結果を Framework のキャッシュに置く。ローダを個別に動かしても、まとめて作っても同じ中身になる
  * （docs/DATA_LOADERS.md「6. 増分ビルド」、SPEC §102）。
  */
-import { buildMyHoursPayload, buildNotices, addMonths, noticeItemsByMember, NOTICE_MONTHS, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
+import { buildMyHoursPayload, buildNotices, addMonths, noticeClosingDates, noticeFirstMonth, noticeItemsByMember, NOTICE_MONTHS, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
 import type { ParsedDataset } from "../core/csv.js";
 import { buildMastersPayload } from "./_masters.js";
 import { loadDataset } from "../../scripts/lib/load.js";
@@ -90,9 +90,17 @@ function computeMemberMonths(ctx: OutputContext) {
   const rateHistory: Record<string, ReturnType<typeof memberRateHistory>> = {};
   for (const id of [...ids].sort()) rateHistory[id] = memberRateHistory(parsed.dataset, id, period);
   // 確認が必要な実績（§157）。ベルと同じ中身を全員分（誰でも確認できるように）。直近 n か月（環境の設定か NOTICE_MONTHS。§188）と翌月（閲覧する日が翌月になっても出せるように）
+  // 「今月＋確定前の前月」（§197）は前月から。境目（閲覧する月 → 前月の確定日）を添え、画面が閲覧した日で決める
   const noticeMonths = model.config.noticeMonths ?? NOTICE_MONTHS;
-  const items = noticeItemsByMember({ from: addMonths(model.meta.asOfMonth, -(noticeMonths - 1)), to: addMonths(model.meta.asOfMonth, 1), unmapped: model.unmapped, unmappedByMember: model.unmappedByMember ?? [] });
-  return { asOf: model.meta.asOf, memberMonths: model.memberMonths, rateHistory, notices: { months: noticeMonths, items }, _build: buildStamp() };
+  const closing = noticeClosingOf(model);
+  const items = noticeItemsByMember({ from: noticeFirstMonth(model.meta.asOfMonth, noticeMonths, closing !== undefined), to: addMonths(model.meta.asOfMonth, 1), unmapped: model.unmapped, unmappedByMember: model.unmappedByMember ?? [] });
+  return { asOf: model.meta.asOf, memberMonths: model.memberMonths, rateHistory, notices: { months: noticeMonths, items, ...(closing ? { closing } : {}) }, _build: buildStamp() };
+}
+
+/** 「今月＋確定前の前月」（§197）のときだけ、閲覧する月（基準月と翌月）→ 前月の確定日 */
+function noticeClosingOf(model: Model) {
+  if (!model.config.noticeUntilClosing) return undefined;
+  return noticeClosingDates([model.meta.asOfMonth, addMonths(model.meta.asOfMonth, 1)], model.config, model.holidays);
 }
 
 /** メンバーごとのファイル（data/members/<key>.json）を作るメンバー（members.csv の社員番号。observablehq.config.js の dynamicPaths と同じ） */
@@ -128,7 +136,7 @@ function memberDetailPayload(all: ReturnType<typeof computeMemberMonths>, member
     asOf: all.asOf,
     memberMonths,
     rateHistory: pick(all.rateHistory),
-    notices: { months: all.notices.months, items: pick(all.notices.items) },
+    notices: { months: all.notices.months, items: pick(all.notices.items), ...(all.notices.closing ? { closing: all.notices.closing } : {}) },
     work: encodeWorkRows(workRows),
     // 入力の指紋は持たない（データのどこかが変わるたびに全員分を書き換えないように。作業時間の明細と同じ。古いものの混入はビルド後の検証で見つける）
     _build: { asOf: resolveAsOf() },
@@ -164,6 +172,7 @@ function myMonthOutput(ctx: OutputContext) {
     members: parsed.dataset.members,
     teams: parsed.dataset.teams,
     ...(model.config.noticeMonths !== undefined ? { noticeMonths: model.config.noticeMonths } : {}),
+    ...(model.config.noticeUntilClosing ? { closing: noticeClosingDates(months.length ? months : [model.meta.asOfMonth], model.config, model.holidays) } : {}),
   });
   return { ...payload, notices, _build: buildStamp() };
 }

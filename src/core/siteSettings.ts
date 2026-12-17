@@ -69,6 +69,17 @@ export function parseNoticeMonths(text: string): number | null {
   return n >= NOTICE_MONTHS_MIN && n <= NOTICE_MONTHS_MAX ? n : null;
 }
 
+/**
+ * 「今月＋確定前の前月」（§197）の値。notice_months に月数の代わりに書く。
+ * 今月の分と、前月の確定日（closing_business_day）までは前月の分も通知する
+ */
+export const NOTICE_UNTIL_CLOSING = "closing";
+
+/** notice_months が「今月＋確定前の前月」（§197）か。大文字・全角も読む */
+export function isNoticeUntilClosing(text: string): boolean {
+  return text.normalize("NFKC").trim().toLowerCase() === NOTICE_UNTIL_CLOSING;
+}
+
 /** 数（全角・桁区切りも読む）。読めなければ null */
 function numberOf(text: string): number | null {
   const s = text.normalize("NFKC").trim().replace(/,/g, "");
@@ -131,9 +142,14 @@ export function applySiteSettings(config: Config, rows: ReadonlyArray<{ key: str
   out.configHoursPerBusinessDay = config.configHoursPerBusinessDay ?? config.hoursPerBusinessDay;
   const dayHours = parseDayHours(m.get("hours_per_business_day") ?? "");
   if (dayHours !== null) out.hoursPerBusinessDay = dayHours;
-  // 確認が必要な実績を通知する期間（§188）。空なら NOTICE_MONTHS（3 か月）
-  const noticeMonths = parseNoticeMonths(m.get("notice_months") ?? "");
+  // 確認が必要な実績を通知する期間（§188）。空なら NOTICE_MONTHS（3 か月）。「今月＋確定前の前月」（§197）は月数 1 ＋ 確定日まで前月も
+  const noticeRaw = m.get("notice_months") ?? "";
+  const noticeMonths = parseNoticeMonths(noticeRaw);
   if (noticeMonths !== null) out.noticeMonths = noticeMonths;
+  else if (isNoticeUntilClosing(noticeRaw)) {
+    out.noticeMonths = 1;
+    out.noticeUntilClosing = true;
+  }
   // 確定日・1.0 人月の標準時間（§189）。上書きする前の config.json の値を残す（画面の「config.json のまま」）
   out.configClosingBusinessDay = config.configClosingBusinessDay ?? config.closingBusinessDay;
   const closing = parseClosingDay(m.get("closing_business_day") ?? "");
@@ -169,7 +185,7 @@ export function validateSiteSettings(rows: ReadonlyArray<{ key: string; value: s
     if (key === "worklog_entry_url" && !isWebUrl(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_URL", file, ...at, message: T.checks.settingInvalidUrl });
     if (key === "default_unit" && !(MONEY_UNITS as readonly string[]).includes(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_UNIT", file, ...at, message: T.checks.settingInvalidUnit });
     if (key === "hours_per_business_day" && parseDayHours(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_HOURS", file, ...at, message: T.checks.settingInvalidHours });
-    if (key === "notice_months" && parseNoticeMonths(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_NOTICE_MONTHS", file, ...at, message: T.checks.settingInvalidNoticeMonths });
+    if (key === "notice_months" && parseNoticeMonths(v) === null && !isNoticeUntilClosing(v)) issues.push({ severity: "warning", code: "SETTING_INVALID_NOTICE_MONTHS", file, ...at, message: T.checks.settingInvalidNoticeMonths });
     if (key === "closing_business_day" && parseClosingDay(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_CLOSING_DAY", file, ...at, message: T.checks.settingInvalidClosingDay });
     if (key === "standard_hours_per_month" && parseStandardHours(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_STANDARD_HOURS", file, ...at, message: T.checks.settingInvalidStandardHours });
     if (key === "plan_gap_ratio" && parseGapPercent(v) === null) issues.push({ severity: "warning", code: "SETTING_INVALID_GAP_RATIO", file, ...at, message: T.checks.settingInvalidGapRatio });
