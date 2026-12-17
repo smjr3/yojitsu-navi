@@ -9,7 +9,7 @@
  * DOM にも fetch にも依存しない（GitLab API は gitlab.ts）。
  */
 import { contractPeriodOfCells } from "./periodDates.js";
-import { addMonths, isValidYearMonth } from "./calendar.js";
+import { addMonths, isValidISODate, isValidYearMonth } from "./calendar.js";
 import { HolidaySet } from "./holidays.js";
 import { parseDayHours } from "./siteSettings.js";
 import { customerTeamIndex, memberStatus, parseCsvTable, parseDataset, parseNumberCell, type DatasetFiles } from "./csv.js";
@@ -1120,6 +1120,31 @@ function contractImpact(header: readonly string[], before: readonly CellRow[], a
   return { months, keys, columns: header.filter((h) => columns.has(h)) };
 }
 
+/** 費用の実績（§198）: 追加・修正・削除した行の日付（期間の行は開始日〜終了日）の月のうち、過去の月 */
+function expenseImpact(header: readonly string[], before: readonly CellRow[], after: readonly CellRow[], range: ImpactRange): Impact {
+  const sig = (r: CellRow) => r.map((c) => c.trim()).join("\u0001");
+  const bs = new Set(before.map(sig));
+  const as = new Set(after.map(sig));
+  const touchedB = before.filter((r) => !as.has(sig(r)));
+  const touchedA = after.filter((r) => !bs.has(sig(r)));
+  const cell = (r: CellRow, c: string) => (r[header.indexOf(c)] ?? "").trim();
+  const months = new Set<YearMonth>();
+  const keys = new Set<string>();
+  const columns = new Set<string>();
+  for (const r of [...touchedB, ...touchedA]) {
+    const start = cell(r, "start_date");
+    const end = cell(r, "end_date") || start;
+    if (!isValidISODate(start) || !isValidISODate(end) || end < start) continue;
+    keys.add(cell(r, "contract_id"));
+    for (let m = start.slice(0, 7); m <= end.slice(0, 7); m = addMonths(m, 1)) if (m >= range.fromMonth && m <= range.toMonth) months.add(m);
+  }
+  if (months.size > 0) {
+    if (touchedB.length !== touchedA.length) columns.add("amount");
+    else for (const c of header) if (touchedB.some((b, i) => cell(b, c) !== cell(touchedA[i]!, c))) columns.add(c);
+  }
+  return { months: [...months].sort(), keys: [...keys].sort(), columns: header.filter((h) => columns.has(h)) };
+}
+
 /**
  * 編集前 → 編集後で、range（過去の月）の計算に使う値が変わる月を求める。
  * 履歴マスタはキーごとに「月 m の有効レコード」、アサインは「月 m に掛かる行の集合」を比べる。
@@ -1129,8 +1154,9 @@ export function impactOfChange(fileId: MasterFileId, header: readonly string[], 
   const def = MASTER_FILES[fileId];
   // 目標（§63）は計算の値を変えない
   if (fileId === "settings" && isValidYearMonth(range.fromMonth) && isValidYearMonth(range.toMonth) && range.fromMonth <= range.toMonth) return settingsImpact(header, before, after, range, context);
-  if (def.history === "list" && fileId !== "contracts" && fileId !== "holidays") return { months: [], keys: [], columns: [] };
+  if (def.history === "list" && fileId !== "contracts" && fileId !== "holidays" && fileId !== "expenses") return { months: [], keys: [], columns: [] };
   if (!isValidYearMonth(range.fromMonth) || !isValidYearMonth(range.toMonth) || range.fromMonth > range.toMonth) return { months: [], keys: [], columns: [] };
+  if (fileId === "expenses") return expenseImpact(header, before, after, range);
   if (fileId === "contracts") return contractImpact(header, before, after, range);
   if (fileId === "holidays") return holidayImpact(header, before, after, range, context);
   // 触れたキー: 片方にしか無い行（値まで含めて比べる）のキー

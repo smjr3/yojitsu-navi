@@ -9,6 +9,7 @@ import { aggregate } from "../../src/core/aggregate.js";
 import { expenseCostTypeId, rebaseExpenseMonth, splitExpense, splitExpenseByContracts, summarizeExpenses } from "../../src/core/expenses.js";
 import { dailyProgress, encodeDaily } from "../../src/core/daily.js";
 import { rebaseModel } from "../../src/core/rebase.js";
+import { impactOfChange } from "../../src/core/masterEdit.js";
 import type { Expense } from "../../src/core/types.js";
 import { baseConfig, contract, dataset } from "./fixtures.js";
 
@@ -218,5 +219,17 @@ describe("今月の進捗（§61）にも費用の実績が入る", () => {
     const cm = model.contracts[0]!.months.find((m) => m.month === "2026-10")!;
     expect(Math.round(p.actual)).toBe(cm.cost);
     expect(daily.days.C1!.find(([d]) => d === 5)![1]).toBeGreaterThanOrEqual(300_000);
+  });
+});
+
+describe("マスタ編集の確認（過去の月への影響）", () => {
+  it("費用の実績を足す・直すと、その日付の月のうち過去の月を出す。先の日付だけなら影響なし", () => {
+    const H = ["contract_id", "expense_type", "start_date", "end_date", "amount", "vendor", "note"];
+    const base = [["C1", "外注費", "2026-05-10", "", "100", "", ""]];
+    const range = { fromMonth: "2026-04", toMonth: "2026-10" };
+    expect(impactOfChange("expenses", H, base, [...base, ["C1", "部材費", "2026-09-20", "2026-11-30", "300", "", ""]], range).months).toEqual(["2026-09", "2026-10"]);
+    expect(impactOfChange("expenses", H, base, [...base, ["C1", "部材費", "2026-12-01", "", "300", "", ""]], range).months).toEqual([]);
+    const edited = impactOfChange("expenses", H, base, [["C1", "外注費", "2026-05-10", "", "200", "", ""]], range);
+    expect([edited.months, edited.columns]).toEqual([["2026-05"], ["amount"]]);
   });
 });

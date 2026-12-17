@@ -4361,7 +4361,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           ${changes.length
             ? html`<p><strong>${T.masters.willChange}</strong></p><ul class="yn-me-change-list">${changes.map((c) => (pairs[c.name] ? html`<li>${pairs[c.name].label}: <span class="yn-me-before">${shownValue(beforeRec, c) ? dateJa(shownValue(beforeRec, c)) : T.masters.emptyValue}</span> → <span class="yn-me-after">${shownValue(values, c) ? dateJa(shownValue(values, c)) : T.masters.emptyValue}</span></li>` : html`<li>${c.label}: <span class="yn-me-before">${displayValue(fileId, c.name, (rowRecord(before, row)[c.name] ?? "").trim()) || T.masters.emptyValue}</span> → <span class="yn-me-after">${displayValue(fileId, c.name, values[c.name] ?? "") || T.masters.emptyValue}</span></li>`))}</ul>`
             : html`<p><strong>${T.masters.willAdd}</strong></p>`}
-          ${pieces.length > 1 ? html`<p class="yn-me-split" role="note">${fmt(T.masters.splitNote, { n: pieces.length, list: pieces.map((p) => `${p.start_month}〜${p.end_month}`).join("、") })}</p>` : null}
+          ${pieces.length > 1 ? html`<p class="yn-me-split" role="note">${fmt(T.masters.splitNote, { n: pieces.length, list: pieces.map((p) => (p.start_month ? `${p.start_month}〜${p.end_month}` : `${dateJa(p.start_date)}${p.end_date ? `〜${dateJa(p.end_date)}` : ""} ${displayValue(fileId, "amount", p.amount ?? "")}`)).join("、") })}</p>` : null}
           ${impact.months.length
             ? impactNote(fileId, impact, fmt(T.masters.pastNote, { month: monthJa(asOfMonth) }))
             : html`<p class="yn-me-impact-none">${T.masters.noImpact1}${monthJa(asOfMonth)} ${T.masters.noImpact2}</p>`}
