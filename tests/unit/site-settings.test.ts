@@ -95,6 +95,12 @@ describe("1 日の実働時間（§183）", () => {
     expect(applySiteSettings(base, [row("notice_months", "13")]).noticeMonths).toBeUndefined();
     expect(validateSiteSettings([row("notice_months", "13", 2)]).map((i) => i.code)).toEqual(["SETTING_INVALID_NOTICE_MONTHS"]);
     expect(validateSiteSettings([row("notice_months", "6", 2)])).toEqual([]);
+    // 今月＋確定前の前月（§197）: 月数は 1、前月は確定日まで
+    const c = applySiteSettings(base, [row("notice_months", "closing")]);
+    expect([c.noticeMonths, c.noticeUntilClosing]).toEqual([1, true]);
+    expect(applySiteSettings(base, [row("notice_months", "ＣＬＯＳＩＮＧ")]).noticeUntilClosing).toBe(true);
+    expect(applySiteSettings(base, [row("notice_months", "6")]).noticeUntilClosing).toBeUndefined();
+    expect(validateSiteSettings([row("notice_months", "closing", 2)])).toEqual([]);
   });
   it("変えると計算の範囲の月すべてに影響。同じ時間（7.75 と 7:45・空と config.json と同じ値）やリンクだけの変更は影響なし", () => {
     const range = { fromMonth: "2026-04", toMonth: "2026-06" };

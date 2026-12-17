@@ -5,11 +5,14 @@
  * 判定はやり直さない。取り込み後のビルドで作り、data/my-month.json に入れる（画面は重い計算をしない）。
  *  - 本人の分と、同じチーム（リーダーなら率いるチームと配下のチーム）のメンバーの分
  *  - 期間は今月を含む直近 NOTICE_MONTHS か月（環境の設定 notice_months で 1〜12 に変えられる。§188。古い分は通知しない。データ確認には残る）
+ *  - 「今月＋確定前の前月」（notice_months = closing。§197）: 今月と、前月の確定日（翌月の第 N 営業日）までは前月も。
+ *    境目は閲覧した日（閲覧者の日本時間の今日）で画面が決める。ビルドは閲覧する月ごとの前月の確定日（closing）を添えるだけ
  */
-import { addMonths } from "./calendar.js";
+import { addMonths, closingDateOf, type HolidayLookup } from "./calendar.js";
 import { periodBounds } from "./periodDates.js";
 import { effectiveStartDateOf, teamTreeAt } from "./masters.js";
-import type { MemberRecord, TeamRecord, UnmappedMemberMonth, UnmappedWorklogGroup, YearMonth } from "./types.js";
+import { HolidaySet } from "./holidays.js";
+import type { Config, Holiday, ISODate, MemberRecord, TeamRecord, UnmappedMemberMonth, UnmappedWorklogGroup, YearMonth } from "./types.js";
 
 /** 通知する月の数の既定（今月を含む。環境の設定 notice_months が無いとき。§188） */
 export const NOTICE_MONTHS = 3;
@@ -52,6 +55,25 @@ export interface NoticesPayload {
   names: Record<string, string>;
   /** 月 → 閲覧する人の社員番号 → 見られるチームのメンバー（本人を除く・items のある人だけ・氏名順）。その月に在籍している閲覧する人だけ（載っていない人にはベルを出さない） */
   teams: Record<YearMonth, Record<string, string[]>>;
+  /** 「今月＋確定前の前月」（§197）のときだけ: 閲覧する月 → 前月の確定日（この日まで前月の分も出す） */
+  closing?: Record<YearMonth, ISODate>;
+}
+
+/**
+ * 「今月＋確定前の前月」（§197）の境目: 閲覧する月ごとの前月の確定日。
+ * 確定日は祝日（holidays.csv）と環境の設定の確定日で決まるので、ビルドで求めて data に入れる（画面は日付を比べるだけ）
+ */
+export function noticeClosingDates(months: readonly YearMonth[], config: Pick<Config, "closingBusinessDay">, holidays: HolidayLookup): Record<YearMonth, ISODate> {
+  // 行の無い年の国民の祝日も補う（月の状態 §8・§49 と同じ HolidaySet。CSV の行だけだと確定日が早くなる）
+  const set = holidays instanceof Set ? holidays : new HolidaySet(holidays as readonly Holiday[]);
+  const out: Record<YearMonth, ISODate> = {};
+  for (const m of [...new Set(months)].sort()) out[m] = closingDateOf(addMonths(m, -1), config, set);
+  return out;
+}
+
+/** 通知する月の始まり（今月を含む直近 span か月。前月の確定日まで前月も出すときは前月から） */
+export function noticeFirstMonth(asOfMonth: YearMonth, span: number, untilClosing = false): YearMonth {
+  return addMonths(asOfMonth, -(Math.max(span, untilClosing ? 2 : 1) - 1));
 }
 
 /** その人・その月の作業の最初の日・最後の日（日ごとの時間が無ければ月の初日・末日） */
@@ -154,10 +176,12 @@ export function buildNotices(input: {
   teams: readonly TeamRecord[];
   /** 通知する月の数（今月を含む。省略 = NOTICE_MONTHS。§188） */
   noticeMonths?: number;
+  /** 「今月＋確定前の前月」（§197）: 閲覧する月 → 前月の確定日（noticeClosingDates） */
+  closing?: Record<YearMonth, ISODate>;
 }): NoticesPayload {
   const span = input.noticeMonths ?? NOTICE_MONTHS;
   const last = input.months.reduce((a, b) => (b > a ? b : a), input.asOfMonth);
-  const first = addMonths(input.asOfMonth, -(span - 1));
+  const first = noticeFirstMonth(input.asOfMonth, span, input.closing !== undefined);
   const items = noticeItemsByMember({ from: first, to: last, unmapped: input.unmapped, unmappedByMember: input.unmappedByMember });
 
   const current = recordsAt(input.members, input.asOfMonth);
@@ -208,5 +232,5 @@ export function buildNotices(input: {
     outItems[id] = items[id]!;
     outNames[id] = names[id]!;
   }
-  return { months: span, items: outItems, names: outNames, teams };
+  return { months: span, items: outItems, names: outNames, teams, ...(input.closing ? { closing: input.closing } : {}) };
 }
