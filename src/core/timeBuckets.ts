@@ -198,7 +198,7 @@ export interface SeriesMonth {
   forecastCost: number | null;
   targetCap?: number;
   targetRate?: number;
-  /** 営業の利益と、予算 ＋ 利益（§199。利益のある月だけ） */
+  /** 利益と、予算 ＋ 利益（§199。利益のある月だけ） */
   profit?: number;
   profitCap?: number;
 }
@@ -230,7 +230,7 @@ export interface SeriesBucket {
   targetCap?: number;
   /** 含む月の目標の残予算率がそろっていればその率 */
   targetRate?: number;
-  /** 営業の利益と、予算 ＋ 利益（§199。四半期・年度で利益のある月を含むときだけ） */
+  /** 利益と、予算 ＋ 利益（§199。四半期・年度で利益のある月を含むときだけ） */
   profit?: number;
   profitCap?: number;
   /** 日の単位: 営業日か */
@@ -252,7 +252,7 @@ interface Acc {
   targetCap: number;
   targetAll: boolean;
   rates: Set<number>;
-  /** 営業の利益（§199。四半期・年度だけ足す。日・週は予算を出さないので 0 のまま） */
+  /** 利益（§199。四半期・年度だけ足す。日・週は予算を出さないので 0 のまま） */
   profit: number;
   businessDay?: boolean;
 }

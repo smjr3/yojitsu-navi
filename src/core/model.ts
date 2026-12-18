@@ -118,7 +118,7 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
   const results: ContractResult[] = contracts.map((contract) => {
     // 予算は契約期間の営業日で按分する（§118）
     const schedule = budgetSchedule(contract, businessDaysOf, holidays);
-    // 営業の利益（§199）は予算と同じ営業日按分で月に割る
+    // 利益（§199）は予算と同じ営業日按分で月に割る
     const profitByMonth = usableProfit(contract) ? new Map(budgetSchedule({ ...contract, totalAmount: contract.profitAmount! }, businessDaysOf, holidays).map((x) => [x.month, x.budget])) : null;
     const months: ContractMonth[] = schedule.map(({ month, budget, breakdown }) => {
       const mc = computeMonthCost(providers, costTypeIds, contract.contractId, month);
@@ -235,7 +235,7 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
   };
 }
 
-/** 営業の利益（§199）として計算に使える値か（整数で 0 より大きい。不正な値は検証で知らせ、計算では利益なし） */
+/** 利益（§199）として計算に使える値か（整数で 0 より大きい。不正な値は検証で知らせ、計算では利益なし） */
 export function usableProfit(contract: Contract): boolean {
   const p = contract.profitAmount;
   return typeof p === "number" && Number.isInteger(p) && p > 0;

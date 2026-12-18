@@ -74,7 +74,7 @@ export const GUIDE_LINKS = Object.freeze({
   "/settings": {
     "": "guide-settings#about",
     表示: "guide-settings#display",
-    営業の利益: "guide-settings#profit",
+    利益: "guide-settings#profit",
     "GitLab 接続": "guide-settings#token",
     トークン: "guide-settings#token",
     デモ: "guide-settings#token-check",

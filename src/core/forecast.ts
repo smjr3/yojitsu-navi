@@ -115,7 +115,7 @@ export function forecastForMonths(
   const forecastCost = actualCost + breakdown.remainingCost;
   const forecastGrossProfit = targetBudget - forecastCost;
   const isDeficit = forecastGrossProfit < 0;
-  // 営業の利益（§199）: 予算（工数の見積り）に利益を乗せた「予算 ＋ 利益」を超えて着地すれば赤字見込み、予算だけ超えるなら予実超過
+  // 利益（§199）: 予算（工数の見積り）に利益を乗せた「予算 ＋ 利益」を超えて着地すれば赤字見込み、予算だけ超えるなら予実超過
   const hasProfit = months.some((cm) => cm.profit !== undefined);
   const targetProfit = hasProfit ? sum(contractMonthsInTarget.map((m) => byMonth.get(m)?.profit ?? 0)) : 0;
   return {

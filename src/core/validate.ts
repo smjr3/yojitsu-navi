@@ -106,7 +106,7 @@ function validateContracts(dataset: Dataset, teamIds: ReadonlySet<string>, push:
     } else if (!Number.isSafeInteger(c.totalAmount)) {
       push({ severity: "error", code: "CONTRACT_AMOUNT_INVALID", message: fmt(T.checks.contractAmountTooLarge, { file, row, contractId: names.contract(c.contractId) }), file, row, ref: { contractId: c.contractId } });
     }
-    // 営業の利益（§199）: 円の整数で 0 以上でなければ確認要求（表示にだけ使うので公開は止めない。計算では 0）
+    // 利益（§199）: 円の整数で 0 以上でなければ確認要求（表示にだけ使うので公開は止めない。計算では 0）
     if (c.profitAmount !== undefined) {
       const p = c.profitAmount;
       if (!Number.isFinite(p) || !Number.isInteger(p) || p < 0) {

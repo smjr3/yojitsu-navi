@@ -45,7 +45,7 @@ const state = Generators.observe((notify) => {
 ```
 
 ```js
-// 一覧専用の絞り込み。URL の f（deficit,short,over,prelim,ending,outside のカンマ区切り。short は営業の利益を含めて見るときだけ §199）と q に書き戻す（詳細から「戻る」で復元するため）
+// 一覧専用の絞り込み。URL の f（deficit,short,over,prelim,ending,outside のカンマ区切り。short は利益を含めて見るときだけ §199）と q に書き戻す（詳細から「戻る」で復元するため）
 const listFilter = (() => {
   const q = new URLSearchParams(location.search);
   const f = (q.get("f") ?? "").split(",");
