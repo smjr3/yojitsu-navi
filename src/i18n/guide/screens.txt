@@ -85,13 +85,13 @@
 <div class="yn-gshot-frame" aria-hidden="true">
 <div class="yn-gshot-row"><span class="yn-gshot-label">まとめ</span><span class="yn-gshot-select">顧客</span><span class="yn-gshot-label">並べ替え</span><span class="yn-gshot-select">終了が近い順</span><b class="yn-gmark">1</b></div>
 <div class="yn-gshot-row is-cell"><span class="yn-gshot-td">しおさい銀行 / 国際送金…</span><span class="yn-gshot-band"><i style="height:40%"></i><i style="height:70%"></i><i class="is-over" style="height:100%"></i><i class="is-prelim" style="height:50%"></i></span><b class="yn-gmark">2</b></div>
-<div class="yn-gshot-row is-meta"><span>総額 … ・ 消化率 …</span><b class="yn-gmark">3</b></div>
+<div class="yn-gshot-row is-meta"><span>実行予算 … ・ 消化率 …</span><b class="yn-gmark">3</b></div>
 </div>
 </figure>
 
 1. **まとめ・並べ替え**: 「まとめ」で顧客ごと・チームごと・まとめない、を選びます。「並べ替え」は 終了が近い順・開始が早い順・総額の大きい順・消化率の高い順 です。
 2. **帯と棒**: 青い帯が{contract}期間、帯の中の橙の棒がその月の実績 ÷ 予算です。予算を超えた月は赤、今月の速報は斜線です。棒にマウスを載せると金額が出ます。
-3. **帯の下**: {contract}の総額と期間の消化率。
+3. **帯の下**: 実行予算と期間の消化率。
 
 - 上のチェック「超過見込み」「消化率超過」「速報含む」「終了が近い」で、その{project}だけに絞れます。「終了が近い」は今月から数か月以内に終わる{project}で、{contract}の更新の準備に使います。
 - 名前の列の幅は、見出しの境目をドラッグして変えられます。
@@ -104,7 +104,7 @@
 
 1 つの{project}を詳しく見る画面です。題名は「顧客 / {project}名」です。
 
-- **上の情報**: 担当チーム・{contract}期間・{contract}の総額、営業の利益（[設定](./guide-settings#profit)で含めて見るときだけ）、契約書と原価試算表の場所（登録してあれば「コピー」で場所をコピーできます。エクスプローラーのアドレス欄に貼って開きます）。
+- **上の情報**: 担当チーム・{contract}期間・実行予算、営業の利益（[設定](./guide-settings#profit)で含めて見るときだけ）、契約書と原価試算表の場所（登録してあれば「コピー」で場所をコピーできます。エクスプローラーのアドレス欄に貼って開きます）。
 - **ボタン**: 「同じチームの案件一覧」、「この案件のリソース計画」（この{project}に計画のある人を開いた状態でリソース計画が開きます）。
 - **数字**: 期間の予算・実績・残予算・残予算率・消化率・着地差と、{project}の終了時点の着地。
 - **月次推移・今月の進捗**: [全体サマリー](#summary) と同じ見方です。目標がある月は、目標の上限（予算 ×（1 − 目標の残予算率））を紫の破線で出します。

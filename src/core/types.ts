@@ -1114,9 +1114,9 @@ export interface ForecastTotals {
   deficitContractIds: string[];
   /** 対象の月の営業の利益の合計（§199） */
   targetProfit: number;
-  /** 赤字見込み（予算 ＋ 利益 を超える。利益の無い案件は超過見込みと同じ）の案件（§199） */
+  /** 赤字見込み（利益を登録した案件が 予算 ＋ 利益 を超える）の案件（§199） */
   lossContractIds: string[];
-  /** 予実超過（予算は超えるが 予算 ＋ 利益 は超えない）の案件（§199） */
+  /** 予実超過（予算は超えるが 予算 ＋ 利益 は超えない。利益の無い案件は予算を超えれば予実超過）の案件（§199） */
   profitShortContractIds: string[];
   contractCount: number;
 }
