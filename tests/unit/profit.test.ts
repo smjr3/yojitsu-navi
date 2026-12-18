@@ -62,12 +62,12 @@ describe("営業の利益（§199）", () => {
     expect([ok.isDeficit, ok.isLoss, ok.isProfitShort]).toEqual([false, false, false]);
   });
 
-  it("forecastTotals は利益の合計と、赤字見込み・予実超過の案件を返す。利益の無い案件は超過見込みが赤字見込み", () => {
+  it("forecastTotals は利益の合計と、赤字見込み・予実超過の案件を返す。利益の無い案件は赤字見込みにせず、予算を超えれば予実超過", () => {
     const t = forecastTotals(modelOf(1_000_000, 50), undefined, "all");
     expect(t.targetProfit).toBe(1_000_000);
     expect([t.deficitContractIds, t.lossContractIds, t.profitShortContractIds]).toEqual([["C1"], [], ["C1"]]);
     const none = forecastTotals(modelOf(undefined, 50), undefined, "all");
-    expect([none.deficitContractIds, none.lossContractIds, none.profitShortContractIds]).toEqual([["C1"], ["C1"], []]);
+    expect([none.deficitContractIds, none.lossContractIds, none.profitShortContractIds]).toEqual([["C1"], [], ["C1"]]);
   });
 
   it("usableProfit は 1 以上の整数だけ", () => {

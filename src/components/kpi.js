@@ -61,8 +61,8 @@ export function statusChip(kind, text, title = null) {
  */
 export function contractForecastStatus(f) {
   if (profitView()) {
-    if (f.isLoss ?? f.isDeficit) return { kind: "danger", text: T.table.chipLoss, title: T.table.chipLossTitle };
-    if (f.isProfitShort) return { kind: "warn", text: T.table.chipProfitShort, title: T.table.chipProfitShortTitle };
+    if (f.isLoss) return { kind: "danger", text: T.table.chipLoss, title: T.table.chipLossTitle };
+    if (f.isProfitShort ?? f.isDeficit) return { kind: "warn", text: T.table.chipProfitShort, title: T.table.chipProfitShortTitle };
     return { kind: "ok", text: T.breakdown.surplusForecast };
   }
   return f.isDeficit ? { kind: "danger", text: T.breakdown.deficitForecast } : { kind: "ok", text: T.breakdown.surplusForecast };
@@ -79,7 +79,7 @@ export function forecastStatus(forecast) {
   if (profitView()) {
     const loss = forecast.lossContractIds?.length ?? 0;
     const short = forecast.profitShortContractIds?.length ?? 0;
-    if ((forecast.forecastGrossProfit ?? 0) + (forecast.targetProfit ?? 0) < 0) return { kind: "danger", text: fmt(T.kpi.lossCount, { n: loss }) };
+    if (loss > 0 && (forecast.forecastGrossProfit ?? 0) + (forecast.targetProfit ?? 0) < 0) return { kind: "danger", text: fmt(T.kpi.lossCount, { n: loss }) };
     if (short > 0) return { kind: "warn", text: loss > 0 ? fmt(T.kpi.profitShortAndLoss, { short, n: loss }) : fmt(T.kpi.profitShortCount, { n: short }) };
     if (loss > 0) return { kind: "neutral", text: fmt(T.kpi.lossWithin, { n: loss }) };
     return { kind: "ok", text: T.kpi.noLoss };

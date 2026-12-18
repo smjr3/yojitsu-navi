@@ -263,9 +263,9 @@ export function contractRow(model, r, period, method, tree) {
     includesPreliminary: totals.includesPreliminary,
     forecastGrossProfit: f.targetBudget === 0 && f.breakdown.contractMonthsInTarget.length === 0 ? null : f.forecastGrossProfit,
     isDeficit: f.isDeficit,
-    // 営業の利益（§199）: 予算 ＋ 利益 を超える見込み（赤字見込み。利益の無い案件は超過見込みと同じ）と、予算だけ超える見込み（予実超過）。出すかは設定（rowStatus）
-    isLoss: f.isLoss ?? f.isDeficit,
-    isProfitShort: Boolean(f.isProfitShort),
+    // 営業の利益（§199）: 予算 ＋ 利益 を超える見込み（赤字見込み）と、予算だけ超える見込み（予実超過。利益の無い案件は予算を超えれば予実超過）。出すかは設定（rowStatus）
+    isLoss: Boolean(f.isLoss),
+    isProfitShort: f.isProfitShort ?? f.isDeficit,
     hours: totals.hours,
   };
 }

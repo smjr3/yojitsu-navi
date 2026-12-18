@@ -990,7 +990,7 @@ export default {
     costActual: "実績",
     legendOverBudget: "予算超過",
     legendProfitLayer: "利益の層",
-    legendProfitEaten: "利益を削った分",
+    legendProfitEaten: "予実超過（予算超え）",
     legendLoss: "赤字（予算 ＋ 利益 超え）",
     legendCostForecast: "実績（見込み）",
     legendCostPrelim: "実績（速報）",

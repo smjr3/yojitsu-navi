@@ -505,7 +505,7 @@ export function forecastSpec({ forecast, contract, unit, config, model = null, s
   rows.push({ label: T.breakdown.forecastCost, value: money(forecast.forecastCost, unit) });
   // 営業の利益（§199。設定で入れた人だけ）: 予算 ＋ 利益 を超えれば赤字見込み、予算だけ超えれば予実超過。利益のある案件は対象期間の利益と 予算 ＋ 利益 も出す
   const view = profitView();
-  const status = view ? ((forecast.isLoss ?? forecast.isDeficit) ? T.table.chipLoss : forecast.isProfitShort ? T.table.chipProfitShort : T.breakdown.surplusForecast) : forecast.isDeficit ? T.breakdown.deficitForecast : T.breakdown.surplusForecast;
+  const status = view ? (forecast.isLoss ? T.table.chipLoss : (forecast.isProfitShort ?? forecast.isDeficit) ? T.table.chipProfitShort : T.breakdown.surplusForecast) : forecast.isDeficit ? T.breakdown.deficitForecast : T.breakdown.surplusForecast;
   rows.push({ label: T.breakdown.forecastGp, value: money(forecast.forecastGrossProfit, unit), emphasis: true, note: status });
   if (view && forecast.targetProfit > 0) {
     rows.push({ label: T.breakdown.targetProfit, value: money(forecast.targetProfit, unit) });

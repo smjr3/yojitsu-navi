@@ -148,8 +148,9 @@ export function forecastTotals(model: Model, contractIds: readonly string[] | un
     forecastCost += f.forecastCost;
     targetProfit += f.targetProfit ?? 0;
     if (f.isDeficit) deficitContractIds.push(r.contract.contractId);
-    if (f.isLoss ?? f.isDeficit) lossContractIds.push(r.contract.contractId);
-    if (f.isProfitShort) profitShortContractIds.push(r.contract.contractId);
+    // 利益の無い案件は赤字見込みにせず、予算を超えれば予実超過（§199。利益は登録したりしなかったりするため）
+    if (f.isLoss) lossContractIds.push(r.contract.contractId);
+    if (f.isProfitShort ?? f.isDeficit) profitShortContractIds.push(r.contract.contractId);
   }
   return {
     method,

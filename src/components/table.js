@@ -1053,7 +1053,7 @@ const teamLoss = (row) => row.lossCount > 0 && (row.forecastGrossProfit ?? 0) + 
 /** 行を赤にする超過見込み（案件の行は案件の超過見込み、まとめた行は teamDeficit）。営業の利益を含めて見るときは赤字見込み */
 function rowDeficit(row, withProfit = profitView()) {
   const isTeam = typeof row.deficitCount === "number";
-  if (withProfit) return isTeam ? teamLoss(row) : Boolean(row.isLoss ?? row.isDeficit);
+  if (withProfit) return isTeam ? teamLoss(row) : Boolean(row.isLoss);
   return isTeam ? teamDeficit(row) : Boolean(row.isDeficit);
 }
 
