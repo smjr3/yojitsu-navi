@@ -52,9 +52,9 @@ test("設定・データが図の部品より遅く届いても、図に設定�
   await gotoPage(page, "/rules");
   await waitDiagrams(page);
   const labels = await page.locator(".yn-prose pre.yn-mermaid svg").first().evaluate((svg) => [...svg.querySelectorAll(".nodeLabel, text")].map((e) => e.textContent ?? ""));
-  const total = labels.find((t) => t.endsWith("の総額"));
+  const total = labels.find((t) => t.endsWith("の実行予算"));
   expect(total).toBeDefined();
-  expect(total!.length).toBeGreaterThan("の総額".length);
+  expect(total!.length).toBeGreaterThan("の実行予算".length);
 });
 
 test("2 回目に開くと覚えた図をそのまま使い、図の部品を読まない。テーマを変えると描き直す（§191）", async ({ page }) => {

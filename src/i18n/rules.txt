@@ -9,7 +9,7 @@
 
 ```mermaid
 flowchart LR
-  total["実行予算"] -->|"営業日で按分"| budget["月の予算"]
+  total["{project}の実行予算"] -->|"営業日で按分"| budget["月の予算"]
   hours["作業時間"] --> cost["月の実績<br>時間 × その月の単価"]
   rate["時間単価"] --> cost
   budget --> remain["残予算 = 予算 − 実績"]

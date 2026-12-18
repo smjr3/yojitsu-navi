@@ -105,7 +105,7 @@ test("390px・ダーク: 見出しの漏斗から絞り込め、吹き出しが�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("案件: 金額は以上〜以下（円）、開始日は以降〜以前で絞る（§109）", async ({ page }) => {
+test("案件: 実行予算は以上〜以下（円）、開始日は以降〜以前で絞る（§109）", async ({ page }) => {
   await gotoPage(page, "/masters?view=contracts");
   const total = await groups(page).count();
   const amounts = (await columnTexts(page, "total_amount")).map((t) => Number(t.replace(/[^\d.-]/g, "")));
@@ -113,7 +113,7 @@ test("案件: 金額は以上〜以下（円）、開始日は以降〜以前で
   const mid = sorted[Math.floor(sorted.length / 2)]!;
   await panel(page).locator('thead .yn-filter-btn[data-fcol="total_amount"]').click();
   await expect(pop(page).locator(".yn-filter-list")).toHaveCount(0);
-  await pop(page).getByLabel(/^金額.* 以上$/).fill(String(mid));
+  await pop(page).getByLabel(/^実行予算.* 以上$/).fill(String(mid));
   await expect(count(page)).toContainText(`/ ${total} 件`);
   await expect(async () => {
     const shown = (await columnTexts(page, "total_amount")).map((t) => Number(t.replace(/[^\d.-]/g, "")));
