@@ -106,13 +106,11 @@ function validateContracts(dataset: Dataset, teamIds: ReadonlySet<string>, push:
     } else if (!Number.isSafeInteger(c.totalAmount)) {
       push({ severity: "error", code: "CONTRACT_AMOUNT_INVALID", message: fmt(T.checks.contractAmountTooLarge, { file, row, contractId: names.contract(c.contractId) }), file, row, ref: { contractId: c.contractId } });
     }
-    // 営業の利益（§199）: 円の整数で 0 以上。契約総額を超えるのは確認要求（計算はそのまま）
+    // 営業の利益（§199）: 円の整数で 0 以上でなければ確認要求（表示にだけ使うので公開は止めない。計算では 0）
     if (c.profitAmount !== undefined) {
       const p = c.profitAmount;
       if (!Number.isFinite(p) || !Number.isInteger(p) || p < 0) {
         push({ severity: "warning", code: "CONTRACT_PROFIT_INVALID", message: fmt(T.checks.contractProfitInvalid, { file, row, contractId: names.contract(c.contractId) }), file, row, ref: { contractId: c.contractId } });
-      } else if (Number.isFinite(c.totalAmount) && p > c.totalAmount) {
-        push({ severity: "warning", code: "CONTRACT_PROFIT_OVER_TOTAL", message: fmt(T.checks.contractProfitOverTotal, { file, row, contractId: names.contract(c.contractId) }), file, row, ref: { contractId: c.contractId } });
       }
     }
     // 主担当チームが teams.csv に無い: 打ち間違いのまま「未設定」に集計されるのを防ぐ（メンバーの MEMBER_UNKNOWN_TEAM と同じ扱い）

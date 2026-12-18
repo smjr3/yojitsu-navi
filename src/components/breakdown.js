@@ -503,12 +503,13 @@ export function forecastSpec({ forecast, contract, unit, config, model = null, s
     rows.push({ label: T.breakdown.remainingCost, value: money(b.remainingCost, unit) });
   }
   rows.push({ label: T.breakdown.forecastCost, value: money(forecast.forecastCost, unit) });
-  const withProfit = profitView() && forecast.targetProfit > 0;
-  rows.push({ label: T.breakdown.forecastGp, value: money(forecast.forecastGrossProfit, unit), emphasis: true, note: forecast.isDeficit ? (withProfit ? T.table.chipLoss : T.breakdown.deficitForecast) : withProfit && forecast.isProfitShort ? T.table.chipProfitShort : T.breakdown.surplusForecast });
-  // 営業の利益（§199。設定で入れた人だけ）: 対象期間の利益と、予算 − 利益 を超えるか
-  if (withProfit) {
+  // 営業の利益（§199。設定で入れた人だけ）: 予算 ＋ 利益 を超えれば赤字見込み、予算だけ超えれば予実超過。利益のある案件は対象期間の利益と 予算 ＋ 利益 も出す
+  const view = profitView();
+  const status = view ? ((forecast.isLoss ?? forecast.isDeficit) ? T.table.chipLoss : forecast.isProfitShort ? T.table.chipProfitShort : T.breakdown.surplusForecast) : forecast.isDeficit ? T.breakdown.deficitForecast : T.breakdown.surplusForecast;
+  rows.push({ label: T.breakdown.forecastGp, value: money(forecast.forecastGrossProfit, unit), emphasis: true, note: status });
+  if (view && forecast.targetProfit > 0) {
     rows.push({ label: T.breakdown.targetProfit, value: money(forecast.targetProfit, unit) });
-    rows.push({ label: T.charts.legendProfitCap, value: money(forecast.targetBudget - forecast.targetProfit, unit), note: T.breakdown.profitShortRule });
+    rows.push({ label: T.charts.legendProfitCap, value: money(forecast.targetBudget + forecast.targetProfit, unit), note: T.breakdown.profitShortRule });
   }
   return {
     title: fmt(T.breakdown.forecastTitle, { customer: contract.customerName, project: contract.projectName }),

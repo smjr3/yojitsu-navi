@@ -652,7 +652,9 @@ export interface Forecast {
   isDeficit: boolean;
   /** 対象の月の営業の利益（§199。利益のある案件だけ） */
   targetProfit?: number;
-  /** 予算 − 利益 を超えて着地する見込み（予実超過。予算そのものを超える isDeficit のときは false。§199） */
+  /** 予算 ＋ 利益 を超えて着地する見込み（赤字見込み。§199。予算は工数の見積りで利益を含まない） */
+  isLoss?: boolean;
+  /** 予算は超えるが 予算 ＋ 利益 は超えない見込み（予実超過。§199） */
   isProfitShort?: boolean;
   breakdown: ForecastBreakdown;
 }
@@ -1112,7 +1114,9 @@ export interface ForecastTotals {
   deficitContractIds: string[];
   /** 対象の月の営業の利益の合計（§199） */
   targetProfit: number;
-  /** 予実超過（予算 − 利益 を超える。超過見込みの案件は含めない）の案件（§199） */
+  /** 赤字見込み（予算 ＋ 利益 を超える。利益の無い案件は超過見込みと同じ）の案件（§199） */
+  lossContractIds: string[];
+  /** 予実超過（予算は超えるが 予算 ＋ 利益 は超えない）の案件（§199） */
   profitShortContractIds: string[];
   contractCount: number;
 }

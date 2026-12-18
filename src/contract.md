@@ -375,7 +375,7 @@ if (vm) {
     const warn = m === "assignment" ? (b.noAssignments ? T.contract.noAssignments : null) : b.noActuals ? T.contract.noActuals : null;
     const btn = html`<button type="button" class="yn-btn yn-btn-sm" aria-pressed=${selected ? "true" : "false"}>${selected ? T.contract.selected : T.contract.useMethod}</button>`;
     btn.addEventListener("click", () => store.set({ method: m }));
-    return html`<article class=${`yn-card yn-forecast-card${selected ? " is-selected" : ""}${f.isDeficit && inTarget ? " is-danger" : ""}`} aria-current=${selected ? "true" : null}>
+    return html`<article class=${`yn-card yn-forecast-card${selected ? " is-selected" : ""}${(showProfit ? (f.isLoss ?? f.isDeficit) : f.isDeficit) && inTarget ? " is-danger" : ""}`} aria-current=${selected ? "true" : null}>
       <h3 class="yn-forecast-title">${methodLabel(m, model.config)}</h3>
       <div class="yn-forecast-value">${inTarget ? bd.numberButton(money(f.forecastGrossProfit, unit), () => bd.forecastSpec({ forecast: f, contract: c, unit, config: model.config, model }), { className: "yn-kpi-value", ariaLabel: fmt(T.contract.forecastAria, { method: methodLabel(m, model.config) }) }) : html`<span class="yn-kpi-value">—</span>`}
         ${inTarget ? ((st) => statusChip(st.kind, st.text, st.title ?? null))(contractForecastStatus(f)) : statusChip("neutral", T.contract.notInTargetChip)}</div>
@@ -384,10 +384,10 @@ if (vm) {
         <div><dt>${fmt(T.contract.actualCostMonths, { n: b.actualMonths.length })}</dt><dd class="num">${money(b.actualCost, unit)}</dd></div>
         <div><dt>${fmt(T.contract.remainingCostMonths, { n: b.remainingMonths.length })}</dt><dd class="num">${money(b.remainingCost, unit)}</dd></div>
         <div><dt>${T.breakdown.forecastCost}</dt><dd class="num">${money(f.forecastCost, unit)}</dd></div>
-        ${showProfit && f.targetProfit > 0 ? html`<div><dt>${T.charts.legendProfitCap}</dt><dd class="num">${money(f.targetBudget - f.targetProfit, unit)}</dd></div>` : null}
+        ${showProfit && f.targetProfit > 0 ? html`<div><dt>${T.charts.legendProfitCap}</dt><dd class="num">${money(f.targetBudget + f.targetProfit, unit)}</dd></div>` : null}
         ${vm.isWhole
           ? null
-          : html`<div class="yn-forecast-end"><dt>${fmt(T.contract.endForecastFact, { end: monthJa(c.endMonth) })}</dt><dd class="num">${bd.numberButton(money(fEnd.forecastGrossProfit, unit), () => bd.forecastSpec({ forecast: fEnd, contract: c, unit, config: model.config, model }), { className: fEnd.isDeficit ? "yn-num-inline yn-danger-text" : "yn-num-inline", ariaLabel: fmt(T.contract.endForecastAria, { method: methodLabel(m, model.config) }) })}</dd></div>`}
+          : html`<div class="yn-forecast-end"><dt>${fmt(T.contract.endForecastFact, { end: monthJa(c.endMonth) })}</dt><dd class="num">${bd.numberButton(money(fEnd.forecastGrossProfit, unit), () => bd.forecastSpec({ forecast: fEnd, contract: c, unit, config: model.config, model }), { className: (showProfit ? (fEnd.isLoss ?? fEnd.isDeficit) : fEnd.isDeficit) ? "yn-num-inline yn-danger-text" : "yn-num-inline", ariaLabel: fmt(T.contract.endForecastAria, { method: methodLabel(m, model.config) }) })}</dd></div>`}
       </dl>
       ${warn ? html`<p class="yn-note yn-note-warn">${warn}</p>` : null}
       ${btn}

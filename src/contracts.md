@@ -201,7 +201,7 @@ if (vm) {
   const q = normalizeName(f.text ?? "");
   const rows = all.filter((r) => {
     if (!f.showOutside && !r.inPeriod) return false;
-    if (f.deficit && !r.isDeficit) return false;
+    if (f.deficit && !(profitView() ? r.isLoss : r.isDeficit)) return false;
     if (f.short && !r.isProfitShort) return false;
     if (f.over && !r.isOverBudget) return false;
     if (f.prelim && !r.includesPreliminary) return false;

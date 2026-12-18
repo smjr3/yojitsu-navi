@@ -184,7 +184,7 @@ export function forecastMonthlyCost(model, contractIds, method) {
 export function seriesWithForecast(model, scope, method, { withProfit = profitView() } = {}) {
   const series = monthlySeries(model, { period: scope.period, contractIds: scope.contractIds });
   const fc = forecastMonthlyCost(model, scope.contractIds, method);
-  // 営業の利益（§199。設定で入れた人だけ）: 利益のある月は「予算 − 利益」の線（profitCap）
+  // 営業の利益（§199。設定で入れた人だけ）: 利益のある月は「予算 ＋ 利益」の線（profitCap）
   const profit = withProfit ? monthlyProfit(model, scope.contractIds) : null;
   return series.map((p) => {
     const isActual = p.month < model.meta.asOfMonth;
@@ -195,7 +195,7 @@ export function seriesWithForecast(model, scope, method, { withProfit = profitVi
       isActual,
       forecastCost,
       forecastGrossProfit: forecastCost === null ? null : p.budget - forecastCost,
-      ...(pr > 0 ? { profit: pr, profitCap: p.budget - pr } : {}),
+      ...(pr > 0 ? { profit: pr, profitCap: p.budget + pr } : {}),
     };
   });
 }
@@ -263,7 +263,8 @@ export function contractRow(model, r, period, method, tree) {
     includesPreliminary: totals.includesPreliminary,
     forecastGrossProfit: f.targetBudget === 0 && f.breakdown.contractMonthsInTarget.length === 0 ? null : f.forecastGrossProfit,
     isDeficit: f.isDeficit,
-    // 営業の利益（§199）: 予算 − 利益 を超える見込み（超過見込みは含めない）。出すかは設定（rowStatus）
+    // 営業の利益（§199）: 予算 ＋ 利益 を超える見込み（赤字見込み。利益の無い案件は超過見込みと同じ）と、予算だけ超える見込み（予実超過）。出すかは設定（rowStatus）
+    isLoss: f.isLoss ?? f.isDeficit,
     isProfitShort: Boolean(f.isProfitShort),
     hours: totals.hours,
   };
@@ -293,7 +294,9 @@ export function teamRow(model, teamId, name, depth, period, method, tree, extra 
     forecastGrossProfit: f.forecastGrossProfit,
     deficitCount: f.deficitContractIds.length,
     isDeficit: f.deficitContractIds.length > 0,
+    lossCount: f.lossContractIds.length,
     profitShortCount: f.profitShortContractIds.length,
+    targetProfit: f.targetProfit,
     hours: totals.hours,
     ...extra,
   };

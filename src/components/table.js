@@ -1048,9 +1048,13 @@ export function teamCountColumns(breakdown = null) {
 
 /** まとめた行（チーム・顧客）の超過見込み: 配下に超過見込みの案件があり、合計の着地もマイナス（§67） */
 const teamDeficit = (row) => row.deficitCount > 0 && (row.forecastGrossProfit ?? 0) < 0;
-/** 行を赤にする超過見込み（案件の行は案件の超過見込み、まとめた行は teamDeficit） */
-function rowDeficit(row) {
-  return typeof row.deficitCount === "number" ? teamDeficit(row) : Boolean(row.isDeficit);
+/** 営業の利益を含めて見るとき（§199）のまとめた行の赤字見込み: 配下に赤字見込みの案件があり、合計の着地が 予算 ＋ 利益 も超える */
+const teamLoss = (row) => row.lossCount > 0 && (row.forecastGrossProfit ?? 0) + (row.targetProfit ?? 0) < 0;
+/** 行を赤にする超過見込み（案件の行は案件の超過見込み、まとめた行は teamDeficit）。営業の利益を含めて見るときは赤字見込み */
+function rowDeficit(row, withProfit = profitView()) {
+  const isTeam = typeof row.deficitCount === "number";
+  if (withProfit) return isTeam ? teamLoss(row) : Boolean(row.isLoss ?? row.isDeficit);
+  return isTeam ? teamDeficit(row) : Boolean(row.isDeficit);
 }
 
 /**
@@ -1060,21 +1064,25 @@ function rowDeficit(row) {
 export function rowStatus(row) {
   const chips = [];
   const isTeam = typeof row.deficitCount === "number";
-  // 営業の利益を含めて見る（§199。設定で入れた人だけ）: 予算を超える見込みは「赤字見込み」、予算 − 利益 を超える見込みは「予実超過」（黄）
+  // 営業の利益を含めて見る（§199。設定で入れた人だけ）: 予算（工数の見積り）＋ 利益 を超える見込みは「赤字見込み」（赤）、予算だけ超える見込みは「予実超過」（黄）
   const withProfit = profitView();
-  if (isTeam ? teamDeficit(row) : row.isDeficit) {
-    chips.push(
-      isTeam
-        ? { kind: "danger", text: fmt(withProfit ? T.table.chipTeamLoss : T.table.chipTeamDeficit, { n: row.deficitCount }), title: fmt(withProfit ? T.table.chipTeamLossTitle : T.table.chipTeamDeficitTitle, { n: row.deficitCount }) }
-        : { kind: "danger", text: withProfit ? T.table.chipLoss : T.table.chipDeficit, title: withProfit ? T.table.chipLossTitle : T.table.chipDeficitTitle },
-    );
+  if (withProfit) {
+    const loss = isTeam ? row.lossCount : 0;
+    if (rowDeficit(row, true)) chips.push(isTeam ? { kind: "danger", text: fmt(T.table.chipTeamLoss, { n: loss }), title: fmt(T.table.chipTeamLossTitle, { n: loss }) } : { kind: "danger", text: T.table.chipLoss, title: T.table.chipLossTitle });
+    if (isTeam ? row.profitShortCount > 0 : row.isProfitShort) {
+      chips.push(isTeam ? { kind: "warn", text: fmt(T.table.chipTeamProfitShort, { n: row.profitShortCount }), title: fmt(T.table.chipTeamProfitShortTitle, { n: row.profitShortCount }) } : { kind: "warn", text: T.table.chipProfitShort, title: T.table.chipProfitShortTitle });
+    }
+    if (row.isOverBudget) chips.push({ kind: "danger", text: T.table.chipOverBudget, title: T.table.chipOverBudgetTitle });
+    // まとめた行の合計が 予算 ＋ 利益 を超えなければ、赤字見込みの案件があっても赤にしない（件数は灰色。§67 と同じ考え方）
+    if (isTeam && !teamLoss(row) && loss > 0) chips.push({ kind: "neutral", text: fmt(T.table.chipTeamLossWithin, { n: loss }), title: fmt(T.table.chipTeamLossWithinTitle, { n: loss }) });
+  } else {
+    if (isTeam ? teamDeficit(row) : row.isDeficit) {
+      chips.push(isTeam ? { kind: "danger", text: fmt(T.table.chipTeamDeficit, { n: row.deficitCount }), title: fmt(T.table.chipTeamDeficitTitle, { n: row.deficitCount }) } : { kind: "danger", text: T.table.chipDeficit, title: T.table.chipDeficitTitle });
+    }
+    if (row.isOverBudget) chips.push({ kind: "danger", text: T.table.chipOverBudget, title: T.table.chipOverBudgetTitle });
+    // まとめた行の合計がマイナスでなければ、超過見込みの案件があっても赤にしない（件数は灰色で出す。§67）
+    if (isTeam && !teamDeficit(row) && row.deficitCount > 0) chips.push({ kind: "neutral", text: fmt(T.table.chipTeamDeficitWithin, { n: row.deficitCount }), title: fmt(T.table.chipTeamDeficitWithinTitle, { n: row.deficitCount }) });
   }
-  if (withProfit && (isTeam ? row.profitShortCount > 0 : row.isProfitShort)) {
-    chips.push(isTeam ? { kind: "warn", text: fmt(T.table.chipTeamProfitShort, { n: row.profitShortCount }), title: fmt(T.table.chipTeamProfitShortTitle, { n: row.profitShortCount }) } : { kind: "warn", text: T.table.chipProfitShort, title: T.table.chipProfitShortTitle });
-  }
-  if (row.isOverBudget) chips.push({ kind: "danger", text: T.table.chipOverBudget, title: T.table.chipOverBudgetTitle });
-  // まとめた行の合計がマイナスでなければ、超過見込みの案件があっても赤にしない（件数は灰色で出す。§67）
-  if (isTeam && !teamDeficit(row) && row.deficitCount > 0) chips.push({ kind: "neutral", text: fmt(T.table.chipTeamDeficitWithin, { n: row.deficitCount }), title: fmt(T.table.chipTeamDeficitWithinTitle, { n: row.deficitCount }) });
   if (chips.length) return chips;
   if (row.includesPreliminary) return [{ kind: "prelim", text: T.table.chipPrelim, title: T.table.chipPrelimTitle }];
   return [{ kind: "ok", text: T.table.chipOk }];
@@ -1082,10 +1090,11 @@ export function rowStatus(row) {
 
 /** 状態列の並び順: 赤（赤字・予算超過）を先頭、その中は消化率の高い順 */
 export function statusSortValue(row) {
-  const danger = rowDeficit(row) || row.isOverBudget;
+  const withProfit = profitView();
+  const danger = rowDeficit(row, withProfit) || row.isOverBudget;
   const rate = typeof row.burnRate === "number" && Number.isFinite(row.burnRate) ? row.burnRate : -1;
   // 予実超過（§199。設定で入れた人だけ）は赤の次
-  const warn = !danger && profitView() && (typeof row.deficitCount === "number" ? row.profitShortCount > 0 : row.isProfitShort);
+  const warn = !danger && withProfit && (typeof row.deficitCount === "number" ? row.profitShortCount > 0 : row.isProfitShort);
   return (danger ? 0 : warn ? 500 : 1000) - rate;
 }
 

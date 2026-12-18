@@ -166,7 +166,7 @@ describe("buildModel — 手計算の例", () => {
     expect(asg.isDeficit).toBe(true);
 
     const totals = forecastTotals(model, undefined, "assignment");
-    expect(totals).toEqual({ method: "assignment", fiscalYear: 2026, period: null, targetBudget: 2_400_000, forecastCost: 3_771_250, forecastGrossProfit: -1_371_250, deficitContractIds: ["C1"], contractCount: 1, targetProfit: 0, profitShortContractIds: [] });
+    expect(totals).toEqual({ method: "assignment", fiscalYear: 2026, period: null, targetBudget: 2_400_000, forecastCost: 3_771_250, forecastGrossProfit: -1_371_250, deficitContractIds: ["C1"], contractCount: 1, targetProfit: 0, lossContractIds: ["C1"], profitShortContractIds: [] });
   });
 
   it("月次推移", () => {

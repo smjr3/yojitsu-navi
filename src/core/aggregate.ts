@@ -140,6 +140,7 @@ export function forecastTotals(model: Model, contractIds: readonly string[] | un
   let forecastCost = 0;
   let targetProfit = 0;
   const deficitContractIds: string[] = [];
+  const lossContractIds: string[] = [];
   const profitShortContractIds: string[] = [];
   for (const r of results) {
     const f = r.forecasts[method];
@@ -147,6 +148,7 @@ export function forecastTotals(model: Model, contractIds: readonly string[] | un
     forecastCost += f.forecastCost;
     targetProfit += f.targetProfit ?? 0;
     if (f.isDeficit) deficitContractIds.push(r.contract.contractId);
+    if (f.isLoss ?? f.isDeficit) lossContractIds.push(r.contract.contractId);
     if (f.isProfitShort) profitShortContractIds.push(r.contract.contractId);
   }
   return {
@@ -158,6 +160,7 @@ export function forecastTotals(model: Model, contractIds: readonly string[] | un
     forecastGrossProfit: targetBudget - forecastCost,
     deficitContractIds,
     targetProfit,
+    lossContractIds,
     profitShortContractIds,
     contractCount: results.length,
   };
