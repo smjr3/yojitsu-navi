@@ -134,7 +134,7 @@ test("メモの修正（§152）: 登録済みの案件のメモを後から直�
 
 test("改行入りのメモ（§152・Codex 指摘）: メモは複数行の欄で、金額だけ直しても改行は消えない。ダウンロードした CSV は金額だけ変わる", async ({ page }) => {
   const note = "1行目\n2行目";
-  const text = CONTRACTS_TEXT.replace(/^(C001,.*?,48000000,)FY2025/m, `$1"${note}"`);
+  const text = CONTRACTS_TEXT.replace(/^(C001,.*?,48000000,[^,]*,)FY2025/m, `$1"${note}"`);
   expect(text).not.toBe(CONTRACTS_TEXT);
   await page.route(/\/_file\/data\/masters\.[^/]*json/, async (route) => {
     const res = await route.fetch();

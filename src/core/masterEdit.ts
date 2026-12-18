@@ -219,6 +219,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
       team_id: [1, T.masterFiles.effectContractTeam, false],
       customer_name: [2, T.masterFiles.effectContractName, false],
       project_name: [2, T.masterFiles.effectContractName, false],
+      profit_amount: [3, T.masterFiles.effectContractProfit, false],
     },
     path: "data/contracts.csv",
     issueFile: "contracts.csv",
@@ -227,7 +228,7 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
     keyColumns: ["contract_id"],
     uniqueColumns: ["contract_id"],
     placeAfter: ["customer_name"],
-    editableColumns: ["start_date", "end_date", "total_amount", "team_id", "note", "document_path", "cost_estimate_path"],
+    editableColumns: ["start_date", "end_date", "total_amount", "profit_amount", "team_id", "note", "document_path", "cost_estimate_path"],
     timeColumn: "end_date",
     addable: true,
     columns: [
@@ -241,6 +242,8 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
       { name: "start_date", label: T.masterFiles.colStartDate, input: "date", required: true },
       { name: "end_date", label: T.masterFiles.colEndDate, input: "date", required: true },
       { name: "total_amount", label: T.masterFiles.colTotalAmount, input: "number", required: true },
+      // 営業の利益（§199）。列が無くても入力欄を出し、入れたときだけ見出しの末尾に足す
+      { name: "profit_amount", label: T.masterFiles.colProfitAmount, input: "number", required: false, onlyIfPresent: true, addOnInput: true },
       { name: "team_id", label: T.masterFiles.colContractTeam, input: "team", required: false },
       { name: "note", label: T.masterFiles.colNote, input: "text", required: false },
       // 契約書の置き場所（§180）。列が無くても入力欄を出し、入れたときだけ見出しの末尾に足す。計算には使わない
@@ -1078,8 +1081,8 @@ export function contractPeriodsOf(doc: MasterDoc | null | undefined): Array<{ st
   return doc.rows.map((r) => contractPeriodOfCells((c) => cellOf(doc, r, c)));
 }
 
-/** 案件（§80）の月 m の中身: その月に期間が掛かる行の「予算の月割り・担当チーム・顧客・案件名」 */
-const CONTRACT_COLUMNS = ["contract_id", "customer_name", "project_name", "team_id", "start_date", "end_date", "total_amount"] as const;
+/** 案件（§80）の月 m の中身: その月に期間が掛かる行の「予算の月割り・営業の利益（§199）・担当チーム・顧客・案件名」 */
+const CONTRACT_COLUMNS = ["contract_id", "customer_name", "project_name", "team_id", "start_date", "end_date", "total_amount", "profit_amount"] as const;
 function contractMonthSignature(header: readonly string[], rows: readonly CellRow[], m: YearMonth): string {
   const at = (r: CellRow, c: string) => (r[header.indexOf(c)] ?? "").trim();
   return rows

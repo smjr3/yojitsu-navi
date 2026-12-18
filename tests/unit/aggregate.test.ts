@@ -164,7 +164,7 @@ describe("forecastTotals", () => {
   });
 
   it("契約 0 件", () => {
-    expect(forecastTotals(model, [], "assignment")).toEqual({ method: "assignment", fiscalYear: 2026, period: null, targetBudget: 0, forecastCost: 0, forecastGrossProfit: 0, deficitContractIds: [], contractCount: 0 });
+    expect(forecastTotals(model, [], "assignment")).toEqual({ method: "assignment", fiscalYear: 2026, period: null, targetBudget: 0, forecastCost: 0, forecastGrossProfit: 0, deficitContractIds: [], contractCount: 0, targetProfit: 0, profitShortContractIds: [] });
   });
 });
 

@@ -16,6 +16,7 @@ import { UNASSIGNED_TEAM_ID } from "./core/index.js";
 import { customerGroups, customerHref } from "./components/customers.js";
 import { createStore } from "./components/state.js";
 import { onTextInput } from "./components/text-input.js";
+import { profitView } from "./components/profit-view.js";
 import { scopeFor, contractRow } from "./components/analysis.js";
 import { contractOrder } from "./components/order.js";
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
@@ -44,15 +45,15 @@ const state = Generators.observe((notify) => {
 ```
 
 ```js
-// 一覧専用の絞り込み。URL の f（deficit,over,prelim,ending,outside のカンマ区切り）と q に書き戻す（詳細から「戻る」で復元するため）
+// 一覧専用の絞り込み。URL の f（deficit,short,over,prelim,ending,outside のカンマ区切り。short は営業の利益を含めて見るときだけ §199）と q に書き戻す（詳細から「戻る」で復元するため）
 const listFilter = (() => {
   const q = new URLSearchParams(location.search);
   const f = (q.get("f") ?? "").split(",");
-  return { deficit: f.includes("deficit"), over: f.includes("over"), prelim: f.includes("prelim"), ending: f.includes("ending"), text: q.get("q") ?? "", showOutside: f.includes("outside") };
+  return { deficit: f.includes("deficit"), short: f.includes("short") && profitView(), over: f.includes("over"), prelim: f.includes("prelim"), ending: f.includes("ending"), text: q.get("q") ?? "", showOutside: f.includes("outside") };
 })();
 function writeListFilter(lf) {
   const url = new URL(location.href);
-  const f = [lf.deficit && "deficit", lf.over && "over", lf.prelim && "prelim", lf.ending && "ending", lf.showOutside && "outside"].filter(Boolean).join(",");
+  const f = [lf.deficit && "deficit", lf.short && "short", lf.over && "over", lf.prelim && "prelim", lf.ending && "ending", lf.showOutside && "outside"].filter(Boolean).join(",");
   if (f) url.searchParams.set("f", f);
   else url.searchParams.delete("f");
   if (lf.text) url.searchParams.set("q", lf.text);
@@ -167,7 +168,8 @@ const chips = (() => {
   });
   form.append(
     html`<span class="yn-filter-label">${T.customers.filterHead}</span>`,
-    mk("deficit", T.contracts.chipDeficit, T.contracts.chipDeficitTitle),
+    profitView() ? mk("deficit", T.table.chipLoss, T.table.chipLossTitle) : mk("deficit", T.contracts.chipDeficit, T.contracts.chipDeficitTitle),
+    ...(profitView() ? [mk("short", T.table.chipProfitShort, T.table.chipProfitShortTitle)] : []),
     mk("over", T.contracts.chipOver, fmt(T.contracts.chipOverTitle, { percent: Math.round(model.config.burnRateDangerThreshold * 100) })),
     mk("prelim", T.contracts.chipPrelim, T.contracts.chipPrelimTitle),
     mk("ending", T.contracts.chipEnding, fmt(T.contracts.chipEndingTitle, { months: END_SOON_MONTHS })),
@@ -200,6 +202,7 @@ if (vm) {
   const rows = all.filter((r) => {
     if (!f.showOutside && !r.inPeriod) return false;
     if (f.deficit && !r.isDeficit) return false;
+    if (f.short && !r.isProfitShort) return false;
     if (f.over && !r.isOverBudget) return false;
     if (f.prelim && !r.includesPreliminary) return false;
     if (f.ending && !isEndingSoon(r, model.meta.asOfMonth)) return false;

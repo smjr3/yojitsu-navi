@@ -8,6 +8,7 @@ import { T, fmt } from "../i18n/index.js";
 import { ACCESS_LEVELS, checkConnection, effectiveSaveMode, TOKEN_WARN_DAYS, tokenDaysLeft, tokenPageUrl, webProjectUrl } from "../core/gitlab.js";
 import { cachedTokenExpiry, clearToken, demoCanMerge, getToken, gitlabFetch, publishMrCount, resetDemo, setDemoCanMerge, setToken, tokenRemembered } from "./gitlab-client.js";
 import { infoTip, sectionTitle } from "./layout.js";
+import { profitView, setProfitView } from "./profit-view.js";
 import { guideHref } from "./guide-links.js";
 import { ACCENTS, TEXT_SIZES } from "./appearance.js";
 
@@ -23,6 +24,16 @@ export function versionSection(doc = document) {
   return html`<section class="yn-settings-section" aria-label=${T.settings.versionTitle} data-role="version">
     ${sectionTitle(T.settings.versionTitle)}
     <dl class="yn-settings-target">${rows.map(([dt, dd, key]) => html`<div><dt>${dt}</dt><dd data-version=${key}><code>${dd}</code></dd></div>`)}</dl>
+  </section>`;
+}
+
+/** 営業の利益を含めて見る（§199）。このブラウザだけの切り替え。各画面は開いたときに読む */
+function profitSection() {
+  const box = html`<input type="checkbox" id="yn-set-profit" data-role="profit-view" checked=${profitView()}>`;
+  box.addEventListener("change", () => setProfitView(box.checked));
+  return html`<section class="yn-settings-section" aria-label=${T.settings.profitTitle} data-role="profit">
+    ${sectionTitle(T.settings.profitTitle, T.settings.profitHint)}
+    <label class="yn-toggle-chip" for="yn-set-profit">${box}<span>${T.settings.profitView}</span></label>
   </section>`;
 }
 
@@ -240,7 +251,7 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
 
   renderGitlab();
   renderDisplay();
-  root.append(displaySlot, gitlabSlot);
+  root.append(displaySlot, gitlabSlot, profitSection());
   const version = versionSection();
   if (version) root.append(version);
   if (usable && getToken() === "") publishMrCount(null);

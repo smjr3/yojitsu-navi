@@ -3292,3 +3292,23 @@ flowchart LR
 - 導入先: 作業なし（使うときにマスタ編集で登録する）。
 - 実装: `src/core/expenses.ts`（按分・集計・閲覧時の数え直し）、`src/core/model.ts`・`forecast.ts`・`rebase.ts`・`validate.ts`・`masterEdit.ts`、`src/contract.md`、`src/components/breakdown.js`・`masters.js`。
 - 再発防止: `tests/unit/expenses.test.ts`、`tests/integration/masters.test.ts`（往復）・`rebase.test.ts`。
+
+## 199. 営業の利益を含めて、会社として本当の赤字・予実超過を見る（2026-12-17 依頼者）
+
+依頼者「営業で設定する利益も案件に登録し、会社組織としての本当の赤字黒字が分かるようにしておきたい。表示はデフォルトではなくチェックで変わる、グラフも既存の線とは別に引く」。仕様は依頼者が回答・カードで決めた。
+
+- データ: `contracts.csv` に任意の列 `profit_amount`（営業の利益。契約期間全体の円・税抜の整数）。空・列なしは 0（未登録）。既存の目標（§63）とは別。全員が見えてよい（配信ファイルに入る）。
+- 月への割り方: 予算と同じく契約期間の営業日で按分（§118。円未満切り捨て・端数は最終月）。`ContractMonth.profit`（利益のある案件だけ）。
+- 判定（着地見込み §10 の方式・期間ごとに判定し直す）: 対象期間の利益 `targetProfit`。着地の残予算 < 0 は従来の超過見込み（`isDeficit`）。着地の残予算 ≥ 0 で、着地の残予算 < 利益（= 着地実績が「予算 − 利益」を超える）なら予実超過（`isProfitShort`）。ちょうど同じは超過ではない。両方には付けない。`forecastTotals` は `targetProfit`・`profitShortContractIds` を返す。
+- 予算・実績・残予算・消化率・目標の数字は変わらない。
+- 表示の切り替え: 設定画面（/settings）の「営業の利益を含めて見る」。見る人ごと（このブラウザの localStorage `yn-profit-view`）で、既定は切。各画面には置かない（依頼者「設定とかにこっそり置きたい」）。入れると全画面で:
+  - 予算を超える見込みの札を「赤字見込み」（赤）と呼ぶ（判定は従来の超過見込みと同じ）。
+  - 「予実超過」（黄）の札: 案件の行、チーム・顧客の行（件数）、全体・チームなどの着地見込みの KPI（件数。合計がマイナスなら赤字見込みが優先）。状態の並べ替えは赤の次。
+  - 月次推移のグラフに「予算 − 利益」の線（黄の点線、目標の上限 §63 とは別の線。利益を含む月だけ。四半期・年度は足す。日・週は予算を出さないので出さない §130）。表示中の表にも同じ列。
+  - 案件詳細: 上の情報に「営業の利益」、着地見込みの KPI・比べ方のカードの札、カードに「予算 − 利益」、着地見込みの計算根拠に対象期間の利益と 予算 − 利益。
+- 入力: マスタ編集「案件」の「営業の利益（円）」（期間と金額のまとまり。入れると列が末尾に足される。§180 と同じ）。過去の月にかかる案件の利益を変えると、金額と同じく確認を出す（§19.1。数字は変わらず、営業の利益の見方だけ変わる）。
+- データ確認: 0 以上の整数でない（`CONTRACT_PROFIT_INVALID`）・契約総額を超える（`CONTRACT_PROFIT_OVER_TOTAL`）は確認要求（公開は止めない。表示にだけ使うため）。不正な値は 0 として扱う。
+- 後から足せること（今は作らない）: 間接経費を率で積む（§198）と合わせた見方。
+- 導入先: 作業なし。使い始めると `contracts.csv` の末尾に `profit_amount` の列が増える（ほかのアプリが列の名前で読んでいれば影響なし）。
+- 実装: `src/core/model.ts`（`usableProfit`・月の利益）、`forecast.ts`、`aggregate.ts`、`validate.ts`、`masterEdit.ts`、`timeBuckets.ts`、`src/components/profit-view.js`・`settings.js`・`table.js`・`kpi.js`・`charts.js`・`analysis.js`・`breakdown.js`、`src/contract.md`。
+- 再発防止: `tests/unit/profit.test.ts`、`tests/e2e/profit.spec.ts`。

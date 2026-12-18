@@ -27,7 +27,7 @@ test("新しい案件: まとまりの順に並び、案件ID は下の行に値
   // 各まとまりの欄
   const cols = async (i: number) => d.locator(".yn-me-fgroup").nth(i).locator(".yn-me-field").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.col));
   expect((await cols(0)).filter((c) => c !== "project_id")).toEqual(["customer_name", "project_name"]);
-  expect(await cols(1)).toEqual(["start_date", "end_date", "total_amount"]);
+  expect(await cols(1)).toEqual(["start_date", "end_date", "total_amount", "profit_amount"]);
   expect((await cols(2))[0]).toBe("team_id");
   expect(await cols(2)).toContain("note");
   // 案件ID は入力欄ではなく下の行に

@@ -20,6 +20,7 @@ import {
 import { memberRecordAt } from "../core/members.js";
 import { periodDatesOf } from "../core/periodDates.js";
 import { leaveLabel } from "./format.js";
+import { profitView } from "./profit-view.js";
 
 
 /** 木からチームを引く（URL の team=constructor などで Object.prototype のプロパティを拾わない） */
@@ -180,19 +181,34 @@ export function forecastMonthlyCost(model, contractIds, method) {
  *   isActual   基準月より前（実績）
  *   forecastCost  基準月以降の月: 見込み原価（見込みが無ければ 0）
  */
-export function seriesWithForecast(model, scope, method) {
+export function seriesWithForecast(model, scope, method, { withProfit = profitView() } = {}) {
   const series = monthlySeries(model, { period: scope.period, contractIds: scope.contractIds });
   const fc = forecastMonthlyCost(model, scope.contractIds, method);
+  // 営業の利益（§199。設定で入れた人だけ）: 利益のある月は「予算 − 利益」の線（profitCap）
+  const profit = withProfit ? monthlyProfit(model, scope.contractIds) : null;
   return series.map((p) => {
     const isActual = p.month < model.meta.asOfMonth;
     const forecastCost = isActual ? null : (fc.get(p.month) ?? 0);
+    const pr = profit?.get(p.month) ?? 0;
     return {
       ...p,
       isActual,
       forecastCost,
       forecastGrossProfit: forecastCost === null ? null : p.budget - forecastCost,
+      ...(pr > 0 ? { profit: pr, profitCap: p.budget - pr } : {}),
     };
   });
+}
+
+/** 対象の案件の月ごとの営業の利益（§199） */
+export function monthlyProfit(model, contractIds) {
+  const set = contractIds ? new Set(contractIds) : null;
+  const out = new Map();
+  for (const r of model.contracts) {
+    if (set && !set.has(r.contract.contractId)) continue;
+    for (const cm of r.months) if (cm.profit) out.set(cm.month, (out.get(cm.month) ?? 0) + cm.profit);
+  }
+  return out;
 }
 
 /**
@@ -247,6 +263,8 @@ export function contractRow(model, r, period, method, tree) {
     includesPreliminary: totals.includesPreliminary,
     forecastGrossProfit: f.targetBudget === 0 && f.breakdown.contractMonthsInTarget.length === 0 ? null : f.forecastGrossProfit,
     isDeficit: f.isDeficit,
+    // 営業の利益（§199）: 予算 − 利益 を超える見込み（超過見込みは含めない）。出すかは設定（rowStatus）
+    isProfitShort: Boolean(f.isProfitShort),
     hours: totals.hours,
   };
 }
@@ -275,6 +293,7 @@ export function teamRow(model, teamId, name, depth, period, method, tree, extra 
     forecastGrossProfit: f.forecastGrossProfit,
     deficitCount: f.deficitContractIds.length,
     isDeficit: f.deficitContractIds.length > 0,
+    profitShortCount: f.profitShortContractIds.length,
     hours: totals.hours,
     ...extra,
   };
