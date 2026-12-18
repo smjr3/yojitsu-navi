@@ -1,6 +1,6 @@
 /**
  * 登録・修正の画面（SPEC §194）
- * - 欄を決める順のまとまりに分ける（案件: どの案件か → 期間と金額 → 担当と資料）。新しい案件の案件ID は下の行に値だけ
+ * - 欄を決める順のまとまりに分ける（案件: どの案件か → 期間と実行予算 → 担当と資料）。新しい案件の案件ID は下の行に値だけ
  * - 変更の追加: いつから（適用開始日）が先頭、変えられない欄は値だけ、変えた欄に印と変更前の値
  * - 必須は「必須」の札、入力もれは欄の下にも出す。ボタンは下に固定
  * - 入力したあとに Esc・キャンセルで閉じるときは破棄してよいか確かめる（何も変えていなければそのまま閉じる）
@@ -23,7 +23,7 @@ test("新しい案件: まとまりの順に並び、案件ID は下の行に値
   await page.locator('[data-fk="add:contracts"]').click();
   await page.locator('dialog[open] [data-role="manual"]').click();
   const d = dialog(page);
-  await expect(d.locator(".yn-me-fgroup-title")).toHaveText([/^どの案件か/, /^期間と金額/, /^担当と資料/]);
+  await expect(d.locator(".yn-me-fgroup-title")).toHaveText([/^どの案件か/, /^期間と実行予算/, /^担当と資料/]);
   // 各まとまりの欄
   const cols = async (i: number) => d.locator(".yn-me-fgroup").nth(i).locator(".yn-me-field").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.col));
   expect((await cols(0)).filter((c) => c !== "project_id")).toEqual(["customer_name", "project_name"]);

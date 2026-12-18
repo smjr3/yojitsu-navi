@@ -37,7 +37,7 @@ test("一覧: 全案件を顧客・案件名・期間・金額・担当チーム
   const rows = page.locator("table.yn-me-table tbody tr.yn-me-group");
   await expect(rows).toHaveCount(doc.rows.length);
   const head = page.locator("table.yn-me-table thead");
-  for (const label of ["顧客", "案件名", "開始日", "終了日", "金額", "担当チーム"]) await expect(head).toContainText(label);
+  for (const label of ["顧客", "案件名", "開始日", "終了日", "実行予算", "担当チーム"]) await expect(head).toContainText(label);
   const first = firstContract();
   const teams = parseMasterDoc("teams", PAYLOAD.files.teams.text);
   const teamName = teams.rows.map((r) => rowRecord(teams, r)).filter((t) => t.team_id === first.team_id).at(-1)!.name!;

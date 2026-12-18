@@ -115,8 +115,8 @@ test("予算の月割り: 契約総額を営業日で按分、端数は最終月
     const d = dialog(page);
     await expect(d).toBeVisible();
     await expect(d.locator("#yn-dialog-title")).toContainText("予算の計算根拠");
-    await expect(d.locator(".yn-bd-formula")).toContainText("floor(契約総額 × この月の営業日 ÷ 契約期間の営業日)");
-    expect(await dialogRow(page, "契約総額")).toBe("38,000,000円");
+    await expect(d.locator(".yn-bd-formula")).toContainText("floor(実行予算 × この月の営業日 ÷ 契約期間の営業日)");
+    expect(await dialogRow(page, "実行予算")).toBe("38,000,000円");
     expect(await dialogRow(page, "契約月数")).toBe("12か月");
     expect(await dialogRow(page, "契約期間の営業日")).toBe(`${totalDays}日`);
     expect(await dialogRow(page, "この月の営業日")).toBe(`${cm.businessDays}日`);
