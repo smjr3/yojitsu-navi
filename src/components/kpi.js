@@ -57,7 +57,7 @@ export function statusChip(kind, text, title = null) {
 
 /**
  * 1 案件の着地見込みの札（案件詳細の KPI・着地の比べ方のカード）。
- * 営業の利益を含めて見る（§199）人には、予算 ＋ 利益 を超えるのを「赤字見込み」（赤）、予算だけ超えるのを「予実超過」（黄）で出す
+ * 利益を含めて見る（§199）人には、予算 ＋ 利益 を超えるのを「赤字見込み」（赤）、予算だけ超えるのを「予実超過」（黄）で出す
  */
 export function contractForecastStatus(f) {
   if (profitView()) {
@@ -74,7 +74,7 @@ export function contractForecastStatus(f) {
  */
 export function forecastStatus(forecast) {
   const n = forecast.deficitContractIds.length;
-  // 営業の利益を含めて見る（§199。設定で入れた人だけ）: 合計が 予算 ＋ 利益 を超えれば赤字見込み（赤）。
+  // 利益を含めて見る（§199。設定で入れた人だけ）: 合計が 予算 ＋ 利益 を超えれば赤字見込み（赤）。
   // そうでなければ、予実超過（予算だけ超える）の案件があれば黄で件数（赤字見込みの案件もあれば両方）、赤字見込みの案件だけなら灰色で件数
   if (profitView()) {
     const loss = forecast.lossContractIds?.length ?? 0;

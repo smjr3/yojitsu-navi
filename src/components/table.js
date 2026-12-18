@@ -1048,9 +1048,9 @@ export function teamCountColumns(breakdown = null) {
 
 /** まとめた行（チーム・顧客）の超過見込み: 配下に超過見込みの案件があり、合計の着地もマイナス（§67） */
 const teamDeficit = (row) => row.deficitCount > 0 && (row.forecastGrossProfit ?? 0) < 0;
-/** 営業の利益を含めて見るとき（§199）のまとめた行の赤字見込み: 配下に赤字見込みの案件があり、合計の着地が 予算 ＋ 利益 も超える */
+/** 利益を含めて見るとき（§199）のまとめた行の赤字見込み: 配下に赤字見込みの案件があり、合計の着地が 予算 ＋ 利益 も超える */
 const teamLoss = (row) => row.lossCount > 0 && (row.forecastGrossProfit ?? 0) + (row.targetProfit ?? 0) < 0;
-/** 行を赤にする超過見込み（案件の行は案件の超過見込み、まとめた行は teamDeficit）。営業の利益を含めて見るときは赤字見込み */
+/** 行を赤にする超過見込み（案件の行は案件の超過見込み、まとめた行は teamDeficit）。利益を含めて見るときは赤字見込み */
 function rowDeficit(row, withProfit = profitView()) {
   const isTeam = typeof row.deficitCount === "number";
   if (withProfit) return isTeam ? teamLoss(row) : Boolean(row.isLoss);
@@ -1064,7 +1064,7 @@ function rowDeficit(row, withProfit = profitView()) {
 export function rowStatus(row) {
   const chips = [];
   const isTeam = typeof row.deficitCount === "number";
-  // 営業の利益を含めて見る（§199。設定で入れた人だけ）: 予算（工数の見積り）＋ 利益 を超える見込みは「赤字見込み」（赤）、予算だけ超える見込みは「予実超過」（黄）
+  // 利益を含めて見る（§199。設定で入れた人だけ）: 予算（工数の見積り）＋ 利益 を超える見込みは「赤字見込み」（赤）、予算だけ超える見込みは「予実超過」（黄）
   const withProfit = profitView();
   if (withProfit) {
     const loss = isTeam ? row.lossCount : 0;

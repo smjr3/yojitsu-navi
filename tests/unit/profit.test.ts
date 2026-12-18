@@ -8,7 +8,7 @@ import { validateDataset } from "../../src/core/validate.js";
 import { baseConfig, contract, dataset, member, rate, rule, team, worklog } from "./fixtures.js";
 
 /**
- * 営業の利益（SPEC §199）
+ * 利益（SPEC §199）
  * 契約 2026-04〜2027-03、総額 2,400,000。M1（単価 5,000）が 4〜9 月に毎月 20h → 実績 100,000/月
  * 全月平均の着地: 実績 600,000 ＋ 残り 6 か月 × 100,000 = 1,200,000 → 残予算（着地）1,200,000
  */
@@ -26,7 +26,7 @@ function ds(profitAmount?: number, hours = 20) {
 }
 const modelOf = (profit?: number, hours?: number) => buildModel(ds(profit, hours), { asOf: "2026-10-27", generatedAt: "t" });
 
-describe("営業の利益（§199）", () => {
+describe("利益（§199）", () => {
   it("月の利益は予算と同じく営業日で按分し、足すと登録した利益（端数は最終月）", () => {
     const m = modelOf(1_000_000);
     const c = m.contracts[0]!;
@@ -96,7 +96,7 @@ describe("営業の利益（§199）", () => {
     expect(MASTER_FILES.contracts.editableColumns).toContain("profit_amount");
   });
 
-  it("マスタ編集「案件」: 利益だけ変えても、期間の過去の月の確認と影響（営業の利益の見方）を出す", () => {
+  it("マスタ編集「案件」: 利益だけ変えても、期間の過去の月の確認と影響（利益の見方）を出す", () => {
     const before = parseMasterDoc("contracts", "contract_id,customer_name,project_name,team_id,start_date,end_date,total_amount,note,profit_amount\nC1,A社,保守,T1,2025-04-01,2026-03-31,1200000,,\n");
     const after = updateRow(before, "o0", { profit_amount: "300000" });
     const imp = impactBetween(before, after, { fromMonth: "2025-01", toMonth: "2025-12" });

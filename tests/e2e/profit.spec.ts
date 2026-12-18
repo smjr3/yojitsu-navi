@@ -1,7 +1,7 @@
 /**
- * 営業の利益を含めて見る（SPEC §199）
+ * 利益を含めて見る（SPEC §199）
  * - 設定画面のスイッチ（このブラウザだけ。既定は切）。切のときは何も変わらない
- * - 予算は工数の見積り（利益を含まない）。入れると: グラフに利益の層と 予算 ＋ 利益 の線（凡例）、一覧に「予実超過」（黄。予算超え）・「赤字見込み」（赤。予算 ＋ 利益 超え）の札、案件詳細に営業の利益と 予算 ＋ 利益
+ * - 予算は工数の見積り（利益を含まない）。入れると: グラフに利益の層と 予算 ＋ 利益 の線（凡例）、一覧に「予実超過」（黄。予算超え）・「赤字見込み」（赤。予算 ＋ 利益 超え）の札、案件詳細に利益と 予算 ＋ 利益
  */
 import { test, expect, gotoPage } from "./helpers/app.js";
 import { ROOT_DIR } from "./constants.js";
@@ -14,7 +14,7 @@ const DOC = parseMasterDoc("contracts", buildMastersPayload(ROOT_DIR).files.cont
 const profitOf = (id: string) => Number(rowRecord(DOC, DOC.rows.find((r) => rowRecord(DOC, r).contract_id === id)!).profit_amount || 0);
 const KEY = "yn-profit-view";
 
-test("既定は切: 設定のスイッチは外れていて、札・線・営業の利益は出ない", { tag: "@smoke" }, async ({ page }) => {
+test("既定は切: 設定のスイッチは外れていて、札・線・利益は出ない", { tag: "@smoke" }, async ({ page }) => {
   await gotoPage(page, "/settings");
   const sw = page.locator("[data-role=profit-view]");
   await expect(sw).not.toBeChecked();
@@ -48,7 +48,7 @@ test("設定で入れると全画面に効き、次に開いても入ったま�
   const n = await rows.count();
   await expect(rows.filter({ has: page.locator(".yn-chip-warn", { hasText: T.table.chipProfitShort }) })).toHaveCount(n);
 
-  // 案件詳細: 営業の利益と、比べ方のカードの 予算 ＋ 利益
+  // 案件詳細: 利益と、比べ方のカードの 予算 ＋ 利益
   const profit = profitOf("C002");
   expect(profit).toBeGreaterThan(0);
   await gotoPage(page, "/contract?id=C002&unit=yen");
