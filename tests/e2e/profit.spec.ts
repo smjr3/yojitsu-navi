@@ -1,7 +1,7 @@
 /**
  * 営業の利益を含めて見る（SPEC §199）
  * - 設定画面のスイッチ（このブラウザだけ。既定は切）。切のときは何も変わらない
- * - 入れると: グラフに「予算 − 利益」の線（凡例）、一覧に「予実超過」（黄）・「赤字見込み」（赤）の札、案件詳細に営業の利益と 予算 − 利益
+ * - 予算は工数の見積り（利益を含まない）。入れると: グラフに利益の層と 予算 ＋ 利益 の線（凡例）、一覧に「予実超過」（黄。予算超え）・「赤字見込み」（赤。予算 ＋ 利益 超え）の札、案件詳細に営業の利益と 予算 ＋ 利益
  */
 import { test, expect, gotoPage } from "./helpers/app.js";
 import { ROOT_DIR } from "./constants.js";
@@ -35,6 +35,7 @@ test("設定で入れると全画面に効き、次に開いても入ったま�
   // 全体: グラフの線と、KPI・一覧の札
   await gotoPage(page, "/");
   await expect(page.locator(".yn-legend li", { hasText: T.charts.legendProfitCap }).first()).toBeVisible();
+  await expect(page.locator(".yn-legend li", { hasText: T.charts.legendProfitLayer }).first()).toBeVisible();
   await gotoPage(page, "/contracts?view=table");
   await expect(page.locator(".yn-chip-warn", { hasText: T.table.chipProfitShort }).first()).toBeVisible();
   await expect(page.locator(".yn-chip-danger", { hasText: T.table.chipLoss }).first()).toBeVisible();
@@ -47,7 +48,7 @@ test("設定で入れると全画面に効き、次に開いても入ったま�
   const n = await rows.count();
   await expect(rows.filter({ has: page.locator(".yn-chip-warn", { hasText: T.table.chipProfitShort }) })).toHaveCount(n);
 
-  // 案件詳細: 営業の利益と、比べ方のカードの 予算 − 利益
+  // 案件詳細: 営業の利益と、比べ方のカードの 予算 ＋ 利益
   const profit = profitOf("C002");
   expect(profit).toBeGreaterThan(0);
   await gotoPage(page, "/contract?id=C002&unit=yen");

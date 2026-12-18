@@ -46,26 +46,28 @@ describe("営業の利益（§199）", () => {
     }
   });
 
-  it("予実超過: 予算は超えないが 予算 − 利益 を超える。赤字（予算超え）とは重ねない", () => {
-    // 着地の残予算 1,200,000 < 利益 1,500,000 → 予実超過
-    const short = modelOf(1_500_000).contracts[0]!.forecasts.all;
-    expect(short.forecastGrossProfit).toBe(1_200_000);
-    expect(short.targetProfit).toBe(1_500_000);
-    expect(short.isDeficit).toBe(false);
-    expect(short.isProfitShort).toBe(true);
-    // ちょうど 予算 − 利益 なら超過ではない
-    expect(modelOf(1_200_000).contracts[0]!.forecasts.all.isProfitShort).toBe(false);
-    // 予算を超える（月 50h → 250,000 × 12 = 3,000,000）なら赤字だけ
-    const loss = modelOf(1_000_000, 50).contracts[0]!.forecasts.all;
-    expect(loss.isDeficit).toBe(true);
-    expect(loss.isProfitShort).toBe(false);
+  it("予算は工数の見積り（利益を含まない）。予算 ＋ 利益 を超えれば赤字見込み、予算だけ超えれば予実超過", () => {
+    // 月 50h → 着地実績 250,000 × 12 = 3,000,000、予算 2,400,000 → 残予算（着地）−600,000
+    const short = modelOf(1_000_000, 50).contracts[0]!.forecasts.all;
+    expect(short.forecastGrossProfit).toBe(-600_000);
+    expect(short.targetProfit).toBe(1_000_000);
+    expect([short.isDeficit, short.isLoss, short.isProfitShort]).toEqual([true, false, true]);
+    // ちょうど 予算 ＋ 利益 なら赤字ではない（予実超過）
+    const edge = modelOf(600_000, 50).contracts[0]!.forecasts.all;
+    expect([edge.isLoss, edge.isProfitShort]).toEqual([false, true]);
+    const loss = modelOf(500_000, 50).contracts[0]!.forecasts.all;
+    expect([loss.isDeficit, loss.isLoss, loss.isProfitShort]).toEqual([true, true, false]);
+    // 予算を超えなければどちらでもない
+    const ok = modelOf(1_000_000).contracts[0]!.forecasts.all;
+    expect([ok.isDeficit, ok.isLoss, ok.isProfitShort]).toEqual([false, false, false]);
   });
 
-  it("forecastTotals は利益の合計と予実超過の案件を返す", () => {
-    const t = forecastTotals(modelOf(1_500_000), undefined, "all");
-    expect(t.targetProfit).toBe(1_500_000);
-    expect(t.profitShortContractIds).toEqual(["C1"]);
-    expect(t.deficitContractIds).toEqual([]);
+  it("forecastTotals は利益の合計と、赤字見込み・予実超過の案件を返す。利益の無い案件は超過見込みが赤字見込み", () => {
+    const t = forecastTotals(modelOf(1_000_000, 50), undefined, "all");
+    expect(t.targetProfit).toBe(1_000_000);
+    expect([t.deficitContractIds, t.lossContractIds, t.profitShortContractIds]).toEqual([["C1"], [], ["C1"]]);
+    const none = forecastTotals(modelOf(undefined, 50), undefined, "all");
+    expect([none.deficitContractIds, none.lossContractIds, none.profitShortContractIds]).toEqual([["C1"], ["C1"], []]);
   });
 
   it("usableProfit は 1 以上の整数だけ", () => {
@@ -80,11 +82,11 @@ describe("営業の利益（§199）", () => {
     expect("profitAmount" in (d.contracts[1] ?? {})).toBe(false);
   });
 
-  it("検証: 整数でない・マイナスは警告（公開は止めない）、契約総額を超えるのも警告", () => {
+  it("検証: 整数でない・マイナスは警告（公開は止めない）。契約総額より大きくてもよい（予算は利益を含まない）", () => {
     const issues = (profitAmount: number) => validateDataset(dataset({ contracts: [contract({ contractId: "C1", profitAmount })] })).filter((i) => i.code.startsWith("CONTRACT_PROFIT"));
     expect(issues(-1).map((i) => [i.code, i.severity])).toEqual([["CONTRACT_PROFIT_INVALID", "warning"]]);
     expect(issues(1.5).map((i) => i.code)).toEqual(["CONTRACT_PROFIT_INVALID"]);
-    expect(issues(3_000_000).map((i) => [i.code, i.severity])).toEqual([["CONTRACT_PROFIT_OVER_TOTAL", "warning"]]);
+    expect(issues(3_000_000)).toEqual([]);
     expect(issues(2_400_000)).toEqual([]);
   });
 
@@ -102,14 +104,14 @@ describe("営業の利益（§199）", () => {
     expect(imp.columns).toEqual(["profit_amount"]);
   });
 
-  it("四半期・年度: 利益を足し、予算 − 利益 を出す。利益の無い期間は出さない", () => {
+  it("四半期・年度: 利益を足し、予算 ＋ 利益 を出す。利益の無い期間は出さない", () => {
     const s: SeriesMonth[] = [
-      { month: "2026-04", status: "final", budget: 300, cost: 200, hours: 0, isActual: true, forecastCost: null, profit: 60, profitCap: 240 },
-      { month: "2026-05", status: "final", budget: 300, cost: 200, hours: 0, isActual: true, forecastCost: null, profit: 60, profitCap: 240 },
+      { month: "2026-04", status: "final", budget: 300, cost: 200, hours: 0, isActual: true, forecastCost: null, profit: 60, profitCap: 360 },
+      { month: "2026-05", status: "final", budget: 300, cost: 200, hours: 0, isActual: true, forecastCost: null, profit: 60, profitCap: 360 },
       { month: "2026-07", status: "final", budget: 300, cost: 200, hours: 0, isActual: true, forecastCost: null },
     ];
     const [q1, q2] = bucketMonths(s, "quarter", 4);
-    expect([q1!.profit, q1!.profitCap]).toEqual([120, 480]);
+    expect([q1!.profit, q1!.profitCap]).toEqual([120, 720]);
     expect("profitCap" in q2!).toBe(false);
   });
 });

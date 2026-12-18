@@ -40,7 +40,7 @@ export function withTargets(series, targetOf) {
 }
 
 const hasTarget = (series) => series.some((d) => d.targetCap != null);
-/** 営業の利益を差し引いた「予算 − 利益」の線（§199。設定で入れた人だけ seriesWithForecast が付ける） */
+/** 予算（工数の見積り）に営業の利益を乗せた「予算 ＋ 利益」の線（§199。設定で入れた人だけ seriesWithForecast が付ける） */
 const hasProfitCap = (series) => series.some((d) => d.profitCap != null);
 /**
  * 日・週の単位（§130）は予算を出さない（2026-11-17 依頼者「日次で予算は設定しなくていい」「予算管理は月次から」）。実績・見込み・速報の棒だけで、
@@ -48,6 +48,10 @@ const hasProfitCap = (series) => series.some((d) => d.profitCap != null);
  */
 const isDaySeries = (series) => series.length > 0 && (series[0].unit === "day" || series[0].unit === "week");
 /** 予算を超えた実績・見込みがあるか（§130 の赤い部分の凡例を出すか） */
+/** 利益の層（§199）のある月で、実績・見込みが予算を超える（利益を削る）月があるか・予算 ＋ 利益 も超える（赤字）月があるか */
+const costOf = (d) => (d.isActual ? d.cost : (d.forecastCost ?? 0));
+const hasOverProfitCap = (series) => !isDaySeries(series) && series.some((d) => d.profitCap != null && costOf(d) > d.budget);
+const hasOverCeiling = (series) => !isDaySeries(series) && series.some((d) => costOf(d) > (d.profitCap ?? d.budget));
 const hasOverBudget = (series) => !isDaySeries(series) && series.some((d) => (d.isActual ? d.cost : (d.forecastCost ?? 0)) > d.budget);
 
 /** 今月（月の途中）の速報の実績（§125）。基準月以降で実績が入っている月だけ */
@@ -216,7 +220,7 @@ export function monthlyChart({ series, unit = "yen", dark = false, width = 640, 
   const noBudget = isDaySeries(data);
   const targets = noBudget ? [] : data.filter((d) => d.targetCap != null);
   const profitCaps = noBudget ? [] : data.filter((d) => d.profitCap != null);
-  const peak = Math.max(0, ...data.map((d) => Math.max(noBudget ? 0 : d.budget, d.cost, d.forecastCost ?? 0, noBudget ? 0 : d.targetCap ?? 0)));
+  const peak = Math.max(0, ...data.map((d) => Math.max(noBudget ? 0 : d.budget, d.cost, d.forecastCost ?? 0, noBudget ? 0 : d.targetCap ?? 0, noBudget ? 0 : d.profitCap ?? 0)));
   const axisUnit = peak >= 5e10 ? { label: T.charts.axisHundredMillionYen, div: 1e8 } : peak >= 5e6 ? { label: T.format.units.m, div: 1e6 } : peak >= 5e4 ? { label: T.charts.axisTenThousandYen, div: 1e4 } : { label: T.format.units.yen, div: 1 };
   const axisFormat = (v) => maxFractionFormat(1).format(v / axisUnit.div);
   // 左余白は最も長い目盛り（負の粗利を含む）に合わせる。固定だと桁が増えたとき符号が切れる
@@ -263,22 +267,27 @@ export function monthlyChart({ series, unit = "yen", dark = false, width = 640, 
       hasForecast && lastActual
         ? Plot.rectX([{ x1: lastActual.i + 0.5, x2: n - 0.5 }], { x1: "x1", x2: "x2", fill: c.muted, fillOpacity: 0.06 })
         : null,
+      // 利益の層（§199。設定で入れた人だけ）: 予算（工数の見積り）から 予算 ＋ 利益 までを薄い黄の帯に。実績がここに入ると利益を削っている
+      profitCaps.length ? Plot.rectY(profitCaps, { x1: (d) => d.i - 0.5, x2: (d) => d.i + 0.5, y1: "budget", y2: "profitCap", fill: c.profit, fillOpacity: 0.14 }) : null,
       // 実績（§130: 予算は棒にせず段の線。棒は実績だけにして本数を半分にする）
       Plot.rectY(actual, { x1: (d) => d.i - half, x2: (d) => d.i + half, y: "cost", fill: c.cost, ry2: 4 }),
-      // 実績のうち予算を超えた分は赤
-      noBudget ? null : Plot.rectY(actual.filter((d) => d.cost > d.budget), { x1: (d) => d.i - half, x2: (d) => d.i + half, y1: "budget", y2: "cost", fill: c.danger }),
+      // 実績のうち予算を超えた分は赤。利益の層がある月は、層の中（利益を削った分）は黄、層を超えた分だけ赤
+      noBudget ? null : Plot.rectY(actual.filter((d) => d.cost > d.budget), { x1: (d) => d.i - half, x2: (d) => d.i + half, y1: (d) => (d.profitCap != null ? Math.min(d.cost, d.profitCap) : d.budget), y2: "cost", fill: c.danger }),
+      profitCaps.length ? Plot.rectY(actual.filter((d) => d.profitCap != null && d.cost > d.budget), { x1: (d) => d.i - half, x2: (d) => d.i + half, y1: "budget", y2: (d) => Math.min(d.cost, d.profitCap), fill: c.profit }) : null,
       // 実績（見込み）: 薄い塗り ＋ 破線の枠
       Plot.rectY(remaining, { x1: (d) => d.i - half, x2: (d) => d.i + half, y: "forecastCost", fill: c.cost, fillOpacity: 0.35, stroke: c.cost, strokeWidth: 1, strokeDasharray: "3 2", ry2: 4 }),
       // 実績（今月の速報）: 斜線
       hatch ? Plot.rectY(prelim, { x1: (d) => d.i - half, x2: (d) => d.i + half, y: "cost", fill: hatch.fill, stroke: c.cost, strokeWidth: 1, ry2: 4 }) : null,
       // 見込みのうち予算を超える分は薄い赤（速報の斜線の上に重ねても斜線が透けて見える）
-      noBudget ? null : Plot.rectY(remaining.filter((d) => d.forecastCost > d.budget), { x1: (d) => d.i - half, x2: (d) => d.i + half, y1: "budget", y2: "forecastCost", fill: c.danger, fillOpacity: 0.35, stroke: c.danger, strokeWidth: 1, strokeDasharray: "3 2" }),
+      noBudget ? null : Plot.rectY(remaining.filter((d) => d.forecastCost > (d.profitCap ?? d.budget)), { x1: (d) => d.i - half, x2: (d) => d.i + half, y1: (d) => d.profitCap ?? d.budget, y2: "forecastCost", fill: c.danger, fillOpacity: 0.35, stroke: c.danger, strokeWidth: 1, strokeDasharray: "3 2" }),
+      // 利益の層がある月の見込みのうち層に入る分（利益を削る見込み）は薄い黄（§199）
+      profitCaps.length ? Plot.rectY(remaining.filter((d) => d.profitCap != null && d.forecastCost > d.budget), { x1: (d) => d.i - half, x2: (d) => d.i + half, y1: "budget", y2: (d) => Math.min(d.forecastCost, d.profitCap), fill: c.profit, fillOpacity: 0.45, stroke: c.profit, strokeWidth: 1, strokeDasharray: "3 2" }) : null,
       // 予算の線は棒より前に出す（超えた分の境目が見えるように）
       noBudget ? null : Plot.line(budgetPast, { x: "x", y: "y", stroke: c.budget, strokeWidth: BUDGET_LINE_WIDTH }),
       !noBudget && budgetFuture.length ? Plot.line(budgetFuture, { x: "x", y: "y", stroke: c.budget, strokeWidth: BUDGET_LINE_WIDTH, strokeOpacity: 0.55 }) : null,
       // 目標の上限（予算 ×（1 − 目標の残予算率））: 予算と実績の棒をまたぐ紫の破線（§140）。実績の棒が線を超えたら目標を外れている
       !noBudget && targets.length ? Plot.ruleY(targets, { y: "targetCap", x1: (d) => d.i - half - 0.06, x2: (d) => d.i + half + 0.06, stroke: c.target, strokeWidth: 2, strokeDasharray: "4 2" }) : null,
-      // 予算 − 営業の利益（§199）: 黄の点線。実績・見込みの棒が線を超えたら予実超過
+      // 予算 ＋ 営業の利益（§199）: 天井の黄の点線。実績・見込みの棒が線を超えたら赤字
       profitCaps.length ? Plot.ruleY(profitCaps, { y: "profitCap", x1: (d) => d.i - 0.5, x2: (d) => d.i + 0.5, stroke: c.profit, strokeWidth: 2, strokeDasharray: "2 2" }) : null,
       // 粗利（実績）
       noBudget ? null : Plot.line(actual, { x: "i", y: "grossProfit", stroke: c.gp, strokeWidth: 2, curve: "linear" }),
@@ -328,7 +337,16 @@ export function monthlyLegend(dark, series = null) {
   return chartLegend([
     ...(series && isDaySeries(series) ? [] : [{ label: T.columns.budget, color: c.budget, shape: "line" }]),
     { label: T.charts.costActual, color: c.cost },
-    ...(series && hasOverBudget(series) ? [{ label: T.charts.legendOverBudget, color: c.danger }] : []),
+    // 利益の層のある月（§199）は、層を超えた分だけ赤（赤字）、層の中は黄（利益を削った分）
+    ...(series && hasProfitCap(series)
+      ? [
+          { label: T.charts.legendProfitLayer, color: c.profit, shape: "rect-light" },
+          ...(hasOverProfitCap(series) ? [{ label: T.charts.legendProfitEaten, color: c.profit }] : []),
+          ...(hasOverCeiling(series) ? [{ label: T.charts.legendLoss, color: c.danger }] : []),
+        ]
+      : series && hasOverBudget(series)
+        ? [{ label: T.charts.legendOverBudget, color: c.danger }]
+        : []),
     { label: T.charts.legendCostForecast, color: c.cost, shape: "rect-dashed" },
     ...(series && hasPrelimNow(series) ? [{ label: T.charts.legendCostPrelim, color: c.cost, shape: "rect-hatched" }] : []),
     ...(series && isDaySeries(series)
