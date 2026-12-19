@@ -16,7 +16,7 @@ import { UNASSIGNED_TEAM_ID, UNASSIGNED_TEAM_LABEL, contractsForTeam, originTota
 import { createStore, periodFiscalYear } from "./components/state.js";
 import { summarize, seriesWithForecast, priorYearComparison, contractRow, teamRow, treeAt, treeMonthFor, memberNameAt, memberInfoColumns } from "./components/analysis.js";
 import { contractOrder, keyOrder, peopleOrder, teamOrder } from "./components/order.js";
-import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
+import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statusChip } from "./components/kpi.js";
 import { chartFigure } from "./components/chart-zoom.js";
@@ -131,6 +131,11 @@ if (model && vm) {
     }),
   );
 }
+```
+
+```js
+// 節の目次（§201）。見出しを拾って固定する。セルの枠ごと貼り付くので単独のセルにする
+if (vm?.exists) display(sectionNav());
 ```
 
 ```js

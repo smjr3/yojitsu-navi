@@ -18,7 +18,9 @@ export function statTile({ label, value, sub = null, compare = null, status = nu
     ? numberButton(value, breakdown, { className: "yn-kpi-value", ariaLabel: fmt(T.layout.kpiBreakdownAria, { label, value }) })
     : html`<span class="yn-kpi-value">${value}</span>`;
   const statusNode = status
-    ? html`<span class=${`yn-chip yn-chip-${status.kind}`} title=${status.title ?? null}><span class="yn-chip-icon" aria-hidden="true">${chipIcon(status.kind)}</span>${status.text}</span>`
+    ? status.href
+      ? html`<a class=${`yn-chip yn-chip-${status.kind} yn-chip-link`} href=${status.href} title=${status.title ?? null}><span class="yn-chip-icon" aria-hidden="true">${chipIcon(status.kind)}</span>${status.text}</a>`
+      : html`<span class=${`yn-chip yn-chip-${status.kind}`} title=${status.title ?? null}><span class="yn-chip-icon" aria-hidden="true">${chipIcon(status.kind)}</span>${status.text}</span>`
     : null;
   const compareNode = compare
     ? html`<span title=${compare.title ?? null} class=${`yn-kpi-compare${compare.good === true ? " is-good" : compare.good === false ? " is-bad" : ""}`}>
@@ -72,21 +74,29 @@ export function contractForecastStatus(f) {
  * 着地見込みの差（まとめた単位）の状態。合計がマイナスのときだけ赤（§67）。
  * 合計がプラスでも、個々に超過見込みの案件があれば件数を灰色で出す。
  */
-export function forecastStatus(forecast) {
+export function forecastStatus(forecast, href = null) {
+  // 件数があれば、押すとその案件の一覧へ（§201）。href が関数なら、件数に合う案件一覧の絞り込み（f の値）を渡して作る。
+  // 合う絞り込みが無いとき（予実超過と赤字見込みが両方あるとき）は押せない
+  const s = forecastStatusOf(forecast);
+  const link = typeof href === "function" ? (s.filter ? href(s.filter) : null) : href;
+  return link && s.count > 0 ? { kind: s.kind, text: s.text, href: link } : { kind: s.kind, text: s.text };
+}
+function forecastStatusOf(forecast) {
   const n = forecast.deficitContractIds.length;
   // 利益を含めて見る（§199。設定で入れた人だけ）: 合計が 予算 ＋ 利益 を超えれば赤字見込み（赤）。
   // そうでなければ、予実超過（予算だけ超える）の案件があれば黄で件数（赤字見込みの案件もあれば両方）、赤字見込みの案件だけなら灰色で件数
+  // filter: 案件一覧でこの件数と同じ案件だけを出す絞り込み（利益を含めて見るとき deficit＝赤字見込み、short＝予実超過）
   if (profitView()) {
     const loss = forecast.lossContractIds?.length ?? 0;
     const short = forecast.profitShortContractIds?.length ?? 0;
-    if (loss > 0 && (forecast.forecastGrossProfit ?? 0) + (forecast.targetProfit ?? 0) < 0) return { kind: "danger", text: fmt(T.kpi.lossCount, { n: loss }) };
-    if (short > 0) return { kind: "warn", text: loss > 0 ? fmt(T.kpi.profitShortAndLoss, { short, n: loss }) : fmt(T.kpi.profitShortCount, { n: short }) };
-    if (loss > 0) return { kind: "neutral", text: fmt(T.kpi.lossWithin, { n: loss }) };
-    return { kind: "ok", text: T.kpi.noLoss };
+    if (loss > 0 && (forecast.forecastGrossProfit ?? 0) + (forecast.targetProfit ?? 0) < 0) return { kind: "danger", text: fmt(T.kpi.lossCount, { n: loss }), count: loss, filter: "deficit" };
+    if (short > 0) return { kind: "warn", text: loss > 0 ? fmt(T.kpi.profitShortAndLoss, { short, n: loss }) : fmt(T.kpi.profitShortCount, { n: short }), count: short + loss, filter: loss > 0 ? null : "short" };
+    if (loss > 0) return { kind: "neutral", text: fmt(T.kpi.lossWithin, { n: loss }), count: loss, filter: "deficit" };
+    return { kind: "ok", text: T.kpi.noLoss, count: 0, filter: null };
   }
-  if ((forecast.forecastGrossProfit ?? 0) < 0) return { kind: "danger", text: fmt(T.kpi.deficitCount, { n }) };
-  if (n > 0) return { kind: "neutral", text: fmt(T.kpi.deficitWithin, { n }) };
-  return { kind: "ok", text: T.kpi.noDeficit };
+  if ((forecast.forecastGrossProfit ?? 0) < 0) return { kind: "danger", text: fmt(T.kpi.deficitCount, { n }), count: n, filter: "deficit" };
+  if (n > 0) return { kind: "neutral", text: fmt(T.kpi.deficitWithin, { n }), count: n, filter: "deficit" };
+  return { kind: "ok", text: T.kpi.noDeficit, count: 0, filter: null };
 }
 
 /** KPI の行 */

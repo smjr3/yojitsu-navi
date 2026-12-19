@@ -37,7 +37,8 @@ test.describe("テーマ切替", () => {
   test("ヘッダーにテーマの切替ボタンは無い（設定画面だけで切り替える）", async ({ page }) => {
     await gotoPage(page, "/teams");
     await expect(page.locator(".yn-theme-toggle")).toHaveCount(0);
-    await expect(page.locator(".yn-icon-tools .yn-icon-btn")).toHaveCount(2);
+    // 検索・設定・その他の 3 つ
+    await expect(page.locator(".yn-icon-tools .yn-icon-btn")).toHaveCount(3);
   });
 
   test("設定画面のラジオはキーボード（矢印キー）で切り替えられる", async ({ page }) => {

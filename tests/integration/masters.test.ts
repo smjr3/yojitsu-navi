@@ -125,6 +125,8 @@ describe("ダミーデータのマスタで往復", () => {
       // 顧客の既定の担当チーム（§103）: 1 行追加（ファイルが無ければ新しく作る）
       const customer = cellOf(docs.contracts, contract, "customer_name");
       docs.customerTeams = addRow(docs.customerTeams, { customer_name: customer, team_id: anyTeam, note: "既定, 例外は案件で" }).doc;
+      // 作業時間の紐付け（§201）: 作業時間の名前（カンマ入り）→ 案件を 1 行追加
+      docs.mapping = addRow(docs.mapping, { worklog_customer_name: customer, worklog_project_name: "別名, 保守", contract_id: contractId }).doc;
       // 祝日（§80）: 会社の休日を 1 日追加（未来の日）
       docs.holidays = addRow(docs.holidays, { date: "2027-08-13", name: "夏季休暇" }).doc;
       // アサイン: 1 行削除
@@ -153,6 +155,7 @@ describe("ダミーデータのマスタで往復", () => {
       expect(dataset.teams[0]!.name).toBe("改称した本部");
       expect(dataset.contracts.find((c) => c.contractId === contractId)).toMatchObject({ totalAmount: 12345000, note: "増額, 再見積" });
       expect(dataset.holidays.some((h) => h.date === "2027-08-13" && h.name === "夏季休暇")).toBe(true);
+      expect(dataset.mappings.some((m) => m.worklogCustomerName === customer && m.worklogProjectName === "別名, 保守" && m.contractId === contractId)).toBe(true);
       expect(dataset.assignments).toHaveLength(docs.assignments.rows.length);
       expect(dataset.outsidePlans?.some((o) => o.memberId === memberId && o.personMonths === 0.2 && o.note === "提案, 準備")).toBe(true);
       expect(dataset.targets?.some((t) => t.kind === "team" && t.targetId === anyTeam && t.endMonth === "2027-06" && Math.abs(t.remainingRate - 0.18) < 1e-9 && t.note === "通期, 目標")).toBe(true);

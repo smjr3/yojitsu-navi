@@ -136,7 +136,7 @@ if (vm) {
         label: fmt(T.kpi.forecast, { fy: fiscalYearLabel(forecast.fiscalYear), method: methodLabel(forecast.method, model.config) }),
         value: money(forecast.forecastGrossProfit, unit),
         sub: fmt(T.kpi.forecastSub, { budget: money(forecast.targetBudget, unit), cost: money(forecast.forecastCost, unit) }),
-        status: forecastStatus(forecast),
+        status: forecastStatus(forecast, "#deficit-contracts"),
         breakdown: () => bd.forecastTotalsSpec({ model, totals: forecast, unit, contractIds: scope.contractIds, detailHref: (id) => store.href("./contract", {}, { id }) }),
         emphasis: true,
       }),
@@ -227,7 +227,10 @@ if (vm) {
     .filter((r) => r.forecasts[method].isDeficit)
     .map((r) => ({ ...contractRow(model, r, scope.period, method, scope.tree), key: r.contract.contractId }))
     .sort((a, b) => a.forecastGrossProfit - b.forecastGrossProfit);
-  display(sectionTitle(T.breakdown.deficitContracts, fmt(T.index.deficitHint, { period: periodJa(scope.period), method: methodLabel(method, model.config) })));
+  // KPI の「超過見込みの案件 N件」から飛んでくる先（§201）
+  const deficitHead = sectionTitle(T.breakdown.deficitContracts, fmt(T.index.deficitHint, { period: periodJa(scope.period), method: methodLabel(method, model.config) }));
+  deficitHead.id = "deficit-contracts";
+  display(deficitHead);
   if (rows.length === 0) {
     display(emptyState({ title: T.index.noDeficitTitle, text: fmt(T.index.noDeficitText, { team: scope.teamLabel }), icon: "✓" }));
   } else {

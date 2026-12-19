@@ -12,7 +12,7 @@ import { createFilterPopover, matchesFilter, isActiveFilter, parseDateFilterInpu
 import { html } from "htl";
 import { h, onDialogClose } from "./dom.js";
 import { T, fmt, rich } from "../i18n/index.js";
-import { addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, searchHit, monthRange, planOutsideTypes, parseCsvTable, parseDayHours, parseClosingDay, parseGapHours, parseGapPercent, parseStandardHours, CLOSING_DAY_MIN, CLOSING_DAY_MAX, PLAN_GAP_PERCENTS, PLAN_GAP_RATIO, PLAN_GAP_MIN_HOURS, parseNoticeMonths, isNoticeUntilClosing, NOTICE_MONTHS, NOTICE_MONTHS_MIN, NOTICE_MONTHS_MAX, NOTICE_UNTIL_CLOSING, parseNumberCell, parsePercentCell, parseTaskCategory, splitExpenseByContracts, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
+import { revertPlanChange, normalizeKeyword, addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, searchHit, monthRange, planOutsideTypes, parseCsvTable, parseDayHours, parseClosingDay, parseGapHours, parseGapPercent, parseStandardHours, CLOSING_DAY_MIN, CLOSING_DAY_MAX, PLAN_GAP_PERCENTS, PLAN_GAP_RATIO, PLAN_GAP_MIN_HOURS, parseNoticeMonths, isNoticeUntilClosing, NOTICE_MONTHS, NOTICE_MONTHS_MIN, NOTICE_MONTHS_MAX, NOTICE_UNTIL_CLOSING, parseNumberCell, parsePercentCell, parseTaskCategory, splitExpenseByContracts, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
 import {
   DRAFT_STORAGE_KEY,
   DRAFT_SESSION_KEY,
@@ -125,15 +125,17 @@ export const PLAN_VIEWS = Object.freeze([PLAN_VIEW_ID]);
 /** 計画の明細（着地見込みの計画値）に効くファイル（§65）。祝日は 1 人月の時間を変える（§114） */
 const IMPACT_FILES = Object.freeze(["assignments", "members", "rates", "holidays"]);
 /** 画面 → その画面で編集するファイル（MASTER_FILES の page から作る。台帳はタブ 1 つにファイル 1 つ、リソース計画は page が plan のファイル全部） */
+// 自分のタブを持たないファイル（view。§201 の作業時間の紐付け）は、そのタブで一緒に編集する
+const ledgerViewOf = (id) => MASTER_FILES[id].view ?? id;
 const VIEW_FILES = Object.fromEntries([
-  ...MASTER_FILE_IDS.filter((id) => MASTER_FILES[id].page === "ledger").map((id) => [id, [id]]),
+  ...MASTER_FILE_IDS.filter((id) => MASTER_FILES[id].page === "ledger" && !MASTER_FILES[id].view).map((id) => [id, MASTER_FILE_IDS.filter((f) => MASTER_FILES[f].page === "ledger" && ledgerViewOf(f) === id)]),
   [PLAN_VIEW_ID, MASTER_FILE_IDS.filter((id) => MASTER_FILES[id].page === "plan")],
 ]);
 /** 人ごとの検証（案件の行ではなく人の行で見せる） */
 const PERSON_ISSUES = new Set(["ALLOCATION_OVER_1", "ASSIGNMENT_AFTER_LEFT"]);
 /** ファイル → それを編集する画面のパス（他の画面の変更・エラーへの案内） */
 const FILE_PAGE = Object.fromEntries(
-  MASTER_FILE_IDS.map((id) => [id, MASTER_FILES[id].page === "plan" ? "./plan" : id === LEDGER_VIEWS[0] ? "./masters" : `./masters?view=${id}`]),
+  MASTER_FILE_IDS.map((id) => [id, MASTER_FILES[id].page === "plan" ? "./plan" : ledgerViewOf(id) === LEDGER_VIEWS[0] ? "./masters" : `./masters?view=${ledgerViewOf(id)}`]),
 );
 /**
  * 未設定・仮の値の絞り込み（§103）: ファイル → キー → 対象の今の行（列名 → 値）を出すか。
@@ -293,7 +295,18 @@ function stampEl(doc, row, nameOf = (u) => u) {
   return html`<span class="yn-me-hint yn-me-plan-stamp" data-role="stamp">${by && at ? fmt(T.planEdit.stamp, { by, at }) : fmt(T.planEdit.stampOne, { v: by || at })}</span>`;
 }
 
-export function mastersEditor({ data, config, asOfMonth, minMonth, model = null, views = LEDGER_VIEWS, initialView = null, initialTeam = null, initialMember = null, initialContract = null, initialJump = null, initialQuery = null, initialUnset = null, initialAdd = null, futureWork = null, fetchImpl = null, now = () => new Date() }) {
+/** h() は属性しか付けないので、押したときの動作（onclick）は要素に直接つなぐボタン */
+function hb(attrs, ...children) {
+  const { onclick, ...rest } = attrs;
+  const el = h("button", rest, ...children);
+  if (onclick) el.addEventListener("click", onclick);
+  return el;
+}
+
+/** メンバーの所属組織の列（上の段から。§60） */
+const ORG_COLUMNS = ["division", "department", "section"];
+
+export function mastersEditor({ data, config, asOfMonth, minMonth, model = null, views = LEDGER_VIEWS, initialView = null, initialTeam = null, initialMember = null, initialContract = null, initialJump = null, initialQuery = null, initialUnset = null, initialAdd = null, initialLink = null, futureWork = null, fetchImpl = null, now = () => new Date() }) {
   const VIEW_IDS = [...views];
   /** この画面で編集するファイル */
   const pageFiles = VIEW_IDS.flatMap((v) => VIEW_FILES[v] ?? []);
@@ -553,6 +566,13 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
 
   // 下書き（復元か破棄を選ぶまで自動保存しない）
   let pendingDraft = parseDraft(local.get(DRAFT_STORAGE_KEY));
+  /** 下書きを戻す・捨てるのを決めたあとに行うこと（データ確認から開いた紐付けのダイアログ） */
+  let afterDraft = null;
+  const runAfterDraft = () => {
+    const f = afterDraft;
+    afterDraft = null;
+    if (f) requestAnimationFrame(f);
+  };
   if (pendingDraft && Object.keys(pendingDraft.files).length === 0) {
     local.remove(DRAFT_STORAGE_KEY);
     pendingDraft = null;
@@ -589,6 +609,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     diff: html`<div class="yn-me-diff-slot"></div>`,
     impact: html`<div class="yn-me-impact-slot"></div>`,
     save: html`<div class="yn-me-save-slot"></div>`,
+    // 未申請の変更があるあいだ画面の下に出す帯（§201）
+    bar: html`<div class="yn-me-bar-slot"></div>`,
   };
   const dialog = html`<dialog class="yn-dialog yn-me-dialog" aria-labelledby="yn-me-dialog-title"></dialog>`;
   dialog.addEventListener("click", (ev) => {
@@ -644,6 +666,24 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     for (const t of info) walk(t, 0, []);
     return out;
   }
+  /**
+   * 組織の上から順の名前（いちばん上の組織 → … → その組織）。メンバーの事業本部・部・課（ORG_COLUMNS）に先頭から入れる（§201）。
+   * 組織が無い・空のときは null。親が輪になっていたらそこで止める
+   */
+  function teamPathNames(teamId) {
+    if (!teamId) return null;
+    const latest = latestByKey(docs.teams, "team_id");
+    if (!latest.has(teamId)) return null;
+    const out = [];
+    const seen = new Set();
+    for (let id = teamId; id && latest.has(id) && !seen.has(id); ) {
+      seen.add(id);
+      const row = latest.get(id).row;
+      out.unshift(cellOf(docs.teams, row, "name") || id);
+      id = cellOf(docs.teams, row, "parent_team_id");
+    }
+    return out;
+  }
   /** メンバーの候補（名前で選ぶ。補足に所属・役職。ID は一致にだけ使う） */
   function memberOptions() {
     const latest = latestByKey(docs.members, "member_id");
@@ -678,6 +718,11 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     if (column === "parent_team_id") return teamNames().get(value) ?? `${value}${T.masters.unknownTeam}`;
     if ((column === "member_id" && fileId !== "members") || column === "leader_member_id") return memberNames().get(value) || fmt(T.masters.unknownMemberValue, { id: value });
     if (fileId === "rates" && column === "key") return memberNames().get(value) || value;
+    // 作業時間の紐付け（§201）は更新前後の同じ名前の案件に 1 行ずつ足すので、期間も添えて見分ける
+    if (column === "contract_id" && fileId === "mapping") {
+      const c = cIndex().byId.get(value);
+      return c ? `${contractText(value)}（${contractPeriodJa(c)}）` : contractText(value);
+    }
     if (column === "contract_id" && fileId !== "contracts") return contractText(value);
     // 正式な案件ID（§137）は案件名と並べる
     if (fileId === "contracts" && column === "project_id") {
@@ -706,6 +751,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     if (fileId === "members" || fileId === "teams") return get("name") || get(def.keyColumns[0]);
     if (fileId === "contracts") return [get("customer_name"), get("project_name")].filter(Boolean).join(" / ") || get("contract_id");
     if (fileId === "targets") return [displayValue(fileId, "target_type", get("target_type")), goalTargetName(get("target_type"), get("target_id"))].filter(Boolean).join(" / ");
+    // 作業時間の紐付け（§201）: 作業時間の名前 → 案件
+    if (fileId === "mapping") return fmt(T.masters.linkLead, { from: [get("worklog_customer_name"), get("worklog_project_name")].filter(Boolean).join(" / "), to: displayValue("mapping", "contract_id", get("contract_id")) });
     return def.keyColumns.map((k) => displayValue(fileId, k, get(k))).join(" / ");
   }
   /** 目標の対象の名前（チーム名・顧客名・「顧客 / 案件名」）と種類 */
@@ -952,6 +999,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       persistDraft();
       renderAll();
       focusKey(`tab:${active}`);
+      runAfterDraft();
     };
     const discard = () => {
       local.remove(DRAFT_STORAGE_KEY);
@@ -961,6 +1009,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       persistDraft();
       renderAll();
       focusKey(`tab:${active}`);
+      runAfterDraft();
     };
     parts.draft.replaceChildren(html`<section class="yn-me-banner" role="region" aria-labelledby="yn-me-draft-title">
       <div class="yn-title-with-tip"><h2 id="yn-me-draft-title" class="yn-me-banner-title">${T.masters.draftTitle}</h2>${infoTip(`${T.masters.draftRestoreHint}${T.masters.draftLocked}${T.masters.draftNotSavedUntilChoice}`, { guide: guideHref("下書き"), label: T.masters.draftTipLabel })}</div>
@@ -3273,6 +3322,17 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       });
     }
     const fitButtonOf = (input) => fitItems.find((x) => x.input === input)?.button ?? null;
+    // 1 つの作業で 1.0 人月を超える値は打ち間違いのことが多いので、入力欄の下に注意を出す（止めはしない。§201）
+    const bigNote = h("p", { class: "yn-plan-pop-big", role: "status", hidden: true });
+    const checkBig = () => {
+      const over = fitItems.filter((x) => !x.input.disabled && pmOf(x.input.value) > 1);
+      for (const x of fitItems) x.input.classList.toggle("is-big", over.includes(x));
+      const wasHidden = bigNote.hidden;
+      bigNote.hidden = over.length === 0;
+      // 注意が出たり消えたりすると高さが変わるので、画面からはみ出さないよう置き直す
+      if (wasHidden !== bigNote.hidden && bigNote.isConnected) cellEditor.refresh();
+      bigNote.textContent = over.length ? fmt(T.plan.bigValue, { items: over.map((x) => `${x.label} ${pm(pmOf(x.input.value))}`).join("、") }) : "";
+    };
     const refreshFit = () => {
       for (const item of fitItems) item.button.disabled = item.input.disabled || (item.isNew && !proj.getValue()) || fitNext(item) === null;
     };
@@ -3331,7 +3391,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         ${newRoomEl}
       </div>
       <fieldset class="yn-plan-pop-scope"><legend>${T.plan.scopeLabel}</legend><div class="yn-radio-group">${scopeRadios}</div>${afterNote}</fieldset>
-      ${msg}${note}
+      ${msg}${note}${bigNote}
       <div class="yn-me-form-foot">
         <button type="button" class="yn-btn-link yn-plan-pop-full" onclick=${() => {
           cellEditor.close();
@@ -3344,6 +3404,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     afterNote.hidden = scope !== "after";
     updateRooms();
     refreshFit();
+    checkBig();
     // 作業の選択は hidden の欄なので input が来ないことがある。change でも数え直す
     form.addEventListener("change", () => {
       updateRooms();
@@ -3352,6 +3413,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     form.addEventListener("input", () => {
       updateRooms();
       refreshFit();
+      checkBig();
       msg.textContent = "";
       if (confirmed) reset();
     });
@@ -3639,6 +3701,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         const out = allocationFromInput(input.value, unitSel.value, std);
         const n = parseNumberCell(out);
         conv.textContent = out === "" || !Number.isFinite(n) ? "" : unitSel.value === "hours" ? fmt(T.plan.convFromHours, { hours: input.value.trim(), pm: out, std, month: monthJa(m) }) : fmt(T.plan.convFromPm, { pm: out, hours: hoursFromAllocation(n, std), month: monthJa(m) });
+        // 1 つの作業で 1.0 人月を超える値は注意（§201。セルの編集欄と同じ。止めはしない）
+        const big = Number.isFinite(n) && n > 1;
+        input.classList.toggle("is-big", big);
+        if (big) conv.textContent += ` ${fmt(T.plan.bigValueOne, { pm: pm(n) })}`;
       };
       let lastUnit = "personMonth";
       unitSel.addEventListener("change", () => {
@@ -4151,6 +4217,20 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       return el.type === "date" && el.value ? dateJa(el.value) : el.value.trim();
     };
     const valueKeyOf = (box) => [...box.querySelectorAll("[name]")].filter((el) => el.name !== "__allocation_unit").map((el) => el.value.trim().replace(/[,，]/g, "")).join("\n");
+    // メンバーの所属チームを選んだら、事業本部・部・課をその組織の上の段から入れる（§201。手で直せる）
+    if (fileId === "members") {
+      const teamEl = form.querySelector('[name="team_id"]');
+      teamEl?.addEventListener("change", () => {
+        const path = teamPathNames(teamEl.value.trim());
+        if (!path) return;
+        ORG_COLUMNS.forEach((c, i) => {
+          const el = form.querySelector(`[name="${c}"]`);
+          if (!el || el.disabled || el.value === (path[i] ?? "")) return;
+          el.value = path[i] ?? "";
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      });
+    }
     // 修正と変更の追加では、開いたときから変えた欄に印と変更前の値を出す（§194）
     if (mode === "edit" || template) {
       const boxes = [...form.querySelectorAll(".yn-me-field[data-col]")].filter((b) => b.dataset.col !== "effective_from");
@@ -4504,6 +4584,13 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       }
       case "holidays":
         return issueRowCell(i, "date");
+      case "mapping": {
+        // 作業時間の名前 → 案件名（ID は出さない）
+        const from = [issueRowCell(i, "worklog_customer_name"), issueRowCell(i, "worklog_project_name")].filter(Boolean).join(" / ");
+        const contractId = issueRowCell(i, "contract_id");
+        const to = contractId ? projectOfContract(contractId).label : "";
+        return [from, to].filter(Boolean).join(" → ");
+      }
       case "contracts":
         return [issueRowCell(i, "customer_name"), issueRowCell(i, "project_name")].filter(Boolean).join(" / ") || issueRowCell(i, "contract_id");
       case "targets":
@@ -4562,7 +4649,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   /** 該当箇所を見せてフォーカスする（絞り込み・期間・組織を合わせ、閉じている履歴を開く） */
   function revealIssue(i) {
     const fileId = i.fileId;
-    if (!fileId || !pageFiles.includes(fileId)) return;
+    if (!fileId || !pageFiles.includes(fileId) || MASTER_FILES[fileId].view) return;
     const doc = docs[fileId];
     const row = i.rowId ? doc.rows.find((r) => r.id === i.rowId) : null;
     let key = null;
@@ -4660,7 +4747,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         ${where ? html`<span class="yn-me-issue-where">${other ? fmt(T.masters.issueOnPage, { file: where, page: pageName(i.fileId) }) : where}</span>` : null}`;
       const fk = `issue:${n}`;
       const cls = `yn-me-issue-item ${err ? "is-error" : "is-warning"}`;
-      if (!i.fileId) return html`<li class=${cls}><span class="yn-me-issue-static">${body}</span></li>`;
+      // 自分の表を持たないファイル（view。§201 の作業時間の紐付け）は、飛ぶ先の行が無いので文だけ
+      if (!i.fileId || MASTER_FILES[i.fileId].view) return html`<li class=${cls}><span class="yn-me-issue-static">${body}</span></li>`;
       if (other) return html`<li class=${cls}><a class="yn-me-issue-link" href=${issueHref(i)} data-fk=${fk}>${body}</a></li>`;
       return html`<li class=${cls}><button type="button" class="yn-me-issue-link" data-fk=${fk} onclick=${() => revealIssue(i)}>${body}</button></li>`;
     };
@@ -4688,7 +4776,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   // ---- 差分 ---------------------------------------------------------------
   /** 変更の要約（人 × 作業 × 月）を作るファイルと列（§117） */
   const PLAN_SUMMARY_COLS = { assignments: { targetCol: "contract_id", valueCol: "allocation" }, outside: { targetCol: "type", valueCol: "person_months" } };
-  function planSummaryEl(fileId, summary) {
+  function planSummaryEl(fileId, summary, undoFor = null) {
     if (summary.length === 0) return html`<p class="yn-me-hint">${T.masters.diffSummaryNone}</p>`;
     const names = memberNames();
     const pmText = (v) => (v === 0 ? T.masters.diffSummaryZero : pm(v));
@@ -4697,7 +4785,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const who = names.get(c.memberId) || c.memberId;
       const proj = fileId === "assignments" ? projectOfContract(c.target) : null;
       const what = proj ? (proj.sub ? `${proj.sub} / ${proj.label}` : proj.label) : c.target;
-      return html`<li><span class="yn-me-diff-who">${who}</span><span class="yn-me-diff-what">${what}</span><span class="yn-me-diff-runs">${c.runs.map((r) => html`<span class="yn-me-diff-run">${monthsText(r)} <span class="yn-num-text">${pmText(r.before)}</span> → <strong class="yn-num-text">${pmText(r.after)}</strong></span>`)}</span></li>`;
+      return html`<li><span class="yn-me-diff-who">${who}</span><span class="yn-me-diff-what">${what}</span><span class="yn-me-diff-runs">${c.runs.map((r) => html`<span class="yn-me-diff-run">${monthsText(r)} <span class="yn-num-text">${pmText(r.before)}</span> → <strong class="yn-num-text">${pmText(r.after)}</strong></span>`)}</span>${undoFor ? undoFor(c, fmt(T.masters.undoOneAria, { what: `${who} ${what}` })) : null}</li>`;
     })}</ul>`;
   }
   function renderDiff() {
@@ -4709,27 +4797,29 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
           const label = (name) => cols.find((c) => c.name === name)?.label ?? name;
           const line = (rec) => cols.map((c) => displayValue(d.fileId, c.name, (rec[c.name] ?? "").trim()) || "—").join(" ・ ");
           const rows = [
-            ...d.added.map((a) => ({ kind: T.masters.added, chip: "yn-chip-ok", sign: "＋", key: a.rowId, text: line(a.after), detail: null })),
-            ...d.changed.map((c) => ({ kind: T.masters.changed, chip: "yn-chip-neutral", sign: "✎", key: c.rowId, text: line(c.before), detail: c.columns.map((col) => fmt(T.masters.diffValue, { col: label(col), before: displayValue(d.fileId, col, (c.before[col] ?? "").trim()) || T.masters.emptyValue, after: displayValue(d.fileId, col, (c.after[col] ?? "").trim()) || T.masters.emptyValue })).join(" / ") })),
-            ...d.removed.map((r) => ({ kind: T.masters.deleteKind, chip: "yn-chip-neutral", sign: "−", key: r.rowId, text: line(r.before), detail: null })),
+            ...d.added.map((a) => ({ kind: T.masters.added, chip: "yn-chip-ok", sign: "＋", key: a.rowId, text: line(a.after), lead: rowLeadText(d.fileId, a.after), detail: null, undo: () => revertRow(docs[d.fileId], a.rowId) })),
+            ...d.changed.map((c) => ({ kind: T.masters.changed, chip: "yn-chip-neutral", sign: "✎", key: c.rowId, text: line(c.before), lead: rowLeadText(d.fileId, c.before), detail: c.columns.map((col) => fmt(T.masters.diffValue, { col: label(col), before: displayValue(d.fileId, col, (c.before[col] ?? "").trim()) || T.masters.emptyValue, after: displayValue(d.fileId, col, (c.after[col] ?? "").trim()) || T.masters.emptyValue })).join(" / "), undo: () => revertRow(docs[d.fileId], c.rowId) })),
+            ...d.removed.map((r) => ({ kind: T.masters.deleteKind, chip: "yn-chip-neutral", sign: "−", key: r.rowId, text: line(r.before), lead: rowLeadText(d.fileId, r.before), detail: null, undo: () => restoreRow(docs[d.fileId], r.rowId) })),
           ];
+          // 1 件ずつ元に戻す（§201）。戻したら変更内容の見出しへ（押したボタンは消える）
+          const undoButton = (aria, undo) => hb({ type: "button", class: "yn-btn yn-btn-sm yn-me-undo", disabled: locked || saving, "aria-label": aria, onclick: () => commit(d.fileId, undo(), "diff:heading") }, T.masters.undoOne);
           const table = html`<div class="yn-table-wrap"><table class="yn-table yn-table-compact yn-me-diff-table">
               <caption class="visually-hidden">${def.label}${T.masters.diffCaption}</caption>
-              <thead><tr><th scope="col">${T.dataCheck.colKind}</th><th scope="col">${T.masters.diffRowCol}${cols.map((c) => c.label).join(" ・ ")}）</th><th scope="col">${T.masters.diffValuesCol}</th></tr></thead>
-              <tbody>${rows.map((r) => html`<tr data-key=${r.key}><th scope="row"><span class=${`yn-chip ${r.chip}`}>${r.sign} ${r.kind}</span></th><td>${r.text}</td><td>${r.detail ?? (r.kind === T.masters.added ? T.masters.newRow : T.masters.wholeRowDeleted)}</td></tr>`)}</tbody>
+              <thead><tr><th scope="col">${T.dataCheck.colKind}</th><th scope="col">${T.masters.diffRowCol}${cols.map((c) => c.label).join(" ・ ")}）</th><th scope="col">${T.masters.diffValuesCol}</th><th scope="col"><span class="visually-hidden">${T.masters.colActions}</span></th></tr></thead>
+              <tbody>${rows.map((r) => html`<tr data-key=${r.key}><th scope="row"><span class=${`yn-chip ${r.chip}`}>${r.sign} ${r.kind}</span></th><td>${r.text}</td><td>${r.detail ?? (r.kind === T.masters.added ? T.masters.newRow : T.masters.wholeRowDeleted)}</td><td class="yn-me-undo-cell">${undoButton(fmt(T.masters.undoOneAria, { what: `${r.kind} ${r.lead}` }), r.undo)}</td></tr>`)}</tbody>
             </table></div>`;
           // リソース計画は期間を分けて保存するので、セル 1 つの変更が CSV の何行にもなる。
           // 「誰の・どの作業の・何月が・何人月 → 何人月」の要約を先に出し、行ごとの変更は開いて見る（§117）
           const summary = PLAN_SUMMARY_COLS[d.fileId] ? planChangeSummary(docs[d.fileId], PLAN_SUMMARY_COLS[d.fileId]) : null;
           return html`<div class="yn-me-diff-file">
             <h3 class="yn-me-subtitle">${def.label} <span class="yn-me-small">${T.masters.added} ${integer(d.added.length)} ${T.masters.diffChanged} ${integer(d.changed.length)} ${T.masters.diffRemoved} ${integer(d.removed.length)}</span></h3>
-            ${summary ? planSummaryEl(d.fileId, summary) : null}
+            ${summary ? planSummaryEl(d.fileId, summary, (c, aria) => undoButton(aria, () => revertPlanChange(docs[d.fileId], PLAN_SUMMARY_COLS[d.fileId], c.memberId, c.target))) : null}
             ${summary ? html`<details class="yn-me-diff-rows"><summary><span class="yn-disc" aria-hidden="true"></span>${fmt(T.masters.diffRowsToggle, { n: integer(rows.length) })}</summary>${table}</details>` : table}
           </div>`;
         })
       : html`<p class="yn-me-empty">${T.masters.noDiff}</p>`;
     parts.diff.replaceChildren(html`<section class="yn-me-section" aria-labelledby="yn-me-diff-title">
-      <div class="yn-title-with-tip"><h2 id="yn-me-diff-title" class="yn-section-title">${T.masters.diffTitle}</h2>${infoTip(T.masters.diffNote, { label: fmt(T.layout.aboutSection, { title: T.masters.diffTitle }), guide: guideHref(T.masters.diffTitle) })}</div>
+      <div class="yn-title-with-tip"><h2 id="yn-me-diff-title" class="yn-section-title" tabindex="-1" data-fk="diff:heading">${T.masters.diffTitle}</h2>${infoTip(T.masters.diffNote, { label: fmt(T.layout.aboutSection, { title: T.masters.diffTitle }), guide: guideHref(T.masters.diffTitle) })}</div>
       ${body}
     </section>`);
   }
@@ -4930,8 +5020,26 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   /** 利用者が入力したコミットメッセージ（再描画で既定文に戻さない）。null なら既定文 */
   let typedMessage = null;
   function commitMessage() {
-    const files = changedFiles();
-    return fmt(T.masters.commitTitle, { files: files.map((id) => fileName(MASTER_FILES[id].path)).join(", ") });
+    // 申請のタイトルの既定は「何を・誰の」（ファイル名を出さない。GitLab に詳しくない人も読める。§201）
+    const title = changedFiles()
+      .map((id) => {
+        const d = diffMasterDoc(docs[id]);
+        const names = [];
+        const add = (rec) => {
+          const n = id === "assignments" || id === "outside" ? memberNames().get((rec.member_id ?? "").trim()) || (rec.member_id ?? "").trim() : rowLeadText(id, rec);
+          if (n && !names.includes(n)) names.push(n);
+        };
+        for (const a of d.added) add(a.after);
+        for (const c of d.changed) add(c.after);
+        for (const r of d.removed) add(r.before);
+        const shown = names.slice(0, 3).join("、");
+        const who = names.length > 3 ? fmt(T.masters.commitTitleMore, { names: shown, n: integer(names.length - 3) }) : shown;
+        return fmt(T.masters.commitTitle, { label: id === "assignments" ? T.app.pages.plan : MASTER_FILES[id].label, names: who });
+      })
+      .join(" ／ ");
+    // 長い名前が並ぶと読みにくいので既定は 120 文字まで（GitLab の上限 255 文字は保存の側でも守る）
+    const chars = Array.from(title);
+    return chars.length <= 120 ? title : chars.slice(0, 119).join("") + "…";
   }
 
   function mrDescription() {
@@ -5125,6 +5233,64 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     focusKey(focus);
   }
 
+  /**
+   * 作業時間の紐付け先を選ぶ（§201）。データ確認の未紐付けの行（?link=1&customer=&project=）から来る。
+   * 案件を選ぶと、その案件（同じ顧客・案件名の更新前後の契約も）への対応を mapping.csv に足す。保存（申請）は人が決める
+   */
+  function openLinkDialog({ customer, project }) {
+    if (locked || pendingDraft) return;
+    returnFocusKey = "diff:heading";
+    const id = "yn-me-link-project";
+    let chosen = "";
+    const foot = html`<p class="yn-me-hint" role="status"></p>`;
+    const ok = html`<button type="button" class="yn-btn yn-btn-primary" data-role="confirm-link" disabled>${T.masters.linkAdd}</button>`;
+    const sameName = (key) => cIndex().projects.get(key)?.contracts ?? [];
+    const update = () => {
+      const list = sameName(chosen);
+      ok.disabled = list.length === 0;
+      foot.textContent = list.length > 1 ? fmt(T.masters.linkRenewals, { n: list.length }) : "";
+    };
+    // 同じ顧客の案件を先に（作業時間の顧客名と同じ名前）
+    const sameCustomer = (o) => normalizeKeyword(cIndex().projects.get(o.value)?.customer ?? "") === normalizeKeyword(customer);
+    const options = projectOptions().sort((a, b) => Number(sameCustomer(b)) - Number(sameCustomer(a)));
+    const picker = combobox({ id, name: "__link_project", options, value: "", required: true, placeholder: T.masters.projectPlaceholder, onChange: (v) => {
+      chosen = v;
+      update();
+    } });
+    ok.onclick = () => {
+      let doc = docs.mapping;
+      const have = new Set(doc.rows.map((r) => [cellOf(doc, r, "worklog_customer_name"), cellOf(doc, r, "worklog_project_name"), cellOf(doc, r, "contract_id")].join("\u0000")));
+      for (const c of sameName(chosen)) {
+        const k = [customer, project, c.contractId].join("\u0000");
+        if (have.has(k)) continue;
+        doc = addRow(doc, { worklog_customer_name: customer, worklog_project_name: project, contract_id: c.contractId }).doc;
+      }
+      dialog.close();
+      commit("mapping", doc, "diff:heading");
+      parts.diff.scrollIntoView({ block: "start" });
+    };
+    dialog.replaceChildren(html`<div class="yn-dialog-inner">
+      <header class="yn-dialog-head">
+        <h2 id="yn-me-dialog-title" class="yn-dialog-title">${T.masters.linkTitle}</h2>
+        <button type="button" class="yn-btn yn-btn-icon" aria-label=${T.breakdown.close} onclick=${() => dialog.close()}>×</button>
+      </header>
+      <div class="yn-dialog-body">
+        <dl class="yn-facts">
+          <div><dt>${T.masterFiles.colWorklogCustomer}</dt><dd>${customer}</dd></div>
+          <div><dt>${T.masterFiles.colWorklogProject}</dt><dd>${project || T.dataCheck.empty}</dd></div>
+        </dl>
+        <div class="yn-me-field"><label for=${id}>${T.masters.linkTo}</label>${picker}</div>
+        ${foot}
+        <div class="yn-me-form-foot">
+          <button type="button" class="yn-btn" onclick=${() => dialog.close()}>${T.masters.abort}</button>
+          ${ok}
+        </div>
+      </div>
+    </div>`);
+    if (!dialog.open) dialog.showModal();
+    dialog.querySelector(`#${id}`)?.focus();
+  }
+
   function openDiscardDialog() {
     returnFocusKey = "save:discard";
     dialog.replaceChildren(html`<div class="yn-dialog-inner">
@@ -5155,11 +5321,13 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const r = outcome.result;
       return html`<div class="yn-me-outcome is-ok" role="status" tabindex="-1" data-fk="save:outcome">
         <p class="yn-me-outcome-title"><span aria-hidden="true">✓</span> ${r.commitMode === "mr" ? T.masters.mrCreated : fmt(T.masters.committed, { branch: r.branch })}</p>
-        <ul>
-          ${r.mergeRequestUrl ? html`<li>${T.masters.mrLabel} <a href=${r.mergeRequestUrl} target="_blank" rel="noopener">${r.mergeRequestIid ? `!${r.mergeRequestIid}` : T.masters.open}（GitLab）</a></li>` : null}
-          ${r.commitUrl ? html`<li>${T.masters.commitLabel} <a href=${r.commitUrl} target="_blank" rel="noopener">${r.commitId ? r.commitId.slice(0, 8) : T.masters.open}（GitLab）</a></li>` : null}
-          ${r.commitMode === "mr" ? html`<li>${T.masters.branchLabel} <code>${r.branch}</code></li>` : null}
-        </ul>
+        ${r.mergeRequestUrl ? html`<p><a href=${r.mergeRequestUrl} target="_blank" rel="noopener">${T.masters.openMrInGitlab}</a></p>` : null}
+        ${r.commitUrl || r.commitMode === "mr"
+          ? html`<details class="yn-me-outcome-more"><summary><span class="yn-disc" aria-hidden="true"></span>${T.masters.gitlabDetails}</summary><ul>
+              ${r.commitUrl ? html`<li>${T.masters.commitLabel} <a href=${r.commitUrl} target="_blank" rel="noopener">${r.commitId ? r.commitId.slice(0, 8) : T.masters.open}（GitLab）</a></li>` : null}
+              ${r.commitMode === "mr" ? html`<li>${T.masters.branchLabel} <code>${r.branch}</code></li>` : null}
+            </ul></details>`
+          : null}
         <p>${r.commitMode === "mr" ? T.masters.afterMrShort : T.masters.afterCommitShort} ${infoTip(r.commitMode === "mr" ? T.masters.afterMr : T.masters.afterCommit, { label: T.masters.afterSaveTipLabel, guide: guideHref(T.mr.title) })}</p>
         <p><button type="button" class="yn-btn" data-fk="save:restart" onclick=${() => resetAll()}>${T.masters.startOver}</button></p>
       </div>`;
@@ -5193,7 +5361,48 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     return html`<p class="yn-note" data-role="other-page-changes">${fmt(T.ledger.otherPageChanges, { files: others.map((id) => `${MASTER_FILES[id].label} ${integer(diffMasterDoc(docs[id]).count)}`).join("、") })} ${[...new Set(others.map((id) => FILE_PAGE[id]))].map((href) => html`<a href=${href}>${fmt(T.ledger.openPage, { page: pageName(others.find((id) => FILE_PAGE[id] === href)) })}</a> `)}</p>`;
   }
 
+  // ---- 未申請の変更の帯（§201） ----------------------------------------------
+  // 「反映」で終わったと思って申請せずに離れないよう、変更があるあいだ画面の下に件数と申請のボタンを出す。
+  // 下の保存の欄が見えているあいだは同じボタンが 2 つにならないよう隠す
+  let saveInView = false;
+  const saveObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
+    saveInView = entries.some((e) => e.isIntersecting);
+    renderBar();
+  }) : null;
+  saveObserver?.observe(parts.save);
+  function renderBar() {
+    const n = totalChanges();
+    const show = n > 0 && !locked && !saving && !pendingDraft && !saveInView;
+    document.body.classList.toggle("yn-has-me-bar", show);
+    if (!show) {
+      parts.bar.replaceChildren();
+      return;
+    }
+    const reason = blockedReason() ?? (mode === "gitlab" && getToken() === "" ? T.masters.noTokenSave : null);
+    const toSave = () => {
+      parts.save.scrollIntoView({ block: "start" });
+      focusKey("save:heading");
+    };
+    const submit = mode === "gitlab"
+      ? hb({ type: "button", class: "yn-btn yn-btn-primary", "data-fk": "bar:submit", disabled: !!reason, title: reason, onclick: () => doSave(document.getElementById("yn-me-message")?.value ?? "") }, data.masterEdit.gitlab.commitMode === "mr" ? T.masters.barSubmit : T.masters.barSubmitDirect)
+      : hb({ type: "button", class: "yn-btn yn-btn-primary", "data-fk": "bar:to-save", onclick: toSave }, T.masters.barToSave);
+    parts.bar.replaceChildren(h("div", { class: "yn-me-bar", role: "region", "aria-label": T.masters.barLabel },
+      h("span", { class: "yn-me-bar-count" }, fmt(T.masters.barCount, { n: integer(n) })),
+      validation.errors > 0 ? h("span", { class: "yn-chip yn-chip-danger" }, fmt(T.masters.barErrors, { n: integer(validation.errors) })) : null,
+      h("span", { class: "yn-me-bar-actions" },
+        hb({ type: "button", class: "yn-btn", "data-fk": "bar:diff", onclick: () => {
+          parts.diff.scrollIntoView({ block: "start" });
+          focusKey("diff:heading");
+        } }, T.masters.barShowDiff),
+        hb({ type: "button", class: "yn-btn", "data-fk": "bar:discard", onclick: openDiscardDialog }, T.masters.barDiscard),
+        submit,
+      ),
+      reason && mode === "gitlab" ? h("span", { class: "yn-me-bar-reason yn-me-small" }, reason) : null,
+    ));
+  }
+
   function renderSave() {
+    renderBar();
     const reason = blockedReason();
     const files = changedFiles();
     const cfg = data.masterEdit;
@@ -5290,7 +5499,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     mrPanel.refresh();
     void checkLatest();
   });
-  root.append(mrPanel.el, parts.draft, parts.tabs, parts.panel, parts.check, parts.diff, parts.impact, parts.save, dialog, tooltip.el, cellActions.el, cellEditor.el);
+  root.append(mrPanel.el, parts.draft, parts.tabs, parts.panel, parts.check, parts.diff, parts.impact, parts.save, parts.bar, dialog, tooltip.el, cellActions.el, cellEditor.el);
   renderAll();
   mrPanel.refresh();
   void checkLatest();
@@ -5309,6 +5518,13 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const tr = root.querySelector(`tr.yn-me-plan-row[data-member="${CSS.escape(initialMember)}"]`);
       if (tr) tr.scrollIntoView({ block: "center" });
     });
+  }
+  // データ確認の未紐付けの「紐付け先を選ぶ」から来たとき（?link=1&customer=&project=。§201）
+  if (initialLink && active === MASTER_FILES.mapping.view && typeof initialLink.customer === "string" && initialLink.customer !== "") {
+    const go = () => openLinkDialog({ customer: initialLink.customer, project: initialLink.project ?? "" });
+    // 前回の下書きが残っているときは、戻すか捨てるかを決めてから開く
+    if (pendingDraft) afterDraft = go;
+    else requestAnimationFrame(go);
   }
   // データ確認の「案件に登録」「単価を登録」から来たとき（?new=1&列名=値）は、値を入れた追加のダイアログを開く（§103。保存は人が決める）
   if (initialAdd && active !== PLAN_VIEW_ID && VIEW_IDS.includes(active)) {

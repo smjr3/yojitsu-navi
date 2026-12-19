@@ -66,7 +66,8 @@ export function summaryKpis({ model, store, scope, totals, forecast, compare, fy
       label: fmt(T.kpi.forecast, { fy: fiscalYearLabel(forecast.fiscalYear), method: methodLabel(forecast.method, model.config) }),
       value: money(forecast.forecastGrossProfit, unit),
       sub: fmt(T.kpi.forecastSub, { budget: money(forecast.targetBudget, unit), cost: money(forecast.forecastCost, unit) }),
-      status: forecastStatus(forecast),
+      // 件数を押すと、このチームの超過見込みの案件だけの案件一覧へ（§201）
+      status: forecastStatus(forecast, (f) => store.href("./contracts", { team: scope.teamId }, { view: "table", f: `${f},outside` })),
       breakdown: () => bd.forecastTotalsSpec({ model, totals: forecast, unit, contractIds: scope.contractIds, detailHref }),
       emphasis: true,
     }),

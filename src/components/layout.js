@@ -210,3 +210,100 @@ export function loadModel(file, options) {
 export function note(text, kind = "info") {
   return html`<p class=${`yn-note yn-note-${kind}`}>${text}</p>`;
 }
+
+/**
+ * 詳細画面の節の目次（SPEC §201）。ページの見出し（h2.yn-section-title）を拾って 1 行のリンクにし、
+ * スクロールしても固定ヘッダーの下に残す。セルは後から描かれるので main の変化を見て作り直す。
+ * 見出しが 2 つ未満なら出さない
+ */
+export function sectionNav() {
+  const nav = document.createElement("nav");
+  nav.className = "yn-section-nav";
+  nav.setAttribute("aria-label", T.layout.sectionNavLabel);
+  nav.hidden = true;
+  const list = document.createElement("ul");
+  nav.append(list);
+  let last = "";
+  let built = false;
+  let mo = null;
+  let queued = false;
+  let current = null;
+  const slug = (i) => `yn-sec-${i + 1}`;
+  const build = () => {
+    queued = false;
+    const main = nav.closest("main") ?? document.getElementById("observablehq-main");
+    if (!main) return;
+    if (!nav.isConnected) {
+      // 描き直し（期間を変えたなど）で外れた目次は、本文を見るのをやめる
+      if (built) mo?.disconnect();
+      return;
+    }
+    built = true;
+    const heads = [...main.querySelectorAll("h2.yn-section-title")].filter((h) => !h.closest("dialog, details:not([open]), .yn-section-nav") && h.textContent.trim() && h.offsetParent !== null);
+    const items = heads.map((h, i) => {
+      const box = h.closest(".yn-section-head") ?? h;
+      if (!box.id || box.id.startsWith("yn-sec-")) box.id = slug(i);
+      return { id: box.id, text: h.textContent.trim() };
+    });
+    const key = items.map((x) => `${x.id}\u0001${x.text}`).join("\u0002");
+    if (key === last) return;
+    last = key;
+    list.replaceChildren(
+      ...items.map((x) => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = `#${x.id}`;
+        a.textContent = x.text;
+        if (x.id === current) a.setAttribute("aria-current", "location");
+        li.append(a);
+        return li;
+      }),
+    );
+    nav.hidden = items.length < 2;
+    watchCurrent(items.map((x) => document.getElementById(x.id)).filter(Boolean));
+  };
+  // 見ている節: 画面の上から 4 割の線より上に来た最後の見出し（無ければ先頭）。スクロールのたびに 1 フレームに 1 回だけ数える
+  let heads = [];
+  let ticking = false;
+  const markCurrent = () => {
+    ticking = false;
+    // 描き直しで外れた目次は見るのをやめる
+    if (!nav.isConnected && built) return removeEventListener("scroll", onScroll);
+    if (heads.length === 0) return;
+    const line = innerHeight * 0.4;
+    let top = heads[0].id;
+    for (const el of heads) if (el.getBoundingClientRect().top <= line) top = el.id;
+    if (top === current) return;
+    current = top;
+    for (const a of list.querySelectorAll("a")) {
+      if (a.getAttribute("href") === `#${top}`) a.setAttribute("aria-current", "location");
+      else a.removeAttribute("aria-current");
+    }
+    const on = list.querySelector("a[aria-current]");
+    if (on && list.scrollWidth > list.clientWidth + 1) list.scrollLeft = Math.max(0, on.offsetLeft - 16);
+  };
+  const onScroll = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(markCurrent);
+  };
+  const watchCurrent = (els) => {
+    heads = els;
+    current = null;
+    onScroll();
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(build);
+  };
+  requestAnimationFrame(() => {
+    const main = nav.closest("main") ?? document.getElementById("observablehq-main");
+    if (!main) return;
+    mo = new MutationObserver(schedule);
+    mo.observe(main, { childList: true, subtree: true });
+    build();
+  });
+  return nav;
+}

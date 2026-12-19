@@ -524,7 +524,7 @@ test.describe("gitlab モード", () => {
     await save.click();
     const outcome = page.locator(".yn-me-outcome.is-ok");
     await expect(outcome).toContainText("変更を申請しました");
-    await expect(outcome.getByRole("link", { name: /!12/ })).toHaveAttribute("href", "https://gitlab.test/grp/yojitsu-navi/-/merge_requests/12");
+    await expect(outcome.getByRole("link", { name: "申請を GitLab で開く" })).toHaveAttribute("href", "https://gitlab.test/grp/yojitsu-navi/-/merge_requests/12");
     await expect(outcome).toContainText(/masters\/\d{8}-\d{6}-taro/);
     const calls = saveCalls(mock);
     expect(calls.map((c) => `${c.method} ${c.url.replace(GITLAB, "")}`)).toEqual(["GET /user", "POST /projects/grp%2Fyojitsu-navi/repository/commits", "POST /projects/grp%2Fyojitsu-navi/merge_requests"]);

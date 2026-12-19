@@ -117,6 +117,7 @@ describe("マスタ編集での契約外予定", () => {
       rates: parseMasterDoc("rates", f.rates),
       teams: parseMasterDoc("teams", f.teams),
       contracts: parseMasterDoc("contracts", f.contracts),
+      mapping: parseMasterDoc("mapping", f.mapping),
       customerTeams: parseMasterDoc("customerTeams", emptyMasterText("customerTeams")),
       holidays: parseMasterDoc("holidays", f.holidays),
       assignments: parseMasterDoc("assignments", f.assignments),

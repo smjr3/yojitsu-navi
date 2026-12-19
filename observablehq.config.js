@@ -47,6 +47,7 @@ import ja from "./src/i18n/ja.js";
 import { badgeConfig, mrBadgeScript } from "./src/components/header-badge.js";
 import { myHoursConfig, myHoursScript } from "./src/components/my-hours.js";
 import { appearanceConfig, appearanceScript } from "./src/components/appearance.js";
+import { searchScript } from "./src/components/global-search.js";
 import { withGitLabEnv } from "./src/components/gitlab-env.js";
 import { siteSettingsOf } from "./src/components/site-settings.js";
 import { faviconLink } from "./src/components/favicon.js";
@@ -119,6 +120,7 @@ function header({ path }) {
   // 設定と「⋯」は、他のリンクと見分けられるアイコンのボタン（§28。テーマの切替は設定画面だけ）
   const gear = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.4.5.4h4c.3 0 .5-.2.5-.4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>`;
   const dots = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>`;
+  const lens = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></g></svg>`;
   const settingsOn = path === "/settings";
   const moreOn = MORE.some(isOn);
   const more = `<span class="yn-more"><button type="button" class="yn-icon-btn yn-more-btn${moreOn ? " is-current" : ""}" aria-haspopup="true" aria-expanded="false" aria-controls="yn-more-menu" aria-label="${escapeHtml(ja.app.more)}" title="${escapeHtml(ja.app.more)}">${dots}</button>${badge.replace('class="yn-mr-badge"', 'class="yn-mr-badge yn-more-badge"')}<span class="yn-more-menu" id="yn-more-menu" hidden>${MORE.map((i) => link(i, "yn-more-item")).join("")}${SITE.links.map((l) => `<a class="yn-more-item yn-more-ext" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.name)}</a>`).join("")}</span></span>`;
@@ -126,7 +128,7 @@ function header({ path }) {
   <a class="yn-brand" href="/"><span class="yn-brand-mark" aria-hidden="true"></span>${escapeHtml(ja.app.name)}</a>
   <nav class="yn-tabs" aria-label="${escapeHtml(ja.app.tabsLabel)}">${NAV.map((i) => link(i, "yn-tab")).join("")}</nav>
   <div id="yn-unit-slot" class="yn-unit-slot"></div>
-  <nav class="yn-tools" aria-label="${escapeHtml(ja.app.toolsLabel)}">${TOOLS.map((i) => link(i, "yn-tool")).join("")}<span class="yn-icon-tools"><a class="yn-icon-btn yn-settings-link" href="/settings" aria-label="${escapeHtml(ja.app.settings)}" title="${escapeHtml(ja.app.settings)}"${settingsOn ? ' aria-current="page"' : ""}>${gear}</a>${more}</span></nav>
+  <nav class="yn-tools" aria-label="${escapeHtml(ja.app.toolsLabel)}">${TOOLS.map((i) => link(i, "yn-tool")).join("")}<span class="yn-icon-tools"><button type="button" class="yn-icon-btn yn-search-btn" aria-label="${escapeHtml(ja.globalSearch.button)}" title="${escapeHtml(ja.globalSearch.button)}" aria-keyshortcuts="/ Control+K">${lens}</button><a class="yn-icon-btn yn-settings-link" href="/settings" aria-label="${escapeHtml(ja.app.settings)}" title="${escapeHtml(ja.app.settings)}"${settingsOn ? ' aria-current="page"' : ""}>${gear}</a>${more}</span></nav>
 </div>
 <div id="yn-filterbar-slot" class="yn-filterbar-slot"></div>`;
 }
@@ -267,6 +269,8 @@ const MORE_SCRIPT = `(() => {
 })();`;
 const BADGE_SCRIPT = mrBadgeScript(badgeConfig(masterEditConfig(), ja.app.mrBadge));
 // ヘッダー右上の「今月の残り」（§113）と確認が必要な実績のベル（§157）
+// ヘッダーの全体検索（§201）
+const SEARCH_SCRIPT = searchScript(ja.globalSearch);
 const MY_HOURS_SCRIPT = myHoursScript(myHoursConfig(masterEditConfig(), ja.myHours, ja.notices, SITE.entryUrl));
 /**
  * バージョン情報（設定画面に出す、§59）: package.json の version・ビルドしたコミット・ビルド日時（JST）。
@@ -293,7 +297,7 @@ function buildInfo() {
 }
 const BUILD = buildInfo();
 const BUILD_META = `<meta name="yn-build" data-version="${escapeHtml(BUILD.version)}" data-commit="${escapeHtml(BUILD.commit)}" data-built-at="${escapeHtml(BUILD.builtAt)}">`;
-const head = `${faviconLink()}${BUILD_META}<meta name="color-scheme" content="light dark">${FONT_LINKS}<script>${FONT_SCRIPT}</script><script>${THEME_SCRIPT}</script><script>${BADGE_SCRIPT}</script><script>${MY_HOURS_SCRIPT}</script><script>${SCROLL_SCRIPT}</script><script>${MORE_SCRIPT}</script><script>${PRERENDER_SCRIPT}</script><script type="speculationrules">${SPECULATION_RULES}</script>`;
+const head = `${faviconLink()}${BUILD_META}<meta name="color-scheme" content="light dark">${FONT_LINKS}<script>${FONT_SCRIPT}</script><script>${THEME_SCRIPT}</script><script>${BADGE_SCRIPT}</script><script>${MY_HOURS_SCRIPT}</script><script>${SEARCH_SCRIPT}</script><script>${SCROLL_SCRIPT}</script><script>${MORE_SCRIPT}</script><script>${PRERENDER_SCRIPT}</script><script type="speculationrules">${SPECULATION_RULES}</script>`;
 
 export default {
   title: ja.app.name,
@@ -317,7 +321,8 @@ export default {
   // ファイル名は worklogKey(id)（英数字以外の ID は "~"＋16進。ローダ・画面の fetchWorklogs も同じ関数を使う）
   // ヘッダー右上の「今月の残り」（§113）は全ページの head のスクリプトが読むので、固定のパス dist/data/my-month.json に出す
   // メンバー詳細（/member）はその人の分だけを固定のパス dist/data/members/<社員番号>.json で読む（SPEC §191）
-  dynamicPaths: [...contractIds().map((id) => `/data/worklogs/${worklogKey(id)}.json`), ...memberIds().map((id) => `/data/members/${worklogKey(id)}.json`), "/data/my-month.json"],
+  // ヘッダーの全体検索（§201）も全ページの head のスクリプトが読むので、固定のパス dist/data/search.json に出す
+  dynamicPaths: [...contractIds().map((id) => `/data/worklogs/${worklogKey(id)}.json`), ...memberIds().map((id) => `/data/members/${worklogKey(id)}.json`), "/data/my-month.json", "/data/search.json"],
   head,
   toc: false,
   pager: false,

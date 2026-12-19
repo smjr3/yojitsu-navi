@@ -8,7 +8,7 @@ import { addMonths, isValidYearMonth, monthRange } from "./calendar.js";
 import { parseNumberCell } from "./csv.js";
 import type { YearMonth } from "./types.js";
 import type { MasterDoc } from "./masterEdit.js";
-import { rowRecord, diffMasterDoc } from "./masterEdit.js";
+import { rowRecord, diffMasterDoc, revertRow, restoreRow } from "./masterEdit.js";
 
 export interface PlanChangeRun {
   from: YearMonth;
@@ -96,4 +96,19 @@ export function planChangeSummary(doc: MasterDoc, { targetCol, valueCol }: { tar
     out.push({ memberId, target, runs });
   }
   return out;
+}
+
+/**
+ * 1 人 × 1 作業の変更だけを元に戻す（保存前の変更内容の「元に戻す」。SPEC §201）。
+ * その人・その作業を指していた行（編集前か編集後のどちらか）を、追加した行は消し、変えた行は元の値に、消した行は元の位置に戻す。
+ * ほかの人・ほかの作業の変更はそのまま残す。
+ */
+export function revertPlanChange(doc: MasterDoc, { targetCol }: { targetCol: string }, memberId: string, target: string): MasterDoc {
+  const hit = (r: Record<string, string>) => (r.member_id ?? "").trim() === memberId && (r[targetCol] ?? "").trim() === target;
+  const diff = diffMasterDoc(doc);
+  let next = doc;
+  for (const a of diff.added) if (hit(a.after)) next = revertRow(next, a.rowId);
+  for (const c of diff.changed) if (hit(c.before) || hit(c.after)) next = revertRow(next, c.rowId);
+  for (const r of diff.removed) if (hit(r.before)) next = restoreRow(next, r.rowId);
+  return next;
 }

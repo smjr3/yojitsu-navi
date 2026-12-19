@@ -217,7 +217,7 @@ export {
   type WorkSeriesMonth,
 } from "./timeBuckets.js";
 export { loadLevelOf, orgChartAt, type OrgChange, type OrgChart, type OrgChartNode, type OrgLoadLevel, type OrgLoadLine, type OrgPerson } from "./orgChart.js";
-export { planChangeSummary, type PlanChange, type PlanChangeRun } from "./planChanges.js";
+export { planChangeSummary, revertPlanChange, type PlanChange, type PlanChangeRun } from "./planChanges.js";
 export { SITE_SETTING_KEYS, MONEY_UNITS, NOTICE_MONTHS_MIN, NOTICE_MONTHS_MAX, NOTICE_UNTIL_CLOSING, isNoticeUntilClosing, CLOSING_DAY_MAX, CLOSING_DAY_MIN, PLAN_GAP_PERCENTS, applySiteSettings, isWebUrl, parseClosingDay, parseDayHours, parseGapHours, parseGapPercent, parseNoticeMonths, parseStandardHours, parseSiteLinks, settingsMap, validateSiteSettings, type SiteLink, type SiteSettingKey } from "./siteSettings.js";
 
 export { contractCoversDate, periodDatesOf, periodText } from "./periodDates.js";

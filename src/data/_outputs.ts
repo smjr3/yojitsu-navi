@@ -6,7 +6,7 @@
  * Model の計算は 1 回だけ）、結果を Framework のキャッシュに置く。ローダを個別に動かしても、まとめて作っても同じ中身になる
  * （docs/DATA_LOADERS.md「6. 増分ビルド」、SPEC §102）。
  */
-import { buildMyHoursPayload, buildNotices, addMonths, noticeClosingDates, noticeFirstMonth, noticeItemsByMember, NOTICE_MONTHS, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
+import { customerKey, effectiveStartDateOf, buildMyHoursPayload, buildNotices, addMonths, noticeClosingDates, noticeFirstMonth, noticeItemsByMember, NOTICE_MONTHS, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
 import type { ParsedDataset } from "../core/csv.js";
 import { buildMastersPayload } from "./_masters.js";
 import { loadDataset } from "../../scripts/lib/load.js";
@@ -248,6 +248,80 @@ function mastersOutput(ctx: OutputContext) {
 }
 
 /**
+ * ヘッダーの全体検索（SPEC §201）。期間・チームの絞り込みに関係なく、案件・顧客・メンバー・チームを名前で探すための一覧。
+ * 名前とリンク先に要る ID、印（契約の終わった案件・終了した人）を付けるための日付だけ。金額・時間は入れない
+ */
+function searchOutput(ctx: OutputContext) {
+  const parsed = ctx.parsed();
+  const model = ctx.model();
+  // 今日（ビルドの基準日）に効いている行。まだ始まっていない行だけの人・チームは最初の行（§201）
+  const asOf = model.meta.asOf;
+  const latest = <T extends { effectiveFrom: string; effectiveDate?: string }>(rows: readonly T[], key: (r: T) => string): Map<string, T> => {
+    const m = new Map<string, T>();
+    for (const r of rows) {
+      const prev = m.get(key(r));
+      const day = effectiveStartDateOf(r);
+      if (!prev) {
+        m.set(key(r), r);
+        continue;
+      }
+      const prevDay = effectiveStartDateOf(prev);
+      // 効いている行のうち最も新しい行。効いている行が無ければ最も古い行
+      const better = day <= asOf ? prevDay > asOf || prevDay <= day : prevDay > asOf && day < prevDay;
+      if (better) m.set(key(r), r);
+    }
+    return m;
+  };
+  const teams = latest(parsed.dataset.teams, (t) => t.teamId);
+  const teamName = (id: string | null | undefined) => (id ? (teams.get(id)?.name ?? "") : "");
+  const teamPath = (id: string): string => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    let cur = teams.get(id)?.parentTeamId ?? null;
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const t = teams.get(cur);
+      if (!t) break;
+      names.unshift(t.name);
+      cur = t.parentTeamId;
+    }
+    return names.join(" / ");
+  };
+  const contracts = model.contracts.map(({ contract: c }) => ({
+    id: c.contractId,
+    customer: c.customerName,
+    project: c.projectName,
+    team: teamName(c.teamId),
+    from: c.startDate ?? (c.startMonth ? `${c.startMonth}-01` : ""),
+    to: c.endDate ?? (c.endMonth ? `${c.endMonth}-31` : ""),
+  }));
+  const customers = new Map<string, { key: string; name: string; n: number }>();
+  for (const c of contracts) {
+    const key = customerKey(c.customer);
+    const cur = customers.get(key);
+    if (cur) cur.n += 1;
+    else customers.set(key, { key, name: c.customer, n: 1 });
+  }
+  const members = [...latest(parsed.dataset.members, (m) => m.memberId).values()].map((m) => ({
+    id: m.memberId,
+    name: m.name,
+    team: teamName(m.teamId),
+    org: [m.division, m.department, m.section].filter(Boolean).join(" "),
+    ...(m.status === "left" ? { leave: m.leave ?? "permanent", leaveFrom: m.effectiveDate ?? `${m.effectiveFrom}-01` } : {}),
+  }));
+  // 人は所属→社員番号の順（ロケールに依らない比較。§79）
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  members.sort((a, b) => cmp(a.org, b.org) || cmp(a.team, b.team) || cmp(a.id, b.id));
+  return {
+    contracts,
+    customers: [...customers.values()],
+    members,
+    teams: [...teams.values()].map((t) => ({ id: t.teamId, name: t.name, path: teamPath(t.teamId) })),
+    _build: buildStamp(),
+  };
+}
+
+/**
  * 集計の出力（ローダ src/data/<名前>.json.ts → data/<名前>.json）。どれも data/ 全体から作るので、データが 1 行でも変われば作り直す。
  * ローダを足したらここにも足す（tests/unit/incremental-build.test.ts が src/data のローダと突き合わせる）
  */
@@ -264,6 +338,7 @@ export const AGGREGATE_OUTPUTS = {
   "dataset-issues": datasetIssuesOutput,
   masters: mastersOutput,
   "future-work": futureWorkOutput,
+  search: searchOutput,
 } as const satisfies Record<string, (ctx: OutputContext) => unknown>;
 
 export { worklogDetailOf } from "./_shared.js";

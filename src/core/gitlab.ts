@@ -323,7 +323,8 @@ export async function saveToGitLab(fetchImpl: FetchLike, req: SaveRequest): Prom
     created = await request<{ web_url?: string; iid?: number }>(fetchImpl, "mr", `${projectPath(cfg)}/merge_requests`, token, "POST", {
       source_branch: branch,
       target_branch: cfg.gitlab.targetBranch,
-      title: req.message,
+      // GitLab の MR のタイトルは 255 文字まで（超えると作れず、ブランチだけ残る）。コミットのメッセージは全文のまま
+      title: mrTitle(req.message),
       description: req.description ?? "",
       remove_source_branch: true,
     });
@@ -656,4 +657,10 @@ export async function mergeMergeRequest(fetchImpl: FetchLike, cfg: MasterEditCon
 export async function closeMergeRequest(fetchImpl: FetchLike, cfg: MasterEditConfig, token: string, iid: number): Promise<void> {
   ensureConfigured(cfg);
   await request(fetchImpl, "close", `${projectPath(cfg)}/merge_requests/${iid}`, token0(token), "PUT", { state_event: "close" });
+}
+
+/** MR のタイトル: 255 文字まで（超える分は「…」で切る。文字は code point で数える） */
+export function mrTitle(message: string): string {
+  const chars = Array.from(message);
+  return chars.length <= 255 ? message : chars.slice(0, 254).join("") + "…";
 }

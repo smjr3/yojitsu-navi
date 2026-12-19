@@ -78,7 +78,13 @@ export function noticeBell(doc, notices, me, L) {
     if (it.kind === "outOfPeriod") return L.msgOutOfPeriod.replace("{project}", p).replace("{month}", ym(it.month));
     return L.msgNotFound.replace("{project}", p);
   }
-  function rowsOf(list) {
+  // データ確認の該当する節を、その人の分だけにして開く（§201）。契約期間外は「契約期間外の実績」、ほかは「未紐付けの作業時間」
+  function checkHref(personId, it) {
+    var base = me.dataCheckHref || "./data-check";
+    var sec = it.kind === "ended" || it.kind === "outOfPeriod" ? "dc-outOfPeriod" : "dc-unmapped";
+    return base + "?member=" + encodeURIComponent(personId) + "#" + sec;
+  }
+  function rowsOf(list, personId) {
     var ul = el("ul", "yn-notice-list");
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
@@ -102,6 +108,11 @@ export function noticeBell(doc, notices, me, L) {
         days.appendChild(more);
       }
       li.appendChild(days);
+      if (personId) {
+        var go = el("a", "yn-notice-item-link", L.itemToDataCheck);
+        go.href = checkHref(personId, it);
+        li.appendChild(go);
+      }
       ul.appendChild(li);
     }
     return ul;
@@ -174,7 +185,7 @@ export function noticeBell(doc, notices, me, L) {
   // メンバー別の画面（me.only）: その人の行だけ（閲覧する人・チームで絞らない）
   if (me.only) {
     var own = listOf(me.id);
-    return own.length > 0 ? { list: rowsOf(own), count: own.length, copy: copyButton(me.name || me.id, own) } : null;
+    return own.length > 0 ? { list: rowsOf(own, me.id), count: own.length, copy: copyButton(me.name || me.id, own) } : null;
   }
   // その月に在籍していない人（終了・一時不在）は teams に載らない。本人の分も出さない
   // （トークンの期限の知らせ §167 は実績と関係なく出す）
@@ -232,7 +243,7 @@ export function noticeBell(doc, notices, me, L) {
     head.appendChild(el("span", "yn-notice-name", me.name));
     head.appendChild(el("span", "yn-notice-count", L.count.replace("{n}", String(mine.length))));
     sec.appendChild(head);
-    sec.appendChild(rowsOf(mine));
+    sec.appendChild(rowsOf(mine, me.id));
     pop.appendChild(sec);
   }
   if (team.length > 0) {
@@ -245,7 +256,7 @@ export function noticeBell(doc, notices, me, L) {
       s.appendChild(el("span", "yn-notice-name", team[k].name));
       s.appendChild(el("span", "yn-notice-count", L.count.replace("{n}", String(team[k].list.length))));
       d.appendChild(s);
-      d.appendChild(rowsOf(team[k].list));
+      d.appendChild(rowsOf(team[k].list, team[k].id));
       ts.appendChild(d);
     }
     pop.appendChild(ts);

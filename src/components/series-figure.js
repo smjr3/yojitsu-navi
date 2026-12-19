@@ -60,11 +60,25 @@ function monthBreakdown(model, contractIds, unit) {
   };
 }
 
-export function monthlyFigure({ model, series, unit, dark, history, contractIds = null, period, exportName, title = T.charts.monthlyTitle, table = true }) {
+export function monthlyFigure({ model, series, unit, dark, history, contractIds = null, period, exportName, title = T.charts.monthlyTitle, table = true, monthSpec = null }) {
   const startMonth = model.config.fiscalYearStartMonth;
   const asOfMonth = model.meta.asOfMonth;
+  const byMonth = monthBreakdown(model, contractIds, unit);
+  // 棒を押すとその期間の内訳（§201）: 実績のある期間は案件ごとの実績、まだ実績の無い期間は予算。
+  // 1 案件の詳細は monthSpec（その月の人ごとの実績）。日・週は棒が細かいので押せない（月・四半期・年度だけ）
+  const pickSpec = (d, u) => {
+    if (u === "month" && monthSpec) {
+      const spec = monthSpec(d.month, d);
+      if (spec) return spec;
+    }
+    const months = u === "month" ? [d.month] : [...(d.months ?? [])].sort();
+    const r = { month: months[0], period: { from: months[0], to: months[months.length - 1] } };
+    const p = r.period;
+    return d.cost > 0 ? costAggregateSpec({ model, contractIds, period: p, unit }) : u === "month" ? byMonth.budget(r) : budgetAggregateSpec({ model, contractIds, period: p, unit });
+  };
   const figure = (u, controls, data, sub) => {
     const isMonth = u === "month";
+    const onPick = u === "month" || u === "quarter" || u === "year" ? (d, opener) => openBreakdown(() => pickSpec(d, u), opener) : null;
     const opts = isMonth
       ? {}
       : { tick: (d, i) => bucketTick(d, i, startMonth), tipLabel: (d) => bucketTipValue(d, startMonth, d.isActual ? "" : T.charts.suffixForecast), tipName: T.charts.tipPeriod, minBar: 1, fitDots: true };
@@ -73,7 +87,7 @@ export function monthlyFigure({ model, series, unit, dark, history, contractIds 
       subtitle: sub,
       legend: monthlyLegend(dark, data),
       controls,
-      draw: (width, height) => monthlyChart({ series: data, monthSeries: series, unit, dark, width, height, asOfMonth, title, ...opts }),
+      draw: (width, height) => monthlyChart({ series: data, monthSeries: series, unit, dark, width, height, asOfMonth, title, onPick, ...opts }),
       // 月の表の数字は押すと案件ごとの内訳（§187）
       after: table ? tableDetails(seriesTable(data, { unit, exportName: isMonth ? exportName : `${exportName}_${u}`, ...(isMonth ? { breakdownOf: monthBreakdown(model, contractIds, unit) } : { label: (d) => bucketLabel(d, startMonth) }) })) : null,
     });

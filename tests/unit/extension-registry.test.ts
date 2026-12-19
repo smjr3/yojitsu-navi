@@ -70,8 +70,10 @@ describe("マスタ（画面で編集するデータ）の登録", () => {
   });
 
   it("台帳のファイルはマスタ編集のタブ（LEDGER_VIEWS）に 1 つずつ並ぶ", () => {
-    const ledger = MASTER_FILE_IDS.filter((id) => MASTER_FILES[id].page === "ledger");
+    // 別のタブの中で編集するファイル（view。§201 の作業時間の紐付け）はタブにしない
+    const ledger = MASTER_FILE_IDS.filter((id) => MASTER_FILES[id].page === "ledger" && !MASTER_FILES[id].view);
     expect([...LEDGER_VIEWS].sort()).toEqual([...ledger].sort());
+    for (const id of MASTER_FILE_IDS.filter((x) => MASTER_FILES[x].view)) expect(LEDGER_VIEWS, `${id} の view`).toContain(MASTER_FILES[id].view);
   });
 
   it("変更者・変更日を書くファイルは stamped で決まる", () => {

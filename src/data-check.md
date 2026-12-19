@@ -39,6 +39,20 @@ const officialByName = officialProjectLookup(issuesData?.officialProjects);
 const registerHref = (row) => registerContractHref(row, officialByName);
 // 正式な案件IDは名前で出す（顧客 / 案件名（ID））。一覧に無い ID はそのまま（§127）
 const officialById = new Map((issuesData?.officialProjects ?? []).map((p) => [p.projectId, p]));
+// ベルの「データ確認で見る」から来たとき（?member=社員番号。§201）は、未紐付け・契約期間外をその人の分だけにする
+const onlyMember = new URLSearchParams(location.search).get("member") || null;
+const ofMember = (g) => !onlyMember || (g.members ?? []).some((m) => m.memberId === onlyMember);
+const memberFilterNote = (groups) => {
+  if (!onlyMember) return null;
+  const name = model?.members.find((m) => m.memberId === onlyMember)?.name ?? groups.flatMap((g) => g.members ?? []).find((m) => m.memberId === onlyMember)?.memberName ?? onlyMember;
+  const all = new URL(location.href);
+  all.searchParams.delete("member");
+  return html`<p class="yn-filter-note">${statusChip("neutral", fmt(T.dataCheck.onlyMember, { name }))} <a href=${all.pathname + all.search + all.hash}>${T.dataCheck.showAllMembers}</a></p>`;
+};
+// 未紐付けの作業時間を、案件を選んで紐付ける（§201。マスタ編集の案件のタブで紐付けを足して申請）
+const linkHref = (g) => mastersHref("contracts", { link: "1", customer: g.customerName, project: g.projectName });
+// 案件名が空の行は出さない（空の案件名の紐付けはその顧客の他の案件の作業時間まで拾う予備の規則になるため）
+const linkable = (g) => g.reason === "NO_RULE" && g.taskCode === undefined && !g.fromTask && (g.customerName ?? "").trim() !== "" && (g.projectName ?? "").trim() !== "";
 const officialLabel = (id) => {
   const p = officialById.get(id);
   return p ? `${[p.customerName, p.projectName].filter(Boolean).join(" / ")}（${id}）` : id;
@@ -133,18 +147,25 @@ if (model) {
   const sec = openSection("unmapped");
   display(sec.el);
   // 契約期間外は下の「契約期間外の実績」に分ける（§103）
-  const rows = model.unmapped.filter((g) => g.reason !== "OUT_OF_PERIOD").map((g) => ({ ...g, reasonLabel: UNMAPPED_REASON_LABELS[g.reason] ?? g.reason }));
-  // 未登録の案件（作業名から抜き出した案件名。§97）は、本当に案件があれば人が登録する（自動では登録しない。§103）
-  const registerCol = rows.some((r) => r.reason === "UNREGISTERED_PROJECT")
+  const all = model.unmapped.filter((g) => g.reason !== "OUT_OF_PERIOD");
+  const rows = all.filter(ofMember).map((g) => ({ ...g, reasonLabel: UNMAPPED_REASON_LABELS[g.reason] ?? g.reason }));
+  const filterNote = memberFilterNote(all);
+  if (filterNote) sec.body.append(filterNote);
+  // 未登録の案件（作業名から抜き出した案件名。§97）は、本当に案件があれば人が登録する（自動では登録しない。§103）。
+  // 紐付けルールの無い名前は、紐付け先の案件を選んで足す（§201）
+  const actionOf = (r) => (r.reason === "UNREGISTERED_PROJECT" ? "register" : linkable(r) ? "link" : "");
+  const registerCol = rows.some((r) => actionOf(r) !== "")
     ? [
         {
           key: "action",
           label: T.dataCheck.colAction,
           type: "custom",
-          get: (r) => (r.reason === "UNREGISTERED_PROJECT" ? T.dataCheck.registerContract : ""),
+          get: (r) => (actionOf(r) === "register" ? T.dataCheck.registerContract : actionOf(r) === "link" ? T.dataCheck.linkContract : ""),
           render: (r) => {
-            if (r.reason !== "UNREGISTERED_PROJECT") return "";
-            return linkButton(registerHref(r), T.dataCheck.registerContract, fmt(T.dataCheck.registerContractAria, { name: [r.customerName, r.projectName].filter(Boolean).join(" / ") }));
+            const name = [r.customerName, r.projectName].filter(Boolean).join(" / ");
+            if (actionOf(r) === "register") return linkButton(registerHref(r), T.dataCheck.registerContract, fmt(T.dataCheck.registerContractAria, { name }));
+            if (actionOf(r) === "link") return linkButton(linkHref(r), T.dataCheck.linkContract, fmt(T.dataCheck.linkContractAria, { name }));
+            return "";
           },
           exportValue: () => "",
         },
@@ -184,7 +205,10 @@ if (model) {
 if (model) {
   const sec = openSection("outOfPeriod");
   display(sec.el);
-  const groups = model.unmapped.filter((g) => g.reason === "OUT_OF_PERIOD");
+  const allGroups = model.unmapped.filter((g) => g.reason === "OUT_OF_PERIOD");
+  const groups = allGroups.filter(ofMember);
+  const filterNote = memberFilterNote(allGroups);
+  if (filterNote) sec.body.append(filterNote);
   const periodText = (g) => (g.contracts ?? []).map((c) => contractPeriodJa(c)).join("、");
   const rows = groups.map((g) => ({ ...g, contractText: (g.contracts ?? []).map((c) => c.contractId).join("、"), contractPeriod: periodText(g), workPeriod: g.firstDate === g.lastDate ? g.firstDate : `${g.firstDate}〜${g.lastDate}` }));
   if (rows.length === 0) sec.body.append(emptyState({ title: T.dataCheck.outOfPeriodEmpty, icon: "✓" }));
@@ -442,6 +466,8 @@ if (model) {
     r.hours += w.hours ?? 0;
     r.months.push({ month: w.ref?.month ?? "", hours: w.hours ?? 0 });
   }
+  // 最新の役職（単価は役職か社員番号で引く。§5）
+  const titleOf = (id) => model.members.filter((m) => m.memberId === id).reduce((a, m) => (!a || a.effectiveFrom <= m.effectiveFrom ? m : a), null)?.title ?? "";
   const rows = [...byMember.values()].map((r) => {
     const months = r.months.sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
     return { ...r, months, monthCount: months.length, firstMonth: months[0]?.month ?? "", lastMonth: months[months.length - 1]?.month ?? "" };
@@ -472,6 +498,15 @@ if (model) {
               subtitle: T.dataCheck.rateMissingTitle,
               sections: [{ table: { columns: [{ label: T.charts.colMonth }, { label: T.columns.hours, align: "num" }], rows: r.months.map((m) => [monthJa(m.month), formatHours(m.hours)]) } }],
             }),
+          },
+          // 単価を入れる（§201）: その人の役職の単価を足す追加のダイアログ（役職が無ければ社員番号＝個人の単価）。適用開始は単価の無い最初の月
+          {
+            key: "action",
+            label: T.dataCheck.colAction,
+            type: "custom",
+            get: () => T.dataCheck.addRate,
+            render: (r) => linkButton(mastersHref("rates", { new: "1", key: titleOf(r.memberId) || r.memberId, effective_from: r.firstMonth, effective_date: r.firstMonth ? `${r.firstMonth}-01` : "" }), T.dataCheck.addRate, fmt(T.dataCheck.addRateAria, { name: r.memberName || r.memberId })),
+            exportValue: () => "",
           },
         ],
         rows,
@@ -514,6 +549,15 @@ if (model) {
               subtitle: T.dataCheck.unknownTitle,
               sections: [{ table: { columns: [{ label: T.dataCheck.colCustomer }, { label: T.columns.hours, align: "num" }], rows: r.customers.map((c) => [c.name || T.numbers.noCustomerName, formatHours(c.hours)]) } }],
             }),
+          },
+          // メンバーに登録する（§201）: 社員番号・氏名・最初の作業日を入れた追加のダイアログ。社員番号が空の行は出さない
+          {
+            key: "action",
+            label: T.dataCheck.colAction,
+            type: "custom",
+            get: (r) => (r.memberId ? T.dataCheck.addMember : ""),
+            render: (r) => (r.memberId ? linkButton(mastersHref("members", { new: "1", member_id: r.memberId, name: r.memberName, effective_from: r.firstDate?.slice(0, 7), effective_date: r.firstDate }), T.dataCheck.addMember, fmt(T.dataCheck.addMemberAria, { name: r.memberName || r.memberId })) : ""),
+            exportValue: () => "",
           },
         ],
         rows,

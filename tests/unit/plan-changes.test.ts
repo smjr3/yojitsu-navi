@@ -1,7 +1,8 @@
 /** 保存前の変更内容の要約（人 × 作業 × 月。SPEC §117） */
 import { describe, expect, it } from "vitest";
 import { addRow, deleteRow, parseMasterDoc, updateRow } from "../../src/core/masterEdit.js";
-import { planChangeSummary } from "../../src/core/index.js";
+import { planChangeSummary, revertPlanChange } from "../../src/core/index.js";
+import { diffMasterDoc } from "../../src/core/masterEdit.js";
 
 const COLS = { targetCol: "contract_id", valueCol: "allocation" };
 const TEXT = "member_id,contract_id,start_month,end_month,allocation\nM1,C1,2026-04,2027-03,0.9\nM2,C2,2026-04,2026-09,0.5\n";
@@ -53,5 +54,25 @@ describe("planChangeSummary", () => {
     doc = updateRow(doc, doc.rows[1]!.id, { start_month: "2026-13" });
     expect(() => planChangeSummary(doc, COLS)).not.toThrow();
     expect(planChangeSummary(doc, COLS)[0]!.runs[0]).toMatchObject({ from: "2026-04", to: "2026-09", before: 0.5, after: 0 });
+  });
+});
+
+describe("revertPlanChange（変更内容の 1 件ずつの「元に戻す」。§201）", () => {
+  it("その人・作業の追加・変更・削除だけを元に戻し、ほかの人の変更は残す", () => {
+    let doc = parseMasterDoc("assignments", TEXT);
+    const id = doc.rows[0]!.id;
+    doc = updateRow(doc, id, { end_month: "2026-10" });
+    const m2 = doc.rows[1]!.id;
+    doc = addRow(doc, { member_id: "M1", contract_id: "C1", start_month: "2026-11", end_month: "2027-03", allocation: "0.5" }).doc;
+    doc = deleteRow(doc, m2);
+    const back = revertPlanChange(doc, COLS, "M1", "C1");
+    expect(planChangeSummary(back, COLS).map((c) => c.memberId)).toEqual(["M2"]);
+    const all = revertPlanChange(back, COLS, "M2", "C2");
+    expect(diffMasterDoc(all).count).toBe(0);
+  });
+
+  it("当たる変更が無ければ同じ文書のまま", () => {
+    const doc = parseMasterDoc("assignments", TEXT);
+    expect(revertPlanChange(doc, COLS, "M9", "C9")).toBe(doc);
   });
 });

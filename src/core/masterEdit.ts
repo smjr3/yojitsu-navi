@@ -27,7 +27,7 @@ import { T, fmt } from "../i18n/index.js";
  * 画面で編集するファイル（マスタ）の ID。新しいマスタを足すときは、ここと下の MASTER_FILES に 1 件ずつ足す
  * （ほかに直す場所は docs/EXTENDING.md。漏れは tests/unit/extension-registry.test.ts が見つける）
  */
-export type MasterFileId = "members" | "rates" | "teams" | "contracts" | "customerTeams" | "holidays" | "assignments" | "outside" | "targets" | "expenseBudgets" | "expenses" | "settings";
+export type MasterFileId = "members" | "rates" | "teams" | "contracts" | "mapping" | "customerTeams" | "holidays" | "assignments" | "outside" | "targets" | "expenseBudgets" | "expenses" | "settings";
 
 /** parseDataset に渡すファイルの項目名（DatasetFiles のうち CSV の本文を持つもの） */
 export type MasterDatasetKey = Exclude<{ [K in keyof DatasetFiles]-?: DatasetFiles[K] extends string | undefined ? K : never }[keyof DatasetFiles], "worklogFetchedAt">;
@@ -62,6 +62,11 @@ export interface MasterFileDef {
    *  - plan:   リソース計画
    */
   page: "ledger" | "plan";
+  /**
+   * 台帳で、自分のタブを持たずに別のタブの中で編集するときのタブ（§201 の作業時間の紐付け = 案件のタブ。§80 のとおりタブにしない）。
+   * 省略 = 自分の ID のタブ
+   */
+  view?: MasterFileId;
   /** true: 保存するときに変更者・変更日（STAMP_COLUMNS）を書き込む（§56） */
   stamped?: boolean;
   /** 行の「いつ」の列（timeColumnOf。省略 = 履歴の種類で決まる列） */
@@ -273,6 +278,32 @@ export const MASTER_FILES: Record<MasterFileId, MasterFileDef> = {
       { name: "customer_name", label: T.masterFiles.colCustomer, input: "customer", required: true },
       { name: "team_id", label: T.masterFiles.colCustomerTeam, input: "team", required: true },
       { name: "note", label: T.masterFiles.colNote, input: "text", required: false },
+    ],
+  },
+  // 作業時間の紐付け（mapping.csv。§10・§201）。タブにはせず（§80）、データ確認の未紐付けの行から紐付け先の案件を選んで足す（案件のタブで編集・申請）
+  mapping: {
+    id: "mapping",
+    datasetKey: "mapping",
+    page: "ledger",
+    view: "contracts",
+    effects: {
+      contract_id: [0, T.masterFiles.effectMapping, true],
+    },
+    path: "data/mapping.csv",
+    issueFile: "mapping.csv",
+    label: T.masterFiles.mapping,
+    history: "list",
+    keyColumns: ["worklog_customer_name", "worklog_project_name", "contract_id"],
+    optional: true,
+    columns: [
+      { name: "worklog_customer_name", label: T.masterFiles.colWorklogCustomer, input: "text", required: true },
+      { name: "worklog_project_name", label: T.masterFiles.colWorklogProject, input: "text", required: false },
+      { name: "contract_id", label: T.masterFiles.colProject, input: "project", required: true },
+      { name: "task_include", label: T.masterFiles.colTaskInclude, input: "text", required: false, onlyIfPresent: true },
+      { name: "task_exclude", label: T.masterFiles.colTaskExclude, input: "text", required: false, onlyIfPresent: true },
+      { name: "task_code", label: T.masterFiles.colTaskCode, input: "text", required: false, onlyIfPresent: true },
+      { name: "start_month", label: T.masterFiles.colStartMonth, input: "month", required: false, onlyIfPresent: true },
+      { name: "end_month", label: T.masterFiles.colEndMonth, input: "month", required: false, onlyIfPresent: true },
     ],
   },
   // 祝日・会社の休日（§80）。1 行 = 1 日。営業日（工数の確定日・今月の進捗の目安）の数え方に使う
@@ -1321,7 +1352,7 @@ export interface EditValidation {
  * 編集後の 4 ファイル ＋ 編集しないファイルで parseDataset（validateDataset を含む）を実行し、
  * 問題を行に結び付ける。作業時間は読み込まない（作業時間に関する警告はビルド後の「データ確認」で見る）
  */
-export function validateEdited(docs: Omit<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams" | "settings" | "expenseBudgets" | "expenses"> & Partial<Pick<Record<MasterFileId, MasterDoc>, "contracts" | "holidays" | "customerTeams" | "settings" | "expenseBudgets" | "expenses">>, context: ContextFiles, config: Config): EditValidation {
+export function validateEdited(docs: Omit<Record<MasterFileId, MasterDoc>, "contracts" | "mapping" | "holidays" | "customerTeams" | "settings" | "expenseBudgets" | "expenses"> & Partial<Pick<Record<MasterFileId, MasterDoc>, "contracts" | "mapping" | "holidays" | "customerTeams" | "settings" | "expenseBudgets" | "expenses">>, context: ContextFiles, config: Config): EditValidation {
   const ser = {} as Record<MasterFileId, SerializedDoc>;
   // 案件・祝日（§80）の文書が無い呼び出し（以前の形）は、ビルド時の contracts.csv・holidays.csv をそのまま使う
   const ids = MASTER_FILE_IDS.filter((id) => docs[id] !== undefined);

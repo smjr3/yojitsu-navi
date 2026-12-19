@@ -19,6 +19,7 @@ import {
   webProjectUrl,
   tokenPageUrl,
   type FetchLike,
+  mrTitle,
 } from "../../src/core/gitlab.js";
 import type { MasterEditConfig } from "../../src/core/types.js";
 
@@ -315,5 +316,19 @@ describe("saveToGitLab", () => {
     await expect(saveToGitLab(fetch, { config: cfg(), token: "  ", files, message: "m" })).rejects.toMatchObject({ kind: "permission" });
     await expect(saveToGitLab(fetch, { config: cfg(), token: "t", files: [], message: "m" })).rejects.toMatchObject({ kind: "other" });
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("mrTitle（MR のタイトルは GitLab の上限 255 文字まで。§201）", () => {
+  it("255 文字以下はそのまま", () => {
+    expect(mrTitle("単価の変更: 部長")).toBe("単価の変更: 部長");
+    const s = "あ".repeat(255);
+    expect(mrTitle(s)).toBe(s);
+  });
+  it("超えると 254 文字＋「…」で 255 文字（サロゲートペアを割らない）", () => {
+    const t = mrTitle("𠮷".repeat(300));
+    expect(Array.from(t)).toHaveLength(255);
+    expect(t.endsWith("…")).toBe(true);
+    expect(t.startsWith("𠮷".repeat(254))).toBe(true);
   });
 });

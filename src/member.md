@@ -18,7 +18,7 @@ import { periodDatesOf, aggregateMembers, myHoursRows, isLeftRecord, leaveKindOf
 import { createStore } from "./components/state.js";
 import { teamName, treeAt } from "./components/analysis.js";
 import { contractOrder, keyOrder, textOrder, thenBy } from "./components/order.js";
-import { pageHeader, sectionTitle, emptyState, loadJson, note, withToday } from "./components/layout.js";
+import { pageHeader, sectionNav, sectionTitle, emptyState, loadJson, note, withToday } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip } from "./components/kpi.js";
 // KPI 4 枚（計画原価・実績原価・差額・稼働率）。1024px でも 4 枚が 1 行（狭いと 2×2）に並ぶようにクラスを足す
@@ -169,6 +169,11 @@ if (vm) {
 
 ```js
 if (store && exists) mountFilterBar(store, model, { show: ["period", "outside", "unit"] });
+```
+
+```js
+// 節の目次（§201）。見出しを拾って固定する。セルの枠ごと貼り付くので単独のセルにする
+if (vm) display(sectionNav());
 ```
 
 ```js
