@@ -122,12 +122,6 @@ export function contractPeriodJa(c) {
   return `${d.startDate ? dateJa(d.startDate) : monthJa(c.startMonth)}〜${d.endDate ? dateJa(d.endDate) : monthJa(c.endMonth)}`;
 }
 
-/** 案件の契約期間の短い表記（periodCompact。開始日・終了日があれば日付まで。§181） */
-export function contractPeriodCompact(c) {
-  const d = periodDatesOf(c);
-  return periodCompact(d.startDate ?? c.startMonth, d.endDate ?? c.endMonth);
-}
-
 /** "2026-10" → "10月"（軸などの短い表示。1月と最初の点には年を付ける） */
 export function monthShort(ym, withYear = false) {
   if (typeof ym !== "string" || !/^\d{4}-\d{2}$/.test(ym)) return "";
