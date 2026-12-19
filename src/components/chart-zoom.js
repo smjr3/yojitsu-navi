@@ -98,10 +98,6 @@ export function openChartZoom({ title, subtitle = null, legend = null, draw, rot
   return dialog;
 }
 
-export function closeChartZoom() {
-  if (zoomEl?.open) zoomEl.close();
-}
-
 /** 拡大ボタン単体（独自の枠を持つグラフ向け） */
 export function chartZoomButton({ title, subtitle = null, legend = null, draw, rotateHint = true }) {
   const btn = html`<button type="button" class="yn-btn yn-btn-sm yn-chart-zoom-btn" aria-haspopup="dialog" aria-label=${`${T.charts.zoom}: ${title ?? ""}`.trim()} title=${T.charts.zoomTip}><span aria-hidden="true">⤢</span><span class="yn-chart-zoom-label">${T.charts.zoom}</span></button>`;

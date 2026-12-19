@@ -34,9 +34,42 @@ export function findInvalidJsonValue(value: unknown): string | null {
   return null;
 }
 
-/** 検査してから JSON 文字列にする。問題があれば例外 */
+/**
+ * findInvalidJsonValue と同じ規則で「問題があるか」だけを見る（場所の文字列を作らないので速い）。
+ * 問題の有無はたどる順に依らないので、結果は findInvalidJsonValue(value) !== null と同じ
+ */
+function hasInvalidJsonValue(value: unknown): boolean {
+  const stack: unknown[] = [value];
+  const seen = new Set<object>();
+  while (stack.length > 0) {
+    const v = stack.pop();
+    if (v === null || typeof v === "string" || typeof v === "boolean") continue;
+    if (typeof v === "number") {
+      if (!Number.isFinite(v)) return true;
+      continue;
+    }
+    if (typeof v !== "object") return true;
+    if (seen.has(v)) return true;
+    seen.add(v);
+    if (Array.isArray(v)) {
+      for (let i = 0; i < v.length; i++) {
+        if (v[i] === undefined) return true;
+        stack.push(v[i]);
+      }
+    } else {
+      for (const k in v) {
+        if (!Object.prototype.hasOwnProperty.call(v, k)) continue;
+        const x = (v as Record<string, unknown>)[k];
+        if (x !== undefined) stack.push(x);
+      }
+    }
+  }
+  return false;
+}
+
+/** 検査してから JSON 文字列にする。問題があれば例外（場所は問題があったときだけ求める） */
 export function serializeChecked(value: unknown): string {
-  const bad = findInvalidJsonValue(value);
+  const bad = hasInvalidJsonValue(value) ? findInvalidJsonValue(value) : null;
   if (bad) throw new Error(`JSON に出せない値があります: ${bad}`);
   const text = JSON.stringify(value);
   if (!text || text.length < 2) throw new Error("出力が空です");

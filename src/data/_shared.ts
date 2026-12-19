@@ -73,13 +73,6 @@ export function stripWorklogs(r: ContractResult): ContractResult {
   };
 }
 
-/** 引数 --name=value を読む（パラメータ付きローダ用） */
-export function argValue(name: string): string | undefined {
-  const prefix = `--${name}=`;
-  const hit = process.argv.find((a) => a.startsWith(prefix));
-  return hit ? hit.slice(prefix.length) : undefined;
-}
-
 /** 成果物を標準出力に書いて終わる。失敗したら理由を標準エラーに出して非 0 で終わる */
 export function emitJson(produce: () => unknown): void {
   emitText(() => serializeChecked(produce()));

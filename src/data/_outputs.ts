@@ -266,6 +266,4 @@ export const AGGREGATE_OUTPUTS = {
   "future-work": futureWorkOutput,
 } as const satisfies Record<string, (ctx: OutputContext) => unknown>;
 
-export type AggregateName = keyof typeof AGGREGATE_OUTPUTS;
-
 export { worklogDetailOf } from "./_shared.js";

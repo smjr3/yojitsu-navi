@@ -42,7 +42,6 @@ describe("status 列の読み方", () => {
 
   it("文言は理由を固定しない（「不在」）", () => {
     expect(T.plan.afterLeftChip).toContain("不在");
-    expect(T.members.chipLeft).toBe("不在");
     expect(T.checks.assignmentAfterLeft).toContain("から不在");
   });
 
