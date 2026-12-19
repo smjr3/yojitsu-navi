@@ -27,7 +27,9 @@ test("右上はリソース計画だけ。マスタ編集・使い方・デー�
   await btn.click();
   await expect(menu).toBeHidden();
   await btn.click();
-  await page.mouse.click(500, 600);
+  // 外（ページの見出し）を押す。グラフの上は押すと内訳が開く（§201）ので避ける
+  const h1 = (await page.locator("h1").boundingBox())!;
+  await page.mouse.click(h1.x + 4, h1.y + h1.height / 2);
   await expect(menu).toBeHidden();
   await btn.click();
   await page.keyboard.press("Escape");

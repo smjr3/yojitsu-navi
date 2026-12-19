@@ -4630,7 +4630,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   /** 該当箇所を見せてフォーカスする（絞り込み・期間・組織を合わせ、閉じている履歴を開く） */
   function revealIssue(i) {
     const fileId = i.fileId;
-    if (!fileId || !pageFiles.includes(fileId)) return;
+    if (!fileId || !pageFiles.includes(fileId) || MASTER_FILES[fileId].view) return;
     const doc = docs[fileId];
     const row = i.rowId ? doc.rows.find((r) => r.id === i.rowId) : null;
     let key = null;
@@ -4728,7 +4728,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         ${where ? html`<span class="yn-me-issue-where">${other ? fmt(T.masters.issueOnPage, { file: where, page: pageName(i.fileId) }) : where}</span>` : null}`;
       const fk = `issue:${n}`;
       const cls = `yn-me-issue-item ${err ? "is-error" : "is-warning"}`;
-      if (!i.fileId) return html`<li class=${cls}><span class="yn-me-issue-static">${body}</span></li>`;
+      // 自分の表を持たないファイル（view。§201 の作業時間の紐付け）は、飛ぶ先の行が無いので文だけ
+      if (!i.fileId || MASTER_FILES[i.fileId].view) return html`<li class=${cls}><span class="yn-me-issue-static">${body}</span></li>`;
       if (other) return html`<li class=${cls}><a class="yn-me-issue-link" href=${issueHref(i)} data-fk=${fk}>${body}</a></li>`;
       return html`<li class=${cls}><button type="button" class="yn-me-issue-link" data-fk=${fk} onclick=${() => revealIssue(i)}>${body}</button></li>`;
     };
