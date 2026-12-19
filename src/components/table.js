@@ -919,7 +919,7 @@ export function dataTable({
     : null;
 
   const scrollHint = html`<span class="yn-scroll-hint" aria-live="polite" hidden>${T.table.scrollHint} <span aria-hidden="true">→</span></span>`;
-  const wrapEl = html`<div class="yn-table-wrap" tabindex="0" role="region" aria-label=${caption ?? T.table.regionLabel}>${table}</div>`;
+  const wrapEl = html`<div class="yn-table-wrap yn-data-table-wrap" tabindex="0" role="region" aria-label=${caption ?? T.table.regionLabel}>${table}</div>`;
   const applyMaxHeight = () => {
     // 先頭の数行だけ出している間は表の中でスクロールさせない（ページのスクロールが表に取られないように。§127）
     wrapEl.style.maxHeight = maxHeight && !(preview > 0 && !showAll) ? `${maxHeight}px` : "";
@@ -948,11 +948,66 @@ export function dataTable({
     });
   };
   wrapEl.addEventListener("scroll", updateScroll, { passive: true });
+  keepTableScroll(wrapEl, exportName ?? caption ?? "");
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(scheduleScroll).observe(wrapEl);
   scheduleScroll();
   wrap.refresh = () => renderBody();
   wrap.getRows = () => currentRows;
   return wrap;
+}
+
+/**
+ * 表の中のスクロールの位置を「戻る」で戻す（§200。表の枠を画面の高さに収めたので、ページのスクロールだけでは表の位置が戻らない）。
+ * 位置はこのタブの sessionStorage に、URL と表の名前ごとに覚える。戻る・進むで開いたページの、最初に描いた表にだけ当てる
+ */
+const restoredTables = new Set();
+function keepTableScroll(el, name) {
+  if (typeof sessionStorage === "undefined" || typeof location === "undefined") return;
+  const keyOf = () => `yn-tscroll:${location.pathname}${location.search}:${name}`;
+  let timer = null;
+  el.addEventListener(
+    "scroll",
+    () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        try {
+          sessionStorage.setItem(keyOf(), `${Math.round(el.scrollLeft)},${Math.round(el.scrollTop)}`);
+        } catch {
+          /* 保存できない環境 */
+        }
+      }, 150);
+    },
+    { passive: true },
+  );
+  const key = keyOf();
+  if (restoredTables.has(key)) return;
+  restoredTables.add(key);
+  let back = false;
+  try {
+    back = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+  } catch {
+    back = false;
+  }
+  if (!back) return;
+  let saved = null;
+  try {
+    saved = sessionStorage.getItem(key);
+  } catch {
+    saved = null;
+  }
+  if (!saved) return;
+  const [left, top] = saved.split(",").map(Number);
+  // 画面に置かれてから当てる（置く前は高さが無くスクロールできない）
+  let tries = 0;
+  const apply = () => {
+    if (!el.isConnected || el.scrollHeight <= el.clientHeight) {
+      if (++tries < 20) requestAnimationFrame(apply);
+      return;
+    }
+    el.scrollLeft = left || 0;
+    el.scrollTop = top || 0;
+  };
+  requestAnimationFrame(apply);
 }
 
 /** 超過の印付きの数値（▲ と赤字。表の 1 マスごとに使うので直接作る） */

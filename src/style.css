@@ -2815,14 +2815,17 @@ th[aria-sort="descending"] .yn-sort-icon {
   max-width: 220px;
 }
 /* 表の枠は画面の高さいっぱい（上部の固定ヘッダーの下から画面の下端の少し上まで）。§164
+   閲覧画面の表（dataTable）も同じ（§200。枠が横スクロールなので、枠の中でスクロールしないと見出しの固定が効かない）
    --yn-sticky-h は layout.js が測る固定ヘッダーの高さ（スマホ幅は固定しないので 0） */
-.yn-me-table-wrap {
+.yn-me-table-wrap,
+.yn-data-table-wrap {
   max-height: max(320px, calc(100vh - var(--yn-sticky-h, 56px) - 24px));
   max-height: max(320px, calc(100dvh - var(--yn-sticky-h, 56px) - 24px));
 }
 /* スマホ幅は表の下に指で画面を送れる余白を残す */
 @media (max-width: 639px) {
-  .yn-me-table-wrap {
+  .yn-me-table-wrap,
+  .yn-data-table-wrap {
     max-height: max(320px, calc(100vh - 56px));
     max-height: max(320px, calc(100dvh - 56px));
   }

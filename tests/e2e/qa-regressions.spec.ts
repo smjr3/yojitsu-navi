@@ -161,20 +161,26 @@ test("リソース計画のセルの編集欄を開いたまま画面の高さ�
 
 // ---- リリース前の最終 QA（2026-10-29） ---------------------------------------------
 
-test("一覧を下までスクロールして詳細を開き「戻る」と、元のスクロール位置に戻る", async ({ page }) => {
+test("一覧を下までスクロールして詳細を開き「戻る」と、元のスクロール位置に戻る（ページと表の中。§200）", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await gotoPage(page, "/contracts?view=table");
-  await page.evaluate(() => scrollTo(0, 1500));
-  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1400);
-  const before = await page.evaluate(() => Math.round(scrollY));
-  // 見えている行の案件を開く
-  const link = page.locator(".yn-row-link").nth(20);
-  // クリック前に要素へスクロールさせない（今の位置のまま離れる）
+  const wrap = page.locator(".yn-data-table-wrap").first();
+  await expect(wrap.locator("tbody tr").first()).toBeVisible();
+  // ページを表まで送り、表の中も下へ送る
+  await wrap.evaluate((el) => el.scrollIntoView());
+  await wrap.evaluate((el) => (el.scrollTop = 1200));
+  await expect.poll(() => wrap.evaluate((el) => Math.round(el.scrollTop))).toBeGreaterThan(1100);
+  const page0 = await page.evaluate(() => Math.round(scrollY));
+  const inner0 = await wrap.evaluate((el) => Math.round(el.scrollTop));
+  await page.waitForTimeout(300);
+  // 見えている行の案件を開く（クリック前に要素へスクロールさせない）
+  const link = page.locator(".yn-row-link").nth(30);
   await link.evaluate((a) => (a as HTMLAnchorElement).click());
   await expect(page).toHaveURL(/\/contract\?/);
   await page.goBack();
   await expect(page.locator("table tbody tr[data-key]").first()).toBeVisible();
-  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 10_000 }).toBeGreaterThan(before - 50);
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 10_000 }).toBeGreaterThan(page0 - 50);
+  await expect.poll(() => page.locator(".yn-data-table-wrap").first().evaluate((el) => Math.round(el.scrollTop)), { timeout: 10_000 }).toBeGreaterThan(inner0 - 50);
 });
 
 test("マスタ編集の「＋ 変更」では対象の ID を変えられない（変えると別人の行になるため）", async ({ page }) => {
@@ -297,4 +303,19 @@ test("データ確認: 未紐付けの作業時間のタイルのグループ数
   const groups = Number((await tile.innerText()).match(/(\d+) グループ/)?.[1]);
   const head = page.locator("section.yn-fold .yn-fold-head", { has: page.locator(".yn-fold-toggle", { hasText: /^未紐付けの作業時間$/ }) });
   await expect(head).toContainText(`${groups} 件`);
+});
+
+test("長い表は枠を画面の高さに収め、表の中でスクロールしても見出しが見える（§200）", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await gotoPage(page, "/members");
+  const wrap = page.locator(".yn-data-table-wrap").first();
+  await expect(wrap.locator("tbody tr").first()).toBeVisible();
+  const r = await wrap.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    const th = el.querySelector("thead th")!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return { scrolled: el.scrollTop > 0, fits: box.height <= innerHeight, gap: Math.abs(th.top - box.top) };
+  });
+  expect(r).toMatchObject({ scrolled: true, fits: true });
+  expect(r.gap).toBeLessThan(4);
 });
