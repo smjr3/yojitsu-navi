@@ -51,7 +51,8 @@ const memberFilterNote = (groups) => {
 };
 // 未紐付けの作業時間を、案件を選んで紐付ける（§201。マスタ編集の案件のタブで紐付けを足して申請）
 const linkHref = (g) => mastersHref("contracts", { link: "1", customer: g.customerName, project: g.projectName });
-const linkable = (g) => g.reason === "NO_RULE" && g.taskCode === undefined && !g.fromTask && (g.customerName ?? "").trim() !== "";
+// 案件名が空の行は出さない（空の案件名の紐付けはその顧客の他の案件の作業時間まで拾う予備の規則になるため）
+const linkable = (g) => g.reason === "NO_RULE" && g.taskCode === undefined && !g.fromTask && (g.customerName ?? "").trim() !== "" && (g.projectName ?? "").trim() !== "";
 const officialLabel = (id) => {
   const p = officialById.get(id);
   return p ? `${[p.customerName, p.projectName].filter(Boolean).join(" / ")}（${id}）` : id;

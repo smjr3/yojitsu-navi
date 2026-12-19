@@ -21,7 +21,6 @@ import { customerGroups, idsRow, groupBreakdowns, contractListColumns } from "./
 import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, forecastStatus, statusChip } from "./components/kpi.js";
-import { profitView } from "./components/profit-view.js";
 import { memberCostSpec, originChips, originOrgText, originOrgCell, withOrigin } from "./components/team-detail.js";
 import { chartFigure } from "./components/chart-zoom.js";
 import { dailyFor, dailySection, loadDaily } from "./components/daily.js";
@@ -190,7 +189,7 @@ if (vm) {
         value: money(forecast.forecastGrossProfit, unit),
         sub: fmt(T.kpi.forecastSub, { budget: money(forecast.targetBudget, unit), cost: money(forecast.forecastCost, unit) }),
         // 件数を押すと、この顧客の超過見込みの案件だけの案件一覧へ（§201）
-        status: forecastStatus(forecast, store.href("./contracts", {}, { f: profitView() ? "short" : "deficit", q: group.label })),
+        status: forecastStatus(forecast, (f) => store.href("./contracts", {}, { view: "table", f: `${f},outside`, customer: group.key })),
         breakdown: () => bd.forecastTotalsSpec({ model, totals: forecast, unit, contractIds: scope.contractIds, detailHref }),
         emphasis: true,
       }),

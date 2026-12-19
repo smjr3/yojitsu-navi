@@ -566,6 +566,13 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
 
   // 下書き（復元か破棄を選ぶまで自動保存しない）
   let pendingDraft = parseDraft(local.get(DRAFT_STORAGE_KEY));
+  /** 下書きを戻す・捨てるのを決めたあとに行うこと（データ確認から開いた紐付けのダイアログ） */
+  let afterDraft = null;
+  const runAfterDraft = () => {
+    const f = afterDraft;
+    afterDraft = null;
+    if (f) requestAnimationFrame(f);
+  };
   if (pendingDraft && Object.keys(pendingDraft.files).length === 0) {
     local.remove(DRAFT_STORAGE_KEY);
     pendingDraft = null;
@@ -992,6 +999,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       persistDraft();
       renderAll();
       focusKey(`tab:${active}`);
+      runAfterDraft();
     };
     const discard = () => {
       local.remove(DRAFT_STORAGE_KEY);
@@ -1001,6 +1009,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       persistDraft();
       renderAll();
       focusKey(`tab:${active}`);
+      runAfterDraft();
     };
     parts.draft.replaceChildren(html`<section class="yn-me-banner" role="region" aria-labelledby="yn-me-draft-title">
       <div class="yn-title-with-tip"><h2 id="yn-me-draft-title" class="yn-me-banner-title">${T.masters.draftTitle}</h2>${infoTip(`${T.masters.draftRestoreHint}${T.masters.draftLocked}${T.masters.draftNotSavedUntilChoice}`, { guide: guideHref("下書き"), label: T.masters.draftTipLabel })}</div>
@@ -5012,7 +5021,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   let typedMessage = null;
   function commitMessage() {
     // 申請のタイトルの既定は「何を・誰の」（ファイル名を出さない。GitLab に詳しくない人も読める。§201）
-    return changedFiles()
+    const title = changedFiles()
       .map((id) => {
         const d = diffMasterDoc(docs[id]);
         const names = [];
@@ -5028,6 +5037,9 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         return fmt(T.masters.commitTitle, { label: id === "assignments" ? T.app.pages.plan : MASTER_FILES[id].label, names: who });
       })
       .join(" ／ ");
+    // 長い名前が並ぶと読みにくいので既定は 120 文字まで（GitLab の上限 255 文字は保存の側でも守る）
+    const chars = Array.from(title);
+    return chars.length <= 120 ? title : chars.slice(0, 119).join("") + "…";
   }
 
   function mrDescription() {
@@ -5509,7 +5521,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   }
   // データ確認の未紐付けの「紐付け先を選ぶ」から来たとき（?link=1&customer=&project=。§201）
   if (initialLink && active === MASTER_FILES.mapping.view && typeof initialLink.customer === "string" && initialLink.customer !== "") {
-    requestAnimationFrame(() => openLinkDialog({ customer: initialLink.customer, project: initialLink.project ?? "" }));
+    const go = () => openLinkDialog({ customer: initialLink.customer, project: initialLink.project ?? "" });
+    // 前回の下書きが残っているときは、戻すか捨てるかを決めてから開く
+    if (pendingDraft) afterDraft = go;
+    else requestAnimationFrame(go);
   }
   // データ確認の「案件に登録」「単価を登録」から来たとき（?new=1&列名=値）は、値を入れた追加のダイアログを開く（§103。保存は人が決める）
   if (initialAdd && active !== PLAN_VIEW_ID && VIEW_IDS.includes(active)) {

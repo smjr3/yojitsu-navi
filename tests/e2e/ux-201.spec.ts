@@ -101,6 +101,36 @@ test("全体サマリーの「超過見込みの案件 n件」を押すと、下
   await expect(page.locator("#deficit-contracts")).toBeInViewport();
 });
 
+test("顧客詳細・チーム詳細の件数を押すと、その超過見込みの案件だけ（件数と一覧の数が合う）", async ({ page }) => {
+  await gotoPage(page, "/customers");
+  const hrefs = await page.locator("a[href*='customer?key=']").evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
+  let checked = 0;
+  for (const href of hrefs) {
+    await gotoPage(page, "/" + href!.replace(/^\.\//, ""));
+    const chip = page.locator("a.yn-chip-link", { hasText: "超過見込み" });
+    if ((await chip.count()) === 0) continue;
+    const n = Number((await chip.first().innerText()).match(/(\d+)\s*件/)?.[1]);
+    await expect(chip.first()).toHaveAttribute("href", /customer=/);
+    await expect(chip.first()).not.toHaveAttribute("href", /[?&]q=/);
+    await chip.first().click();
+    await expect(page.locator(".yn-table tbody tr")).toHaveCount(n);
+    if (++checked >= 3) break;
+  }
+  if (!checked) test.skip(true, "このデータには超過見込みの案件がある顧客が無い");
+  // チーム詳細も同じ
+  await gotoPage(page, "/teams?view=table");
+  const teams = await page.locator("a[href*='team?id=']").evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
+  for (const href of teams.slice(0, 20)) {
+    await gotoPage(page, "/" + href!.replace(/^\.\//, ""));
+    const chip = page.locator("a.yn-chip-link", { hasText: "超過見込み" });
+    if ((await chip.count()) === 0) continue;
+    const n = Number((await chip.first().innerText()).match(/(\d+)\s*件/)?.[1]);
+    await chip.first().click();
+    await expect(page.locator(".yn-table tbody tr")).toHaveCount(n);
+    break;
+  }
+});
+
 test("案件詳細の月次推移: 棒を押すとその月の実績の内訳", async ({ page }) => {
   await gotoPage(page, "/contract?id=C002");
   const plot = page.locator(".yn-chart-pickable").first();

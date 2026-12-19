@@ -6,7 +6,7 @@
  * Model の計算は 1 回だけ）、結果を Framework のキャッシュに置く。ローダを個別に動かしても、まとめて作っても同じ中身になる
  * （docs/DATA_LOADERS.md「6. 増分ビルド」、SPEC §102）。
  */
-import { customerKey, buildMyHoursPayload, buildNotices, addMonths, noticeClosingDates, noticeFirstMonth, noticeItemsByMember, NOTICE_MONTHS, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
+import { customerKey, effectiveStartDateOf, buildMyHoursPayload, buildNotices, addMonths, noticeClosingDates, noticeFirstMonth, noticeItemsByMember, NOTICE_MONTHS, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
 import type { ParsedDataset } from "../core/csv.js";
 import { buildMastersPayload } from "./_masters.js";
 import { loadDataset } from "../../scripts/lib/load.js";
@@ -254,11 +254,21 @@ function mastersOutput(ctx: OutputContext) {
 function searchOutput(ctx: OutputContext) {
   const parsed = ctx.parsed();
   const model = ctx.model();
-  const latest = <T extends { effectiveFrom: string }>(rows: readonly T[], key: (r: T) => string): Map<string, T> => {
+  // 今日（ビルドの基準日）に効いている行。まだ始まっていない行だけの人・チームは最初の行（§201）
+  const asOf = model.meta.asOf;
+  const latest = <T extends { effectiveFrom: string; effectiveDate?: string }>(rows: readonly T[], key: (r: T) => string): Map<string, T> => {
     const m = new Map<string, T>();
     for (const r of rows) {
       const prev = m.get(key(r));
-      if (!prev || prev.effectiveFrom <= r.effectiveFrom) m.set(key(r), r);
+      const day = effectiveStartDateOf(r);
+      if (!prev) {
+        m.set(key(r), r);
+        continue;
+      }
+      const prevDay = effectiveStartDateOf(prev);
+      // 効いている行のうち最も新しい行。効いている行が無ければ最も古い行
+      const better = day <= asOf ? prevDay > asOf || prevDay <= day : prevDay > asOf && day < prevDay;
+      if (better) m.set(key(r), r);
     }
     return m;
   };

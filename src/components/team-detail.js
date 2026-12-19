@@ -6,7 +6,6 @@
 import { html } from "htl";
 import { T, fmt } from "../i18n/index.js";
 import { statTile, kpiRow, forecastStatus } from "./kpi.js";
-import { profitView } from "./profit-view.js";
 import { burnMeter } from "./charts.js";
 import { h } from "./dom.js";
 import { teamHref } from "./links.js";
@@ -68,7 +67,7 @@ export function summaryKpis({ model, store, scope, totals, forecast, compare, fy
       value: money(forecast.forecastGrossProfit, unit),
       sub: fmt(T.kpi.forecastSub, { budget: money(forecast.targetBudget, unit), cost: money(forecast.forecastCost, unit) }),
       // 件数を押すと、このチームの超過見込みの案件だけの案件一覧へ（§201）
-      status: forecastStatus(forecast, store.href("./contracts", { team: scope.teamId }, { f: profitView() ? "short" : "deficit" })),
+      status: forecastStatus(forecast, (f) => store.href("./contracts", { team: scope.teamId }, { view: "table", f: `${f},outside` })),
       breakdown: () => bd.forecastTotalsSpec({ model, totals: forecast, unit, contractIds: scope.contractIds, detailHref }),
       emphasis: true,
     }),
