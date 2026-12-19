@@ -376,9 +376,11 @@ export function monthRateFor(index: MasterIndex, memberId: string, month: YearMo
   // 計画の期間（covers。アサインの開始日・終了日）に入る日だけで重み付け。1 日も無ければ月全体
   const inside = covers ? all.filter(covers) : all;
   const pool = inside.length > 0 ? inside : all;
-  let sum = 0;
-  for (const d of pool) sum += rateFor(index, memberId, d).hourlyRate;
-  return { ...end, hourlyRate: sum / pool.length };
+  // 単価の無い日（入社前など）は 0 円として平均に入れない。時間は丸 1 か月のままなので、入れると単価だけ薄まり計画額が過小になる
+  const priced = pool.map((d) => rateFor(index, memberId, d)).filter((r) => !r.rateMissing);
+  if (priced.length === 0) return end;
+  const base = end.rateMissing ? priced[priced.length - 1]! : end;
+  return { ...base, hourlyRate: priced.reduce((s, r) => s + r.hourlyRate, 0) / priced.length };
 }
 
 // ---------------------------------------------------------------------------

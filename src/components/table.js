@@ -994,6 +994,8 @@ export function standardColumns({ breakdowns = {}, forecastLabel = T.columns.for
       render: (row, unit) => {
         if (row.forecastGrossProfit === null || row.forecastGrossProfit === undefined) return EMPTY_VALUE;
         const t = money(row.forecastGrossProfit, unit);
+        // 利益を含めて見るときは、札（赤字見込み＝赤・予実超過＝黄）と同じく赤字見込みだけ赤（§199）
+        if (profitView()) return rowDeficit(row, true) ? dangerText(t) : t;
         return row.isDeficit && row.forecastGrossProfit < 0 ? dangerText(t) : t;
       },
     },

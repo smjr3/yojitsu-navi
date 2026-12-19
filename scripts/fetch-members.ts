@@ -59,8 +59,12 @@ function readMembersCsv(path: string): { rows: MemberCsvRow[]; headers: string[]
   const text = stripBom(readTextAuto(path));
   if (text.trim() === "") return { rows: [], headers: [...MEMBER_CSV_COLUMNS] };
   const parsed = csvParse(text);
-  const rows = (parsed as unknown as MemberCsvRow[]).filter((r) => Object.values(r).some((v) => (v ?? "").trim() !== ""));
-  return { rows: rows.map((r) => ({ ...r })), headers: parsed.columns };
+  // 見出しの前後の空白は、データの読み込み（parseCsvTable）と同じく除いて扱う（fetch-projects の readContracts と同じ）
+  const headers = parsed.columns.map((h) => h.trim());
+  const rows = (parsed as unknown as MemberCsvRow[])
+    .filter((r) => Object.values(r).some((v) => (v ?? "").trim() !== ""))
+    .map((r) => Object.fromEntries(parsed.columns.map((h, i) => [headers[i] as string, r[h] ?? ""])) as MemberCsvRow);
+  return { rows, headers };
 }
 
 export async function fetchMembers(opts: FetchMembersOptions, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<FetchMembersResult> {
@@ -163,7 +167,8 @@ export function parseArgs(argv: string[]): FetchMembersOptions {
 
 const isMain = process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
-  fetchMembers(parseArgs(process.argv.slice(2)))
+  Promise.resolve()
+    .then(() => fetchMembers(parseArgs(process.argv.slice(2))))
     .then((r) => console.log(summaryLines(r).join("\n")))
     .catch((e: unknown) => {
       console.error(`メンバーの取り込みに失敗しました: ${e instanceof Error ? e.message : String(e)}`);

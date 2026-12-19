@@ -12,7 +12,7 @@ import { HolidaySet } from "./holidays.js";
 import { firstDayOf, lastDayOf } from "./periodDates.js";
 import { utilizationOf } from "./members.js";
 import { endDateOf, startDateOf } from "./periodDates.js";
-import type { Assignment, Holiday, ISODate, Model, MonthStatus, OutsidePlan, YearMonth } from "./types.js";
+import type { Assignment, ExpenseLine, Holiday, ISODate, Model, MonthStatus, OutsidePlan, YearMonth } from "./types.js";
 
 export type ChartUnit = "day" | "week" | "month" | "quarter" | "year";
 export const CHART_UNITS: readonly ChartUnit[] = ["day", "week", "month", "quarter", "year"];
@@ -147,6 +147,26 @@ export function spreadMonth(total: number, month: YearMonth, weights: ReadonlyAr
   for (const d of fallback) add(d, each);
 }
 
+/** 費用の行のうち月 month の今日までの実績を日に置く: 一括はその日、期間の行は期間内の今日までの営業日に均等（無ければ暦日） */
+export function expenseDailyActuals(lines: readonly ExpenseLine[], month: YearMonth, asOf: ISODate, hol: HolidayLookup): Array<[ISODate, number]> {
+  const out: Array<[ISODate, number]> = [];
+  for (const l of lines) {
+    if (l.actual === 0) continue;
+    if (!l.endDate) {
+      out.push([l.startDate, l.actual]);
+      continue;
+    }
+    const from = l.startDate > `${month}-01` ? l.startDate : `${month}-01`;
+    const last = lastDayOf(month);
+    const to = [l.endDate, last, asOf].sort()[0]!;
+    const all = datesBetween(from, to);
+    const biz = all.filter((d) => isBusinessDay(d, hol));
+    const pool = biz.length > 0 ? biz : all.length > 0 ? all : [to];
+    pool.forEach((d) => out.push([d, l.actual / pool.length]));
+  }
+  return out;
+}
+
 /**
  * 対象の案件の日ごとの実績（金額・時間）。各案件・月の実績（ContractMonth.cost / hours）を作業時間の日ごとの割合で配る。
  * 日ごとの値が無い月（作業時間以外の原価だけなど）は、その月の営業日のうち asOf までの日に均等に配る
@@ -176,7 +196,10 @@ export function contractDailyActuals(
       const pool = monthDayPool(cm.month, model.holidays);
       const passed = pool.filter((d) => d <= asOf);
       const fallback = passed.length > 0 ? passed : pool;
-      spreadMonth(cm.cost, cm.month, rows ? rows.map(([d, a]) => [d, a] as const) : null, fallback, (d, v) => (at(d).cost += v));
+      // 工数以外の費用（§198）は作業時間とは関係なく、その日（期間の行は期間内の今日までの営業日）に置く。今月の進捗と同じ置き方
+      const expense = cm.expenseLines?.length ? (cm.otherCost ?? 0) : 0;
+      spreadMonth(cm.cost - expense, cm.month, rows ? rows.map(([d, a]) => [d, a] as const) : null, fallback, (d, v) => (at(d).cost += v));
+      if (expense !== 0) for (const [d, v] of expenseDailyActuals(cm.expenseLines!, cm.month, asOf, model.holidays)) at(d).cost += v;
       spreadMonth(cm.hours, cm.month, rows ? rows.map(([d, , h]) => [d, h] as const) : null, fallback, (d, v) => (at(d).hours += v));
     }
   }

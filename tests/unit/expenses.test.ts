@@ -8,10 +8,11 @@ import { validateDataset } from "../../src/core/validate.js";
 import { aggregate } from "../../src/core/aggregate.js";
 import { expenseCostTypeId, rebaseExpenseMonth, splitExpense, splitExpenseByContracts, summarizeExpenses } from "../../src/core/expenses.js";
 import { dailyProgress, encodeDaily } from "../../src/core/daily.js";
+import { contractDailyActuals, encodeDailyHistory } from "../../src/core/timeBuckets.js";
 import { rebaseModel } from "../../src/core/rebase.js";
 import { impactOfChange } from "../../src/core/masterEdit.js";
 import type { Expense } from "../../src/core/types.js";
-import { baseConfig, contract, dataset } from "./fixtures.js";
+import { baseConfig, contract, dataset, member, rate, rule, worklog } from "./fixtures.js";
 
 const ex = (o: Partial<Expense> & { startDate: string; amount: number }): Expense => ({ contractId: "C1", type: "外注費", endDate: "", vendor: "", note: "", ...o });
 
@@ -219,6 +220,26 @@ describe("今月の進捗（§61）にも費用の実績が入る", () => {
     const cm = model.contracts[0]!.months.find((m) => m.month === "2026-10")!;
     expect(Math.round(p.actual)).toBe(cm.cost);
     expect(daily.days.C1!.find(([d]) => d === 5)![1]).toBeGreaterThanOrEqual(300_000);
+  });
+});
+
+describe("日・週のグラフ（contractDailyActuals）でも費用はその日に置く", () => {
+  it("作業時間のある日に配らない。今月の進捗と同じ日に同じ額", () => {
+    const ds = dataset({
+      contracts: [contract({ contractId: "C1", totalAmount: 12_000_000 })],
+      mappings: [rule("ABC株式会社", "保守", "C1")],
+      members: [member({ memberId: "M1" })],
+      rates: [rate("SE", 5000)],
+      worklogs: [worklog({ date: "2026-10-08", memberId: "M1", hours: 8 }), worklog({ date: "2026-10-14", memberId: "M1", hours: 8 })],
+      expenses: [ex({ startDate: "2026-10-01", amount: 1_000_000 })],
+    });
+    const model = buildModel(ds, { asOf: "2026-10-15", generatedAt: "t" });
+    const act = contractDailyActuals(model, encodeDailyHistory(model), ["C1"], { from: "2026-10", to: "2026-10" });
+    expect(act.get("2026-10-01")?.cost).toBe(1_000_000);
+    expect(act.get("2026-10-08")?.cost).toBe(40_000);
+    expect(act.get("2026-10-14")?.cost).toBe(40_000);
+    const cm = model.contracts[0]!.months.find((m) => m.month === "2026-10")!;
+    expect([...act.values()].reduce((a, v) => a + v.cost, 0)).toBeCloseTo(cm.cost);
   });
 });
 

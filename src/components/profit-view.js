@@ -29,3 +29,14 @@ export function setProfitView(on) {
     /* 保存できない環境 */
   }
 }
+
+// 設定画面で切り替えてから「戻る」で、ブラウザが残しておいた画面（bfcache）をそのまま出したときは、読み直して描き直す
+// （画面のどこまでが利益込みで描かれているかを部分的に直せないため。値が変わったときだけ）
+if (typeof addEventListener === "function" && typeof location !== "undefined") {
+  addEventListener("pageshow", (e) => {
+    if (!e.persisted || cached === null) return;
+    const before = cached;
+    cached = null;
+    if (profitView() !== before) location.reload();
+  });
+}

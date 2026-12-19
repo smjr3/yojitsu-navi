@@ -15,7 +15,7 @@ import { aggregate, forecastTotals, normalizeName, customerKey } from "./core/in
 import { UNASSIGNED_TEAM_ID } from "./core/index.js";
 import { customerGroups, customerHref } from "./components/customers.js";
 import { createStore } from "./components/state.js";
-import { onTextInput } from "./components/text-input.js";
+import { keepInputInside, onTextInput } from "./components/text-input.js";
 import { profitView } from "./components/profit-view.js";
 import { scopeFor, contractRow } from "./components/analysis.js";
 import { contractOrder } from "./components/order.js";
@@ -158,10 +158,12 @@ const chips = (() => {
       listFilter[key] = input.checked;
       form.dispatchEvent(new CustomEvent("input", { bubbles: true }));
     });
+    keepInputInside(input);
     return html`<label class="yn-toggle-chip" for=${`yn-f-${key}`} title=${title}>${input}<span>${label}</span></label>`;
   };
   const text = html`<input type="search" class="yn-input" id="yn-f-text" placeholder=${T.contracts.searchPlaceholder} value=${listFilter.text} aria-label=${T.contracts.searchAria}>`;
   // 打ち終わってから反映（1 文字ごと・日本語の変換中には表を作り直さない。§105）
+  keepInputInside(text);
   onTextInput(text, () => {
     listFilter.text = text.value;
     form.dispatchEvent(new CustomEvent("input", { bubbles: true }));

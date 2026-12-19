@@ -16,6 +16,7 @@ import { UNASSIGNED_TEAM_ID, UNASSIGNED_TEAM_LABEL, targetForMonth, contractOwnS
 import { createStore, periodFiscalYear } from "./components/state.js";
 import { scopeFor, summarize, seriesWithForecast, priorYearComparison, contractRow, teamName, treeAt, treeMonthFor, memberInfoColumns } from "./components/analysis.js";
 import { contractOrder, peopleOrder, teamOrder } from "./components/order.js";
+import { keepInputInside } from "./components/text-input.js";
 import { customerGroups, idsRow, groupBreakdowns, contractListColumns } from "./components/customers.js";
 import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
@@ -227,6 +228,7 @@ const outsideToggle = (() => {
   const input = html`<input type="checkbox" id="yn-f-showOutside" checked=${listFilter.showOutside}>`;
   const form = html`<form class="yn-chip-filters" role="group" aria-label=${T.contracts.filterLabel}><label class="yn-toggle-chip" for="yn-f-showOutside" title=${T.contracts.chipOutsideTitle}>${input}<span>${T.contracts.chipOutside}</span></label></form>`;
   form.addEventListener("submit", (ev) => ev.preventDefault());
+  keepInputInside(input);
   input.addEventListener("change", () => {
     listFilter.showOutside = input.checked;
     form.value = { ...listFilter };

@@ -18,6 +18,7 @@ import * as src from "../../src/core/index.js";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { sjis } from "../unit/sjis-helper.js";
 
 const ROOT = join(__dirname, "..", "..");
 const PKG = join(ROOT, "packages", "app");
@@ -798,6 +799,20 @@ describe("update", () => {
     expect(readFileSync(join(dir, done.backup, "data", "contracts.csv"), "utf-8")).toBe(before);
     expect(app.migrateContractsCommand({ dir, log }).changed).toBe(false);
     expect(readdirSync(join(dir, ".yojitsu-navi-backup"))).toHaveLength(1);
+  });
+
+  it("migrate-contracts: Shift_JIS の contracts.csv は文字化けさせず UTF-8（BOM 付き）で保存する。UTF-8 の BOM はそのまま", () => {
+    const dir = mkdtempSync(join(tmpdir(), "yn-mcs-"));
+    mkdirSync(join(dir, "data"));
+    writeFileSync(join(dir, "data", "contracts.csv"), sjis("contract_id,customer_name,start_month,end_month\r\nC1,株式会社テスト,2025-04,2026-03\r\n"));
+    logs.length = 0;
+    expect(app.migrateContractsCommand({ dir, log, now: new Date(2030, 0, 2, 3, 4, 5) }).changed).toBe(true);
+    expect(readFileSync(join(dir, "data", "contracts.csv"), "utf-8")).toBe("\uFEFFcontract_id,customer_name,start_date,end_date\r\nC1,株式会社テスト,2025-04-01,2026-03-31\r\n");
+    const bom = mkdtempSync(join(tmpdir(), "yn-mcb-"));
+    mkdirSync(join(bom, "data"));
+    writeFileSync(join(bom, "data", "contracts.csv"), "\uFEFFcontract_id,start_month,end_month\nC1,2025-04,2026-03\n");
+    app.migrateContractsCommand({ dir: bom, log, now: new Date(2030, 0, 2, 3, 4, 5) });
+    expect(readFileSync(join(bom, "data", "contracts.csv"), "utf-8")).toBe("\uFEFFcontract_id,start_date,end_date\nC1,2025-04-01,2026-03-31\n");
   });
 
   it("版の比較", () => {

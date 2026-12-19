@@ -43,7 +43,12 @@ export function formatWorklogCsv(rows: Worklog[]): string {
 export function parseWorklogCsv(text: string): Worklog[] {
   const body = stripBom(text);
   if (body.trim() === "") return [];
-  const rows = csvParse(body);
+  // 見出しの前後の空白は取る（計算コアの parseCsvTable と同じ）。取らないと列が読めず、取り込みが空の行で書き戻してしまう
+  const rows = csvParse(body, (r) => {
+    const o: Record<string, string> = {};
+    for (const [k, v] of Object.entries(r)) o[k.trim()] = v ?? "";
+    return o;
+  });
   const out: Worklog[] = [];
   for (const r of rows) {
     // 空行・空白だけの行は無視

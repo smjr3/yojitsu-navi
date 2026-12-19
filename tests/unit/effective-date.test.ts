@@ -69,6 +69,16 @@ describe("日付で引く", () => {
     expect(monthRateFor(masters, "M1", "2026-08").hourlyRate).toBe(6000);
   });
 
+  it("月の途中から単価が引ける人（入社前は単価なし）は、単価のある日だけで平均する（0 円の日で薄めない）", () => {
+    const m = createMasterIndex(dataset({ members: [member({ memberId: "M9", title: "一般", effectiveFrom: "2026-07", effectiveDate: DAY })], rates: [rate("一般", 5000, "2025-04")] }));
+    const r = monthRateFor(m, "M9", "2026-07");
+    expect(r.hourlyRate).toBe(5000);
+    expect(r.rateMissing).toBe(false);
+    // 個人単価が月の途中から始まり、役職単価の受け皿も無い
+    const p = createMasterIndex(dataset({ members: [member({ memberId: "M1", title: "" })], rates: [{ key: "M1", hourlyRate: 6000, effectiveFrom: "2026-07", effectiveDate: DAY }] }));
+    expect(monthRateFor(p, "M1", "2026-07").hourlyRate).toBe(6000);
+  });
+
   it("個人単価が月の途中で変わっても日付から", () => {
     const m = createMasterIndex(dataset({ members: [member({ memberId: "M1", title: "一般" })], rates: [rate("一般", 5000), { key: "M1", hourlyRate: 7000, effectiveFrom: "2026-07", effectiveDate: DAY }] }));
     expect(rateFor(m, "M1", "2026-07-15").hourlyRate).toBe(5000);
