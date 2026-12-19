@@ -18,7 +18,7 @@ import { customerHref } from "./components/customers.js";
 import { createStore } from "./components/state.js";
 import { seriesWithForecast, forecastMonthlyCost, contractTeamName, treeAt, treeMonthFor, grossMarginOf, memberInfoColumns, worklogMemberNamer } from "./components/analysis.js";
 import { keyOrder, peopleOrder, textOrder, thenBy } from "./components/order.js";
-import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
+import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { docPathView } from "./components/doc-path.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip, contractForecastStatus } from "./components/kpi.js";
@@ -129,6 +129,11 @@ if (vm) {
 ```
 
 ```js
+// 節の目次（§201）。見出しを拾って固定する。セルの枠ごと貼り付くので単独のセルにする
+if (vm) display(sectionNav());
+```
+
+```js
 if (store && result) mountFilterBar(store, model, { show: ["period", "method", "unit"] });
 ```
 
@@ -200,7 +205,12 @@ if (vm) {
 if (vm) {
   const series = withTargets(vm.series, (m) => targetForMonth(model, "project", vm.contract.contractId, m));
   display(sectionTitle(T.charts.monthlyTitle, fmt(T.contract.monthlyHint, { period: periodJa(vm.period), asOfMonth: monthJa(model.meta.asOfMonth), method: methodLabel(vm.method, model.config), fyStart: model.config.fiscalYearStartMonth })));
-  display(monthlyFigure({ model, series, unit: vm.unit, dark, history: dailyHistory, contractIds: [vm.contract.contractId], period: vm.period, exportName: `contract_${vm.contract.contractId}_monthly`, table: false }));
+  // 棒を押すと、その月の人ごとの実績（§201。下の「月ごとの予実」の実績の数字と同じ内訳）
+  const monthSpec = (month, d) => {
+    const cm = vm.months.find((m) => m.month === month);
+    return cm && d.cost > 0 ? bd.costMonthSpec({ contract: vm.contract, cm, unit: vm.unit, model }) : null;
+  };
+  display(monthlyFigure({ model, series, unit: vm.unit, dark, history: dailyHistory, contractIds: [vm.contract.contractId], period: vm.period, exportName: `contract_${vm.contract.contractId}_monthly`, table: false, monthSpec }));
 }
 ```
 

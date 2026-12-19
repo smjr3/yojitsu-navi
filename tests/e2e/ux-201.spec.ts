@@ -1,0 +1,197 @@
+/**
+ * 操作性の改善（SPEC §201）
+ * - ヘッダーの全体検索（「/」・Ctrl+K、期間・チームに関係なく、終わった案件に印、Enter で詳細へ）
+ * - 詳細画面の節の目次（固定・押すとその節へ）
+ * - 全体サマリーの「超過見込みの案件 n件」から一覧へ
+ * - 月次推移の棒を押すとその月の内訳
+ * - 未申請の変更の帯・変更内容の「元に戻す」・新メンバーの組織の自動入力・1.0 人月超の注意
+ * - データ確認の「紐付け先を選ぶ」→ 作業時間の紐付け（mapping.csv）の変更・「メンバーに登録」・ベルからの「その人の分だけ」
+ */
+import type { Page } from "@playwright/test";
+import { test, expect, gotoPage, pickComboValue, useDarkTheme, usePlanFiscalYear } from "./helpers/app.js";
+import { AS_OF } from "./constants.js";
+
+test.beforeEach(async ({ page }) => {
+  await usePlanFiscalYear(page, AS_OF);
+  await page.addInitScript(() => {
+    localStorage.removeItem("yojitsu-navi:masters-draft:v1");
+    sessionStorage.removeItem("yojitsu-navi:masters-draft-session");
+    sessionStorage.removeItem("yojitsu-navi:plan-cell-scope");
+  });
+});
+
+const search = (page: Page) => page.locator("dialog.yn-gs[open]");
+
+test.describe("ヘッダーの全体検索", () => {
+  test("「/」で開き、案件名で探して Enter で案件詳細へ。終わった案件には印", { tag: "@smoke" }, async ({ page }) => {
+    await gotoPage(page, "/contracts");
+    await page.keyboard.press("/");
+    const d = search(page);
+    await expect(d).toBeVisible();
+    await expect(d.getByRole("combobox")).toBeFocused();
+    await d.getByRole("combobox").fill("倉庫管理システム保守");
+    const options = d.locator(".yn-gs-item");
+    await expect(options.first()).toBeVisible();
+    // 更新前後の同じ名前の案件は期間で見分け、終わった方は印付きで後ろ
+    await expect(d).toContainText("2026年4月〜2027年3月");
+    await expect(d.locator(".yn-gs-item", { hasText: "2025年4月〜2026年3月" })).toContainText("契約終了");
+    await expect(options.first()).not.toContainText("契約終了");
+    await expect(options.first()).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/contract\?id=C002/);
+  });
+
+  test("Ctrl+K とボタンでも開く。入力欄で「/」を打っても開かない。人・チームも探せる", async ({ page }) => {
+    await gotoPage(page, "/members");
+    await page.keyboard.press("Control+k");
+    await expect(search(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(search(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "検索（/）" }).click();
+    const d = search(page);
+    await d.getByRole("combobox").fill("中村");
+    await expect(d.locator(".yn-gs-head", { hasText: "メンバー" })).toBeVisible();
+    await d.getByRole("combobox").fill("インフラ保守");
+    await expect(d.locator(".yn-gs-head", { hasText: "チーム" })).toBeVisible();
+    await d.locator(".yn-gs-item", { hasText: "インフラ保守チーム" }).first().click();
+    await expect(page).toHaveURL(/\/team\?id=/);
+    // 入力欄の中の「/」は文字として入る
+    const input = page.locator("input.yn-input").first();
+    if (await input.count()) {
+      await input.focus();
+      await page.keyboard.press("/");
+      await expect(search(page)).toHaveCount(0);
+    }
+  });
+
+  test("390px・ダークで横にはみ出さない", async ({ page }) => {
+    await useDarkTheme(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await gotoPage(page, "/");
+    await page.getByRole("button", { name: "検索（/）" }).click();
+    const d = search(page);
+    await d.getByRole("combobox").fill("保守");
+    await expect(d.locator(".yn-gs-item").first()).toBeVisible();
+    const box = await d.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  });
+});
+
+test("詳細画面の節の目次: 見出しが並び、押すとその節へ。スクロールしても残る", async ({ page }) => {
+  await gotoPage(page, "/contract?id=C002");
+  const nav = page.getByRole("navigation", { name: "このページの節" });
+  await expect(nav).toBeVisible();
+  await expect(nav.getByRole("link")).not.toHaveCount(0);
+  await nav.getByRole("link", { name: "月ごとの予実" }).click();
+  await expect(page.locator("h2.yn-section-title", { hasText: "月ごとの予実" })).toBeInViewport();
+  await expect(nav).toBeInViewport();
+  for (const path of ["/team?id=T111", "/member?id=M010"]) {
+    await gotoPage(page, path);
+    await expect(page.getByRole("navigation", { name: "このページの節" }).getByRole("link")).not.toHaveCount(0);
+  }
+});
+
+test("全体サマリーの「超過見込みの案件 n件」を押すと、下の一覧へ", async ({ page }) => {
+  await gotoPage(page, "/");
+  const chip = page.locator("a.yn-chip-link", { hasText: "超過見込み" });
+  if ((await chip.count()) === 0) test.skip(true, "このデータには超過見込みの案件が無い");
+  await chip.click();
+  await expect(page).toHaveURL(/#deficit-contracts$/);
+  await expect(page.locator("#deficit-contracts")).toBeInViewport();
+});
+
+test("案件詳細の月次推移: 棒を押すとその月の実績の内訳", async ({ page }) => {
+  await gotoPage(page, "/contract?id=C002");
+  const plot = page.locator(".yn-chart-pickable").first();
+  await plot.scrollIntoViewIfNeeded();
+  const box = (await plot.boundingBox())!;
+  await plot.click({ position: { x: box.width * 0.12, y: box.height * 0.6 } });
+  const d = page.locator("dialog[open]");
+  await expect(d).toContainText("実績の計算根拠");
+  await expect(d).toContainText("2026年4月");
+});
+
+test.describe("マスタ編集", () => {
+  test("未申請の変更の帯: 件数と申請・取り消し。「元に戻す」で 1 件ずつ取り消すと帯が消える", async ({ page }) => {
+    await gotoPage(page, "/masters?view=holidays");
+    await page.getByRole("button", { name: "＋ 新しい祝日" }).click();
+    const d = page.getByRole("dialog");
+    await d.locator('[name="date"]').fill("2027-08-13");
+    await d.locator('[name="name"]').fill("夏季休暇");
+    await d.getByRole("button", { name: /追加/ }).last().click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: /祝日/ })).toContainText("変更 1");
+    await page.evaluate(() => scrollTo(0, 0));
+    const bar = page.locator(".yn-me-bar");
+    await expect(bar).toBeVisible();
+    await expect(bar).toContainText("未申請の変更 1 件");
+    await bar.getByRole("button", { name: "内容を見る" }).click();
+    await expect(page.locator('[data-fk="diff:heading"]')).toBeFocused();
+    await page.locator(".yn-me-undo").first().click();
+    await expect(page.locator(".yn-me-diff-table")).toHaveCount(0);
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(bar).toBeHidden();
+  });
+
+  test("新しいメンバー: 所属チームを選ぶと事業本部・部・課が入る（直せる）", async ({ page }) => {
+    await gotoPage(page, "/masters");
+    await page.getByRole("button", { name: "＋ 新しいメンバー" }).click();
+    const d = page.getByRole("dialog");
+    await pickComboValue(d.locator("#yn-me-f-team_id"), "T111");
+    const dept = d.locator('[name="department"]');
+    await expect(dept).not.toHaveValue("");
+    await dept.fill("手で直した部");
+    await expect(dept).toHaveValue("手で直した部");
+  });
+
+  test("リソース計画: 1 つの作業に 1.0 人月を超えて入れると注意（止めない）", async ({ page }) => {
+    await gotoPage(page, "/plan?team=T111");
+    await page.locator('[data-fk="plan:cell:M010:all:2026-11"]').click();
+    const p = page.locator("dialog.yn-plan-pop[open]");
+    await p.locator("#yn-plan-pop-0").fill("1.5");
+    await expect(p.locator(".yn-plan-pop-big")).toContainText("1.0 人月を超えています");
+    await expect(p.locator("#yn-plan-pop-0")).toHaveClass(/is-big/);
+    await p.locator("#yn-plan-pop-0").fill("0.5");
+    await expect(p.locator(".yn-plan-pop-big")).toBeEmpty();
+  });
+});
+
+test.describe("データ確認の対応", () => {
+  test("未紐付けの「紐付け先を選ぶ」→ 案件を選ぶと、作業時間の紐付けが変更内容に入る", { tag: "@smoke" }, async ({ page }) => {
+    await gotoPage(page, "/data-check");
+    const link = page.locator("a.yn-row-action", { hasText: "紐付け先を選ぶ" }).first();
+    if ((await link.count()) === 0) test.skip(true, "このデータには紐付けルールの無い作業時間が無い");
+    await link.click();
+    await expect(page).toHaveURL(/\/masters\?view=contracts&link=1/);
+    const d = page.getByRole("dialog");
+    await expect(d).toContainText("作業時間の紐付け先を選ぶ");
+    await expect(d.locator("[data-role=confirm-link]")).toBeDisabled();
+    await pickComboValue(d.locator("#yn-me-link-project"));
+    await d.locator("[data-role=confirm-link]").click();
+    const diff = page.locator(".yn-me-diff-slot");
+    await expect(diff).toContainText("作業時間の紐付け");
+    await expect(diff).toContainText("追加");
+    await expect(page.locator('[data-fk="diff:heading"]')).toBeFocused();
+  });
+
+  test("マスタに無い人の「メンバーに登録」は社員番号・氏名を入れて開く", async ({ page }) => {
+    await gotoPage(page, "/data-check");
+    const link = page.locator("a.yn-row-action", { hasText: "メンバーに登録" }).first();
+    if ((await link.count()) === 0) test.skip(true, "このデータにはマスタに無い人がいない");
+    const href = (await link.getAttribute("href"))!;
+    const id = new URL(href, "http://x/").searchParams.get("member_id")!;
+    await link.click();
+    const d = page.getByRole("dialog");
+    await expect(d.locator('[name="member_id"]')).toHaveValue(id);
+  });
+
+  test("?member= でその人の分だけ出し、「すべて表示」で戻る", async ({ page }) => {
+    await gotoPage(page, "/data-check?member=M010#dc-unmapped");
+    const note = page.locator(".yn-filter-note").first();
+    await expect(note).toContainText("さんの分だけ");
+    await note.getByRole("link", { name: "すべて表示" }).click();
+    await expect(page).not.toHaveURL(/member=/);
+    await expect(page.locator(".yn-filter-note")).toHaveCount(0);
+  });
+});

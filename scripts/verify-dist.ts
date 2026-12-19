@@ -157,6 +157,16 @@ export function verifyDist(rootDir: string, fp: Fingerprint, distDir: string = j
       checkRecorded(myMonth, "data/my-month.json");
     }
   }
+  // ヘッダーの全体検索（§201）。全ページの head のスクリプトが固定のパスで読む
+  const search = join(distDir, "data", "search.json");
+  if (!existsSync(search)) problems.push("dist/data/search.json がありません（observablehq.config.js の dynamicPaths）");
+  else {
+    const v = read(search);
+    if (v !== undefined) {
+      checkStamp(search, v, true);
+      checkRecorded(search, "data/search.json");
+    }
+  }
   return problems;
 }
 

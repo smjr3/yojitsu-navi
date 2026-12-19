@@ -46,6 +46,11 @@ export const FILE_HELP = {
     effect: T.masters.customerTeamsEffect,
     howto: T.masters.customerTeamsHowto,
   },
+  mapping: {
+    what: T.masters.mappingWhat,
+    effect: T.masters.mappingEffect,
+    howto: T.masters.mappingHowto,
+  },
   holidays: {
     what: T.masters.holidaysWhat,
     effect: T.masters.holidaysEffect,

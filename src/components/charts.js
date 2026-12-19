@@ -200,7 +200,7 @@ function budgetStripMark(segs, { c, unit }) {
   };
 }
 
-export function monthlyChart({ series, unit = "yen", dark = false, width = 640, height = 300, asOfMonth, title = T.charts.monthlyTitle, tick = null, tipLabel = null, tipName = T.charts.tipMonth, minBar = 6, fitDots = false, monthSeries = null }) {
+export function monthlyChart({ series, unit = "yen", dark = false, width = 640, height = 300, asOfMonth, title = T.charts.monthlyTitle, tick = null, tipLabel = null, tipName = T.charts.tipMonth, minBar = 6, fitDots = false, monthSeries = null, onPick = null }) {
   const c = chartColors(dark);
   const data = series.map((d, i) => ({ ...d, i }));
   const n = data.length;
@@ -335,7 +335,25 @@ export function monthlyChart({ series, unit = "yen", dark = false, width = 640, 
   plot.setAttribute("role", "img");
   plot.setAttribute("aria-label", fmt(noBudget ? T.charts.monthlyAriaDay : T.charts.monthlyAria, { title }));
   hatch?.attach(plot);
+  if (onPick) pickable(plot, series, onPick);
   return plot;
+}
+
+/**
+ * 棒を押す（タップ）と、その期間の内訳（計算根拠）を開く（§150・§201）。どの棒かは吹き出しと同じ pointer の値。
+ * 計算根拠を閉じた直後など、吹き出しの値が消えたまま同じ棒を押したときは、押した位置から棒を決める
+ */
+function pickable(plot, series, onPick) {
+  plot.classList.add("yn-chart-pickable");
+  plot.addEventListener("click", (ev) => {
+    let i = plot.value?.i;
+    if (i === undefined) {
+      const svg = plot.tagName?.toLowerCase() === "svg" ? plot : plot.querySelector("svg");
+      const sx = plot.scale?.("x");
+      if (svg && sx?.invert) i = Math.round(sx.invert(ev.clientX - svg.getBoundingClientRect().left));
+    }
+    if (i !== undefined && series[i]) onPick(series[i], plot);
+  });
 }
 
 export function monthlyLegend(dark, series = null) {
@@ -466,20 +484,7 @@ export function memberHoursChart({ series, dark = false, width = 640, height = 2
   plot.setAttribute("role", "img");
   plot.setAttribute("aria-label", fmt(T.charts.memberHoursAria, { title, unit: unitName }));
   hatch?.attach(plot);
-  if (onPick) {
-    // 棒を押す（タップ）と、その期間の内訳（計算根拠）を開く。どの棒かは吹き出しと同じ pointer の値
-    plot.classList.add("yn-chart-pickable");
-    plot.addEventListener("click", (ev) => {
-      let i = plot.value?.i;
-      // 計算根拠を閉じた直後など、吹き出しの値が消えたまま同じ棒を押したときは、押した位置から棒を決める（§150）
-      if (i === undefined) {
-        const svg = plot.tagName?.toLowerCase() === "svg" ? plot : plot.querySelector("svg");
-        const sx = plot.scale?.("x");
-        if (svg && sx?.invert) i = Math.round(sx.invert(ev.clientX - svg.getBoundingClientRect().left));
-      }
-      if (i !== undefined && series[i]) onPick(series[i], plot);
-    });
-  }
+  if (onPick) pickable(plot, series, onPick);
   return plot;
 }
 

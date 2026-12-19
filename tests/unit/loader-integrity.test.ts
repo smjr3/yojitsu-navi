@@ -308,6 +308,7 @@ describe("ビルド結果の検証（verifyDist）", () => {
     for (const n of readdirSync(join(d, "data", "worklogs"))) outputs[`data/worklogs/${n}`] = sha(join(d, "data", "worklogs", n));
     for (const n of readdirSync(join(d, "data", "members"))) outputs[`data/members/${n}`] = sha(join(d, "data", "members", n));
     if (existsSync(join(d, "data", "my-month.json"))) outputs["data/my-month.json"] = sha(join(d, "data", "my-month.json"));
+    if (existsSync(join(d, "data", "search.json"))) outputs["data/search.json"] = sha(join(d, "data", "search.json"));
     return { version: 1, hash: HASH, codeHash: FP.codeHash, asOf: FP.asOf, outputs, stats: { aggregates: 6, details: ids.length, written: 0, detailsWritten: 0, unchanged: 0, removed: 0 } };
   }
   const verify = (m: OutputManifest | null = manifest) => verifyDist(dir, FP, join(dir, "dist"), m);
@@ -328,8 +329,15 @@ describe("ビルド結果の検証（verifyDist）", () => {
     for (const n of ["member-months", "member-ids", "masters", "dataset-issues", "work-hours", "daily", "daily-history", "member-days", "future-work"]) writeFileSync(join(d, "_file", "data", `${n}.0123abcd.json`), JSON.stringify({ _build: stamp }));
     for (const id of ids) writeFileSync(join(d, "data", "worklogs", `${worklogKey(id)}.json`), JSON.stringify({ contractId: id, months: [], _build: detailStamp }));
     writeFileSync(join(d, "data", "my-month.json"), JSON.stringify({ users: {}, members: {}, _build: stamp }));
+    writeFileSync(join(d, "data", "search.json"), JSON.stringify({ contracts: [], customers: [], members: [], teams: [], _build: stamp }));
     manifest = record();
   }
+
+  it("ヘッダーの全体検索のデータ（固定のパス）が無ければ失敗（§201）", () => {
+    seedRoot();
+    rmSync(join(dir, "dist", "data", "search.json"));
+    expect(verify().some((p) => p.includes("dist/data/search.json がありません"))).toBe(true);
+  });
 
   it("ヘッダー右上の「今月の残り」のデータ（固定のパス）が無ければ失敗（§113）", () => {
     seedRoot();

@@ -18,9 +18,10 @@ import { scopeFor, summarize, seriesWithForecast, priorYearComparison, contractR
 import { contractOrder, peopleOrder, teamOrder } from "./components/order.js";
 import { keepInputInside } from "./components/text-input.js";
 import { customerGroups, idsRow, groupBreakdowns, contractListColumns } from "./components/customers.js";
-import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
+import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, forecastStatus, statusChip } from "./components/kpi.js";
+import { profitView } from "./components/profit-view.js";
 import { memberCostSpec, originChips, originOrgText, originOrgCell, withOrigin } from "./components/team-detail.js";
 import { chartFigure } from "./components/chart-zoom.js";
 import { dailyFor, dailySection, loadDaily } from "./components/daily.js";
@@ -93,6 +94,11 @@ if (model && !group) {
     }),
   );
 }
+```
+
+```js
+// 節の目次（§201）。見出しを拾って固定する。セルの枠ごと貼り付くので単独のセルにする
+if (vm) display(sectionNav());
 ```
 
 ```js
@@ -183,7 +189,8 @@ if (vm) {
         label: fmt(T.kpi.forecast, { fy: fiscalYearLabel(forecast.fiscalYear), method: methodLabel(forecast.method, model.config) }),
         value: money(forecast.forecastGrossProfit, unit),
         sub: fmt(T.kpi.forecastSub, { budget: money(forecast.targetBudget, unit), cost: money(forecast.forecastCost, unit) }),
-        status: forecastStatus(forecast),
+        // 件数を押すと、この顧客の超過見込みの案件だけの案件一覧へ（§201）
+        status: forecastStatus(forecast, store.href("./contracts", {}, { f: profitView() ? "short" : "deficit", q: group.label })),
         breakdown: () => bd.forecastTotalsSpec({ model, totals: forecast, unit, contractIds: scope.contractIds, detailHref }),
         emphasis: true,
       }),

@@ -281,7 +281,12 @@ export function budgetAggregateSpec({ model, contractIds, period, unit, label = 
 export function costMonthSpec({ contract, cm, unit, model }) {
   // 人・所属は詳細へのリンク（§187。マスタに無い人は文字のまま）
   const known = knownIds(model).members;
-  const lines = cm.costLines.map((l) => [
+  // 金額の大きい順（予実の表と同じ。§168・§201）。同じ額は元の並び
+  const lines = cm.costLines
+    .map((l, i) => ({ l, i }))
+    .sort((a, b) => b.l.amount - a.l.amount || a.i - b.i)
+    .map(({ l }) => l)
+    .map((l) => [
     known.has(l.memberId) ? h("a", { href: memberLink(l.memberId) }, l.memberName) : l.memberName,
     l.memberTeamId ? h("a", { href: teamLink(l.memberTeamId) }, model?.teamTree?.[l.memberTeamId]?.name ?? l.memberTeamId) : "—",
     formatHours(l.hours),
@@ -374,15 +379,20 @@ export function costAggregateSpec({ model, contractIds, period, unit, label = T.
     const missing = months.some((m) => m.costLines.some((l) => l.rateMissing));
     total += sum;
     hours += h;
-    rows.push([
-      detailHref ? html`<a href=${detailHref(r.contract.contractId)}>${r.contract.customerName} / ${r.contract.projectName}</a>` : `${r.contract.customerName} / ${r.contract.projectName}`,
-      periodText(r.contract),
-      `${months.length}`,
-      formatHours(h),
-      money(sum, unit),
-      missing ? T.breakdown.hasRateMissing : "",
-    ]);
+    rows.push({
+      sum,
+      cells: [
+        detailHref ? html`<a href=${detailHref(r.contract.contractId)}>${r.contract.customerName} / ${r.contract.projectName}</a>` : `${r.contract.customerName} / ${r.contract.projectName}`,
+        periodText(r.contract),
+        `${months.length}`,
+        formatHours(h),
+        money(sum, unit),
+        missing ? T.breakdown.hasRateMissing : "",
+      ],
+    });
   }
+  // 実績の大きい順（予実の表と同じ。§168・§201）。同じ額は案件の並びのまま
+  const sortedRows = rows.map((r, i) => ({ ...r, i })).sort((a, b) => b.sum - a.sum || a.i - b.i).map((r) => r.cells);
   return {
     title: fmt(T.breakdown.aggregateTitle, { label, period: period.from === period.to ? monthJa(period.from) : periodJa(period) }),
     formula: [T.breakdown.costAggFormula, fmt(T.breakdown.costAggFormulaSum, { label })],
@@ -397,7 +407,7 @@ export function costAggregateSpec({ model, contractIds, period, unit, label = T.
         text: T.breakdown.costAggHint,
         table: {
           columns: [{ label: T.breakdown.colContract }, { label: T.breakdown.colContractPeriod }, { label: T.breakdown.colMonthsInPeriod, align: "num" }, { label: T.breakdown.colHours, align: "num" }, { label: T.breakdown.cost, align: "num" }, { label: T.breakdown.colNote }],
-          rows,
+          rows: sortedRows,
         },
       },
     ],

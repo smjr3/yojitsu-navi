@@ -59,7 +59,7 @@ test.describe("デモ: 保存の前に止める", () => {
 
     await addRateViaCsv(page, "部長,15000,2026-11");
     await expect(page.locator(".yn-mr[aria-busy=\"false\"]")).toHaveCount(1);
-    await expect(page.getByText(/申請中の変更（.* さん: マスタ更新: 単価）でも追加されています/).first()).toBeVisible();
+    await expect(page.getByText(/申請中の変更（.* さん: 単価の変更: 部長）でも追加されています/).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "変更を申請する" })).toBeDisabled();
   });
 

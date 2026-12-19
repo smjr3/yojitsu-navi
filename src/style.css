@@ -7021,3 +7021,254 @@ summary:has(> .yn-disc)::-webkit-details-marker {
 .yn-me-official-pick .yn-combo-toggle {
   display: none;
 }
+
+/* ---- 未申請の変更の帯・1 件ずつ元に戻す（§201） ---------------------------- */
+.yn-me-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 24px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--yn-hairline-strong);
+  background: var(--yn-card);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.12);
+  font-size: calc(13px * var(--yn-fs));
+}
+.yn-me-bar-count {
+  font-weight: 700;
+}
+.yn-me-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.yn-me-bar-reason {
+  flex-basis: 100%;
+  text-align: right;
+  color: var(--yn-text-muted);
+}
+/* 帯の分だけページの下を空け、最後の行やフッターが隠れないようにする */
+body.yn-has-me-bar {
+  padding-bottom: calc(72px * var(--yn-fs));
+}
+@media (max-width: 640px) {
+  .yn-me-bar {
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .yn-me-bar-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+  .yn-me-bar-actions .yn-btn-primary {
+    margin-left: auto;
+  }
+  .yn-me-bar-reason {
+    text-align: left;
+  }
+  body.yn-has-me-bar {
+    padding-bottom: calc(120px * var(--yn-fs));
+  }
+}
+.yn-me-undo-cell {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+.yn-me-diff-summary .yn-me-undo {
+  margin-left: auto;
+}
+.yn-me-outcome-more {
+  margin: 4px 0;
+  font-size: calc(12px * var(--yn-fs));
+  color: var(--yn-text-muted);
+}
+.yn-me-outcome-more summary {
+  cursor: pointer;
+}
+/* 1 つの作業で 1.0 人月を超える値（§201）: 黄（計画より多い。§131）で知らせる */
+.yn-plan-pop-big {
+  margin: 6px 0 0;
+  padding: 4px 8px;
+  border-radius: var(--yn-radius-sm);
+  background: var(--yn-warn-bg);
+  color: var(--yn-warn-text);
+  font-size: calc(12px * var(--yn-fs));
+}
+.yn-input.is-big {
+  border-color: var(--yn-warn-text);
+}
+/* KPI の「超過見込みの案件 N件」は押すと一覧へ（§201） */
+a.yn-chip-link {
+  text-decoration: none;
+  color: inherit;
+}
+a.yn-chip-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+a.yn-chip-link::after {
+  content: "›";
+  margin-left: 4px;
+}
+.yn-section-head[id] {
+  scroll-margin-top: calc(var(--yn-sticky-h, 0px) + 12px);
+}
+body:has(.yn-section-nav:not([hidden])) .yn-section-head[id] {
+  scroll-margin-top: calc(var(--yn-sticky-h, 0px) + calc(52px * var(--yn-fs)));
+}
+
+/* 詳細画面の節の目次（§201）。セルの枠ごと固定ヘッダーの下に貼り付ける */
+.observablehq:has(> .yn-section-nav:not([hidden])) {
+  position: sticky;
+  top: var(--yn-sticky-h, 0px);
+  z-index: 8;
+  margin: 0 0 12px;
+}
+.yn-section-nav {
+  background: var(--theme-background);
+  border-bottom: 1px solid var(--yn-hairline);
+  padding: 6px 0;
+}
+.yn-section-nav ul {
+  display: flex;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.yn-section-nav li {
+  margin: 0;
+}
+.yn-section-nav a {
+  display: inline-block;
+  padding: 4px 2px;
+  font-size: calc(13px * var(--yn-fs));
+  color: var(--theme-foreground-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.yn-section-nav a:hover {
+  color: var(--theme-foreground);
+}
+.yn-section-nav a[aria-current] {
+  color: var(--theme-foreground);
+  border-bottom-color: var(--theme-foreground-focus);
+}
+
+/* ヘッダーの全体検索（§201） */
+.yn-gs {
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(640px, calc(100dvh - 48px));
+  margin: max(48px, 8vh) auto auto;
+  padding: 0;
+  border: 1px solid var(--yn-hairline-strong);
+  border-radius: 12px;
+  background: var(--yn-card);
+  color: var(--yn-text-1);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
+}
+.yn-gs::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+.yn-gs-box {
+  display: flex;
+  flex-direction: column;
+  max-height: min(640px, calc(100dvh - 48px));
+}
+.yn-gs-row {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--yn-hairline);
+}
+.yn-gs-input {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(15px * var(--yn-fs));
+}
+.yn-gs-status {
+  margin: 0;
+  padding: 6px 14px 0;
+  font-size: calc(12px * var(--yn-fs));
+  color: var(--yn-text-2);
+}
+.yn-gs-status:empty {
+  display: none;
+}
+.yn-gs-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 6px 10px;
+}
+.yn-gs-head {
+  padding: 10px 8px 4px;
+  font-size: calc(12px * var(--yn-fs));
+  font-weight: 600;
+  color: var(--yn-text-2);
+}
+.yn-gs-item,
+.yn-gs-more {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--yn-text-1);
+  text-decoration: none;
+}
+.yn-gs-item[aria-selected="true"],
+.yn-gs-more[aria-selected="true"] {
+  background: var(--yn-hairline);
+  outline: 2px solid var(--theme-foreground-focus);
+  outline-offset: -2px;
+}
+.yn-gs-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: calc(14px * var(--yn-fs));
+  overflow-wrap: anywhere;
+}
+.yn-gs-chip {
+  flex: none;
+}
+.yn-gs-sub {
+  font-size: calc(12px * var(--yn-fs));
+  color: var(--yn-text-2);
+  overflow-wrap: anywhere;
+}
+.yn-gs-more {
+  font-size: calc(12px * var(--yn-fs));
+  color: var(--theme-foreground-focus);
+}
+.yn-gs-rest {
+  padding: 4px 8px;
+  font-size: calc(12px * var(--yn-fs));
+  color: var(--yn-text-2);
+}
+
+/* ベルの項目からデータ確認の該当する節へ（§201） */
+.yn-notice-item-link {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: calc(12px * var(--yn-fs));
+}
+/* データ確認: その人の分だけにしているときの印（§201） */
+.yn-filter-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: calc(13px * var(--yn-fs));
+}
