@@ -3318,7 +3318,10 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     const checkBig = () => {
       const over = fitItems.filter((x) => !x.input.disabled && pmOf(x.input.value) > 1);
       for (const x of fitItems) x.input.classList.toggle("is-big", over.includes(x));
+      const wasHidden = bigNote.hidden;
       bigNote.hidden = over.length === 0;
+      // 注意が出たり消えたりすると高さが変わるので、画面からはみ出さないよう置き直す
+      if (wasHidden !== bigNote.hidden && bigNote.isConnected) cellEditor.refresh();
       bigNote.textContent = over.length ? fmt(T.plan.bigValue, { items: over.map((x) => `${x.label} ${pm(pmOf(x.input.value))}`).join("、") }) : "";
     };
     const refreshFit = () => {
@@ -4572,6 +4575,13 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       }
       case "holidays":
         return issueRowCell(i, "date");
+      case "mapping": {
+        // 作業時間の名前 → 案件名（ID は出さない）
+        const from = [issueRowCell(i, "worklog_customer_name"), issueRowCell(i, "worklog_project_name")].filter(Boolean).join(" / ");
+        const contractId = issueRowCell(i, "contract_id");
+        const to = contractId ? projectOfContract(contractId).label : "";
+        return [from, to].filter(Boolean).join(" → ");
+      }
       case "contracts":
         return [issueRowCell(i, "customer_name"), issueRowCell(i, "project_name")].filter(Boolean).join(" / ") || issueRowCell(i, "contract_id");
       case "targets":

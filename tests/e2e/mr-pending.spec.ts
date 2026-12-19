@@ -275,7 +275,7 @@ test.describe("申請中の変更がある対象の印（§126.3）", () => {
     await expect(chips).toHaveCount(1);
     await expect(page.locator("tr.yn-me-group", { has: page.locator(".yn-chip-pending") })).toContainText("部長");
     await expect(chips.first()).toHaveText("申請中");
-    await expect(chips.first()).toHaveAttribute("title", "デモ利用者 さん: マスタ更新: 単価");
+    await expect(chips.first()).toHaveAttribute("title", "デモ利用者 さん: 単価の変更: 部長");
     await items(page).first().getByRole("button", { name: /を承認$/ }).click();
     await page.locator("dialog[open]").getByRole("button", { name: "承認する" }).click();
     await expect(page.locator(".yn-mr .yn-me-outcome.is-ok")).toBeVisible();
