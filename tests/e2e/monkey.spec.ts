@@ -218,6 +218,8 @@ for (const path of PAGES) {
                   if (isDetached(e)) log("  → detached during click, skipped");
                   // 開いた候補リストなどの下に隠れた要素（利用者が押すと上の要素に当たる）。押せないのが正しい
                   else if (/intercepts pointer events/.test((e as Error).message)) log("  → covered by another element, skipped");
+                  // 候補を集めた後に消えた要素（窓の大きさを変えた後のスクロールでセルの上のボタンが閉じるなど）。押せないのが正しい
+                  else if (/element is not visible/.test((e as Error).message) && !(await h.isVisible().catch(() => false))) log("  → hidden before click, skipped");
                   else throw new Error(`クリックできない要素: ${desc}\n${(e as Error).message}`);
                 }
               }
