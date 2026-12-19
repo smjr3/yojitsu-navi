@@ -223,6 +223,10 @@ export function toHours(v: unknown, unit: "hours" | "minutes" | "seconds" = "hou
 /** 再試行すべきエラー */
 export class RetryableError extends Error {
   override readonly name = "RetryableError";
+  /** 少なくともこれだけ待つ（429 の Retry-After） */
+  constructor(message: string, readonly waitMs?: number) {
+    super(message);
+  }
 }
 
 export interface HttpAdapterDeps {
@@ -470,6 +474,11 @@ async function fetchRawRowsInner(http: HttpSourceOptions, ctx: FetchRowsContext)
       current = next.toString();
     }
     if (res.status >= 500) throw new RetryableError(`サーバエラー HTTP ${res.status}`);
+    // 呼び出しの回数の制限（429）も、少し待てば通る。Retry-After（秒）があればその分待つ（最大 60 秒）
+    if (res.status === 429) {
+      const sec = Number(res.headers.get("retry-after"));
+      throw new RetryableError("呼び出しの回数の制限 HTTP 429", Number.isFinite(sec) && sec > 0 ? Math.min(sec, 60) * 1000 : undefined);
+    }
     if (!res.ok) {
       const body = (await res.text().catch(() => "")).slice(0, 200);
       throw new Error(`HTTP ${res.status} ${res.statusText}: ${body}`);
@@ -485,7 +494,7 @@ async function fetchRawRowsInner(http: HttpSourceOptions, ctx: FetchRowsContext)
       } catch (e) {
         lastError = e;
         if (!(e instanceof RetryableError) || attempt === maxAttempts) throw e;
-        const delay = baseDelayMs * 2 ** (attempt - 1);
+        const delay = Math.max(baseDelayMs * 2 ** (attempt - 1), e.waitMs ?? 0);
         log(`[http] ${e.message} — ${delay}ms 後に再試行 (${attempt}/${maxAttempts})`);
         await sleep(delay);
       }

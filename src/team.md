@@ -109,7 +109,7 @@ const vm = (() => {
 if (model && vm) {
   const title = vm.exists ? vm.name : T.team.pageTitle;
   const crumbs = [{ label: T.app.pages.index, href: store.href("./") }, { label: T.app.pages.teams, href: store.href("./teams") }];
-  if (!vm.exists) crumbs.push({ label: teamId || T.team.noIdCrumb });
+  if (!vm.exists) crumbs.push({ label: teamId ? T.team.notFoundCrumb : T.team.noIdCrumb });
   else if (vm.isUnassigned) crumbs.push({ label: vm.name });
   else for (const n of vm.path) crumbs.push({ label: n.name, href: store.href("./team", {}, { id: n.teamId }) });
   display(

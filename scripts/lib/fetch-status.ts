@@ -26,7 +26,7 @@ const MAX_MESSAGE = 300;
 function readJson(path: string): Record<string, unknown> {
   if (!existsSync(path)) return {};
   try {
-    const v: unknown = JSON.parse(readFileSync(path, "utf-8"));
+    const v: unknown = JSON.parse(readFileSync(path, "utf-8").replace(/^\uFEFF/, ""));
     return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   } catch {
     return {};

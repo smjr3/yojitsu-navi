@@ -129,3 +129,14 @@ export function normalizeCode(raw: string | null | undefined): string {
   if (raw === null || raw === undefined) return "";
   return String(raw).normalize("NFKC").trim().toUpperCase();
 }
+
+/**
+ * 検索の当たり判定（画面の検索欄。§200）。text・query は呼び出し側で同じ正規化（normalizeName か NFKC＋小文字）をしたもの。
+ * 空白で区切った語をすべて含めば当たり。姓と名の間の空白の有無は問わない（「中村拓也」でも「中村 拓也」に当たる）
+ */
+export function searchHit(text: string, query: string): boolean {
+  const terms = query.split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return true;
+  const flat = text.replace(/\s+/g, "");
+  return terms.every((t) => text.includes(t) || flat.includes(t));
+}

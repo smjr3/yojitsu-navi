@@ -109,7 +109,7 @@ if (model && !exists) {
     pageHeader({
       model,
       title: T.member.pageTitle,
-      breadcrumbs: [{ label: T.app.pages.index, href: store.href("./") }, { label: T.app.pages.members, href: store.href("./members") }, { label: memberId || T.member.noIdCrumb }],
+      breadcrumbs: [{ label: T.app.pages.index, href: store.href("./") }, { label: T.app.pages.members, href: store.href("./members") }, { label: memberId ? T.member.notFoundCrumb : T.member.noIdCrumb }],
     }),
   );
   display(

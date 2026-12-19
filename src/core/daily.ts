@@ -13,7 +13,7 @@
  */
 import { daysInMonth, isBusinessDay, parseYearMonth, type HolidayLookup } from "./calendar.js";
 import { HolidaySet } from "./holidays.js";
-import { contractDailyActuals, datesBetween, fiscalQuarterOf, monthDayPool, weekStartOf, addDays, type DailyHistoryFile } from "./timeBuckets.js";
+import { contractDailyActuals, datesBetween, expenseDailyActuals, fiscalQuarterOf, monthDayPool, weekStartOf, addDays, type DailyHistoryFile } from "./timeBuckets.js";
 import { addMonths, fiscalYearOf, formatYearMonth, monthOfDate } from "./calendar.js";
 import { firstDayOf, lastDayOf } from "./periodDates.js";
 import type { ContractMonth, ExpenseLine, Holiday, ISODate, Model, YearMonth } from "./types.js";
@@ -118,26 +118,6 @@ export function encodeDaily(model: Model): DailyFile {
     if (byDay.size > 0) days[id] = [...byDay.values()].sort((a, b) => a[0] - b[0]).map(([d, a, h]) => [d, Math.round(a * 100) / 100, Math.round(h * 100) / 100]);
   }
   return { asOf, month, lastDate, days, members };
-}
-
-/** 費用の行のうち今月の今日までの実績を日に置く: 一括はその日、期間の行は期間内の今日までの営業日に均等（無ければ暦日） */
-function expenseDailyActuals(lines: readonly ExpenseLine[], month: YearMonth, asOf: ISODate, hol: HolidayLookup): Array<[ISODate, number]> {
-  const out: Array<[ISODate, number]> = [];
-  for (const l of lines) {
-    if (l.actual === 0) continue;
-    if (!l.endDate) {
-      out.push([l.startDate, l.actual]);
-      continue;
-    }
-    const from = l.startDate > `${month}-01` ? l.startDate : `${month}-01`;
-    const last = lastDayOf(month);
-    const to = [l.endDate, last, asOf].sort()[0]!;
-    const all = datesBetween(from, to);
-    const biz = all.filter((d) => isBusinessDay(d, hol));
-    const pool = biz.length > 0 ? biz : all.length > 0 ? all : [to];
-    pool.forEach((d) => out.push([d, l.actual / pool.length]));
-  }
-  return out;
 }
 
 /**

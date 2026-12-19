@@ -6,6 +6,8 @@
  * - 案件詳細の ID は前後の空白・大文字小文字の違いを許す
  * - 最終 QA（2026-10-29）: 「戻る」でスクロール位置を戻す、「＋ 変更」で ID を変えさせない、色付きの値の読み上げ名、
  *   スマホ幅の計算根拠の長い案件名、Excel の見出しの重複、計画も実績も無いメンバーの差額の文
+ * - 不具合の一括点検（§200）: 姓名の間に空白の無い検索、新しいメンバーにもうある社員番号、見つからない ID のパンくず、
+ *   データ確認の未紐付けのタイルと節の件数
  */
 import { createRequire } from "node:module";
 import { test, expect, gotoPage, kpiValue } from "./helpers/app.js";
@@ -159,20 +161,26 @@ test("リソース計画のセルの編集欄を開いたまま画面の高さ�
 
 // ---- リリース前の最終 QA（2026-10-29） ---------------------------------------------
 
-test("一覧を下までスクロールして詳細を開き「戻る」と、元のスクロール位置に戻る", async ({ page }) => {
+test("一覧を下までスクロールして詳細を開き「戻る」と、元のスクロール位置に戻る（ページと表の中。§200）", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await gotoPage(page, "/contracts?view=table");
-  await page.evaluate(() => scrollTo(0, 1500));
-  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1400);
-  const before = await page.evaluate(() => Math.round(scrollY));
-  // 見えている行の案件を開く
-  const link = page.locator(".yn-row-link").nth(20);
-  // クリック前に要素へスクロールさせない（今の位置のまま離れる）
+  const wrap = page.locator(".yn-data-table-wrap").first();
+  await expect(wrap.locator("tbody tr").first()).toBeVisible();
+  // ページを表まで送り、表の中も下へ送る
+  await wrap.evaluate((el) => el.scrollIntoView());
+  await wrap.evaluate((el) => (el.scrollTop = 1200));
+  await expect.poll(() => wrap.evaluate((el) => Math.round(el.scrollTop))).toBeGreaterThan(1100);
+  const page0 = await page.evaluate(() => Math.round(scrollY));
+  const inner0 = await wrap.evaluate((el) => Math.round(el.scrollTop));
+  await page.waitForTimeout(300);
+  // 見えている行の案件を開く（クリック前に要素へスクロールさせない）
+  const link = page.locator(".yn-row-link").nth(30);
   await link.evaluate((a) => (a as HTMLAnchorElement).click());
   await expect(page).toHaveURL(/\/contract\?/);
   await page.goBack();
   await expect(page.locator("table tbody tr[data-key]").first()).toBeVisible();
-  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 10_000 }).toBeGreaterThan(before - 50);
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 10_000 }).toBeGreaterThan(page0 - 50);
+  await expect.poll(() => page.locator(".yn-data-table-wrap").first().evaluate((el) => Math.round(el.scrollTop)), { timeout: 10_000 }).toBeGreaterThan(inner0 - 50);
 });
 
 test("マスタ編集の「＋ 変更」では対象の ID を変えられない（変えると別人の行になるため）", async ({ page }) => {
@@ -260,4 +268,54 @@ test("計画も実績も無い期間のメンバーでは、差額に「計画�
   const tile = page.locator(".yn-kpi").filter({ hasText: "差額" }).first();
   await expect(tile).toBeVisible();
   await expect(tile).not.toContainText("計画どおり");
+});
+
+test("姓と名の間に空白の無い検索でも当たる（メンバー別・リソース計画。§200）", async ({ page }) => {
+  await gotoPage(page, "/members");
+  await page.locator("#yn-m-text").fill("中村拓也");
+  await expect(page.locator("main .yn-table tbody tr", { hasText: "中村 拓也" }).first()).toBeVisible();
+  await gotoPage(page, "/plan");
+  await page.locator("#yn-me-plan-q").fill("中村拓也");
+  await expect(page.locator("main tbody tr", { hasText: "中村 拓也" }).first()).toBeVisible();
+});
+
+test("新しいメンバーにもうある社員番号を入れると、追加せず欄の下に知らせる（§200）", async ({ page }) => {
+  await gotoPage(page, "/masters");
+  await page.getByRole("button", { name: "＋ 新しいメンバー" }).click();
+  await page.locator("#yn-me-f-member_id").fill("M010");
+  await page.locator("#yn-me-f-name").fill("テスト 太郎");
+  await page.locator("dialog[open] button[type=submit]").click();
+  await expect(page.locator("dialog[open] .yn-me-field-err", { hasText: "M010" })).toBeVisible();
+  await expect(page.locator("dialog[open]")).toBeVisible();
+});
+
+test("見つからない ID のパンくずに ID を出さない（§200）", async ({ page }) => {
+  for (const [path, id] of [["/contract?id=ZZ999", "ZZ999"], ["/member?id=ZZ998", "ZZ998"], ["/team?id=ZZ997", "ZZ997"]] as const) {
+    await gotoPage(page, path);
+    await expect(page.locator(".yn-crumbs [aria-current=page]")).toBeVisible();
+    await expect(page.locator(".yn-crumbs")).not.toContainText(id);
+  }
+});
+
+test("データ確認: 未紐付けの作業時間のタイルのグループ数は、同じ名前の節の件数と同じ（契約期間外は別の節。§200）", async ({ page }) => {
+  await gotoPage(page, "/data-check");
+  const tile = page.locator(".yn-kpi", { hasText: "未紐付けの作業時間" }).first();
+  const groups = Number((await tile.innerText()).match(/(\d+) グループ/)?.[1]);
+  const head = page.locator("section.yn-fold .yn-fold-head", { has: page.locator(".yn-fold-toggle", { hasText: /^未紐付けの作業時間$/ }) });
+  await expect(head).toContainText(`${groups} 件`);
+});
+
+test("長い表は枠を画面の高さに収め、表の中でスクロールしても見出しが見える（§200）", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await gotoPage(page, "/members");
+  const wrap = page.locator(".yn-data-table-wrap").first();
+  await expect(wrap.locator("tbody tr").first()).toBeVisible();
+  const r = await wrap.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    const th = el.querySelector("thead th")!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return { scrolled: el.scrollTop > 0, fits: box.height <= innerHeight, gap: Math.abs(th.top - box.top) };
+  });
+  expect(r).toMatchObject({ scrolled: true, fits: true });
+  expect(r.gap).toBeLessThan(4);
 });

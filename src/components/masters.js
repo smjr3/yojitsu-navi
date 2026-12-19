@@ -12,7 +12,7 @@ import { createFilterPopover, matchesFilter, isActiveFilter, parseDateFilterInpu
 import { html } from "htl";
 import { h, onDialogClose } from "./dom.js";
 import { T, fmt, rich } from "../i18n/index.js";
-import { addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, monthRange, planOutsideTypes, parseCsvTable, parseDayHours, parseClosingDay, parseGapHours, parseGapPercent, parseStandardHours, CLOSING_DAY_MIN, CLOSING_DAY_MAX, PLAN_GAP_PERCENTS, PLAN_GAP_RATIO, PLAN_GAP_MIN_HOURS, parseNoticeMonths, isNoticeUntilClosing, NOTICE_MONTHS, NOTICE_MONTHS_MIN, NOTICE_MONTHS_MAX, NOTICE_UNTIL_CLOSING, parseNumberCell, parsePercentCell, parseTaskCategory, splitExpenseByContracts, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
+import { addMonths, createMasterIndex, createMonthHours, HolidaySet, customerTeamIndex, isProvisionalCell, memberStatus, nextContractId, normalizeGitlabUsername, planChangeSummary, normalizeName, searchHit, monthRange, planOutsideTypes, parseCsvTable, parseDayHours, parseClosingDay, parseGapHours, parseGapPercent, parseStandardHours, CLOSING_DAY_MIN, CLOSING_DAY_MAX, PLAN_GAP_PERCENTS, PLAN_GAP_RATIO, PLAN_GAP_MIN_HOURS, parseNoticeMonths, isNoticeUntilClosing, NOTICE_MONTHS, NOTICE_MONTHS_MIN, NOTICE_MONTHS_MAX, NOTICE_UNTIL_CLOSING, parseNumberCell, parsePercentCell, parseTaskCategory, splitExpenseByContracts, planBudgetChart, planImpact, planRoomAt, planTargetAlerts, rateFor } from "../core/index.js";
 import {
   DRAFT_STORAGE_KEY,
   DRAFT_SESSION_KEY,
@@ -1349,7 +1349,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       const rows = g.entries.map((e) => rowById.get(e.rowId));
       if (endRank && !f.showLeft && endedOf(g) && !touched(rows)) return false;
       if (f.changedOnly && !touched(rows)) return false;
-      if (q && !rows.some((r) => searchText(fileId, doc, r).includes(q))) return false;
+      if (q && !rows.some((r) => searchHit(searchText(fileId, doc, r), q))) return false;
       if (!activeCols.every(([c, v]) => matchesFilter(c, v, g, "yen"))) return false;
       if (unsetTest && !unsetHit(g, unsetTest)) return false;
       return true;
@@ -2503,7 +2503,7 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
       if (terms.length) {
         const projectsText = memberPeriodRows("assignments", r.memberId).map((x) => contractText(x.contractId)).join(" ");
         const text = `${r.name ?? ""} ${r.teamId ? (tNames.get(r.teamId) ?? "") : ""} ${r.memberId} ${projectsText}`.normalize("NFKC").toLowerCase();
-        if (!terms.every((t) => text.includes(t))) return false;
+        if (!searchHit(text, terms.join(" "))) return false;
       }
       return activeCols.every(([c, v]) => matchesFilter(c, v, d, "yen"));
     });
@@ -4270,6 +4270,28 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         return;
       }
       msg.textContent = "";
+      // 新しいメンバー・組織に、もうある社員番号・組織ID を入れたら止める（その人・組織の変更の行として入り、名前・所属を空にしてしまう。
+      // 変更は一覧の「＋ 変更」から。§200）
+      if (mode === "add" && !template && (fileId === "members" || fileId === "teams")) {
+        const keyCol = def.keyColumns[0];
+        const key = (values[keyCol] ?? "").trim();
+        const hit = key === "" ? null : docs[fileId].rows.map((r) => rowRecord(docs[fileId], r)).find((r) => (r[keyCol] ?? "").trim() === key);
+        if (hit) {
+          const el = form.querySelector(`#yn-me-f-${keyCol}`);
+          const text = fmt(T.masters.keyExists, { what: shownColumns.find((c) => c.name === keyCol)?.label ?? keyCol, key, name: (hit.name ?? "").trim() || key });
+          msg.textContent = text;
+          if (el) {
+            el.setAttribute("aria-invalid", "true");
+            const box = el.closest(".yn-me-field");
+            box?.querySelector(".yn-me-field-err")?.remove();
+            const err = html`<span class="yn-me-field-err" id=${`yn-me-f-${keyCol}-err`}>${text}</span>`;
+            box?.append(err);
+            el.addEventListener("input", () => (el.removeAttribute("aria-invalid"), err.remove()), { once: true });
+            el.focus();
+          }
+          return;
+        }
+      }
       // 運用保守以外の種別を選んだとき: その人・種別の計画として期間の人月を入れる（重なる月は置き換え。§36 の「＋ 変更」と同じ）
       const picked = withOutside ? (values.contract_id ?? "") : "";
       if (picked.startsWith(OUTSIDE_OPTION)) {

@@ -71,9 +71,14 @@ test("一覧で並べ替え・検索してから詳細を開いて戻ると、�
   await search.fill("保守");
   await expect.poll(() => query(page).get("q")).toBe("保守");
   const keys = await table.locator("tbody tr[data-key]").evaluateAll((trs) => trs.slice(0, 5).map((tr) => tr.getAttribute("data-key")));
-  await page.evaluate(() => scrollTo(0, 900));
-  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(800);
+  // 表は画面の高さに収まり、表の中でスクロールする（§200）。ページを表まで送り、表の中も送る
+  const wrap = page.locator(".yn-data-table-wrap").first();
+  await wrap.evaluate((el) => el.scrollIntoView());
+  await wrap.evaluate((el) => (el.scrollTop = 300));
+  await expect.poll(() => wrap.evaluate((el) => Math.round(el.scrollTop))).toBeGreaterThan(250);
   const before = await page.evaluate(() => Math.round(scrollY));
+  const inner = await wrap.evaluate((el) => Math.round(el.scrollTop));
+  await page.waitForTimeout(300);
   // クリック前に要素へスクロールさせない（今の位置のまま離れる）
   await page.locator(".yn-row-link").nth(8).evaluate((a) => (a as HTMLAnchorElement).click());
   await expect(page).toHaveURL(/\/contract\?/);
@@ -83,6 +88,7 @@ test("一覧で並べ替え・検索してから詳細を開いて戻ると、�
   await expect(search).toHaveValue("保守");
   expect(await table.locator("tbody tr[data-key]").evaluateAll((trs) => trs.slice(0, 5).map((tr) => tr.getAttribute("data-key")))).toEqual(keys);
   await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 10_000 }).toBeGreaterThan(before - 50);
+  await expect.poll(() => page.locator(".yn-data-table-wrap").first().evaluate((el) => Math.round(el.scrollTop)), { timeout: 10_000 }).toBeGreaterThan(inner - 50);
 });
 
 test("今月分の作業時間がまだ無いときは、今月の進捗に「目安内・上限内」の緑を出さない", async ({ page }) => {

@@ -47,6 +47,14 @@ test("設定で入れると全画面に効き、次に開いても入ったま�
   await expect(rows.first()).toBeVisible();
   const n = await rows.count();
   await expect(rows.filter({ has: page.locator(".yn-chip-warn", { hasText: T.table.chipProfitShort }) })).toHaveCount(n);
+  // 予実超過（黄）の案件の着地見込みの数字は赤にしない（赤は赤字見込みだけ。§200）
+  const reds = await page.evaluate(() => {
+    const ths = [...document.querySelectorAll(".yn-table thead tr:last-child th")];
+    const i = ths.findIndex((th) => th.querySelector("[data-col=forecastGrossProfit]"));
+    if (i < 0) return -1;
+    return [...document.querySelectorAll(".yn-table tbody tr")].filter((tr) => tr.children[i]?.querySelector(".yn-danger-text")).length;
+  });
+  expect(reds).toBe(0);
 
   // 案件詳細: 利益と、比べ方のカードの 予算 ＋ 利益
   const profit = profitOf("C002");

@@ -43,6 +43,7 @@ import { statusChip } from "./kpi.js";
 import { profitView } from "./profit-view.js";
 import { onTextInput } from "./text-input.js";
 import { sortedBy } from "../core/order.js";
+import { searchHit } from "../core/normalize.js";
 import { T, fmt } from "../i18n/index.js";
 
 /** 表の中でスクロールする長い表は先頭のこの行数だけ出す（§127） */
@@ -316,7 +317,7 @@ export function matchesFilter(col, f, row, unit) {
   const vals = filterValues(col, row, unit);
   if (f.q) {
     const q = norm(f.q);
-    if (!vals.some((v) => norm(v).includes(q))) return false;
+    if (!vals.some((v) => searchHit(norm(v), q))) return false;
   }
   if (Array.isArray(f.values)) {
     const set = new Set(f.values);
@@ -918,7 +919,7 @@ export function dataTable({
     : null;
 
   const scrollHint = html`<span class="yn-scroll-hint" aria-live="polite" hidden>${T.table.scrollHint} <span aria-hidden="true">→</span></span>`;
-  const wrapEl = html`<div class="yn-table-wrap" tabindex="0" role="region" aria-label=${caption ?? T.table.regionLabel}>${table}</div>`;
+  const wrapEl = html`<div class="yn-table-wrap yn-data-table-wrap" tabindex="0" role="region" aria-label=${caption ?? T.table.regionLabel}>${table}</div>`;
   const applyMaxHeight = () => {
     // 先頭の数行だけ出している間は表の中でスクロールさせない（ページのスクロールが表に取られないように。§127）
     wrapEl.style.maxHeight = maxHeight && !(preview > 0 && !showAll) ? `${maxHeight}px` : "";
@@ -947,11 +948,66 @@ export function dataTable({
     });
   };
   wrapEl.addEventListener("scroll", updateScroll, { passive: true });
+  keepTableScroll(wrapEl, exportName ?? caption ?? "");
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(scheduleScroll).observe(wrapEl);
   scheduleScroll();
   wrap.refresh = () => renderBody();
   wrap.getRows = () => currentRows;
   return wrap;
+}
+
+/**
+ * 表の中のスクロールの位置を「戻る」で戻す（§200。表の枠を画面の高さに収めたので、ページのスクロールだけでは表の位置が戻らない）。
+ * 位置はこのタブの sessionStorage に、URL と表の名前ごとに覚える。戻る・進むで開いたページの、最初に描いた表にだけ当てる
+ */
+const restoredTables = new Set();
+function keepTableScroll(el, name) {
+  if (typeof sessionStorage === "undefined" || typeof location === "undefined") return;
+  const keyOf = () => `yn-tscroll:${location.pathname}${location.search}:${name}`;
+  let timer = null;
+  el.addEventListener(
+    "scroll",
+    () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        try {
+          sessionStorage.setItem(keyOf(), `${Math.round(el.scrollLeft)},${Math.round(el.scrollTop)}`);
+        } catch {
+          /* 保存できない環境 */
+        }
+      }, 150);
+    },
+    { passive: true },
+  );
+  const key = keyOf();
+  if (restoredTables.has(key)) return;
+  restoredTables.add(key);
+  let back = false;
+  try {
+    back = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+  } catch {
+    back = false;
+  }
+  if (!back) return;
+  let saved = null;
+  try {
+    saved = sessionStorage.getItem(key);
+  } catch {
+    saved = null;
+  }
+  if (!saved) return;
+  const [left, top] = saved.split(",").map(Number);
+  // 画面に置かれてから当てる（置く前は高さが無くスクロールできない）
+  let tries = 0;
+  const apply = () => {
+    if (!el.isConnected || el.scrollHeight <= el.clientHeight) {
+      if (++tries < 20) requestAnimationFrame(apply);
+      return;
+    }
+    el.scrollLeft = left || 0;
+    el.scrollTop = top || 0;
+  };
+  requestAnimationFrame(apply);
 }
 
 /** 超過の印付きの数値（▲ と赤字。表の 1 マスごとに使うので直接作る） */
@@ -994,6 +1050,8 @@ export function standardColumns({ breakdowns = {}, forecastLabel = T.columns.for
       render: (row, unit) => {
         if (row.forecastGrossProfit === null || row.forecastGrossProfit === undefined) return EMPTY_VALUE;
         const t = money(row.forecastGrossProfit, unit);
+        // 利益を含めて見るときは、札（赤字見込み＝赤・予実超過＝黄）と同じく赤字見込みだけ赤（§199）
+        if (profitView()) return rowDeficit(row, true) ? dangerText(t) : t;
         return row.isDeficit && row.forecastGrossProfit < 0 ? dangerText(t) : t;
       },
     },
@@ -1219,7 +1277,7 @@ export function createFilterPopover({ getRows, unit = "yen", getFilter, setFilte
       let shown = 0;
       let checked = 0;
       for (const b of boxes) {
-        const vis = !q || norm(b.v).includes(q);
+        const vis = !q || searchHit(norm(b.v), q);
         b.label.hidden = !vis;
         b.input.checked = sel ? sel.has(b.v) : true;
         if (vis) {
@@ -1234,7 +1292,7 @@ export function createFilterPopover({ getRows, unit = "yen", getFilter, setFilte
     allBox.addEventListener("change", () => {
       const f = cur();
       const q = norm(search.value);
-      const target = boxes.filter((b) => !q || norm(b.v).includes(q)).map((b) => b.v);
+      const target = boxes.filter((b) => !q || searchHit(norm(b.v), q)).map((b) => b.v);
       const selected = new Set(Array.isArray(f.values) ? f.values : values);
       for (const v of target) allBox.checked ? selected.add(v) : selected.delete(v);
       setFilter(col, { q: f.q ?? "", values: values.every((x) => selected.has(x)) ? null : [...selected] });

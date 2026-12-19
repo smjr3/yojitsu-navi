@@ -166,7 +166,11 @@ export function combobox({ id, name, options, value = "", required = false, disa
     else input.value = labelOf(current);
   };
 
-  input.addEventListener("input", () => openList(input.value));
+  // 日本語の変換中は絞らない（変換前の読みで絞ると候補が消える・ちらつく。§105）。確定したときに絞る
+  input.addEventListener("input", (ev) => {
+    if (!ev.isComposing) openList(input.value);
+  });
+  input.addEventListener("compositionend", () => openList(input.value));
   if (selectOnFocus) input.addEventListener("focus", () => input.select());
   input.addEventListener("click", () => {
     if (!open) openList("");

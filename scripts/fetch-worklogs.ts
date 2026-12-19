@@ -183,7 +183,7 @@ async function fetchWorklogsInner(opts: CliOptions, config: ReturnType<typeof lo
   // 作業コードの点検（§92）: 取り込んだ後のデータで調べる。stop の設定なら書く前に止める
   // 人を指定したときは、既存の月ファイルのうち指定外の人の行を残す
   const mergeMonth = (ym: YearMonth, fresh: Worklog[]): Worklog[] => {
-    const kept = only ? readMonthRows(join(dir, `${ym}.csv`)).filter((w) => !only.has(w.memberId.trim())) : [];
+    const kept = only ? readMonthRows(monthFilePath(dir, ym)).filter((w) => !only.has(w.memberId.trim())) : [];
     return sortWorklogs([...kept, ...fresh]);
   };
   const gateFor = (fresh: ReadonlyMap<YearMonth, Worklog[]>) => {
@@ -230,7 +230,7 @@ async function fetchWorklogsInner(opts: CliOptions, config: ReturnType<typeof lo
   for (const ym of months) {
     const list = mergeMonth(ym, byMonth.get(ym) ?? []);
     lists.set(ym, list);
-    const path = join(dir, `${ym}.csv`);
+    const path = monthFilePath(dir, ym);
     const data = formatWorklogCsv(list);
     rowsByMonth[ym] = list.length;
     if (sameText(path, data)) continue;
@@ -262,6 +262,11 @@ function sameText(path: string, data: string): boolean {
   return norm(readFileSync(path, "utf-8")) === norm(data);
 }
 
+/** 月ファイルのパス。大文字の拡張子（2026-09.CSV）など既にある月のファイルはその名前のまま使う（別名で作ると Linux では同じ月が二重に読まれる） */
+function monthFilePath(dir: string, ym: YearMonth): string {
+  return listWorklogFiles(dir).find((f) => f.month === ym)?.path ?? join(dir, `${ym}.csv`);
+}
+
 /** 既存の月ファイルの行（無ければ空） */
 function readMonthRows(path: string): Worklog[] {
   return existsSync(path) ? parseWorklogCsv(readTextAuto(path)) : [];
@@ -290,12 +295,15 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = {}): CliOptio
   if (mode === "initial") fromEnv.push("--initial");
   else if (mode && mode !== "recent") throw new Error(`FETCH_MODE は initial（今年度の初めから今月まで）か recent（直近。既定）にしてください: ${JSON.stringify(env.FETCH_MODE)}`);
   if (env.FETCH_ACCEPT_TASK_CHANGES === "1" || env.FETCH_ACCEPT_TASK_CHANGES === "true") fromEnv.push("--accept-task-changes");
-  argv = [...fromEnv, ...argv];
+  // --from=2025-04 の書き方も受け付ける（--sample= は従来どおり 1 つのまま）
+  argv = [...fromEnv, ...argv].flatMap((a) => (/^--(months|asOf|from|to|members|adapter|root)=/.test(a) ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a]));
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? "";
     const v = argv[i + 1];
     if (a === "--months" && v !== undefined) {
-      opts.months = Number(v);
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 1) throw new Error(`--months は 1 以上の整数で指定してください: ${v}`);
+      opts.months = n;
       i++;
     } else if (a === "--asOf" && v !== undefined) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error(`--asOf は YYYY-MM-DD 形式で指定してください: ${v}`);
@@ -325,6 +333,9 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = {}): CliOptio
     } else if (a === "--root" && v !== undefined) {
       opts.rootDir = v;
       i++;
+    } else {
+      // 書き間違い・値の無い指定を黙って無視すると、指定と違う期間を取り直してしまう（fetch-projects と同じく止める）
+      throw new Error(`知らない指定か、値がありません: ${a}`);
     }
   }
   return opts;

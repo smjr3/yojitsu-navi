@@ -43,3 +43,12 @@ export function onTextInput(input, apply, delay = 150) {
     cancel,
   };
 }
+
+/**
+ * 中の欄の本物の input イベントを外（フォーム）へ伝えない。フォームを Generators.input で見ていると、
+ * 検索欄の 1 文字ごと・変換中・チェックのたびに（値は前のまま）下のセルが動き表を作り直すため。
+ * フォームへは自分で投げる CustomEvent("input") だけを届ける（§105）
+ */
+export function keepInputInside(...els) {
+  for (const el of els) el.addEventListener("input", (ev) => ev.stopPropagation());
+}

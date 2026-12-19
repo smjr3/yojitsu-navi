@@ -117,6 +117,19 @@ describe("http アダプタ", () => {
     expect(logs.join("\n")).not.toContain("secret-token-123");
   });
 
+  it("429（回数の制限）も再試行する。Retry-After の秒数だけ待つ", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("slow down", { status: 429, headers: { "retry-after": "5" } }))
+      .mockResolvedValueOnce(jsonResponse(ROWS.slice(0, 1)));
+    vi.stubGlobal("fetch", fetchMock);
+    const sleep = vi.fn(async (_ms: number) => {});
+    const adapter = createHttpAdapter({ sleep, baseDelayMs: 100 });
+    const rows = await adapter.fetch({ from: "2026-09", to: "2026-09", config: makeConfig(), env: ENV, log: silent });
+    expect(rows).toHaveLength(1);
+    expect(sleep.mock.calls.map((c) => c[0])).toEqual([5000]);
+  });
+
   it("3回とも 5xx なら失敗する", async () => {
     const fetchMock = vi.fn(async () => new Response("down", { status: 500 }));
     vi.stubGlobal("fetch", fetchMock);

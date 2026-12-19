@@ -61,12 +61,14 @@ if (model) {
 ```js
 const summary = (() => {
   if (!model) return null;
-  const unmappedHours = model.unmapped.reduce((s, g) => s + g.hours, 0);
+  // 下の「未紐付けの作業時間」の節と同じく契約期間外の分（節は別）を除いて数える（§200。タイルと節の件数を合わせる）
+  const mapping = model.unmapped.filter((g) => g.reason !== "OUT_OF_PERIOD");
+  const unmappedHours = mapping.reduce((s, g) => s + g.hours, 0);
   const rateMissing = model.warnings.filter((w) => w.code === "RATE_MISSING");
   const unknownMembers = model.unknownMembers ?? [];
   const errors = issuesData?.summary?.errors ?? 0;
   const warnings = issuesData?.summary?.warnings ?? null;
-  return { unmappedHours, rateMissing, unknownMembers, errors, warnings };
+  return { unmappedHours, unmappedGroups: mapping.length, rateMissing, unknownMembers, errors, warnings };
 })();
 ```
 
@@ -110,7 +112,7 @@ if (summary) {
     kpiRow(
       [
         statTile({ label: T.dataCheck.fetchedAt, value: model.meta.worklogFetchedAt ? dateTimeJst(model.meta.worklogFetchedAt) : T.layout.notFetched, sub: fmt(T.dataCheck.fetchedAtSub, { asOf: model.meta.asOf, lastFinal: monthJa(model.meta.lastFinalMonth) }), wrap: true }),
-        statTile({ label: T.dataCheck.unmappedHours, value: formatHours(summary.unmappedHours), sub: fmt(T.dataCheck.groups, { n: model.unmapped.length }), status: summary.unmappedHours > 0 ? { kind: "warn", text: T.dataCheck.notInCost } : { kind: "ok", text: T.common.none } }),
+        statTile({ label: T.dataCheck.unmappedHours, value: formatHours(summary.unmappedHours), sub: fmt(T.dataCheck.groups, { n: summary.unmappedGroups }), status: summary.unmappedHours > 0 ? { kind: "warn", text: T.dataCheck.notInCost } : { kind: "ok", text: T.common.none } }),
         statTile({ label: T.dataCheck.rateMissing, value: fmt(T.breakdown.count, { n: integer(summary.rateMissing.length) }), sub: fmt(T.dataCheck.rateMissingSub, { hours: formatHours(summary.rateMissing.reduce((s, w) => s + (w.hours ?? 0), 0)) }), status: summary.rateMissing.length > 0 ? { kind: "warn", text: T.dataCheck.checkRates } : { kind: "ok", text: T.common.none } }),
         statTile({ label: T.dataCheck.unknownTile, value: fmt(T.dataCheck.peopleCount, { n: integer(summary.unknownMembers.length) }), sub: fmt(T.dataCheck.unknownTileSub, { hours: formatHours(summary.unknownMembers.reduce((s, u) => s + u.hours, 0)) }), status: summary.unknownMembers.length > 0 ? { kind: "warn", text: T.dataCheck.addToMembers } : { kind: "ok", text: T.common.none } }),
         statTile({ label: T.dataCheck.excludedHours, value: formatHours(model.excludedHours), sub: T.dataCheck.excludedSub, status: model.excludedHours > 0 ? { kind: "neutral", text: T.dataCheck.notAggregated } : { kind: "ok", text: T.common.none } }),

@@ -12,10 +12,10 @@ title: メンバー別
 ```js
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
-import { UNASSIGNED_TEAM_ID, planGapThresholds, aggregateMembers, normalizeName, ownTeamScope, planGaps } from "./core/index.js";
+import { UNASSIGNED_TEAM_ID, planGapThresholds, aggregateMembers, normalizeName, ownTeamScope, searchHit, planGaps } from "./core/index.js";
 import { mergeMemberAggregates, teamGuests } from "./core/members.js";
 import { createStore } from "./components/state.js";
-import { onTextInput } from "./components/text-input.js";
+import { keepInputInside, onTextInput } from "./components/text-input.js";
 import { scopeFor, teamName, memberIdsInTeam } from "./components/analysis.js";
 import { contractOrder, peopleOrder, textOrder, thenBy } from "./components/order.js";
 import { pageHeader, sectionTitle, loadJson, note, withToday } from "./components/layout.js";
@@ -242,6 +242,7 @@ const searchForm = (() => {
   form.addEventListener("submit", (ev) => ev.preventDefault());
   const input = html`<input type="search" class="yn-input" id="yn-m-text" placeholder=${T.members.searchPlaceholder} value=${initialQuery} aria-label=${T.members.searchAria}>`;
   // 打ち終わってから反映（1 文字ごと・日本語の変換中には表を作り直さない。§105）
+  keepInputInside(input);
   onTextInput(input, () => {
     form.value = { text: input.value, showLeft: form.value.showLeft };
     // URL の q に書き戻す（詳細から「戻る」で復元するため）
@@ -253,6 +254,7 @@ const searchForm = (() => {
   });
   // 不在の人（基準月に不在）は既定で隠し、チェックしたときだけ表に出す（§138。KPI・合計の母集団は従来どおり）
   const left = html`<input type="checkbox" id="yn-m-left" checked=${initialShowLeft}>`;
+  keepInputInside(left);
   left.addEventListener("change", () => {
     const url = new URL(location.href);
     if (left.checked) url.searchParams.set("f", "left");
@@ -283,7 +285,7 @@ const listFilter = searchForm ? Generators.input(searchForm) : { text: "", showL
 if (vm) {
   const { unit, period } = vm;
   const q = normalizeName(listFilter?.text ?? "");
-  const searched = q ? vm.rows.filter((r) => r.searchText.includes(q) || normalizeName(r.teamName).includes(q)) : vm.rows;
+  const searched = q ? vm.rows.filter((r) => searchHit(`${r.searchText} ${normalizeName(r.teamName)}`, q)) : vm.rows;
   // 終了した人は「終了した人も表示」を入れたときだけ（§138）。一時不在の人はいつも出す（§155）
   const gone = (r) => r.leftFrom && r.leftKind !== "temporary";
   const leftN = listFilter?.showLeft ? 0 : searched.filter(gone).length;

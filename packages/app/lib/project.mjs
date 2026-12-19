@@ -159,7 +159,7 @@ export function applyGitlabTarget(configText, gitlab) {
 /** config.json の接続先（未設定なら null） */
 export function readGitlabTarget(projectDir) {
   try {
-    const g = JSON.parse(readFileSync(join(projectDir, "config.json"), "utf-8")).masterEdit?.gitlab ?? {};
+    const g = JSON.parse(readFileSync(join(projectDir, "config.json"), "utf-8").replace(/^\uFEFF/, "")).masterEdit?.gitlab ?? {};
     const api = String(g.apiBaseUrl ?? "").trim();
     const project = String(g.projectId ?? "").trim();
     return api && project ? normalizeGitlab(api, project) : null;
@@ -445,7 +445,16 @@ export function migrateContractsCommand(o) {
   const rel = "data/contracts.csv";
   const path = join(dir, rel);
   if (!existsSync(path)) throw new CliError(`${dir} に ${rel} がありません`);
-  const text = readFileSync(path, "utf-8");
+  // Excel で保存した Shift_JIS のファイルもある（データの読み込みは文字コードを自動判定する）。UTF-8 として読むと日本語が化けて保存される
+  const bytes = readFileSync(path);
+  let text;
+  let sjis = false;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    text = "\uFEFF" + new TextDecoder("shift_jis").decode(bytes);
+    sjis = true;
+  }
   const r = migrateContractsText(text);
   if (r.status === "already") {
     log(`${rel} はもう開始日・終了日（start_date・end_date）の列です。直すところはありません`);
@@ -459,6 +468,7 @@ export function migrateContractsCommand(o) {
   }
   const backup = backupFiles(dir, [rel], o.now, join(dir, MANIFEST));
   writeFileSync(path, r.text);
+  if (sjis) log(`${rel} は Shift_JIS だったので、UTF-8（BOM 付き。Excel でもそのまま開けます）で保存します`);
   log(`${rel} を開始日・終了日（start_date・end_date）の列に変えました（${r.rows} 行。開始月 → その月の 1 日、終了月 → その月の末日。前のものは ${backup}/。コミットはしていません。MR に入れてください）`);
   return { ...r, changed: true, backup };
 }
@@ -625,7 +635,7 @@ export function update(o) {
   let missing = [];
   let localConfig = null;
   try {
-    localConfig = JSON.parse(readFileSync(join(dir, "config.json"), "utf-8"));
+    localConfig = JSON.parse(readFileSync(join(dir, "config.json"), "utf-8").replace(/^\uFEFF/, ""));
     missing = missingConfigKeys(JSON.parse(readFileSync(template.get("config.json"), "utf-8")), localConfig);
   } catch {
     // config.json が壊れているときは npm run validate が知らせる

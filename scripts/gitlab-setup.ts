@@ -382,7 +382,7 @@ function readMembersCsv(rootDir: string): string | null {
 
 function readConfigGitlab(rootDir: string): Record<string, unknown> {
   try {
-    const c = JSON.parse(readFileSync(join(rootDir, "config.json"), "utf-8")) as { masterEdit?: { gitlab?: Record<string, unknown> } };
+    const c = JSON.parse(readFileSync(join(rootDir, "config.json"), "utf-8").replace(/^\uFEFF/, "")) as { masterEdit?: { gitlab?: Record<string, unknown> } };
     return c.masterEdit?.gitlab ?? {};
   } catch {
     return {};

@@ -545,6 +545,13 @@ describe("コマンドライン引数", () => {
     expect(parseArgs(["--dry-run", "--sample=5"])).toMatchObject({ dryRun: true, sample: 5 });
     expect(parseArgs([]).dryRun).toBeUndefined();
     expect(() => parseArgs(["--sample=abc"])).toThrow(/--sample/);
+    // --x=v の書き方も読む。書き間違い・値の無い指定・整数でない --months は止める（黙って直近の取り直しにしない）
+    expect(parseArgs(["--from=2025-04", "--to=2025-06"])).toMatchObject({ from: "2025-04", to: "2025-06" });
+    expect(() => parseArgs(["--form", "2025-04"])).toThrow(/知らない指定/);
+    expect(() => parseArgs(["--from"])).toThrow(/知らない指定/);
+    expect(() => parseArgs(["--months", "2.5"])).toThrow(/--months/);
+    expect(() => parseArgs(["--months", "abc"])).toThrow(/--months/);
+    expect(parseArgs(["--months", "3"]).months).toBe(3);
     expect(parseMembersArgs(["--dry-run", "--sample=3", "--asOf", "2026-10-27"])).toMatchObject({ dryRun: true, sample: 3, asOf: "2026-10-27" });
   });
 });

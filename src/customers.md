@@ -11,9 +11,9 @@ title: 顧客別
 ```js
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
-import { aggregate, forecastTotals, normalizeName } from "./core/index.js";
+import { aggregate, forecastTotals, normalizeName, searchHit } from "./core/index.js";
 import { createStore } from "./components/state.js";
-import { onTextInput } from "./components/text-input.js";
+import { keepInputInside, onTextInput } from "./components/text-input.js";
 import { scopeFor } from "./components/analysis.js";
 import { textOrder } from "./components/order.js";
 import { customerGroups, customerHref, idsRow, groupBreakdowns } from "./components/customers.js";
@@ -111,6 +111,7 @@ const chips = (() => {
   });
   const text = html`<input type="search" class="yn-input" id="yn-f-text" placeholder=${T.customers.searchPlaceholder} value=${listFilter.text} aria-label=${T.customers.searchAria}>`;
   // 打ち終わってから反映（1 文字ごと・日本語の変換中には表を作り直さない。§105）
+  keepInputInside(outside, text);
   onTextInput(text, () => {
     listFilter.text = text.value;
     form.dispatchEvent(new CustomEvent("input", { bubbles: true }));
@@ -143,7 +144,7 @@ if (vm) {
   const f = listState ?? listFilter;
   // 検索はコアの normalizeName（NFKC・空白整理・小文字化・法人格除去）で両辺を正規化して部分一致
   const q = normalizeName(f.text ?? "");
-  const rows = all.filter((r) => (f.showOutside || r.inPeriod) && (!q || r.searchText.includes(q)));
+  const rows = all.filter((r) => (f.showOutside || r.inPeriod) && (!q || searchHit(r.searchText, q)));
   const outsideCount = all.filter((r) => !r.inPeriod).length;
   display(
     sectionTitle(

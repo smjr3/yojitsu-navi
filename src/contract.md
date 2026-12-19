@@ -89,7 +89,7 @@ if (model && !result) {
     pageHeader({
       model,
       title: T.contract.pageTitle,
-      breadcrumbs: [{ label: T.app.pages.index, href: store.href("./") }, { label: T.app.pages.contracts, href: store.href("./contracts") }, { label: contractId || T.contract.noIdCrumb }],
+      breadcrumbs: [{ label: T.app.pages.index, href: store.href("./") }, { label: T.app.pages.contracts, href: store.href("./contracts") }, { label: contractId ? T.contract.notFoundCrumb : T.contract.noIdCrumb }],
     }),
   );
   display(

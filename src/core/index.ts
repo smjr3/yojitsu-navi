@@ -2,7 +2,7 @@
  * 予実ナビ 計算コア — 公開 API
  */
 export * from "./types.js";
-export { normalizeCode, normalizeKeyword, normalizeName, splitKeywords } from "./normalize.js";
+export { normalizeCode, normalizeKeyword, normalizeName, searchHit, splitKeywords } from "./normalize.js";
 export { NONE_CUSTOMER_KEY, NONE_CUSTOMER_LABEL, customerKey, groupByCustomer, type CustomerGroup } from "./customers.js";
 export {
   addMonths,

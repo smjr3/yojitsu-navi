@@ -77,7 +77,7 @@ export function readWorklogMeta(dir: string): WorklogMeta {
   const p = join(dir, "_meta.json");
   if (!existsSync(p)) return {};
   try {
-    return JSON.parse(readFileSync(p, "utf-8")) as WorklogMeta;
+    return JSON.parse(readFileSync(p, "utf-8").replace(/^\uFEFF/, "")) as WorklogMeta;
   } catch {
     return {};
   }

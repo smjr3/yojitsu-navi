@@ -516,6 +516,13 @@ export function forecastSpec({ forecast, contract, unit, config, model = null, s
   };
 }
 
+/** 着地見込みの札。利益を含めて見るときは 赤字見込み（赤）・予実超過（黄）（§199。表の札と同じ） */
+function forecastChip(f) {
+  const chip = (kind, text) => h("span", { class: `yn-chip yn-chip-${kind}` }, h("span", { class: "yn-chip-icon", "aria-hidden": "true" }, kind === "danger" ? "▲" : "○"), text);
+  if (profitView()) return f.isLoss ? chip("danger", T.table.chipLoss) : f.isDeficit ? chip("warn", T.table.chipProfitShort) : T.common.surplus;
+  return f.isDeficit ? chip("danger", T.common.deficit) : T.common.surplus;
+}
+
 /** 複数契約の着地見込み合計 */
 export function forecastTotalsSpec({ model, totals, unit, contractIds, detailHref = null }) {
   const set = contractIds ? new Set(contractIds) : null;
@@ -531,7 +538,7 @@ export function forecastTotalsSpec({ model, totals, unit, contractIds, detailHre
       money(f.breakdown.actualCost, unit),
       money(f.breakdown.remainingCost, unit),
       money(f.forecastGrossProfit, unit),
-      f.isDeficit ? html`<span class="yn-chip yn-chip-danger"><span class="yn-chip-icon" aria-hidden="true">▲</span>${T.common.deficit}</span>` : T.common.surplus,
+      forecastChip(f),
     ]);
   }
   return {
