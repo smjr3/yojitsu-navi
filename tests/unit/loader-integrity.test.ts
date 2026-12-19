@@ -7,6 +7,7 @@
  *   - ビルド結果の検証（古い出力・欠け・余り・壊れた JSON を見つける）
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import fc from "fast-check";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -269,6 +270,23 @@ describe("JSON に出せない値の検出", () => {
     let v: unknown = 1;
     for (let i = 0; i < 20000; i++) v = [v];
     expect(findInvalidJsonValue(v)).toBeNull();
+  });
+
+  it("serializeChecked は findInvalidJsonValue が見つけたときだけ、その場所を付けて止まる（速い下見と結果が同じ。§200）", () => {
+    const leaf = fc.oneof(fc.integer(), fc.double(), fc.string({ maxLength: 3 }), fc.boolean(), fc.constant(null), fc.constant(undefined), fc.constant(() => 1), fc.bigInt());
+    const value = fc.letrec((tie) => ({
+      node: fc.oneof({ depthSize: "small" }, leaf, fc.array(tie("node"), { maxLength: 4 }), fc.dictionary(fc.string({ maxLength: 3 }), tie("node"), { maxKeys: 4 })),
+    })).node;
+    fc.assert(
+      fc.property(value, fc.boolean(), (v, share) => {
+        // 同じオブジェクトを 2 か所から指す形（循環・共有）も混ぜる
+        const root: unknown = share && v && typeof v === "object" ? { a: v, b: v } : v;
+        const bad = findInvalidJsonValue(root);
+        if (bad) expect(() => serializeChecked(root)).toThrow(`JSON に出せない値があります: ${bad}`);
+        else if ((JSON.stringify(root) ?? "").length >= 2) expect(serializeChecked(root)).toBe(JSON.stringify(root));
+      }),
+      { numRuns: 2000 },
+    );
   });
 });
 

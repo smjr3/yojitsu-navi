@@ -157,10 +157,6 @@ export function openBreakdown(spec, opener = null) {
   return dialog;
 }
 
-export function closeBreakdown() {
-  if (dialogEl?.open) dialogEl.close();
-}
-
 /** 数値ボタン。クリック／Enter で内訳を開く */
 export function numberButton(text, spec, { className = "", ariaLabel = null, title = T.breakdown.show } = {}) {
   // 表の 1 マスごとに作るので html`` でなく直接作る（§107）
@@ -556,20 +552,6 @@ export function forecastTotalsSpec({ model, totals, unit, contractIds, detailHre
           rows,
         },
       },
-    ],
-  };
-}
-
-/** 作業時間・人月 */
-export function hoursSpec({ totals, config, subtitle = null }) {
-  return {
-    title: T.breakdown.hoursTitle,
-    subtitle,
-    formula: [fmt(T.breakdown.pmStdFormula, { hours: config.standardHoursPerMonth }), fmt(T.breakdown.pmCalFormula, { hours: config.hoursPerBusinessDay })],
-    rows: [
-      { label: T.breakdown.workHours, value: formatHours(totals.hours) },
-      { label: T.breakdown.pmStd, value: fmt(T.breakdown.personMonths, { value: decimal(totals.personMonthsStandard, 2) }) },
-      { label: T.breakdown.pmCal, value: fmt(T.breakdown.personMonths, { value: decimal(totals.personMonthsCalendar, 2) }) },
     ],
   };
 }

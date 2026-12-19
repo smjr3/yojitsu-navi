@@ -174,14 +174,6 @@ export function errorState({ title = T.layout.loadErrorTitle, error, actions = [
   </div>`;
 }
 
-/** 読み込み中（スケルトン） */
-export function loadingState(label = T.common.loading) {
-  return html`<div class="yn-state yn-loading" role="status" aria-live="polite" aria-busy="true">
-    <div class="yn-spinner" aria-hidden="true"></div>
-    <p class="yn-state-text">${label}</p>
-  </div>`;
-}
-
 /**
  * データファイルを読む。失敗したら null を返し、代わりにエラー状態を描く。
  *   const model = await loadJson(FileAttachment("./data/model.json"), {skeleton: "page-skeleton"})
