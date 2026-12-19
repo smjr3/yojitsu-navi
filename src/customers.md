@@ -11,7 +11,7 @@ title: 顧客別
 ```js
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
-import { aggregate, forecastTotals, normalizeName } from "./core/index.js";
+import { aggregate, forecastTotals, normalizeName, searchHit } from "./core/index.js";
 import { createStore } from "./components/state.js";
 import { keepInputInside, onTextInput } from "./components/text-input.js";
 import { scopeFor } from "./components/analysis.js";
@@ -144,7 +144,7 @@ if (vm) {
   const f = listState ?? listFilter;
   // 検索はコアの normalizeName（NFKC・空白整理・小文字化・法人格除去）で両辺を正規化して部分一致
   const q = normalizeName(f.text ?? "");
-  const rows = all.filter((r) => (f.showOutside || r.inPeriod) && (!q || r.searchText.includes(q)));
+  const rows = all.filter((r) => (f.showOutside || r.inPeriod) && (!q || searchHit(r.searchText, q)));
   const outsideCount = all.filter((r) => !r.inPeriod).length;
   display(
     sectionTitle(

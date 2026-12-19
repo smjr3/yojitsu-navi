@@ -3328,6 +3328,13 @@ flowchart LR
 - 一覧の絞り込み（§105）: 案件一覧・顧客一覧・メンバー一覧・顧客詳細で、検索欄の 1 文字ごと・日本語の変換中・チップのたびに（値は前のまま）表を作り直していた（中の欄の input イベントがフォームまで伝わり、フォームを見ているセルが動く）。中の欄のイベントはフォームに伝えない（`keepInputInside`）。候補つきの入力欄（`combobox`）も変換中は絞らない。
 - 利益を含めて見るとき（§199）: 表の着地見込みの数字が、札は黄の「予実超過」でも赤だった。札と同じく赤字見込みだけ赤にする。着地見込みの合計の計算根拠の札も、赤字見込み（赤）・予実超過（黄）にそろえた。設定で切り替えてから「戻る」で残っていた画面（bfcache）を出したときは読み直す。
 
-確かめて直さなかったもの: メンバー詳細・メンバー一覧の確認が必要な実績は閲覧者の今日で数えている（model を開いたときに今日へ数え直している。誤検出）。通知の作り方で、まだ入社していない人をその月の閲覧者として扱う件（その人はその月に画面を開けないので影響なし）。
+- 操作性の点検で見つかったもの:
+  - マスタ編集の「＋ 新しいメンバー」「＋ 新しい組織」に、もうある社員番号・組織ID を入れても止まらず、その人・組織の変更の行として入っていた（名前・所属が空の行になる）。追加せず、欄の下に「もう登録されています（名前）。変えるときは一覧の「＋ 変更」から」と出す。
+  - 検索欄（メンバー別・リソース計画・マスタ編集・案件一覧・顧客一覧・表の列の絞り込み）で、姓と名の間に空白の無い語（「中村拓也」）が「中村 拓也」に当たらなかった。空白の有無を問わず、空白で区切った語はすべて含めば当たりにする（`searchHit`）。
+  - データ確認の「未紐付けの作業時間」のタイルの時間・グループ数に契約期間外の分（下の別の節）が入り、同じ名前の節の件数と合わなかった。節と同じく除く。
+  - 見つからない ID の案件詳細・メンバー詳細・チーム詳細で、パンくずに URL の ID を出していた（§139）。「（案件が見つかりません）」などにする。
+  - フッター・README・パッケージの説明の「保守契約の予実管理」を「保守案件の予実管理」に、全体サマリーの説明の「契約額」を「実行予算」（§199）にした（§32 の言い換え。契約そのものを指す「保守契約の予算の外」などは §32 のとおり残す）。
 
-- 再発防止: `tests/unit/effective-date.test.ts`、`tests/unit/expenses.test.ts`、`tests/integration/fetch-robustness.test.ts`、`tests/integration/http-adapter.test.ts`、`tests/integration/app-package.test.ts`、`tests/unit/api-adapter.test.ts`、`tests/e2e/ime-input.spec.ts`、`tests/e2e/profit.spec.ts`。
+確かめて直さなかったもの: メンバー詳細・メンバー一覧の確認が必要な実績は閲覧者の今日で数えている（model を開いたときに今日へ数え直している。誤検出）。通知の作り方で、まだ入社していない人をその月の閲覧者として扱う件（その人はその月に画面を開けないので影響なし）。体制図の名前の無いリンク（1280px で全リンクを調べ、名前の無いものは無かった）。
+
+- 再発防止: `tests/unit/effective-date.test.ts`、`tests/unit/expenses.test.ts`、`tests/integration/fetch-robustness.test.ts`、`tests/integration/http-adapter.test.ts`、`tests/integration/app-package.test.ts`、`tests/unit/api-adapter.test.ts`、`tests/unit/normalize.test.ts`、`tests/e2e/ime-input.spec.ts`、`tests/e2e/profit.spec.ts`、`tests/e2e/qa-regressions.spec.ts`。

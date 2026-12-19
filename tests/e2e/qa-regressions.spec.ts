@@ -6,6 +6,8 @@
  * - 案件詳細の ID は前後の空白・大文字小文字の違いを許す
  * - 最終 QA（2026-10-29）: 「戻る」でスクロール位置を戻す、「＋ 変更」で ID を変えさせない、色付きの値の読み上げ名、
  *   スマホ幅の計算根拠の長い案件名、Excel の見出しの重複、計画も実績も無いメンバーの差額の文
+ * - 不具合の一括点検（§200）: 姓名の間に空白の無い検索、新しいメンバーにもうある社員番号、見つからない ID のパンくず、
+ *   データ確認の未紐付けのタイルと節の件数
  */
 import { createRequire } from "node:module";
 import { test, expect, gotoPage, kpiValue } from "./helpers/app.js";
@@ -260,4 +262,39 @@ test("計画も実績も無い期間のメンバーでは、差額に「計画�
   const tile = page.locator(".yn-kpi").filter({ hasText: "差額" }).first();
   await expect(tile).toBeVisible();
   await expect(tile).not.toContainText("計画どおり");
+});
+
+test("姓と名の間に空白の無い検索でも当たる（メンバー別・リソース計画。§200）", async ({ page }) => {
+  await gotoPage(page, "/members");
+  await page.locator("#yn-m-text").fill("中村拓也");
+  await expect(page.locator("main .yn-table tbody tr", { hasText: "中村 拓也" }).first()).toBeVisible();
+  await gotoPage(page, "/plan");
+  await page.locator("#yn-me-plan-q").fill("中村拓也");
+  await expect(page.locator("main tbody tr", { hasText: "中村 拓也" }).first()).toBeVisible();
+});
+
+test("新しいメンバーにもうある社員番号を入れると、追加せず欄の下に知らせる（§200）", async ({ page }) => {
+  await gotoPage(page, "/masters");
+  await page.getByRole("button", { name: "＋ 新しいメンバー" }).click();
+  await page.locator("#yn-me-f-member_id").fill("M010");
+  await page.locator("#yn-me-f-name").fill("テスト 太郎");
+  await page.locator("dialog[open] button[type=submit]").click();
+  await expect(page.locator("dialog[open] .yn-me-field-err", { hasText: "M010" })).toBeVisible();
+  await expect(page.locator("dialog[open]")).toBeVisible();
+});
+
+test("見つからない ID のパンくずに ID を出さない（§200）", async ({ page }) => {
+  for (const [path, id] of [["/contract?id=ZZ999", "ZZ999"], ["/member?id=ZZ998", "ZZ998"], ["/team?id=ZZ997", "ZZ997"]] as const) {
+    await gotoPage(page, path);
+    await expect(page.locator(".yn-crumbs [aria-current=page]")).toBeVisible();
+    await expect(page.locator(".yn-crumbs")).not.toContainText(id);
+  }
+});
+
+test("データ確認: 未紐付けの作業時間のタイルのグループ数は、同じ名前の節の件数と同じ（契約期間外は別の節。§200）", async ({ page }) => {
+  await gotoPage(page, "/data-check");
+  const tile = page.locator(".yn-kpi", { hasText: "未紐付けの作業時間" }).first();
+  const groups = Number((await tile.innerText()).match(/(\d+) グループ/)?.[1]);
+  const head = page.locator("section.yn-fold .yn-fold-head", { has: page.locator(".yn-fold-toggle", { hasText: /^未紐付けの作業時間$/ }) });
+  await expect(head).toContainText(`${groups} 件`);
 });

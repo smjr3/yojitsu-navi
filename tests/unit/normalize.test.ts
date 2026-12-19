@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeName } from "../../src/core/normalize.js";
+import { normalizeName, searchHit } from "../../src/core/normalize.js";
 
 describe("normalizeName (SPEC §4.1)", () => {
   it("全角英数を半角にして小文字化する", () => {
@@ -67,5 +67,15 @@ describe("normalizeName (SPEC §4.1)", () => {
       const once = normalizeName(v);
       expect(normalizeName(once)).toBe(once);
     }
+  });
+});
+
+describe("searchHit（検索の当たり判定。§200）", () => {
+  it("姓と名の間の空白の有無を問わない。空白で区切った語はすべて含めば当たり", () => {
+    expect(searchHit("m010 中村 拓也 主任", "中村拓也")).toBe(true);
+    expect(searchHit("m010 中村 拓也 主任", "中村 拓也")).toBe(true);
+    expect(searchHit("m010 中村 拓也 主任", "拓也 主任")).toBe(true);
+    expect(searchHit("m010 中村 拓也 主任", "中村 部長")).toBe(false);
+    expect(searchHit("abc", "")).toBe(true);
   });
 });

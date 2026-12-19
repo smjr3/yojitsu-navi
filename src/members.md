@@ -12,7 +12,7 @@ title: メンバー別
 ```js
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
-import { UNASSIGNED_TEAM_ID, planGapThresholds, aggregateMembers, normalizeName, ownTeamScope, planGaps } from "./core/index.js";
+import { UNASSIGNED_TEAM_ID, planGapThresholds, aggregateMembers, normalizeName, ownTeamScope, searchHit, planGaps } from "./core/index.js";
 import { mergeMemberAggregates, teamGuests } from "./core/members.js";
 import { createStore } from "./components/state.js";
 import { keepInputInside, onTextInput } from "./components/text-input.js";
@@ -285,7 +285,7 @@ const listFilter = searchForm ? Generators.input(searchForm) : { text: "", showL
 if (vm) {
   const { unit, period } = vm;
   const q = normalizeName(listFilter?.text ?? "");
-  const searched = q ? vm.rows.filter((r) => r.searchText.includes(q) || normalizeName(r.teamName).includes(q)) : vm.rows;
+  const searched = q ? vm.rows.filter((r) => searchHit(`${r.searchText} ${normalizeName(r.teamName)}`, q)) : vm.rows;
   // 終了した人は「終了した人も表示」を入れたときだけ（§138）。一時不在の人はいつも出す（§155）
   const gone = (r) => r.leftFrom && r.leftKind !== "temporary";
   const leftN = listFilter?.showLeft ? 0 : searched.filter(gone).length;

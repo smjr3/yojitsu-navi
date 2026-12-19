@@ -11,7 +11,7 @@ title: 案件一覧
 ```js
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
-import { aggregate, forecastTotals, normalizeName, customerKey } from "./core/index.js";
+import { aggregate, forecastTotals, normalizeName, customerKey, searchHit } from "./core/index.js";
 import { UNASSIGNED_TEAM_ID } from "./core/index.js";
 import { customerGroups, customerHref } from "./components/customers.js";
 import { createStore } from "./components/state.js";
@@ -208,7 +208,7 @@ if (vm) {
     if (f.over && !r.isOverBudget) return false;
     if (f.prelim && !r.includesPreliminary) return false;
     if (f.ending && !isEndingSoon(r, model.meta.asOfMonth)) return false;
-    if (q && !r.searchText.includes(q) && !normalizeName(r.teamName).includes(q)) return false;
+    if (q && !searchHit(`${r.searchText} ${normalizeName(r.teamName)}`, q)) return false;
     return true;
   });
   const outside = all.filter((r) => !r.inPeriod).length;

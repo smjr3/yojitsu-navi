@@ -43,6 +43,7 @@ import { statusChip } from "./kpi.js";
 import { profitView } from "./profit-view.js";
 import { onTextInput } from "./text-input.js";
 import { sortedBy } from "../core/order.js";
+import { searchHit } from "../core/normalize.js";
 import { T, fmt } from "../i18n/index.js";
 
 /** 表の中でスクロールする長い表は先頭のこの行数だけ出す（§127） */
@@ -316,7 +317,7 @@ export function matchesFilter(col, f, row, unit) {
   const vals = filterValues(col, row, unit);
   if (f.q) {
     const q = norm(f.q);
-    if (!vals.some((v) => norm(v).includes(q))) return false;
+    if (!vals.some((v) => searchHit(norm(v), q))) return false;
   }
   if (Array.isArray(f.values)) {
     const set = new Set(f.values);
@@ -1221,7 +1222,7 @@ export function createFilterPopover({ getRows, unit = "yen", getFilter, setFilte
       let shown = 0;
       let checked = 0;
       for (const b of boxes) {
-        const vis = !q || norm(b.v).includes(q);
+        const vis = !q || searchHit(norm(b.v), q);
         b.label.hidden = !vis;
         b.input.checked = sel ? sel.has(b.v) : true;
         if (vis) {
@@ -1236,7 +1237,7 @@ export function createFilterPopover({ getRows, unit = "yen", getFilter, setFilte
     allBox.addEventListener("change", () => {
       const f = cur();
       const q = norm(search.value);
-      const target = boxes.filter((b) => !q || norm(b.v).includes(q)).map((b) => b.v);
+      const target = boxes.filter((b) => !q || searchHit(norm(b.v), q)).map((b) => b.v);
       const selected = new Set(Array.isArray(f.values) ? f.values : values);
       for (const v of target) allBox.checked ? selected.add(v) : selected.delete(v);
       setFilter(col, { q: f.q ?? "", values: values.every((x) => selected.has(x)) ? null : [...selected] });
