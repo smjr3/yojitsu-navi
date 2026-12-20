@@ -1,7 +1,8 @@
 /**
  * ヘッダーの全体検索（SPEC §201）
  *  - 期間・チームの絞り込みに関係なく、案件・顧客・メンバー・チームを名前で探して詳細画面へ移る
- *  - ヘッダーの虫めがねのボタン、または「/」（Ctrl+K・⌘K）で開く。一覧は data/search.json（固定のパス）
+ *  - ヘッダーの検索欄（狭い画面は虫めがねのボタンで開くダイアログ）。「/」（Ctrl+K・⌘K）で欄へ。一覧は data/search.json（固定のパス）
+ *  - 選んだ項目を検索の履歴として localStorage に残し、欄が空のときに最近の順で出す（§202）
  *  - 契約の終わった案件・開始前の案件・終了した人・一時不在の人には印を付ける（「今日」＝閲覧者の日本時間）
  *
  * observablehq.config.js が searchScript() の文字列を全ページの <head> に埋め込む。
@@ -16,14 +17,14 @@ export function runGlobalSearch(cfg, w) {
   var doc = w.document;
   var L = cfg.labels;
   var LIMIT = cfg.limit || 8;
+  var HISTORY_KEY = "yojitsu-navi:search-history";
+  var HISTORY_MAX = 8;
   var dataPromise = null;
   var dialog = null;
-  var input = null;
-  var list = null;
-  var status = null;
-  var items = [];
-  var active = -1;
-  var composing = false;
+  /** 今使っている欄（ヘッダーの欄か、ダイアログの欄） */
+  var ui = null;
+  var inline = null;
+  var dlgUi = null;
 
   function data() {
     if (dataPromise) return dataPromise;
@@ -127,9 +128,57 @@ export function runGlobalSearch(cfg, w) {
       main.textContent = x.name;
       sub.textContent = x.path || "";
     }
+    a.dataset.kind = e.kind;
+    a.dataset.main = main.textContent;
     a.appendChild(main);
     for (var i = 0; i < marks.length; i++) main.appendChild(chip(marks[i]));
     if (sub.textContent) a.appendChild(sub);
+    a.setAttribute("role", "option");
+    a.tabIndex = -1;
+    return a;
+  }
+  // 検索の履歴: 選んだ項目（種類・行き先・表示名）を新しい順に。読めない・壊れた値は空として扱う
+  function readHistory() {
+    try {
+      var v = JSON.parse(w.localStorage.getItem(HISTORY_KEY) || "[]");
+      return Array.isArray(v)
+        ? v.filter(function (h) {
+            return h && typeof h.href === "string" && typeof h.main === "string" && /^\.\/[a-z-]+(\.html)?\?/.test(h.href);
+          })
+        : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function writeHistory(list) {
+    try {
+      if (list.length) w.localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
+      else w.localStorage.removeItem(HISTORY_KEY);
+    } catch (e) {}
+  }
+  function remember(a) {
+    var main = a.querySelector(".yn-gs-main");
+    if (!main || a.classList.contains("yn-gs-more")) return;
+    var href = a.getAttribute("href") || "";
+    var entry = { kind: a.dataset.kind || "", href: href, main: a.dataset.main || main.textContent || "", sub: (a.querySelector(".yn-gs-sub") || {}).textContent || "" };
+    writeHistory(
+      [entry].concat(
+        readHistory().filter(function (h) {
+          return h.href !== href;
+        }),
+      ),
+    );
+  }
+  function historyRow(h) {
+    var a = el("a", "yn-gs-item");
+    a.href = h.href;
+    a.dataset.kind = h.kind || "";
+    a.dataset.main = h.main;
+    var main = el("span", "yn-gs-main", h.main);
+    var kind = L["group_" + h.kind];
+    if (kind) main.appendChild(el("span", "yn-gs-kind", kind));
+    a.appendChild(main);
+    if (h.sub) a.appendChild(el("span", "yn-gs-sub", h.sub));
     a.setAttribute("role", "option");
     a.tabIndex = -1;
     return a;
@@ -142,24 +191,67 @@ export function runGlobalSearch(cfg, w) {
     if (kind === "member") return "./members?q=" + enc;
     return "";
   }
-  function render() {
-    var raw = input.value;
+  function showList(u, on) {
+    u.list.hidden = !on;
+    u.input.setAttribute("aria-expanded", on ? "true" : "false");
+    if (u.panel) u.panel.hidden = !on && !u.status.textContent;
+  }
+  function renderHistory(u) {
+    var hs = readHistory();
+    u.list.replaceChildren();
+    u.items = [];
+    u.active = -1;
+    u.input.removeAttribute("aria-activedescendant");
+    u.status.textContent = "";
+    if (hs.length === 0) {
+      showList(u, false);
+      return;
+    }
+    var sec = el("div", "yn-gs-group");
+    sec.setAttribute("role", "group");
+    var headRow = el("div", "yn-gs-head yn-gs-head-row");
+    var head = el("span", "", L.history);
+    head.id = u.id + "-h-history";
+    sec.setAttribute("aria-labelledby", head.id);
+    var clear = el("button", "yn-btn-link yn-gs-clear", L.clearHistory);
+    clear.type = "button";
+    // 押してもフォーカスを欄に残す（欄から外れて一覧が閉じないように）
+    clear.addEventListener("mousedown", function (e) {
+      e.preventDefault();
+    });
+    clear.addEventListener("click", function () {
+      writeHistory([]);
+      renderHistory(u);
+      u.input.focus();
+    });
+    headRow.appendChild(head);
+    headRow.appendChild(clear);
+    sec.appendChild(headRow);
+    for (var i = 0; i < hs.length; i++) {
+      var a = historyRow(hs[i]);
+      a.id = u.id + "-o-" + u.items.length;
+      u.items.push(a);
+      sec.appendChild(a);
+    }
+    u.list.appendChild(sec);
+    showList(u, true);
+  }
+  function render(u) {
+    var raw = u.input.value;
     var q = norm(raw);
-    list.replaceChildren();
-    items = [];
-    active = -1;
     if (!q) {
-      status.textContent = "";
-      list.hidden = true;
+      renderHistory(u);
       return;
     }
     data().then(function (d) {
-      if (input.value !== raw) return;
-      list.replaceChildren();
-      items = [];
+      if (u.input.value !== raw) return;
+      u.list.replaceChildren();
+      u.items = [];
+      u.active = -1;
+      u.input.removeAttribute("aria-activedescendant");
       if (!d) {
-        status.textContent = L.loadError;
-        list.hidden = true;
+        u.status.textContent = L.loadError;
+        showList(u, false);
         return;
       }
       var terms = q.split(" ");
@@ -179,13 +271,13 @@ export function runGlobalSearch(cfg, w) {
         var sec = el("div", "yn-gs-group");
         sec.setAttribute("role", "group");
         var head = el("div", "yn-gs-head", L["group_" + kind] + " " + hits.length);
-        head.id = "yn-gs-h-" + kind;
+        head.id = u.id + "-h-" + kind;
         sec.setAttribute("aria-labelledby", head.id);
         sec.appendChild(head);
         for (var k = 0; k < Math.min(LIMIT, hits.length); k++) {
           var a = rowOf(hits[k].e, day);
-          a.id = "yn-gs-o-" + items.length;
-          items.push(a);
+          a.id = u.id + "-o-" + u.items.length;
+          u.items.push(a);
           sec.appendChild(a);
         }
         var mh = hits.length > LIMIT ? moreHref(kind, raw.trim()) : "";
@@ -194,44 +286,109 @@ export function runGlobalSearch(cfg, w) {
           more.href = mh;
           more.setAttribute("role", "option");
           more.tabIndex = -1;
-          more.id = "yn-gs-o-" + items.length;
-          items.push(more);
+          more.id = u.id + "-o-" + u.items.length;
+          u.items.push(more);
           sec.appendChild(more);
         } else if (hits.length > LIMIT) {
           sec.appendChild(el("div", "yn-gs-rest", L.rest.replace("{n}", String(hits.length - LIMIT))));
         }
-        list.appendChild(sec);
+        u.list.appendChild(sec);
       }
-      list.hidden = total === 0;
-      status.textContent = total === 0 ? L.none : L.count.replace("{n}", String(total));
-      if (items.length > 0) move(0);
+      u.status.textContent = total === 0 ? L.none : L.count.replace("{n}", String(total));
+      showList(u, total > 0);
+      if (u.items.length > 0) move(u, 0);
     });
   }
-  function move(i) {
-    if (items.length === 0) return;
-    if (active >= 0 && items[active]) items[active].removeAttribute("aria-selected");
-    active = (i + items.length) % items.length;
-    var a = items[active];
+  function move(u, i) {
+    if (u.items.length === 0) return;
+    if (u.active >= 0 && u.items[u.active]) u.items[u.active].removeAttribute("aria-selected");
+    u.active = (i + u.items.length) % u.items.length;
+    var a = u.items[u.active];
     a.setAttribute("aria-selected", "true");
-    input.setAttribute("aria-activedescendant", a.id);
+    u.input.setAttribute("aria-activedescendant", a.id);
     a.scrollIntoView({ block: "nearest" });
   }
-  function build() {
+  function go(a, newTab) {
+    remember(a);
+    if (newTab) w.open(a.href, "_blank", "noopener");
+    else w.location.href = a.href;
+  }
+  /** 欄・一覧・件数をつなぐ（ヘッダーの欄とダイアログで共通）。onEscape: Esc で閉じる処理 */
+  function wire(u, onEscape) {
+    var composing = false;
+    u.items = [];
+    u.active = -1;
+    // IME の変換中は絞り込まない（変換を確定したときに絞り込む）
+    u.input.addEventListener("compositionstart", function () {
+      composing = true;
+    });
+    u.input.addEventListener("compositionend", function () {
+      composing = false;
+      render(u);
+    });
+    u.input.addEventListener("input", function () {
+      if (!composing) render(u);
+    });
+    u.input.addEventListener("keydown", function (e) {
+      if (e.isComposing || composing) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (u.list.hidden) render(u);
+        else move(u, u.active + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        move(u, u.active - 1);
+      } else if (e.key === "Enter" && u.active >= 0 && u.items[u.active] && !u.list.hidden) {
+        e.preventDefault();
+        go(u.items[u.active], e.ctrlKey || e.metaKey);
+      } else if (e.key === "Escape" && onEscape) {
+        e.preventDefault();
+        onEscape();
+      }
+    });
+    u.list.addEventListener("mousemove", function (e) {
+      var a = e.target instanceof Element ? e.target.closest("a") : null;
+      var i = a ? u.items.indexOf(a) : -1;
+      if (i >= 0 && i !== u.active) move(u, i);
+    });
+    // 押した項目を履歴に残す（中クリック・Ctrl＋クリックで新しいタブに開いたときも）
+    function onPick(e) {
+      var a = e.target instanceof Element ? e.target.closest("a.yn-gs-item") : null;
+      if (a) remember(a);
+    }
+    u.list.addEventListener("click", onPick);
+    u.list.addEventListener("auxclick", onPick);
+    // 項目を押すときに欄からフォーカスが外れて一覧が閉じないように
+    u.list.addEventListener("mousedown", function (e) {
+      if (e.target instanceof Element && e.target.closest("a")) e.preventDefault();
+    });
+  }
+  function makeParts(id, input) {
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-controls", id + "-list");
+    input.setAttribute("aria-autocomplete", "list");
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    var status = el("p", "yn-gs-status");
+    status.setAttribute("role", "status");
+    var list = el("div", "yn-gs-list");
+    list.id = id + "-list";
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", L.resultsLabel);
+    list.hidden = true;
+    return { id: id, input: input, status: status, list: list, panel: null };
+  }
+  function buildDialog() {
     dialog = el("dialog", "yn-gs");
     dialog.setAttribute("aria-label", L.title);
     var form = el("div", "yn-gs-box");
     var row = el("div", "yn-gs-row");
-    input = el("input", "yn-input yn-gs-input");
+    var input = el("input", "yn-input yn-gs-input");
     input.type = "text";
     input.enterKeyHint = "search";
     input.setAttribute("aria-label", L.inputLabel);
     input.placeholder = L.placeholder;
-    input.setAttribute("role", "combobox");
-    input.setAttribute("aria-expanded", "true");
-    input.setAttribute("aria-controls", "yn-gs-list");
-    input.setAttribute("aria-autocomplete", "list");
-    input.autocomplete = "off";
-    input.spellcheck = false;
     var close = el("button", "yn-btn yn-btn-sm yn-gs-close", L.close);
     close.type = "button";
     close.addEventListener("click", function () {
@@ -239,65 +396,105 @@ export function runGlobalSearch(cfg, w) {
     });
     row.appendChild(input);
     row.appendChild(close);
-    status = el("p", "yn-gs-status");
-    status.setAttribute("role", "status");
-    list = el("div", "yn-gs-list");
-    list.id = "yn-gs-list";
-    list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", L.resultsLabel);
-    list.hidden = true;
+    dlgUi = makeParts("yn-gs", input);
     form.appendChild(row);
-    form.appendChild(status);
-    form.appendChild(list);
+    form.appendChild(dlgUi.status);
+    form.appendChild(dlgUi.list);
     dialog.appendChild(form);
     // 枠の外（背景）を押したら閉じる
     dialog.addEventListener("click", function (e) {
       if (e.target === dialog) dialog.close();
     });
-    // IME の変換中は絞り込まない（変換を確定したときに絞り込む）
-    input.addEventListener("compositionstart", function () {
-      composing = true;
-    });
-    input.addEventListener("compositionend", function () {
-      composing = false;
-      render();
-    });
-    input.addEventListener("input", function () {
-      if (!composing) render();
-    });
-    input.addEventListener("keydown", function (e) {
-      if (e.isComposing || composing) return;
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        move(active + 1);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        move(active - 1);
-      } else if (e.key === "Enter" && active >= 0 && items[active]) {
-        e.preventDefault();
-        var a = items[active];
-        if (e.ctrlKey || e.metaKey) w.open(a.href, "_blank", "noopener");
-        else w.location.href = a.href;
-      }
-    });
-    list.addEventListener("mousemove", function (e) {
-      var a = e.target instanceof Element ? e.target.closest("a") : null;
-      var i = a ? items.indexOf(a) : -1;
-      if (i >= 0 && i !== active) move(i);
-    });
+    wire(dlgUi, null);
     doc.body.appendChild(dialog);
   }
-  function open() {
-    if (!dialog) build();
+  function openDialog() {
+    if (!dialog) buildDialog();
+    ui = dlgUi;
     if (dialog.open) {
-      input.focus();
+      dlgUi.input.focus();
       return;
     }
     data();
     dialog.showModal();
-    input.focus();
-    input.select();
-    if (input.value) render();
+    dlgUi.input.focus();
+    dlgUi.input.select();
+    render(dlgUi);
+  }
+  /** ヘッダーの検索欄（広い画面）。押すと下に一覧を出す */
+  function buildInline(box) {
+    var input = box.querySelector("input");
+    if (!input) return;
+    inline = makeParts("yn-gsi", input);
+    var panel = el("div", "yn-gs-pop");
+    panel.hidden = true;
+    panel.appendChild(inline.status);
+    panel.appendChild(inline.list);
+    inline.panel = panel;
+    box.appendChild(panel);
+    function close() {
+      inline.list.hidden = true;
+      inline.status.textContent = "";
+      panel.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+    wire(inline, function () {
+      if (!panel.hidden) close();
+      else input.blur();
+    });
+    input.addEventListener("focus", function () {
+      ui = inline;
+      data();
+      render(inline);
+    });
+    // 欄と一覧の外へフォーカスが移ったら閉じる
+    box.addEventListener("focusout", function (e) {
+      if (!(e.relatedTarget instanceof Node) || !box.contains(e.relatedTarget)) close();
+    });
+    input.addEventListener("pointerenter", data, { once: true });
+    fit(box);
+  }
+  /**
+   * ヘッダーに入りきらない幅（単位の切り替えがある画面の 1024〜1279px など）では、欄を虫めがねの大きさに縮め、押すと広がる。
+   * 縮めた形と縮めない形でヘッダーの高さを測り比べる（同じフレームの中で戻すのでちらつかない）
+   */
+  function fit(box) {
+    var bar = box.closest(".yn-topbar");
+    var ref = doc.querySelector(".yn-settings-link");
+    function measure() {
+      if (!bar || !ref || box.offsetParent === null) return;
+      // 縮めたほうがヘッダーが低くなる（段が減る）か、欄が右上のボタンと別の段に落ちるなら縮める
+      box.classList.add("is-compact");
+      var low = bar.offsetHeight;
+      box.classList.remove("is-compact");
+      var wrapped = Math.abs(box.getBoundingClientRect().top - ref.getBoundingClientRect().top) > 8;
+      box.classList.toggle("is-compact", wrapped || bar.offsetHeight > low);
+    }
+    var queued = false;
+    function later() {
+      if (queued) return;
+      queued = true;
+      w.requestAnimationFrame(function () {
+        queued = false;
+        measure();
+      });
+    }
+    measure();
+    w.addEventListener("resize", later);
+    // 単位の切り替えは後から差し込まれる
+    var slot = doc.getElementById("yn-unit-slot");
+    if (slot && w.MutationObserver) new w.MutationObserver(later).observe(slot, { childList: true, subtree: true });
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(later);
+  }
+  function inlineVisible() {
+    return !!(inline && inline.input.offsetParent !== null);
+  }
+  function open() {
+    if (inlineVisible()) {
+      inline.input.focus();
+      inline.input.select();
+    } else openDialog();
   }
   function editable(t) {
     if (!(t instanceof Element)) return false;
@@ -316,9 +513,11 @@ export function runGlobalSearch(cfg, w) {
     open();
   });
   function attach() {
+    var box = doc.querySelector(".yn-search-box");
+    if (box) buildInline(box);
     var btn = doc.querySelector(".yn-search-btn");
     if (!btn) return;
-    btn.addEventListener("click", open);
+    btn.addEventListener("click", openDialog);
     // 押す前に一覧を取り始める（押してから待たない）
     btn.addEventListener("pointerenter", data, { once: true });
     btn.addEventListener("focus", data, { once: true });
