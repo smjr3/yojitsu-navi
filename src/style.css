@@ -7295,11 +7295,11 @@ body:has(.yn-section-nav:not([hidden])) .yn-section-head[id] {
   .yn-search-box ~ .yn-tools {
     flex-shrink: 0;
   }
-}
-/* 検索欄の左右の余白を等しく取って真ん中に置く（単位の切り替え・右上のリンクは右に詰める） */
-.yn-search-box + .yn-unit-slot,
-.yn-search-box + .yn-unit-slot:empty + .yn-tools {
-  margin-left: 0;
+  /* 検索欄の左右の余白を等しく取って真ん中に置く（単位の切り替え・右上のリンクは右に詰める）。欄を出さない幅では右寄せのまま */
+  .yn-search-box + .yn-unit-slot,
+  .yn-search-box + .yn-unit-slot:empty + .yn-tools {
+    margin-left: 0;
+  }
 }
 .yn-search-box-icon {
   position: absolute;
@@ -7340,18 +7340,22 @@ body:has(.yn-section-nav:not([hidden])) .yn-section-head[id] {
 .yn-search-box.is-compact .yn-search-box-input::placeholder {
   color: transparent;
 }
+/* 縮めているあいだは、入力した文字を虫めがねに重ねない */
+.yn-search-box.is-compact:not(:focus-within) .yn-search-box-input {
+  color: transparent;
+}
 .yn-search-box.is-compact:focus-within .yn-search-box-input {
   position: absolute;
   right: 0;
   z-index: 61;
-  width: min(320px, calc(100vw - 32px));
+  width: min(320px, var(--yn-sb-max, calc(100vw - 32px)));
   padding: 0 10px 0 30px;
   cursor: text;
 }
 .yn-search-box.is-compact:focus-within .yn-search-box-icon {
   z-index: 62;
   left: auto;
-  right: calc(min(320px, calc(100vw - 32px)) - 24px);
+  right: calc(min(320px, var(--yn-sb-max, calc(100vw - 32px))) - 24px);
 }
 .yn-search-btn {
   display: none;
@@ -7360,7 +7364,7 @@ body:has(.yn-section-nav:not([hidden])) .yn-section-head[id] {
   position: absolute;
   top: calc(100% + 6px);
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--yn-gs-shift, 0px)));
   z-index: 60;
   display: flex;
   flex-direction: column;

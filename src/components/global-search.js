@@ -245,6 +245,8 @@ export function runGlobalSearch(cfg, w) {
     }
     data().then(function (d) {
       if (u.input.value !== raw) return;
+      // 読み込みを待つ間に欄を離れていたら、ヘッダーの一覧を勝手に開かない
+      if (u.panel && !u.panel.parentNode.contains(doc.activeElement)) return;
       u.list.replaceChildren();
       u.items = [];
       u.active = -1;
@@ -432,6 +434,10 @@ export function runGlobalSearch(cfg, w) {
     panel.appendChild(inline.list);
     inline.panel = panel;
     box.appendChild(panel);
+    // 一覧の見出し・余白・スクロールバーを押しても欄のフォーカスを保つ（一覧が閉じない）
+    panel.addEventListener("mousedown", function (e) {
+      e.preventDefault();
+    });
     function close() {
       inline.list.hidden = true;
       inline.status.textContent = "";
@@ -445,6 +451,7 @@ export function runGlobalSearch(cfg, w) {
     });
     input.addEventListener("focus", function () {
       ui = inline;
+      place(box, panel);
       data();
       render(inline);
     });
@@ -453,7 +460,20 @@ export function runGlobalSearch(cfg, w) {
       if (!(e.relatedTarget instanceof Node) || !box.contains(e.relatedTarget)) close();
     });
     input.addEventListener("pointerenter", data, { once: true });
+    w.addEventListener("resize", function () {
+      if (!panel.hidden) place(box, panel);
+    });
     fit(box);
+  }
+  /** 広げた欄と一覧が画面の左右にはみ出さないよう、幅とずらす量を決める（縮めた欄は右端から左へ広がる） */
+  function place(box, panel) {
+    var vw = doc.documentElement.clientWidth;
+    var r = box.getBoundingClientRect();
+    box.style.setProperty("--yn-sb-max", Math.max(120, Math.floor(r.right - 12)) + "px");
+    var pw = Math.min(520, vw - 24);
+    var want = r.left + r.width / 2 - pw / 2;
+    var left = Math.max(12, Math.min(want, vw - 12 - pw));
+    panel.style.setProperty("--yn-gs-shift", Math.round(left - want) + "px");
   }
   /**
    * ヘッダーに入りきらない幅（単位の切り替えがある画面の 1024〜1279px など）では、欄を虫めがねの大きさに縮め、押すと広がる。
@@ -488,6 +508,9 @@ export function runGlobalSearch(cfg, w) {
     // 単位の切り替えは後から差し込まれる
     var slot = doc.getElementById("yn-unit-slot");
     if (slot && w.MutationObserver) new w.MutationObserver(later).observe(slot, { childList: true, subtree: true });
+    // 「今月の残り」・ベルも読み込みのあとで右上に足される
+    var tools = bar ? bar.querySelector(".yn-tools") : null;
+    if (tools && w.MutationObserver) new w.MutationObserver(later).observe(tools, { childList: true, subtree: true });
     if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(later);
   }
   function inlineVisible() {

@@ -223,12 +223,13 @@ const PRERENDER_SCRIPT = `(() => {
       try {
         for (let i = 0; i < st.length; i++) {
           const k = st.key(i);
-          if (k && (k.startsWith("yojitsu-navi") || k.startsWith("yn-")) && !own.has(k)) out[name + k] = st.getItem(k);
+          if (k && (k.startsWith("yojitsu-navi") || k.startsWith("yn-")) && k !== "yojitsu-navi:search-history" && !own.has(k)) out[name + k] = st.getItem(k);
         }
       } catch {}
     }
     return out;
   };
+  // 検索の履歴は画面の中身を変えない（欄を開いたときに読む）ので比べない。検索結果を押して開くたびに作り直さない
   // 先読みを始めたときにあった値が変わった・消えたら古い（後から足された値は見ない。元の画面が読み込みの途中で初めて書いた既定値で作り直さない）
   const before = snap();
   // 作り直すときは、先読みを始めたときの URL で開き直す（裏で作る間に画面が URL へ足した期間などを使わない）

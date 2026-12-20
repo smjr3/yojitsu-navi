@@ -119,6 +119,68 @@ test.describe("ヘッダーの全体検索", () => {
     await expect(page.getByRole("button", { name: "検索（/）" })).toBeHidden();
   });
 
+  for (const width of [640, 700, 768]) {
+    test(`${width}px: 縮めた欄を広げても、欄と一覧が画面の左にはみ出さない。離れると文字を虫めがねに重ねない`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await gotoPage(page, "/");
+      await expect(page.locator(".yn-search-box")).toHaveClass(/is-compact/);
+      await field(page).click();
+      await field(page).fill("倉庫");
+      await expect(pop(page).locator(".yn-gs-item").first()).toBeVisible();
+      const f = (await field(page).boundingBox())!;
+      const p = (await pop(page).boundingBox())!;
+      expect(f.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x + p.width).toBeLessThanOrEqual(width);
+      // 見出しを押しても一覧は閉じない
+      await pop(page).locator(".yn-gs-head").first().click();
+      await expect(pop(page)).toBeVisible();
+      await expect(field(page)).toBeFocused();
+      await page.mouse.click(width - 20, 760);
+      await expect(pop(page)).toBeHidden();
+      expect(await field(page).evaluate((el) => getComputedStyle(el).color)).toBe("rgba(0, 0, 0, 0)");
+    });
+  }
+
+  test("右上にボタンが後から足されても測り直す。スマホでは右上のボタンは右端に寄る", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoPage(page, "/members");
+    const box = page.locator(".yn-search-box");
+    await expect(box).not.toHaveClass(/is-compact/);
+    await page.evaluate(() => {
+      const b = document.createElement("button");
+      b.textContent = "今月の残り 000.0 時間 あと 00 日";
+      b.style.cssText = "white-space:nowrap;min-width:420px";
+      document.querySelector(".yn-tools")!.prepend(b);
+    });
+    await expect(box).toHaveClass(/is-compact/);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await gotoPage(page, "/settings");
+    const pos = await page.evaluate(() => {
+      const t = document.querySelector(".yn-more-btn")!.getBoundingClientRect();
+      return { right: t.right, vw: document.documentElement.clientWidth };
+    });
+    expect(pos.vw - pos.right).toBeLessThan(24);
+  });
+
+  test("読み込みを待つ間に欄を離れたら、一覧を後から開かない", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    await page.route("**/data/search.json", async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await gotoPage(page, "/members");
+    await field(page).click();
+    await field(page).fill("倉庫");
+    await page.locator("#observablehq-main h1").click();
+    release();
+    await page.waitForResponse("**/data/search.json").catch(() => {});
+    await page.waitForTimeout(300);
+    await expect(pop(page)).toBeHidden();
+  });
+
   test("狭い画面は虫めがねのボタンでダイアログ。履歴もそこに出る", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.addInitScript(() => localStorage.setItem("yojitsu-navi:search-history", JSON.stringify([{ kind: "contract", href: "./contract?id=C002", main: "倉庫管理システム保守", sub: "青葉物流" }])));
