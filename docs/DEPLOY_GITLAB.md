@@ -475,7 +475,7 @@ yojitsu-navi reset-data             # 上のとおりに直す（作業時間の
   - 期待: 作成画面が開き（404 にならない）、名前 `yojitsu-navi` と scope `api` が入っている。作成が許可されている。有効期限の上限を控えておく（期限が切れたら作り直して設定画面で登録し直す。期限の 2 週間前から画面右上のベルで知らせる。SPEC §167）。
   - だめなら: 404 なら `config.json` の `masterEdit.gitlab.tokenUrl` に GitLab の作成画面のパス（古い版は `/-/profile/personal_access_tokens`）か URL を入れる。会社で PAT が禁止なら、管理者にグループアクセストークン等の代わりを相談する。決まるまでは `masterEdit.mode` を `"download"`（CSV をダウンロードして GitLab の画面でアップロード）にする。
 - [ ] **CORS（画面から GitLab API を呼べるか）**
-  - 手順: Developer の人が Pages の画面右上の歯車（設定画面）でトークンを登録する（登録すると自動で「接続を確認」が走る）。
+  - 手順: Developer の人が Pages の画面右上の「⋯」の「設定」（設定画面）でトークンを登録する（登録すると自動で「接続を確認」が走る）。
   - 期待: 「接続できました」と、ユーザー名・権限（Developer）・「マージはリーダー（Maintainer）が行います」が出る。
   - だめなら: 「GitLab に接続できませんでした」なら、リバースプロキシ／WAF が `OPTIONS`（プリフライト）や `PRIVATE-TOKEN` ヘッダーを止めていないかを管理者に確認する（通らなければ `mode: "download"`）。
 - [ ] **保護ブランチと権限**

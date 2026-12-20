@@ -44,14 +44,12 @@ test("1024px 幅ではヘッダーが 1 段（タブ・単位・右上のリン�
   await page.setViewportSize({ width: 1024, height: 900 });
   await gotoPage(page, "/");
   const centers = await page.evaluate(() =>
-    [".yn-brand", ".yn-tabs", ".yn-unit-slot .yn-seg", ".yn-tools"].map((s) => {
+    [".yn-brand", ".yn-tabs", ".yn-unit-slot .yn-unit-select", ".yn-tools"].map((s) => {
       const r = document.querySelector(s)!.getBoundingClientRect();
       return Math.round((r.top + r.bottom) / 2);
     }),
   );
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(4);
-  const unitTops = await page.locator(".yn-unit-slot .yn-seg-btn").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(new Set(unitTops).size).toBe(1);
 });
 
 test("案件一覧: 並べ替え・絞り込み・検索が、絞り込み変更と詳細からの「戻る」で保たれる", async ({ page }) => {

@@ -21,7 +21,7 @@ export default {
     footer: "予実ナビ — 保守案件の予実管理",
     tabsLabel: "画面",
     toolsLabel: "補助",
-    // ヘッダー右端の設定（歯車のアイコン）
+    // 「⋯」のメニューの設定（§202。以前は右上の歯車）
     settings: "設定",
     // ヘッダー右端の「その他」（⋯ のアイコン。使い方・データ確認・計算ルールのメニューを開く）
     more: "その他",
@@ -1527,6 +1527,9 @@ export default {
     title: "検索",
     inputLabel: "案件・顧客・メンバー・チームを検索",
     placeholder: "案件・顧客・メンバー・チームの名前",
+    boxPlaceholder: "検索（/）",
+    history: "最近見たもの",
+    clearHistory: "履歴を消す",
     resultsLabel: "検索の結果",
     close: "閉じる",
     group_contract: "案件",

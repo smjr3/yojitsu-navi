@@ -330,11 +330,31 @@ body {
   color: var(--yn-warn-text);
   font-weight: 600;
 }
-/* 上段に入らない幅では出さない（ページ見出しの下の「作業時間の取得」で見られる） */
-@media (max-width: 879px), (min-width: 1024px) and (max-width: 1279px) {
+/* 上段に入らない幅では出さない（ページ見出しの下の「作業時間の取得」で見られる）。1439px 以下は検索欄に幅を譲る（§202） */
+@media (max-width: 1439px) {
   .yn-filter-fetched {
     display: none;
   }
+}
+.yn-unit-slot .yn-filter-unit > label {
+  color: var(--yn-text-muted);
+  font-size: calc(12px * var(--yn-fs));
+  white-space: nowrap;
+}
+/* 1024〜1279px は「単位」の見出しを出さない（プルダウンの中身で単位と分かる。検索欄に幅を譲る） */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .yn-unit-slot .yn-filter-unit > label {
+    display: none;
+  }
+}
+/* 単位はプルダウン（§202。ボタンを並べるより幅を取らない）。右の「リソース計画」と同じ高さ */
+.yn-unit-slot .yn-unit-select {
+  box-sizing: border-box;
+  height: var(--yn-topbar-ctl-h);
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: calc(13px * var(--yn-fs));
 }
 .yn-unit-slot .yn-seg {
   flex-wrap: nowrap;
@@ -3451,7 +3471,8 @@ li.is-jumped,
   margin-left: auto;
 }
 @media (max-width: 719px) {
-  .yn-unit-slot .yn-filter-label {
+  .yn-unit-slot .yn-filter-label,
+  .yn-unit-slot .yn-filter-unit > label {
     display: none;
   }
   .yn-unit-slot .yn-seg-btn {
@@ -7255,6 +7276,134 @@ body:has(.yn-section-nav:not([hidden])) .yn-section-head[id] {
   padding: 4px 8px;
   font-size: calc(12px * var(--yn-fs));
   color: var(--yn-text-2);
+}
+
+/* ヘッダーの検索欄（§202）: 広い画面はヘッダーの中央に常に見える欄、狭い画面（639px 以下）は虫めがねのボタンでダイアログ */
+.yn-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: center;
+  /* 幅が足りないときは、タブ・右上のリンクより先に検索欄が縮む */
+  /* よくある業務アプリの検索欄と同じくらい（240〜400px）。これより狭くなる幅では虫めがねに縮める */
+  flex: 0 100 400px;
+  min-width: 240px;
+  margin: 0 auto;
+}
+@media (min-width: 640px) {
+  .yn-search-box ~ .yn-unit-slot,
+  .yn-search-box ~ .yn-tools {
+    flex-shrink: 0;
+  }
+  /* 検索欄の左右の余白を等しく取って真ん中に置く（単位の切り替え・右上のリンクは右に詰める）。欄を出さない幅では右寄せのまま */
+  .yn-search-box + .yn-unit-slot,
+  .yn-search-box + .yn-unit-slot:empty + .yn-tools {
+    margin-left: 0;
+  }
+}
+.yn-search-box-icon {
+  position: absolute;
+  left: 9px;
+  color: var(--yn-text-2);
+  pointer-events: none;
+}
+.yn-search-box-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--yn-topbar-ctl-h);
+  padding: 0 10px 0 30px;
+  border: 1px solid var(--yn-hairline-strong);
+  border-radius: var(--yn-radius-sm);
+  background: var(--yn-card);
+  color: var(--yn-text-1);
+  font: inherit;
+  font-size: calc(13px * var(--yn-fs));
+  min-width: 0;
+}
+.yn-search-box-input::placeholder {
+  color: var(--yn-text-2);
+}
+.yn-search-box-input:focus {
+  outline: 2px solid var(--theme-foreground-focus);
+  outline-offset: -1px;
+}
+.yn-search-box.is-compact {
+  flex: 0 0 var(--yn-topbar-ctl-h);
+  min-width: var(--yn-topbar-ctl-h);
+}
+.yn-search-box.is-compact .yn-search-box-input {
+  width: var(--yn-topbar-ctl-h);
+  min-width: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.yn-search-box.is-compact .yn-search-box-input::placeholder {
+  color: transparent;
+}
+/* 縮めているあいだは、入力した文字を虫めがねに重ねない */
+.yn-search-box.is-compact:not(:focus-within) .yn-search-box-input {
+  color: transparent;
+}
+.yn-search-box.is-compact:focus-within .yn-search-box-input {
+  position: absolute;
+  right: 0;
+  z-index: 61;
+  width: min(320px, var(--yn-sb-max, calc(100vw - 32px)));
+  padding: 0 10px 0 30px;
+  cursor: text;
+}
+.yn-search-box.is-compact:focus-within .yn-search-box-icon {
+  z-index: 62;
+  left: auto;
+  right: calc(min(320px, var(--yn-sb-max, calc(100vw - 32px))) - 24px);
+}
+.yn-search-btn {
+  display: none;
+}
+.yn-gs-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(calc(-50% + var(--yn-gs-shift, 0px)));
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100vw - 24px));
+  max-height: min(560px, calc(100dvh - 80px));
+  border: 1px solid var(--yn-hairline-strong);
+  border-radius: 10px;
+  background: var(--yn-card);
+  color: var(--yn-text-1);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+}
+.yn-gs-pop[hidden] {
+  display: none;
+}
+.yn-gs-pop .yn-gs-status {
+  padding-top: 8px;
+}
+.yn-gs-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.yn-gs-clear {
+  font-size: calc(12px * var(--yn-fs));
+  font-weight: 400;
+}
+.yn-gs-kind {
+  flex: none;
+  font-size: calc(11px * var(--yn-fs));
+  color: var(--yn-text-2);
+}
+@media (max-width: 639px) {
+  .yn-search-box {
+    display: none;
+  }
+  .yn-search-btn {
+    display: inline-flex;
+  }
 }
 
 /* ベルの項目からデータ確認の該当する節へ（§201） */

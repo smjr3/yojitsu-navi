@@ -239,7 +239,7 @@ test("Esc で閉じ、フォーカスは開いたボタンに戻り、開いて�
     expect(await where(), `Shift+Tab ${i + 1} 回目の後にページ内の要素へ抜けない`).toMatch(/^(dialog|body)$/);
   }
   // 背面は操作できない（inert）: フィルタのボタンにフォーカスを移そうとしても移らない
-  await page.locator(".yn-seg-btn[data-unit=k]").focus({ timeout: 2000 }).catch(() => {});
+  await page.locator("#yn-filter-unit").focus({ timeout: 2000 }).catch(() => {});
   expect(await where()).not.toMatch(/^outside/);
   await page.keyboard.press("Escape");
   await expect(d).toHaveCount(0);

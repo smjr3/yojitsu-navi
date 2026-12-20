@@ -96,7 +96,7 @@ test("ヘッダー右上: 本人の残り。押すと内訳、メンバー詳細
 test("トークンが無ければヘッダー右上には出さない", async ({ page }) => {
   await useDemoGitLab(page, null);
   await gotoPage(page, "/");
-  await expect(page.locator(".yn-topbar .yn-filter-fetched")).toBeVisible();
+  await expect(page.locator(".yn-topbar .yn-filter-fetched")).toHaveCount(1); // 1439px 以下では隠れる（§202）ので、あることだけ確かめる
   await expect(page.locator(".yn-my-hours-btn")).toHaveCount(0);
 });
 

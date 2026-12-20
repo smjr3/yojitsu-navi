@@ -16,7 +16,7 @@ const FY = fiscalPeriod(model);
 
 test("単位・期間を変えてから、上のタブと詳細を行き来しても変わらない", async ({ page }) => {
   await gotoPage(page, "/");
-  await page.locator("#yn-unit-slot").getByRole("button", { name: "千円" }).click();
+  await page.locator("#yn-filter-unit").selectOption("k");
   await page.locator('button[data-preset="lastMonth"]').click();
   await expect.poll(() => query(page).get("unit")).toBe("k");
   const { from, to } = Object.fromEntries(query(page));
