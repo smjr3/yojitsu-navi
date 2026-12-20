@@ -10,6 +10,7 @@ title: チーム詳細
 </div>
 
 ```js
+import { readJson } from "./components/retry.js";
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import { UNASSIGNED_TEAM_ID, UNASSIGNED_TEAM_LABEL, contractsForTeam, originTotals, ownTeamScope, setForecastPeriod, teamMemberCosts, teamOrgChanges, targetForMonth, teamPath } from "./core/index.js";
@@ -308,7 +309,7 @@ if (vm?.exists) {
 import { decodeWorkRows, filterWorkRows, monthRange } from "./core/index.js";
 import { workTaskSection } from "./components/work.js";
 import { worklogSection } from "./components/worklog-explorer.js";
-const workRows = FileAttachment("./data/work-hours.json").json().then((d) => decodeWorkRows(d)).catch(() => null);
+const workRows = readJson(FileAttachment("./data/work-hours.json")).then((d) => decodeWorkRows(d)).catch(() => null);
 ```
 
 ```js

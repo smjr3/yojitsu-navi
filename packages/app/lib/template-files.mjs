@@ -21,7 +21,7 @@ export const USER_TESTS = [
 ];
 
 /** テストの設定が読むヘルパー（vitest.config.ts が import する） */
-export const TEST_HELPERS = ["tests/test-env.ts"];
+export const TEST_HELPERS = ["tests/test-env.ts", "tests/vitest-setup.ts"];
 
 /** テスト専用のデータ・設定の置き場（利用環境にも入れる） */
 export const FIXTURES_DIR = "tests/fixtures/";

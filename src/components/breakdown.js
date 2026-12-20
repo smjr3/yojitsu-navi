@@ -19,6 +19,7 @@ import { T, fmt } from "../i18n/index.js";
 import { EMPTY_VALUE, STATUS_LABELS, methodLabel, dateJa, decimal, formatHours, formatPercent, integer, money as moneyInUnit, monthJa, periodJa, profitLabel } from "./format.js";
 import { grossMarginOf, memberNameAt, worklogMemberNamer } from "./analysis.js";
 import { worklogKey } from "./worklog-key.js";
+import { fetchRetry } from "./retry.js";
 import { periodText, RECENT12_MONTHS } from "../core/index.js";
 
 /**
@@ -185,7 +186,7 @@ export function fetchWorklogs(contractId) {
       let lastStatus = 0;
       for (const url of candidates) {
         // 再公開のたびに中身が変わるがファイル名は同じなので、ブラウザのキャッシュを使う前に必ずサーバーに確認する（変わっていなければ 304）
-        const res = await fetch(url, { cache: "no-cache" });
+        const res = await fetchRetry(url, { cache: "no-cache" });
         if (res.ok) return res.json();
         lastStatus = res.status;
         if (res.status !== 404) break;

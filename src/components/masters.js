@@ -5208,6 +5208,85 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     if (focusKeyNow && !panelSlot.contains(document.activeElement)) focusKey(focusKeyNow);
   }
 
+  // ---- 別のタブの下書きに合わせる（§203） ------------------------------------
+  // 下書きはブラウザに 1 つ。マスタ編集とリソース計画を別のタブで開いて両方で編集すると、後から編集したタブの分だけが残り、
+  // 先のタブの変更は読み直すと消えていた。別のタブが下書きを書いたら、このタブも同じ内容にする（編集のたびにすぐ保存するので、
+  // このタブに保存していない変更は開いているダイアログの中だけ）
+  let heldForeign = null;
+  let foreignTimer = 0;
+  /** ダイアログを開いている・保存中・この画面で入力中は待つ（閉じてから合わせる。adoptLatest と同じ考え方） */
+  function foreignBusy() {
+    const focused = document.hasFocus() && parts.panel.contains(document.activeElement) ? document.activeElement : null;
+    return saving || dialog.open || cellEditor.el.open || !!document.querySelector("dialog[open]") || !!(focused && focused.matches("input, textarea, select"));
+  }
+  function onForeignDraft(text) {
+    if (!root.isConnected) return;
+    heldForeign = { text };
+    if (foreignTimer) return;
+    const tick = () => {
+      foreignTimer = 0;
+      if (!heldForeign || !root.isConnected) return;
+      if (foreignBusy()) {
+        foreignTimer = setTimeout(tick, 1000);
+        return;
+      }
+      const { text: t } = heldForeign;
+      heldForeign = null;
+      adoptForeignDraft(t);
+    };
+    tick();
+  }
+  /** 下書きの内容をこの画面に当てる（土台が同じとき）。当てたら true */
+  function applySyncedDraft(d) {
+    if (staleDraftFiles(d, bases).length) return false;
+    let next = Object.fromEntries(MASTER_FILE_IDS.map((id) => [id, parseMasterDoc(id, bases[id].text)]));
+    for (const id of MASTER_FILE_IDS.filter((x) => d.files[x])) next = { ...next, [id]: rebaseDraftFile(id, d.files[id], bases[id].text, {}).doc };
+    docs = next;
+    draftSavedAt = d.savedAt;
+    session.set(DRAFT_SESSION_KEY, d.savedAt);
+    pendingDraft = null;
+    draftChoices = {};
+    draftMsg = "";
+    return true;
+  }
+  function adoptForeignDraft(text) {
+    // 申請の結果を出しているあいだは、この画面の結果を残す（続けて編集するときに resetAll が合わせる）
+    if (locked) return;
+    const parsed = parseDraft(text);
+    const d = parsed && Object.keys(parsed.files).length ? parsed : null;
+    if (d && d.savedAt === draftSavedAt) return;
+    const focusKeyNow = parts.panel.contains(document.activeElement) ? document.activeElement?.closest?.("[data-fk]")?.dataset.fk : null;
+    if (!d) {
+      // 別のタブで申請した・全部取り消した・下書きを破棄した: このタブの同じ変更も残さない（残すと同じ変更をもう一度申請してしまう）
+      if (!pendingDraft && totalChanges() === 0) return;
+      docs = Object.fromEntries(MASTER_FILE_IDS.map((id) => [id, parseMasterDoc(id, bases[id].text)]));
+      pendingDraft = null;
+      draftChoices = {};
+      draftMsg = "";
+      draftSavedAt = null;
+      rebasedInfo = {};
+      // 別のタブで申請したなら、その申請を申請中の一覧に出す
+      mrPanel.refresh();
+    } else if (!applySyncedDraft(d)) {
+      // 土台が違う（片方だけ承認済みの変更を読み込んだ）: 今までどおり、戻すか捨てるかを聞く（最新に当て直す。§36.1）
+      pendingDraft = d;
+      draftChoices = {};
+      draftMsg = "";
+    }
+    outcome = null;
+    downloaded = new Set();
+    validation = validateDocs(docs);
+    renderAll();
+    if (focusKeyNow && !parts.panel.contains(document.activeElement)) focusKey(focusKeyNow);
+    if (!pendingDraft) runAfterDraft();
+  }
+  addEventListener("storage", (e) => {
+    // key が null = 保存先を全部消した（clear）
+    if (e.key !== null && e.key !== DRAFT_STORAGE_KEY) return;
+    if (e.storageArea && e.storageArea !== window.localStorage) return;
+    onForeignDraft(e.key === null ? null : e.newValue);
+  });
+
   function refreshPublishWait() {
     const changed = MASTER_FILE_IDS.filter((id) => bases[id].text !== built[id].text);
     publishWait = changed.length ? pendingKeysOf([{ mr: { iid: 0, title: "", author: "" }, files: changed.map((id) => ({ id, diff: fileDiff(id, built[id].text, bases[id].text) })) }]) : {};
@@ -5223,12 +5302,17 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     docs = Object.fromEntries(MASTER_FILE_IDS.map((id) => [id, parseMasterDoc(id, bases[id].text)]));
     rebasedInfo = {};
     for (const c of Object.values(csvEdit)) Object.assign(c, { text: null, result: null });
+    const wasLocked = locked;
     locked = false;
     outcome = null;
     typedMessage = null;
     downloaded = new Set();
+    // 申請の結果を出しているあいだに別のタブで書かれた下書きは、消さずに続きにする（§203）
+    const foreign = wasLocked ? parseDraft(local.get(DRAFT_STORAGE_KEY)) : null;
+    const synced = !!foreign && Object.keys(foreign.files).length > 0 && applySyncedDraft(foreign);
+    if (foreign && Object.keys(foreign.files).length > 0 && !synced) pendingDraft = foreign;
     validation = validateDocs(docs);
-    persistDraft();
+    if (!synced) persistDraft();
     renderAll();
     focusKey(focus);
   }

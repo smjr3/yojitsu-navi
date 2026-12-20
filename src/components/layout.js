@@ -7,6 +7,7 @@ import { isWorklogStale, rebaseModel, viewerAsOf } from "../core/index.js";
 import { T, fmt } from "../i18n/index.js";
 import { setMemberTipModel } from "./member-tip.js";
 import { guideHref } from "./guide-links.js";
+import { readJson } from "./retry.js";
 
 /** 速報バッジ（期間に速報月を含むとき） */
 export function preliminaryBadge(includes) {
@@ -181,7 +182,7 @@ export function errorState({ title = T.layout.loadErrorTitle, error, actions = [
 export async function loadJson(file, { skeleton } = {}) {
   const placeholder = skeleton ? document.getElementById(skeleton) : null;
   try {
-    const data = await file.json();
+    const data = await readJson(file);
     placeholder?.remove();
     return data;
   } catch (error) {

@@ -8,6 +8,7 @@ import { html } from "htl";
 import { scaledPx } from "./appearance.js";
 import { dailyMembers, dailyProgress, dayHoursLines, fiscalQuarterOf, formatHours, formatPercent, progressOverRange, progressRangeOf } from "../core/index.js";
 import { h } from "./dom.js";
+import { readJson } from "./retry.js";
 import { chartMessage, loadUnit, saveUnit, unitSwitch, weekText } from "./chart-units.js";
 import { maxFractionFormat } from "./format.js";
 import { T, fmt } from "../i18n/index.js";
@@ -30,7 +31,7 @@ function money(yen, unit) {
 
 /** data/daily.json を読む（無い・壊れているときは null。今月の進捗を出さないだけで画面は止めない） */
 export function loadDaily(attachment) {
-  return attachment.json().catch(() => null);
+  return readJson(attachment).catch(() => null);
 }
 
 /**

@@ -10,6 +10,7 @@ title: メンバー別
 </div>
 
 ```js
+import { readJson } from "./components/retry.js";
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import { UNASSIGNED_TEAM_ID, planGapThresholds, aggregateMembers, normalizeName, ownTeamScope, searchHit, planGaps } from "./core/index.js";
@@ -39,7 +40,7 @@ import { EMPTY_VALUE, money, moneySigned, varianceNote, formatHours, formatPerce
 const model = await loadJson(
   {
     json: async () => {
-      const [m, d] = await Promise.all([FileAttachment("./data/model.json").json().then(withToday), FileAttachment("./data/member-months.json").json()]);
+      const [m, d] = await Promise.all([readJson(FileAttachment("./data/model.json")).then(withToday), readJson(FileAttachment("./data/member-months.json"))]);
       return { ...m, memberMonths: d.memberMonths, notices: d.notices ?? null };
     },
   },

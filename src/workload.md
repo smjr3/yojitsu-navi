@@ -10,6 +10,7 @@ title: 作業時間
 </div>
 
 ```js
+import { readJson } from "./components/retry.js";
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import {
@@ -60,7 +61,7 @@ import { WORK_UNITS, loadWorkUnit, pm, saveWorkUnit, workColLabel, workGroupChar
 const model = await loadJson(
   {
     json: async () => {
-      const [m, d] = await Promise.all([FileAttachment("./data/model.json").json().then(withToday), FileAttachment("./data/work-hours.json").json()]);
+      const [m, d] = await Promise.all([readJson(FileAttachment("./data/model.json")).then(withToday), readJson(FileAttachment("./data/work-hours.json"))]);
       return { ...m, workRows: decodeWorkRows(d), workPlans: decodeWorkPlans(d) };
     },
   },

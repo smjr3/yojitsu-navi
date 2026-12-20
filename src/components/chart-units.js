@@ -4,6 +4,7 @@
  * - 日・週に要る日ごとの実績（data/daily-history.json・data/member-days.json）は選んだときに初めて読む
  */
 import { h } from "./dom.js";
+import { readJson } from "./retry.js";
 import { T, fmt } from "../i18n/index.js";
 import { dateJa, monthJa, periodJa, STATUS_LABELS } from "./format.js";
 import { fiscalQuarterOf } from "../core/index.js";
@@ -40,7 +41,7 @@ export function unitSwitch({ units, value, onChange, labels = T.charts.unitLabel
 /** FileAttachment を 1 回だけ読む（読めなければ null） */
 export function lazyJson(attachment) {
   let p = null;
-  return () => (p ??= attachment ? attachment.json().catch(() => null) : Promise.resolve(null));
+  return () => (p ??= attachment ? readJson(attachment).catch(() => null) : Promise.resolve(null));
 }
 
 /** 読み込み中・読めなかったときのグラフ枠の中身 */
