@@ -22,7 +22,8 @@ flowchart TD
   pre -->|"例外・NaN・空の出力"| fail["何も書かずに終了コード 1"]
   pre --> ob["observable build<br>キャッシュの出力を使う"]
   ob --> bundle["画面の部品をページごとに束ねる<br>（bundle-modules）"]
-  bundle --> v{"verify-dist<br>指紋・sha256・件数が合う？"}
+  bundle --> pre2["開いてすぐ読むデータの先読みを指定<br>（preload-data）"]
+  pre2 --> v{"verify-dist<br>指紋・sha256・件数が合う？"}
   v -->|"合う"| ok["dist/ を公開できる"]
   v -->|"合わない（初回）"| full["キャッシュを捨てて 1 回だけフルビルド"]
   full --> v2{"もう一度検証"}
@@ -68,6 +69,14 @@ Framework は `src/components`・`src/core`・依存ライブラリを 1 ファ�
 - 中身は元のモジュールのまま（使われない部分を落とし、空白を詰めるだけ。変数名は変えない）。Framework 本体（`_observablehq/`）は束ねない。
 - 置き場所は元のモジュールと同じ深さ（部品が `import.meta.url` からの相対でデータを指すため）。元のファイルは消さない。
 - 束ね損ねた読み込みが残ったらビルドを失敗にする。`npm run dev` では束ねない（元のまま）。
+
+## 3.2 開いてすぐ読むデータを先に取りに行かせる（`scripts/lib/preload-data.ts`。SPEC §204）
+
+Framework のページは、部品を読み終えてページのコードが動いてからデータ（`model.json` など）を取りに行く。`npm run build` は部品を束ねた直後に、各ページの head に `<link rel="preload" as="fetch" crossorigin>` を足し、HTML を読んだ時点で部品と並行してデータを取り始めるようにする（ページのコードの読み込みはそれをそのまま使うので通信は 1 回）。
+
+- 足すのは「そのページが開いた直後に必ず読むもの」だけ（`preload-data.ts` の `ALWAYS` と `BY_PAGE`）。押したときに読むもの・表示の切り替えで読まないことがあるものは足さない（使わない数 MB を毎回取ることになる）。
+- **ページやデータを足したとき**: 開いた直後に読むデータなら `preload-data.ts` に足す。足さなくても今までどおり動く（先読みされないだけ）。指定と実際の読み込みが合っていることは `tests/e2e/preload-data.spec.ts` が全ページで確かめる（使われない先読み・二重の通信・指定もれで落ちる）。
+- `npm run dev` では足さない（元のまま）。
 
 ## 4. ファイルは一時ファイルに書いてから置き換える（`scripts/lib/atomic.ts`）
 
