@@ -8,21 +8,22 @@
 
 <figure class="yn-gshot" aria-label="画面の上の部分の見取り図">
 <div class="yn-gshot-frame" aria-hidden="true">
-<div class="yn-gshot-row"><span class="yn-gshot-logo">予実ナビ</span><span class="yn-gshot-tab is-on">全体</span><span class="yn-gshot-tab">チーム</span><span class="yn-gshot-tab">顧客</span><span class="yn-gshot-tab">案件</span><span class="yn-gshot-tab">メンバー</span><span class="yn-gshot-tab">作業時間</span><b class="yn-gmark">1</b><span class="yn-gshot-gap"></span><span class="yn-gshot-text is-warn">作業時間の取得 …</span><b class="yn-gmark">2</b><span class="yn-gshot-seg"><span>百万円</span><span>千円</span><span class="is-on">円</span></span><b class="yn-gmark">3</b><span class="yn-btn yn-btn-sm">リソース計画</span><b class="yn-gmark">4</b><span class="yn-gshot-icon">🔔</span><span class="yn-gshot-icon">⚙</span><span class="yn-gshot-icon">⋯</span><b class="yn-gmark">5</b></div>
-<div class="yn-gshot-row is-bar"><span class="yn-gshot-label">期間</span><span class="yn-gshot-select">開始月</span>〜<span class="yn-gshot-select">終了月</span><span class="yn-gshot-seg"><span class="is-on">今年度</span><span>今月</span><span>先月</span><span>…</span></span><span class="yn-gshot-label">チーム</span><span class="yn-gshot-select">全体</span><span class="yn-gshot-label">着地見込み</span><span class="yn-gshot-select">計画値</span><b class="yn-gmark">6</b></div>
-<div class="yn-gshot-row"><span class="yn-gshot-title">全体サマリー</span><span class="yn-tip-btn">?</span><b class="yn-gmark">7</b></div>
-<div class="yn-gshot-row is-meta"><span>今日 …</span><span>年度 …</span><span>確定済み …</span><span>作業時間の取得 …</span><span class="yn-gshot-gap"></span><span class="yn-badge yn-badge-prelim">◔ 速報を含む</span><b class="yn-gmark">8</b></div>
+<div class="yn-gshot-row"><span class="yn-gshot-logo">予実ナビ</span><span class="yn-gshot-tab is-on">全体</span><span class="yn-gshot-tab">チーム</span><span class="yn-gshot-tab">顧客</span><span class="yn-gshot-tab">案件</span><span class="yn-gshot-tab">メンバー</span><span class="yn-gshot-tab">作業時間</span><b class="yn-gmark">1</b><span class="yn-gshot-gap"></span><span class="yn-gshot-select">🔍 検索（/）</span><b class="yn-gmark">2</b><span class="yn-gshot-gap"></span><span class="yn-gshot-text is-warn">作業時間の取得 …</span><b class="yn-gmark">3</b><span class="yn-gshot-select">円 ▾</span><b class="yn-gmark">4</b><span class="yn-btn yn-btn-sm">リソース計画</span><b class="yn-gmark">5</b><span class="yn-gshot-icon">🔔</span><span class="yn-gshot-icon">⋯</span><b class="yn-gmark">6</b></div>
+<div class="yn-gshot-row is-bar"><span class="yn-gshot-label">期間</span><span class="yn-gshot-select">開始月</span>〜<span class="yn-gshot-select">終了月</span><span class="yn-gshot-seg"><span class="is-on">今年度</span><span>今月</span><span>先月</span><span>…</span></span><span class="yn-gshot-label">チーム</span><span class="yn-gshot-select">全体</span><span class="yn-gshot-label">着地見込み</span><span class="yn-gshot-select">計画値</span><b class="yn-gmark">7</b></div>
+<div class="yn-gshot-row"><span class="yn-gshot-title">全体サマリー</span><span class="yn-tip-btn">?</span><b class="yn-gmark">8</b></div>
+<div class="yn-gshot-row is-meta"><span>今日 …</span><span>年度 …</span><span>確定済み …</span><span>作業時間の取得 …</span><span class="yn-gshot-gap"></span><span class="yn-badge yn-badge-prelim">◔ 速報を含む</span><b class="yn-gmark">9</b></div>
 </div>
 </figure>
 
 1. **画面の切り替え**（タブ）: [全体](./)・[チーム](./teams)・[顧客](./customers)・[案件](./contracts)・[メンバー](./members)・[作業時間](./workload)。押すとその画面に移ります。スマートフォンでは 2 段目に並び、入りきらないときは横にずらせます。
-2. **作業時間の取得**: 作業時間を最後に取り込んだ日時。取り込みが止まって古くなると、色が付いて目立ちます（[数値が古いとき](./guide-faq#stale)）。
-3. **単位**: 金額を 円・千円・百万円 のどれで出すか（[単位](#unit)）。
-4. **リソース計画**: 人の割り当てを入れる画面へ（[リソース計画を入れる](./guide-plan)）。
-5. **右端のアイコン**: 虫めがね（[探す](#search)）、ベル（確認が必要な実績があるときだけ出ます。[ベル](./guide-settings#bell)）、歯車（[設定](./settings)）、⋯（その他のメニュー: [マスタ編集](./masters)・使い方・[データ確認](./data-check)・[計算ルール](./rules)。申請中の変更があると件数が付きます）。GitLab のトークンを登録した人には「今月の残り」も出ます（[今月の残り](./guide-settings#my-hours)）。
-6. **表示条件のバー**: 期間・チーム・着地見込みを選びます。どの画面でも同じ条件で集計します（[表示条件](#filters)）。マスタ編集・設定など、数値を出さない画面には出ません。
-7. **ページの見出しと「?」**: 「?」にマウスを載せる（スマートフォンでは押す）と、その画面の説明が出ます。説明の下の「使い方で詳しく」で、この使い方の該当する所が開きます。
-8. **見出しの下の情報**: 数値の基準になる**今日**（日本時間）、**年度**、**確定済み**（実績が確定した最後の月）、**作業時間の取得**、期間に確定前の月を含むときの「速報を含む」。
+2. **検索の欄**: {project}・顧客・人・チームを名前で探します（[探す](#search)）。「/」キーでも入力できます。スマートフォンでは右上の虫めがねです。
+3. **作業時間の取得**: 作業時間を最後に取り込んだ日時（画面の幅が足りないときは、見出しの下の情報（9）でだけ見られます）。取り込みが止まって古くなると、色が付いて目立ちます（[数値が古いとき](./guide-faq#stale)）。
+4. **単位**: 金額を 円・千円・百万円 のどれで出すか、プルダウンで選びます（[単位](#unit)）。
+5. **リソース計画**: 人の割り当てを入れる画面へ（[リソース計画を入れる](./guide-plan)）。
+6. **右端のアイコン**: ベル（確認が必要な実績があるときだけ出ます。[ベル](./guide-settings#bell)）、⋯（その他のメニュー: [マスタ編集](./masters)・使い方・[データ確認](./data-check)・[計算ルール](./rules)・[設定](./settings)。申請中の変更があると件数が付きます）。GitLab のトークンを登録した人には「今月の残り」も出ます（[今月の残り](./guide-settings#my-hours)）。
+7. **表示条件のバー**: 期間・チーム・着地見込みを選びます。どの画面でも同じ条件で集計します（[表示条件](#filters)）。マスタ編集・設定など、数値を出さない画面には出ません。
+8. **ページの見出しと「?」**: 「?」にマウスを載せる（スマートフォンでは押す）と、その画面の説明が出ます。説明の下の「使い方で詳しく」で、この使い方の該当する所が開きます。
+9. **見出しの下の情報**: 数値の基準になる**今日**（日本時間）、**年度**、**確定済み**（実績が確定した最後の月）、**作業時間の取得**、期間に確定前の月を含むときの「速報を含む」。
 
 ## 表示条件（期間・チーム・着地見込み・単位） {#filters}
 
@@ -111,12 +112,13 @@ stateDiagram-v2
 
 ## 名前で探す {#search}
 
-右上の虫めがねを押すか、「/」キー（Ctrl＋K でも）を押すと、検索の欄が開きます。{project}名・顧客名・人の名前・チーム名の一部を入れると、候補が種類ごとに出ます。押すと（↑↓ で選んで Enter でも）その詳細画面に移ります。
+ヘッダーの中央の検索の欄を押すか、「/」キー（Ctrl＋K でも）を押して、{project}名・顧客名・人の名前・チーム名の一部を入れると、候補が種類ごとに出ます。押すと（↑↓ で選んで Enter でも）その詳細画面に移ります。スマートフォンなど狭い画面では、右上の虫めがねを押すと検索の欄が開きます。画面の幅が足りないときは欄が虫めがねの大きさに縮み、押すと広がります。
 
 - 表示条件の期間・チームに関係なく、すべてから探します。契約の終わった{project}には「契約終了」、まだ始まっていない{project}には「開始前」、終了した人・一時不在の人にはその印が付き、候補の後ろに並びます。
 - 更新前後の同じ名前の{project}は、期間で見分けます。
 - 候補が多いときは「ほか n 件を一覧で見る」で、一覧の画面で続きを絞り込めます。
-- 人は社員番号でも探せます。閉じるときは Esc か「閉じる」です。
+- 人は社員番号でも探せます。候補を閉じるときは Esc です。
+- **最近見たもの**: 候補から開いた{project}・顧客・人・チームは、欄が空のときに新しい順で出ます（8 件まで）。この履歴はお使いのブラウザにだけ残ります。「履歴を消す」で消せます。
 
 ## 詳細画面の目次 {#section-nav}
 

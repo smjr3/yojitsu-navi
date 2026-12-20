@@ -424,19 +424,18 @@ test.describe("競合ありの MR を最新に載せ直す（§120）", () => {
 test.describe("設定画面とヘッダー", () => {
   const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, PUT, OPTIONS", "content-type": "application/json" };
   const cfg = { mode: "gitlab", gitlab: { apiBaseUrl: GITLAB, projectId: "grp/yn", targetBranch: "main", commitMode: "mr" } };
-  test("ヘッダー: 設定はアイコンのボタン（他のリンクと形が違う）。テーマ切替はヘッダーに置かない", async ({ page }) => {
+  test("ヘッダー: 設定は「⋯」のメニューの中（§202）。テーマ切替はヘッダーに置かない", async ({ page }) => {
     await gotoPage(page, "/");
-    const toggle = page.locator(".yn-settings-link");
-    const tool = page.locator(".yn-tool").first();
     await expect(page.locator(".yn-theme-toggle")).toHaveCount(0);
-    const [tb, lb] = await Promise.all([toggle.evaluate((e) => getComputedStyle(e).borderTopWidth + "/" + getComputedStyle(e).borderRadius), tool.evaluate((e) => getComputedStyle(e).borderTopWidth)]);
-    expect(tb).toBe("0px/50%");
-    expect(lb).toBe("1px");
-    await expect(page.locator(".yn-settings-link")).toHaveAccessibleName("設定");
-    await page.locator(".yn-settings-link").click();
+    await expect(page.locator(".yn-settings-link")).toHaveCount(0);
+    await page.locator(".yn-more-btn").click();
+    const item = page.locator("#yn-more-menu").getByRole("link", { name: "設定", exact: true });
+    await expect(item).toBeVisible();
+    await item.click();
     await expect(page).toHaveURL(/\/settings/);
     await expect(page.getByRole("heading", { level: 1, name: "設定" })).toBeVisible();
-    await expect(page.locator(".yn-settings-link")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#yn-more-menu a[href='/settings'], #yn-more-menu a[href='./settings']").first()).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".yn-more-btn")).toHaveClass(/is-current/);
   });
 
   test("接続の確認で本番の設定の不足を警告する（scope・公開範囲・保護ブランチ）。390px でもはみ出さない", async ({ page }) => {

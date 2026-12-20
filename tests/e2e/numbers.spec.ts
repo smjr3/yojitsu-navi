@@ -62,14 +62,13 @@ async function expectKpis(page: import("@playwright/test").Page, period: Period,
 }
 
 test.describe("全体サマリー", () => {
-  test("既定の表示単位が config 由来（円。§169）で、初回表示の URL・KPI・ボタンがそれになる", async ({ page }) => {
+  test("既定の表示単位が config 由来（円。§169）で、初回表示の URL・KPI・単位のプルダウンがそれになる", async ({ page }) => {
     expect(DEFAULT_UNIT, "config.currency.defaultUnit = yen → 画面の unit は yen").toBe("yen");
     await gotoPage(page, "/");
     expect(query(page).get("unit")).toBe(DEFAULT_UNIT);
-    for (const u of ["m", "k", "yen"] as const) {
-      await expect(page.locator(`.yn-seg-btn[data-unit=${u}]`)).toHaveAttribute("aria-pressed", u === DEFAULT_UNIT ? "true" : "false");
-    }
-    await expect(page.locator(`.yn-seg-btn[data-unit=${DEFAULT_UNIT}]`)).toHaveText(UNIT_LABEL[DEFAULT_UNIT]);
+    // 単位はプルダウン（§202）
+    await expect(page.locator("#yn-filter-unit")).toHaveValue(DEFAULT_UNIT);
+    await expect(page.locator("#yn-filter-unit option:checked")).toHaveText(UNIT_LABEL[DEFAULT_UNIT]);
     const totals = totalsFor(FY, undefined, model);
     // 円表記（桁区切り + 「円」）で core の値と一致
     await expect(kpiValue(page, 0)).toHaveText(yen(totals.budget, "yen"));
@@ -105,14 +104,12 @@ test.describe("全体サマリー", () => {
     expect(q.get("method")).toBe(DEFAULT_METHOD);
   });
 
-  test("単位の切替: 円 → 百万円 → 千円 → 円 の往復で KPI・URL・aria-pressed・保存が変わる", { tag: "@smoke" }, async ({ page }) => {
+  test("単位の切替: 円 → 百万円 → 千円 → 円 の往復で KPI・URL・プルダウン・保存が変わる", { tag: "@smoke" }, async ({ page }) => {
     await gotoPage(page, "/");
     expect(query(page).get("unit")).toBe("yen");
     for (const unit of ["m", "k", "yen"] as const) {
-      await page.locator(`.yn-seg-btn[data-unit=${unit}]`).click();
-      for (const u of ["m", "k", "yen"] as const) {
-        await expect(page.locator(`.yn-seg-btn[data-unit=${u}]`)).toHaveAttribute("aria-pressed", String(u === unit));
-      }
+      await page.locator("#yn-filter-unit").selectOption(unit);
+      await expect(page.locator("#yn-filter-unit")).toHaveValue(unit);
       await expectKpis(page, FY, "", DEFAULT_METHOD, unit);
       await expect(kpiValue(page, 0)).toContainText(UNIT_LABEL[unit]);
       expect(query(page).get("unit")).toBe(unit);
@@ -150,7 +147,7 @@ test.describe("全体サマリー", () => {
     await expect(page.locator("#yn-filter-to")).toHaveValue("2026-05");
     await expectKpis(page, { from: "2026-05", to: "2026-05" }, "", DEFAULT_METHOD, "yen");
     // 既定単位（百万円）の画面でも同じ期間の KPI が core の値（百万円表記）になる
-    await page.locator(".yn-seg-btn[data-unit=m]").click();
+    await page.locator("#yn-filter-unit").selectOption("m");
     await expectKpis(page, { from: "2026-05", to: "2026-05" }, "", DEFAULT_METHOD, "m");
   });
 
@@ -235,7 +232,7 @@ test.describe("全体サマリー", () => {
     await expectKpis(page, period, "T111", "all", "k");
     await expect(teamValue(page)).toHaveValue("T111");
     await expect(page.locator("#yn-filter-method")).toHaveValue("all");
-    await expect(page.locator(".yn-seg-btn[data-unit=k]")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#yn-filter-unit")).toHaveValue("k");
     await page.reload();
     await expect(page.locator(".yn-page-header").first()).toBeVisible();
     await expectKpis(page, period, "T111", "all", "k");
@@ -259,7 +256,7 @@ test.describe("全体サマリー", () => {
 
   test("localStorage で状態が別ページにも引き継がれる", async ({ page }) => {
     await gotoPage(page, "/");
-    await page.locator(".yn-seg-btn[data-unit=k]").click();
+    await page.locator("#yn-filter-unit").selectOption("k");
     await page.locator("#yn-filter-method").selectOption("all");
     await page.locator(".yn-seg-btn[data-preset=next3]").click();
     const period = presetPeriod("next3", model);
@@ -273,7 +270,7 @@ test.describe("全体サマリー", () => {
     expect(q.get("method")).toBe("all");
     expect(q.get("from")).toBe(period.from);
     expect(q.get("to")).toBe(period.to);
-    await expect(page.locator(".yn-seg-btn[data-unit=k]")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#yn-filter-unit")).toHaveValue("k");
     const table = tableByCaption(page, "チーム一覧");
     const h = await headerIndex(table);
     const hq = dataRows(table).filter({ has: page.locator('[data-key="HQ"]') }).first();

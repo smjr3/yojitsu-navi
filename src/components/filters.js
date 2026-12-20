@@ -130,14 +130,12 @@ export function filterBar(store, model, { show = ["period", "team", "method", "u
   }
 
   if (show.includes("unit")) {
-    const btns = UNITS.map((u) => {
-      const b = html`<button type="button" class="yn-seg-btn" data-unit=${u.id}>${u.label}</button>`;
-      b.addEventListener("click", () => store.set({ unit: u.id }));
-      return b;
-    });
-    form.append(html`<div class="yn-filter yn-filter-unit"><span class="yn-filter-label" id="yn-unit-label">${T.filters.unit}</span><div class="yn-seg" role="group" aria-labelledby="yn-unit-label">${btns}</div></div>`);
+    // プルダウン（ボタンを並べるより幅を取らない。ヘッダーの検索欄に幅を譲る。§202）
+    const sel = html`<select class="yn-select yn-unit-select" id="yn-filter-unit" name="yn-unit">${UNITS.map((u) => html`<option value=${u.id}>${u.label}</option>`)}</select>`;
+    sel.addEventListener("change", () => store.set({ unit: sel.value }));
+    form.append(html`<div class="yn-filter yn-filter-unit"><label for="yn-filter-unit">${T.filters.unit}</label>${sel}</div>`);
     syncers.push((s) => {
-      for (const b of btns) b.setAttribute("aria-pressed", b.dataset.unit === s.unit ? "true" : "false");
+      sel.value = s.unit;
     });
   }
 

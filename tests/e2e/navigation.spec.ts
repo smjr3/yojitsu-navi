@@ -135,24 +135,24 @@ test("ブラウザの「戻る」で前の画面に戻っても、選び直し�
   const other = DEFAULT_UNIT === "m" ? "k" : "m";
   const pressed = (attr: string) => page.locator(`[${attr}][aria-pressed="true"]`).first();
   await gotoPage(page, "/contracts?view=table");
-  await expect(pressed("data-unit")).toHaveAttribute("data-unit", DEFAULT_UNIT);
+  await expect(page.locator("#yn-filter-unit")).toHaveValue(DEFAULT_UNIT);
   // 一覧 → 詳細（リンクには一覧の単位・期間が付く）→ 詳細で選び直す → 戻る
   await page.locator('a[href*="contract?id="]').first().click();
   await expect(page).toHaveURL(/\/contract\?/);
   await waitForPage(page);
-  await page.locator(`[data-unit="${other}"]`).first().click();
+  await page.locator("#yn-filter-unit").selectOption(other);
   await page.locator('[data-preset="lastMonth"]').first().click();
   await page.goBack();
   await expect(page).toHaveURL(/\/contracts\?/);
   await waitForPage(page);
-  await expect(pressed("data-unit")).toHaveAttribute("data-unit", other);
+  await expect(page.locator("#yn-filter-unit")).toHaveValue(other);
   await expect(pressed("data-preset")).toHaveAttribute("data-preset", "lastMonth");
   // URL も選び直した値に合わせる（共有・再読み込みで同じ表示）
   expect(query(page).get("unit")).toBe(other);
   // ほかのタブへ移っても同じ
   await page.locator(".yn-tabs a.yn-tab").first().click();
   await waitForPage(page);
-  await expect(pressed("data-unit")).toHaveAttribute("data-unit", other);
+  await expect(page.locator("#yn-filter-unit")).toHaveValue(other);
   await expect(pressed("data-preset")).toHaveAttribute("data-preset", "lastMonth");
   // ブラウザが残しておいた画面をそのまま出したとき（bfcache）も、保存してある値に合わせる
   await page.evaluate(() => {
@@ -160,7 +160,7 @@ test("ブラウザの「戻る」で前の画面に戻っても、選び直し�
     localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), unit: "yen" }));
     dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
   });
-  await expect(pressed("data-unit")).toHaveAttribute("data-unit", "yen");
+  await expect(page.locator("#yn-filter-unit")).toHaveValue("yen");
   expect(query(page).get("unit")).toBe("yen");
 
   // 再読み込みでも、URL に残る前の値ではなく保存してある値（§133）
@@ -170,7 +170,7 @@ test("ブラウザの「戻る」で前の画面に戻っても、選び直し�
   });
   await page.reload();
   await waitForPage(page);
-  await expect(pressed("data-unit")).toHaveAttribute("data-unit", "k");
+  await expect(page.locator("#yn-filter-unit")).toHaveValue("k");
   expect(query(page).get("unit")).toBe("k");
 });
 
@@ -178,11 +178,11 @@ test("開いたままの別のタブも、選び直した期間・単位に合�
   await gotoPage(page, "/contracts?view=table");
   const other = await context.newPage();
   await gotoPage(other, "/");
-  await other.locator('[data-unit="m"]').first().click();
+  await other.locator("#yn-filter-unit").selectOption("m");
   await other.locator('[data-preset="recent12"]').first().click();
   // 元のタブの表示とリンクも新しい値になる
   await expect(page.locator('[data-preset="recent12"][aria-pressed="true"]').first()).toBeVisible();
-  await expect(page.locator('[data-unit="m"][aria-pressed="true"]').first()).toBeVisible();
+  await expect(page.locator("#yn-filter-unit")).toHaveValue("m");
   // 画面の間のリンクは単位・期間を持たない（行き先は覚えた値で開く。§169）
   const href = await page.locator('a[href*="contract?id="]').first().getAttribute("href");
   expect(new URLSearchParams(href!.split("?")[1]).has("unit")).toBe(false);
@@ -190,8 +190,8 @@ test("開いたままの別のタブも、選び直した期間・単位に合�
   const key = "yojitsu-navi:state:v3";
   const teamPage = await context.newPage();
   await gotoPage(teamPage, "/contracts?view=table&team=T111");
-  await other.locator('[data-unit="k"]').first().click();
-  await expect(teamPage.locator('[data-unit="k"][aria-pressed="true"]').first()).toBeVisible();
+  await other.locator("#yn-filter-unit").selectOption("k");
+  await expect(teamPage.locator("#yn-filter-unit")).toHaveValue("k");
   await expect.poll(async () => JSON.parse((await other.evaluate((k) => localStorage.getItem(k), key)) ?? "{}").team).toBe("");
   expect(JSON.parse((await other.evaluate((k) => localStorage.getItem(k), key)) ?? "{}").unit).toBe("k");
   await teamPage.close();
@@ -207,7 +207,7 @@ test("フィルタはヘッダの固定バーにあり、スクロールして�
   await expect(page.locator("#yn-filter-from")).toBeInViewport();
 });
 
-test("作業時間の取得日時は上段（単位の左）に常に出し、スクロールしても見える。入らない幅では出さない（§66）", async ({ page }) => {
+test("作業時間の取得日時は上段（単位の左）に出し、スクロールしても見える。1439px 以下は出さない（§66・§202）", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await gotoPage(page, "/contracts?view=table");
   const fetched = page.locator(".yn-topbar .yn-filter-fetched");
@@ -215,12 +215,11 @@ test("作業時間の取得日時は上段（単位の左）に常に出し、�
   await expect(fetched.locator("time")).toHaveAttribute("datetime", model.meta.worklogFetchedAt!);
   await page.mouse.wheel(0, 2000);
   await expect(fetched).toBeInViewport();
-  for (const width of [390, 1024]) {
+  // 1439px 以下は検索欄に幅を譲って出さない（§202。ページ見出しの下で見られる）
+  for (const width of [390, 880, 1024, 1439]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(fetched).toBeHidden();
   }
-  await page.setViewportSize({ width: 880, height: 800 });
-  await expect(fetched).toBeVisible();
 });
 
 test("見た目の揃え: タブの文字・カレンダーのアイコンが上下の中央、上段の単位とボタンの高さが同じ、狭い幅でもタブが切れない、フッターは中央（§66）", async ({ page }) => {
@@ -246,7 +245,7 @@ test("見た目の揃え: タブの文字・カレンダーのアイコンが上
   for (const width of [1440, 768]) {
     await page.setViewportSize({ width, height: 800 });
     const boxes = await Promise.all(
-      ["#yn-unit-slot .yn-seg", ".yn-tools a.yn-tool", ".yn-icon-btn"].map(async (s) => (await page.locator(s).first().boundingBox())!),
+      ["#yn-unit-slot .yn-unit-select", ".yn-tools a.yn-tool", ".yn-more-btn"].map(async (s) => (await page.locator(s).first().boundingBox())!),
     );
     const [first, ...rest] = boxes;
     for (const b of rest) {
@@ -447,8 +446,8 @@ test("Excel 出力: .xlsx がダウンロードされ、見出しと数値が表
   // 表示単位が 百万円（既定）・千円 でも Excel の金額は円の整数（見出しも「（円）」のまま）
   const bodyYen = body.map((r) => ({ id: String(r[ci("案件ID")]), budget: r[ci("予算（円）")], cost: r[ci("実績（円）")] }));
   for (const unit of ["m", "k"] as const) {
-    await page.locator(`.yn-seg-btn[data-unit=${unit}]`).click();
-    await expect(page.locator(`.yn-seg-btn[data-unit=${unit}]`)).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#yn-filter-unit").selectOption(unit);
+    await expect(page.locator("#yn-filter-unit")).toHaveValue(unit);
     const first = dataRows(tableByCaption(page, "案件一覧")).first();
     // 単位は見出しに書き、セルは数字だけ（§169）
     await expect(tableByCaption(page, "案件一覧").locator("thead th").filter({ hasText: new RegExp(`^予算（${UNIT_LABEL[unit]}）`) })).toHaveCount(1);

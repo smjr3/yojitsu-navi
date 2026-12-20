@@ -117,18 +117,17 @@ function header({ path }) {
   const badge = `<span class="yn-mr-badge" hidden><span class="yn-mr-badge-n" aria-hidden="true"></span><span class="yn-mr-badge-sr visually-hidden"></span></span>`;
   const link = (item, cls) =>
     `<a class="${cls}" href="${item.path}"${isOn(item) ? ' aria-current="page"' : ""}>${escapeHtml(item.name)}${item.badge ? badge : ""}</a>`;
-  // 設定と「⋯」は、他のリンクと見分けられるアイコンのボタン（§28。テーマの切替は設定画面だけ）
-  const gear = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.4.5.4h4c.3 0 .5-.2.5-.4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>`;
+  // 検索（狭い画面）と「⋯」は、他のリンクと見分けられるアイコンのボタン（§28。設定は §202 から「⋯」の中。テーマの切替は設定画面だけ）
   const dots = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>`;
   const lens = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></g></svg>`;
-  const settingsOn = path === "/settings";
   const moreOn = MORE.some(isOn);
   const more = `<span class="yn-more"><button type="button" class="yn-icon-btn yn-more-btn${moreOn ? " is-current" : ""}" aria-haspopup="true" aria-expanded="false" aria-controls="yn-more-menu" aria-label="${escapeHtml(ja.app.more)}" title="${escapeHtml(ja.app.more)}">${dots}</button>${badge.replace('class="yn-mr-badge"', 'class="yn-mr-badge yn-more-badge"')}<span class="yn-more-menu" id="yn-more-menu" hidden>${MORE.map((i) => link(i, "yn-more-item")).join("")}${SITE.links.map((l) => `<a class="yn-more-item yn-more-ext" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.name)}</a>`).join("")}</span></span>`;
   return `<div class="yn-topbar">
   <a class="yn-brand" href="/"><span class="yn-brand-mark" aria-hidden="true"></span>${escapeHtml(ja.app.name)}</a>
   <nav class="yn-tabs" aria-label="${escapeHtml(ja.app.tabsLabel)}">${NAV.map((i) => link(i, "yn-tab")).join("")}</nav>
+  <div class="yn-search-box" role="search">${lens.replace('width="18" height="18"', 'width="15" height="15" class="yn-search-box-icon"')}<input type="text" class="yn-search-box-input" enterkeyhint="search" aria-label="${escapeHtml(ja.globalSearch.inputLabel)}" placeholder="${escapeHtml(ja.globalSearch.boxPlaceholder)}" aria-keyshortcuts="/ Control+K"></div>
   <div id="yn-unit-slot" class="yn-unit-slot"></div>
-  <nav class="yn-tools" aria-label="${escapeHtml(ja.app.toolsLabel)}">${TOOLS.map((i) => link(i, "yn-tool")).join("")}<span class="yn-icon-tools"><button type="button" class="yn-icon-btn yn-search-btn" aria-label="${escapeHtml(ja.globalSearch.button)}" title="${escapeHtml(ja.globalSearch.button)}" aria-keyshortcuts="/ Control+K">${lens}</button><a class="yn-icon-btn yn-settings-link" href="/settings" aria-label="${escapeHtml(ja.app.settings)}" title="${escapeHtml(ja.app.settings)}"${settingsOn ? ' aria-current="page"' : ""}>${gear}</a>${more}</span></nav>
+  <nav class="yn-tools" aria-label="${escapeHtml(ja.app.toolsLabel)}">${TOOLS.map((i) => link(i, "yn-tool")).join("")}<span class="yn-icon-tools"><button type="button" class="yn-icon-btn yn-search-btn" aria-label="${escapeHtml(ja.globalSearch.button)}" title="${escapeHtml(ja.globalSearch.button)}" aria-keyshortcuts="/ Control+K">${lens}</button>${more}</span></nav>
 </div>
 <div id="yn-filterbar-slot" class="yn-filterbar-slot"></div>`;
 }
@@ -224,12 +223,13 @@ const PRERENDER_SCRIPT = `(() => {
       try {
         for (let i = 0; i < st.length; i++) {
           const k = st.key(i);
-          if (k && (k.startsWith("yojitsu-navi") || k.startsWith("yn-")) && !own.has(k)) out[name + k] = st.getItem(k);
+          if (k && (k.startsWith("yojitsu-navi") || k.startsWith("yn-")) && k !== "yojitsu-navi:search-history" && !own.has(k)) out[name + k] = st.getItem(k);
         }
       } catch {}
     }
     return out;
   };
+  // 検索の履歴は画面の中身を変えない（欄を開いたときに読む）ので比べない。検索結果を押して開くたびに作り直さない
   // 先読みを始めたときにあった値が変わった・消えたら古い（後から足された値は見ない。元の画面が読み込みの途中で初めて書いた既定値で作り直さない）
   const before = snap();
   // 作り直すときは、先読みを始めたときの URL で開き直す（裏で作る間に画面が URL へ足した期間などを使わない）

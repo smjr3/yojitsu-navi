@@ -232,7 +232,7 @@ test("全部外した絞り込みは、表を作り直しても（単位の切�
   await pop(page).getByLabel("（すべて）").uncheck();
   await page.keyboard.press("Escape");
   await expect(dataRows(table)).toHaveCount(0);
-  await page.getByRole("button", { name: "千円" }).first().click();
+  await page.locator("#yn-filter-unit").selectOption("k");
   await expect(tableByCaption(page, "顧客一覧").locator(".yn-table-empty")).toHaveText("絞り込みに一致する行がありません");
   await page.reload();
   await expect(tableByCaption(page, "顧客一覧").locator(".yn-table-empty")).toHaveText("絞り込みに一致する行がありません");
