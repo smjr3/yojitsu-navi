@@ -23,6 +23,7 @@ import { prepareLoaderCache } from "./lib/loader-cache.js";
 import { readManifest, type PrebuildStats } from "./lib/prebuild.js";
 import { verifyDist } from "./verify-dist.js";
 import { bundleModules } from "./lib/bundle-modules.js";
+import { preloadData } from "./lib/preload-data.js";
 
 const ROOT = join(fileURLToPath(import.meta.url), "..", "..");
 const OBSERVABLE = join(ROOT, "node_modules", "@observablehq", "framework", "dist", "bin", "observable.js");
@@ -98,6 +99,14 @@ async function attempt(asOf: string, forceFull: boolean): Promise<Attempt> {
     console.log(`[build] 画面の部品を束ねました（${b.pages} ページ。1 ページで読む部品のファイル 最大 ${b.modulesBefore} 個 → ${b.filesAfter} 個）`);
   } catch (error) {
     console.error(`[build] 画面の部品を束ねられませんでした: ${error instanceof Error ? error.message : String(error)}`);
+    return { code: 1, problems: [], full: prep.full };
+  }
+  // 開いてすぐ読むデータを head から先に取りに行かせる（SPEC §203。部品の読み込みと並行させる）
+  try {
+    const n = preloadData(join(ROOT, "dist"));
+    console.log(`[build] 開いてすぐ読むデータの先読みを指定しました（${n} ページ）`);
+  } catch (error) {
+    console.error(`[build] データの先読みを指定できませんでした: ${error instanceof Error ? error.message : String(error)}`);
     return { code: 1, problems: [], full: prep.full };
   }
   const after = computeFingerprint(ROOT, { asOf });

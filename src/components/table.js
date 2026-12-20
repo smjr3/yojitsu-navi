@@ -931,22 +931,23 @@ export function dataTable({
     ${scroller}${moreBar}
   </div>`;
   // 横スクロールの有無と位置を示す（端に影、ツールバーに案内）
-  const updateScroll = () => {
+  // 測る（measureScroll）と書く（戻り値）を分ける。1 画面に表がいくつもあるとき、表ごとに「測る→書く」を繰り返すと
+  // 書くたびにレイアウトが無効になり、次の表が測るところで全体を計算し直す（§203）
+  const measureScroll = () => {
     const scrollable = wrapEl.scrollWidth > wrapEl.clientWidth + 1;
-    scroller.classList.toggle("is-scrollable", scrollable);
-    scroller.classList.toggle("at-start", wrapEl.scrollLeft <= 1);
-    scroller.classList.toggle("at-end", !scrollable || wrapEl.scrollLeft + wrapEl.clientWidth >= wrapEl.scrollWidth - 1);
-    scrollHint.hidden = !scrollable;
+    const atStart = wrapEl.scrollLeft <= 1;
+    const atEnd = !scrollable || wrapEl.scrollLeft + wrapEl.clientWidth >= wrapEl.scrollWidth - 1;
+    return () => {
+      scroller.classList.toggle("is-scrollable", scrollable);
+      scroller.classList.toggle("at-start", atStart);
+      scroller.classList.toggle("at-end", atEnd);
+      scrollHint.hidden = !scrollable;
+    };
   };
-  // 大きさの変化では次の描画の直前に 1 回だけ調べる（描画の途中でレイアウト計算を何度もさせない。§107）
-  let scrollFrame = 0;
-  const scheduleScroll = () => {
-    if (scrollFrame) return;
-    scrollFrame = requestAnimationFrame(() => {
-      scrollFrame = 0;
-      updateScroll();
-    });
-  };
+  const updateScroll = () => measureScroll()();
+  // 大きさの変化では次の描画の直前に 1 回だけ調べる（描画の途中でレイアウト計算を何度もさせない。§107）。
+  // 画面の中のすべての表をまとめて、先に全部測ってから全部書く
+  const scheduleScroll = () => scheduleScrollCheck(measureScroll);
   wrapEl.addEventListener("scroll", updateScroll, { passive: true });
   keepTableScroll(wrapEl, exportName ?? caption ?? "");
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(scheduleScroll).observe(wrapEl);
@@ -954,6 +955,24 @@ export function dataTable({
   wrap.refresh = () => renderBody();
   wrap.getRows = () => currentRows;
   return wrap;
+}
+
+/**
+ * 表の横スクロールの判定を、次の描画の直前にまとめて行う（§203）。
+ * measure は「測って、書く関数を返す」。同じ表が何度頼んでも 1 回、全部の表を測り終えてから書く
+ */
+const scrollChecks = new Set();
+let scrollCheckFrame = 0;
+function scheduleScrollCheck(measure) {
+  scrollChecks.add(measure);
+  if (scrollCheckFrame) return;
+  scrollCheckFrame = requestAnimationFrame(() => {
+    scrollCheckFrame = 0;
+    const measures = [...scrollChecks];
+    scrollChecks.clear();
+    const writes = measures.map((m) => m());
+    for (const write of writes) write();
+  });
 }
 
 /**
