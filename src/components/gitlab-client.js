@@ -116,7 +116,17 @@ export function gitlabFetch(cfg, baseFiles = {}, baseHead = null) {
       targetBranch: cfg.gitlab.targetBranch,
     });
   }
-  return (url, init) => window.fetch(url, init);
+  return (url, init) => window.fetch(url, withTimeout(init));
+}
+
+/** 応答を待つ上限（ミリ秒）。読むだけ（GET）は短く、書き込みは GitLab 側の処理が長いことがあるので長く（§203） */
+export const GITLAB_TIMEOUT_MS = { read: 20_000, write: 90_000 };
+
+/** 応答が返らないまま「保存中」で止まり続けないよう、上限を過ぎたら通信の失敗として扱う（古いブラウザはそのまま） */
+function withTimeout(init) {
+  if (typeof AbortSignal === "undefined" || typeof AbortSignal.timeout !== "function" || init?.signal) return init;
+  const ms = !init?.method || init.method === "GET" ? GITLAB_TIMEOUT_MS.read : GITLAB_TIMEOUT_MS.write;
+  return { ...init, signal: AbortSignal.timeout(ms) };
 }
 
 /** マージ待ちの件数をヘッダーのバッジに伝える（null = 不明・出さない） */

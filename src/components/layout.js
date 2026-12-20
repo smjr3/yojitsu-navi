@@ -7,6 +7,8 @@ import { isWorklogStale, rebaseModel, viewerAsOf } from "../core/index.js";
 import { T, fmt } from "../i18n/index.js";
 import { setMemberTipModel } from "./member-tip.js";
 import { guideHref } from "./guide-links.js";
+import { readJson } from "./retry.js";
+import { causeText, reloadButton } from "./load-failure.js";
 
 /** 速報バッジ（期間に速報月を含むとき） */
 export function preliminaryBadge(includes) {
@@ -165,12 +167,16 @@ export function emptyState({ title, text, icon = "○", actions = [] }) {
 /** エラー状態 */
 export function errorState({ title = T.layout.loadErrorTitle, error, actions = [] }) {
   const detail = error ? (error.message ?? String(error)) : null;
+  const detailEl = detail ? html`<p class="yn-state-text"><code>${detail}</code></p>` : null;
   return html`<div class="yn-state yn-error" role="alert">
     <div class="yn-state-icon" aria-hidden="true">!</div>
     <p class="yn-state-title">${title}</p>
-    ${detail ? html`<p class="yn-state-text"><code>${detail}</code></p>` : null}
-    <p class="yn-state-text">${T.layout.loadErrorHelp}</p>
-    ${actions.length ? html`<p class="yn-state-actions">${actions.map((a) => html`<a class="yn-btn" href=${a.href}>${a.label}</a>`)}</p>` : null}
+    ${detailEl}
+    <p class="yn-state-text">${causeText(T.layout.loadErrorHelp, (cause) => {
+      // 原因が分かったときは、英語まじりの内部のメッセージは出さない
+      if (cause !== "unknown") detailEl?.remove();
+    })}</p>
+    <p class="yn-state-actions">${reloadButton()}${actions.map((a) => html`<a class="yn-btn" href=${a.href}>${a.label}</a>`)}</p>
   </div>`;
 }
 
@@ -181,7 +187,7 @@ export function errorState({ title = T.layout.loadErrorTitle, error, actions = [
 export async function loadJson(file, { skeleton } = {}) {
   const placeholder = skeleton ? document.getElementById(skeleton) : null;
   try {
-    const data = await file.json();
+    const data = await readJson(file);
     placeholder?.remove();
     return data;
   } catch (error) {

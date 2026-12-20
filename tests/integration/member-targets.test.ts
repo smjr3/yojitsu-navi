@@ -339,9 +339,52 @@ describe("fetch-worklogs: メンバーマスタの在籍者を人数ごとに分
       c.worklogSource.adapter = "http";
       c.worklogSource.http.url = "https://worklog.example.local/api?from={from}&to={to}";
     });
-    const r = await fetchWorklogs({ rootDir: root, asOf: AS_OF }, ENV);
+    // この API の模擬は 0 行を返す。今ある行を消す取り込みは止まる（§203）ので、確かめた指定を付ける
+    const r = await fetchWorklogs({ rootDir: root, asOf: AS_OF, acceptEmpty: true }, ENV);
     expect(urls).toEqual(["https://worklog.example.local/api?from=2026-08&to=2026-10"]);
     expect(r.targetCount).toBeUndefined();
+  });
+});
+
+describe("取得が 0 行のとき（§203）", () => {
+  const emptyApi = () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200, headers: { "content-type": "application/json" } })));
+    setConfig((c) => {
+      c.worklogSource.adapter = "http";
+      c.worklogSource.http.url = "https://worklog.example.local/api?from={from}&to={to}";
+    });
+  };
+
+  it("今ある行が消えるなら失敗にする。月ファイルは書き換えず、データ確認に出る", async () => {
+    emptyApi();
+    const before = MONTHS.map(readMonth);
+    await expect(fetchWorklogs({ rootDir: root, asOf: AS_OF }, ENV)).rejects.toThrow(/0 行でした.*--accept-empty/);
+    expect(MONTHS.map(readMonth)).toEqual(before);
+    expect(readMeta().lastFailure.message).toContain("0 行");
+    expect(loadDataset(root).issues.some((i) => i.code === "WORKLOG_FETCH_FAILED")).toBe(true);
+  });
+
+  it("--accept-empty（FETCH_ACCEPT_EMPTY=1）を付ければ、今までどおり空で書く", async () => {
+    emptyApi();
+    expect(parseArgs([], { FETCH_ACCEPT_EMPTY: "1" }).acceptEmpty).toBe(true);
+    expect(parseArgs(["--accept-empty"]).acceptEmpty).toBe(true);
+    expect(parseArgs([]).acceptEmpty).toBeUndefined();
+    const r = await fetchWorklogs({ rootDir: root, asOf: AS_OF, acceptEmpty: true }, ENV);
+    expect(MONTHS.map((ym) => r.rowsByMonth[ym])).toEqual([0, 0, 0]);
+    expect(MONTHS.every((ym) => parseWorklogCsv(readMonth(ym)).length === 0)).toBe(true);
+  });
+
+  it("月ファイルに行が無い（最初の取り込み・もともと空）なら、0 行でもそのまま通る", async () => {
+    emptyApi();
+    await fetchWorklogs({ rootDir: root, asOf: AS_OF, acceptEmpty: true }, ENV);
+    const r = await fetchWorklogs({ rootDir: root, asOf: AS_OF }, ENV);
+    expect(r.changedMonths).toEqual([]);
+  });
+
+  it("--dry-run は書かないので止めない", async () => {
+    emptyApi();
+    const r = await fetchWorklogs({ rootDir: root, asOf: AS_OF, dryRun: true }, ENV);
+    expect(r.dryRun?.total).toBe(0);
   });
 });
 

@@ -9,6 +9,7 @@ title: マスタ編集
 </div>
 
 ```js
+import { readJson } from "./components/retry.js";
 import { T } from "./i18n/index.js";
 import { pageHeader, errorState, loadModel } from "./components/layout.js";
 import { mastersEditor, LEDGER_VIEWS } from "./components/masters.js";
@@ -28,7 +29,7 @@ import { mastersEditor, LEDGER_VIEWS } from "./components/masters.js";
 
 ```js
 // masters.json は model.json と並行して読む（読み終わるのを待ってから取りに行くと、その分だけ表示が遅れる。§190）
-const mastersLoading = FileAttachment("./data/masters.json").json().catch((error) => ({ error }));
+const mastersLoading = readJson(FileAttachment("./data/masters.json")).catch((error) => ({ error }));
 const model = await loadModel(FileAttachment("./data/model.json"), { skeleton: "page-skeleton" });
 const mastersData = model ? await mastersLoading : null;
 ```

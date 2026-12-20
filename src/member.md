@@ -10,6 +10,7 @@ title: メンバー詳細
 </div>
 
 ```js
+import { readJson } from "./components/retry.js";
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import { myHoursCard } from "./components/my-hours.js";
@@ -44,12 +45,11 @@ const loaded = await loadJson(
   {
     json: async () => {
       // ファイルがあるのはマスタ（members.csv）にいる人だけ。一覧（小さい）で確かめてから取りに行く（無い人に取りに行くと 404 が残る）
-      const ownLoading = FileAttachment("./data/member-ids.json")
-        .json()
+      const ownLoading = readJson(FileAttachment("./data/member-ids.json"))
         .then((v) => (Array.isArray(v?.ids) && v.ids.includes(memberId) ? fetchMemberDetail(memberId) : null))
         .catch(() => null);
-      const [raw, own] = await Promise.all([FileAttachment("./data/model.json").json(), ownLoading]);
-      const d = own && own.asOf === raw.meta?.asOf ? own : { ...(await FileAttachment("./data/member-months.json").json()), work: null };
+      const [raw, own] = await Promise.all([readJson(FileAttachment("./data/model.json")), ownLoading]);
+      const d = own && own.asOf === raw.meta?.asOf ? own : { ...(await readJson(FileAttachment("./data/member-months.json"))), work: null };
       return { model: { ...withToday(raw), memberMonths: d.memberMonths }, rateHistory: d.rateHistory ?? {}, notices: d.notices ?? null, work: d.work ?? null };
     },
   },
@@ -321,7 +321,7 @@ if (vm) {
 import { decodeWorkRows, filterWorkRows, monthRange } from "./core/index.js";
 import { workTaskSection } from "./components/work.js";
 import { worklogSection } from "./components/worklog-explorer.js";
-const workRows = loaded?.work ? Promise.resolve(decodeWorkRows(loaded.work)) : FileAttachment("./data/work-hours.json").json().then((d) => decodeWorkRows(d)).catch(() => null);
+const workRows = loaded?.work ? Promise.resolve(decodeWorkRows(loaded.work)) : readJson(FileAttachment("./data/work-hours.json")).then((d) => decodeWorkRows(d)).catch(() => null);
 ```
 
 ```js

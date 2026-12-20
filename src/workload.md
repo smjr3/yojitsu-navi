@@ -10,6 +10,7 @@ title: 作業時間
 </div>
 
 ```js
+import { readJson } from "./components/retry.js";
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import {
@@ -50,7 +51,7 @@ import { dataTable, PREVIEW_ROWS } from "./components/table.js";
 import { customerHref } from "./components/customers.js";
 import { EMPTY_VALUE, formatHours, formatPercent, leaveLabel, monthJa, monthShort, periodCompact, periodJa } from "./components/format.js";
 import { chartFigure } from "./components/chart-zoom.js";
-import { bucketLabel, bucketTick, bucketTipValue, chartMessage, lazyJson, loadUnit, saveUnit, unitSwitch } from "./components/chart-units.js";
+import { bucketLabel, bucketTick, bucketTipValue, chartLoadFailed, chartMessage, lazyJson, loadUnit, saveUnit, unitSwitch } from "./components/chart-units.js";
 import { openBreakdown } from "./components/breakdown.js";
 import { WORK_UNITS, loadWorkUnit, pm, saveWorkUnit, workColLabel, workGroupChart, workHoursChart, workHoursLegend, workNum, workSeriesTable, workSigned, workTaskSection, workTaskSpec, workText, workUnitName, workValue } from "./components/work.js";
 ```
@@ -60,7 +61,7 @@ import { WORK_UNITS, loadWorkUnit, pm, saveWorkUnit, workColLabel, workGroupChar
 const model = await loadJson(
   {
     json: async () => {
-      const [m, d] = await Promise.all([FileAttachment("./data/model.json").json().then(withToday), FileAttachment("./data/work-hours.json").json()]);
+      const [m, d] = await Promise.all([readJson(FileAttachment("./data/model.json")).then(withToday), readJson(FileAttachment("./data/work-hours.json"))]);
       return { ...m, workRows: decodeWorkRows(d), workPlans: decodeWorkPlans(d) };
     },
   },
@@ -405,7 +406,7 @@ if (vm) {
     chartUnit.replaceChildren(chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartMessage(T.charts.loading) }));
     memberDays().then((file) => {
       if (my !== token) return;
-      if (!file) return chartUnit.replaceChildren(chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartMessage(T.charts.loadFailed) }));
+      if (!file) return chartUnit.replaceChildren(chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartLoadFailed(T.charts.loadFailed) }));
       // メンバー × 月の運用保守・運用保守以外の時間（日ごとの割合で配る元）
       const monthHours = new Map();
       for (const r of vm.rows) {

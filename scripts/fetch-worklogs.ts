@@ -18,6 +18,7 @@
  * - _meta.json の changedMonths に今回変わった月を書く（変わらなければ空）。
  * - _meta.json に fetchedAt（ISO 8601）と adapter を書く。
  * - worklogSource.http.members を設定すると、取得対象の社員番号をメンバーマスタから作って API に渡す（§87）。
+ * - 取得が 0 行で、書き込むと今ある行が消えるときは失敗にする（取得元の不調で直近の実績が 0 になるのを防ぐ。§203）。
  * - 取得に失敗したら月ファイルは 1 つも書き換えず、_meta.json の lastFailure に記録する（データ確認画面に出る）。
  *   次に成功すると lastFailure は消える。
  *
@@ -25,6 +26,7 @@
  *           FETCH_FROM / FETCH_TO / FETCH_MEMBERS（CI の手動実行で --from / --to / --members の代わり。scripts/ci/fetch-data.mjs が渡す）
  *           FETCH_MODE=initial（--initial の代わり。CI の Run pipeline で入れる）
  *           FETCH_ACCEPT_TASK_CHANGES=1（--accept-task-changes。作業名の変更を確かめたので取り込む。§92）
+ *           FETCH_ACCEPT_EMPTY=1（--accept-empty。取得が 0 行でも、今ある行を消して取り込む。§203）
  * - config.taskCodeCheck（§92）で作業コードを点検する。stop の設定なら、未登録の作業コード・新しい作業名の変更があるとき月ファイルを書かずに止める
  */
 import { mkdirSync } from "node:fs";
@@ -65,6 +67,8 @@ interface CliOptions {
   sample?: number;
   /** 作業名の変更（§92）を確かめたので、onChange=stop でも取り込む */
   acceptTaskChanges?: boolean;
+  /** 取得が 0 行でも、今ある行を消して取り込む（§203） */
+  acceptEmpty?: boolean;
 }
 
 function pad2(n: number): string {
@@ -221,6 +225,18 @@ async function fetchWorklogsInner(opts: CliOptions, config: ReturnType<typeof lo
     throw new Error(`取得した ${rows.length} 行がすべて対象月（${from}〜${to}）の外でした。日付の形式を確認してください。月ファイルは書き換えていません`);
   }
 
+  // 1 行も返らなかったのに、書き込むと今ある行が消える: 取り消しではなく、取得元の不調（空の応答）の可能性が高い。
+  // 今のデータを残して失敗にする（データ確認に出る）。本当に 0 件にするときは --accept-empty（FETCH_ACCEPT_EMPTY=1）で通す（§203）
+  if (rows.length === 0 && opts.acceptEmpty !== true) {
+    const losing = months
+      .map((ym) => ({ ym, lost: readMonthRows(monthFilePath(dir, ym)).length - mergeMonth(ym, []).length }))
+      .filter((m) => m.lost > 0);
+    if (losing.length > 0) {
+      const total = losing.reduce((n, m) => n + m.lost, 0);
+      throw new Error(`取得した作業時間が 0 行でした。今ある ${losing.map((m) => m.ym).join("・")} の ${total} 行を消すことになるので、月ファイルは書き換えていません。取得元を確かめてください。本当に 0 行にするときは --accept-empty（FETCH_ACCEPT_EMPTY=1）を付けて実行します`);
+    }
+  }
+
   mkdirSync(dir, { recursive: true });
   const rowsByMonth: Record<YearMonth, number> = {};
   const outputs: Array<{ path: string; data: string }> = [];
@@ -295,6 +311,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = {}): CliOptio
   if (mode === "initial") fromEnv.push("--initial");
   else if (mode && mode !== "recent") throw new Error(`FETCH_MODE は initial（今年度の初めから今月まで）か recent（直近。既定）にしてください: ${JSON.stringify(env.FETCH_MODE)}`);
   if (env.FETCH_ACCEPT_TASK_CHANGES === "1" || env.FETCH_ACCEPT_TASK_CHANGES === "true") fromEnv.push("--accept-task-changes");
+  if (env.FETCH_ACCEPT_EMPTY === "1" || env.FETCH_ACCEPT_EMPTY === "true") fromEnv.push("--accept-empty");
   // --from=2025-04 の書き方も受け付ける（--sample= は従来どおり 1 つのまま）
   argv = [...fromEnv, ...argv].flatMap((a) => (/^--(months|asOf|from|to|members|adapter|root)=/.test(a) ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a]));
   for (let i = 0; i < argv.length; i++) {
@@ -324,6 +341,8 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = {}): CliOptio
       opts.initial = true;
     } else if (a === "--accept-task-changes") {
       opts.acceptTaskChanges = true;
+    } else if (a === "--accept-empty") {
+      opts.acceptEmpty = true;
     } else if (a === "--dry-run") {
       opts.dryRun = true;
     } else if (a.startsWith("--sample=")) {

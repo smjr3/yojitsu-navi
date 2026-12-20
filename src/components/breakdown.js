@@ -19,6 +19,8 @@ import { T, fmt } from "../i18n/index.js";
 import { EMPTY_VALUE, STATUS_LABELS, methodLabel, dateJa, decimal, formatHours, formatPercent, integer, money as moneyInUnit, monthJa, periodJa, profitLabel } from "./format.js";
 import { grossMarginOf, memberNameAt, worklogMemberNamer } from "./analysis.js";
 import { worklogKey } from "./worklog-key.js";
+import { fetchRetry } from "./retry.js";
+import { loadFailedNote } from "./load-failure.js";
 import { periodText, RECENT12_MONTHS } from "../core/index.js";
 
 /**
@@ -104,7 +106,7 @@ function renderSection(section) {
     section
       .lazy()
       .then((content) => holder.replaceChildren(content))
-      .catch((error) => holder.replaceChildren(html`<p class="yn-note yn-note-danger" role="alert">${fmt(T.breakdown.loadFailed, { error: error?.message ?? String(error) })}</p>`))
+      .catch((error) => holder.replaceChildren(loadFailedNote(fmt(T.breakdown.loadFailed, { error: error?.message ?? String(error) }))))
       .finally(() => holder.removeAttribute("aria-busy"));
     node.append(holder);
   } else if (section.lazy) {
@@ -118,7 +120,7 @@ function renderSection(section) {
         holder.replaceChildren(content);
         btn.remove();
       } catch (error) {
-        holder.replaceChildren(html`<p class="yn-note yn-note-danger" role="alert">${fmt(T.breakdown.loadFailed, { error: error?.message ?? String(error) })}</p>`);
+        holder.replaceChildren(loadFailedNote(fmt(T.breakdown.loadFailed, { error: error?.message ?? String(error) })));
         btn.disabled = false;
         btn.textContent = section.lazyLabel ?? T.breakdown.loadDetails;
       }
@@ -185,7 +187,7 @@ export function fetchWorklogs(contractId) {
       let lastStatus = 0;
       for (const url of candidates) {
         // 再公開のたびに中身が変わるがファイル名は同じなので、ブラウザのキャッシュを使う前に必ずサーバーに確認する（変わっていなければ 304）
-        const res = await fetch(url, { cache: "no-cache" });
+        const res = await fetchRetry(url, { cache: "no-cache" });
         if (res.ok) return res.json();
         lastStatus = res.status;
         if (res.status !== 404) break;

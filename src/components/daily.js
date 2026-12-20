@@ -8,7 +8,8 @@ import { html } from "htl";
 import { scaledPx } from "./appearance.js";
 import { dailyMembers, dailyProgress, dayHoursLines, fiscalQuarterOf, formatHours, formatPercent, progressOverRange, progressRangeOf } from "../core/index.js";
 import { h } from "./dom.js";
-import { chartMessage, loadUnit, saveUnit, unitSwitch, weekText } from "./chart-units.js";
+import { readJson } from "./retry.js";
+import { chartLoadFailed, chartMessage, loadUnit, saveUnit, unitSwitch, weekText } from "./chart-units.js";
 import { maxFractionFormat } from "./format.js";
 import { T, fmt } from "../i18n/index.js";
 import { BUDGET_LINE_WIDTH, chartColors, chartLegend } from "./charts.js";
@@ -30,7 +31,7 @@ function money(yen, unit) {
 
 /** data/daily.json を読む（無い・壊れているときは null。今月の進捗を出さないだけで画面は止めない） */
 export function loadDaily(attachment) {
-  return attachment.json().catch(() => null);
+  return readJson(attachment).catch(() => null);
 }
 
 /**
@@ -467,7 +468,7 @@ export function dailySection(p, { unit, dark, subtitle, exportName, members = nu
       : null;
     const opts = { unit, dark, subtitle, exportName, controls, startMonth };
     const sp = { span: T.daily.spans[cur] };
-    const msg = (text) => html`${sectionTitle(fmt(T.daily.title, sp))}${chartFigure({ title: fmt(T.daily.title, sp), controls, draw: () => chartMessage(text) })}`;
+    const msg = (text) => html`${sectionTitle(fmt(T.daily.title, sp))}${chartFigure({ title: fmt(T.daily.title, sp), controls, draw: () => (text === T.daily.loadFailed ? chartLoadFailed(text) : chartMessage(text)) })}`;
     if (cur === "month") {
       // 今月の予算があるのに p が無い = data/daily.json が読めない
       body.replaceChildren(p ? progressBody(p, opts) : msg(hasBudgetIn(range, range.model.meta.asOfMonth, range.model.meta.asOfMonth) ? T.daily.loadFailed : T.daily.noBudget));

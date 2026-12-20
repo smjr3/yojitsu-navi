@@ -10,7 +10,7 @@ import { h } from "./dom.js";
 import { T } from "../i18n/index.js";
 import { chartFigure } from "./chart-zoom.js";
 import { memberHoursChart, memberHoursLegend, monthlyChart, monthlyLegend, seriesTable } from "./charts.js";
-import { bucketLabel, bucketTick, bucketTipValue, chartMessage, loadUnit, saveUnit, unitSwitch } from "./chart-units.js";
+import { bucketLabel, bucketTick, bucketTipValue, chartLoadFailed, chartMessage, loadUnit, saveUnit, unitSwitch } from "./chart-units.js";
 import { monthJa, periodJa } from "./format.js";
 import { memberHoursBucketSpec, openBreakdown, budgetAggregateSpec, costAggregateSpec } from "./breakdown.js";
 import { CHART_UNITS, isOutsideRow, bucketDays, bucketMemberHours, bucketMonths, contractDailyActuals, dayUnitRange } from "../core/index.js";
@@ -98,7 +98,7 @@ export function monthlyFigure({ model, series, unit, dark, history, contractIds 
     const range = u === "day" ? dayUnitRange(period, asOfMonth) : period;
     const loading = chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartMessage(T.charts.loading) });
     const p = history().then((hist) => {
-      if (!hist) return chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartMessage(T.charts.loadFailed) });
+      if (!hist) return chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartLoadFailed(T.charts.loadFailed) });
       const actuals = contractDailyActuals(model, hist, contractIds ?? undefined, range);
       const data = bucketDays(series, actuals, { unit: u, range, asOf: model.meta.asOf, holidays: model.holidays });
       return figure(u, controls, data, periodJa(range));
@@ -153,7 +153,7 @@ export function memberHoursFigure({ model, series, memberId, memberName = member
     const range = u === "day" ? dayUnitRange(period, asOfMonth) : period;
     const loading = chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartMessage(T.charts.loading) });
     const p = days().then((file) => {
-      if (!file) return chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartMessage(T.charts.loadFailed) });
+      if (!file) return chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartLoadFailed(T.charts.loadFailed) });
       // 月ごとの運用保守以外の計画・実績（日に配るときに、運用保守と分けて配る）
       const parts = new Map();
       for (const mm of memberMonths) {
