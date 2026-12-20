@@ -5,6 +5,7 @@
  */
 import { h } from "./dom.js";
 import { readJson } from "./retry.js";
+import { loadFailedNote } from "./load-failure.js";
 import { T, fmt } from "../i18n/index.js";
 import { dateJa, monthJa, periodJa, STATUS_LABELS } from "./format.js";
 import { fiscalQuarterOf } from "../core/index.js";
@@ -47,6 +48,11 @@ export function lazyJson(attachment) {
 /** 読み込み中・読めなかったときのグラフ枠の中身 */
 export function chartMessage(text) {
   return h("div", { class: "yn-chart-empty" }, text);
+}
+
+/** グラフのデータが読めなかったとき: 何が読めなかったか ＋ 原因 ＋ 再読み込み（§203） */
+export function chartLoadFailed(text) {
+  return loadFailedNote(text, { tag: "div", class: "yn-chart-empty" });
 }
 
 const yy = (y) => String(y).slice(2);

@@ -20,6 +20,7 @@ import { EMPTY_VALUE, STATUS_LABELS, methodLabel, dateJa, decimal, formatHours, 
 import { grossMarginOf, memberNameAt, worklogMemberNamer } from "./analysis.js";
 import { worklogKey } from "./worklog-key.js";
 import { fetchRetry } from "./retry.js";
+import { loadFailedNote } from "./load-failure.js";
 import { periodText, RECENT12_MONTHS } from "../core/index.js";
 
 /**
@@ -105,7 +106,7 @@ function renderSection(section) {
     section
       .lazy()
       .then((content) => holder.replaceChildren(content))
-      .catch((error) => holder.replaceChildren(html`<p class="yn-note yn-note-danger" role="alert">${fmt(T.breakdown.loadFailed, { error: error?.message ?? String(error) })}</p>`))
+      .catch((error) => holder.replaceChildren(loadFailedNote(fmt(T.breakdown.loadFailed, { error: error?.message ?? String(error) }))))
       .finally(() => holder.removeAttribute("aria-busy"));
     node.append(holder);
   } else if (section.lazy) {
@@ -119,7 +120,7 @@ function renderSection(section) {
         holder.replaceChildren(content);
         btn.remove();
       } catch (error) {
-        holder.replaceChildren(html`<p class="yn-note yn-note-danger" role="alert">${fmt(T.breakdown.loadFailed, { error: error?.message ?? String(error) })}</p>`);
+        holder.replaceChildren(loadFailedNote(fmt(T.breakdown.loadFailed, { error: error?.message ?? String(error) })));
         btn.disabled = false;
         btn.textContent = section.lazyLabel ?? T.breakdown.loadDetails;
       }

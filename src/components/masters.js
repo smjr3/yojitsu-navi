@@ -578,6 +578,9 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
     pendingDraft = null;
   }
   let draftSavedAt = null;
+  /** 別のタブが書いた下書きで、まだこの画面に合わせていないもの（§203） */
+  let heldForeign = null;
+  let foreignTimer = 0;
   /**
    * このタブで（マスタ編集 ⇔ リソース計画を行き来して）書いた下書きは、土台が変わっていなければ黙って続きから。
    * 別のタブ・前の日の下書きだけ「復元 / 破棄」を聞く（§36.1）
@@ -887,6 +890,8 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
 
   function persistDraft() {
     if (pendingDraft) return;
+    // このタブの内容が新しい下書きになる。待たせていた別のタブの下書きは古いので使わない（§203）
+    heldForeign = null;
     const d = makeDraft(docs, bases, new Date().toISOString());
     if (d) {
       local.set(DRAFT_STORAGE_KEY, JSON.stringify(d));
@@ -5212,8 +5217,6 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
   // 下書きはブラウザに 1 つ。マスタ編集とリソース計画を別のタブで開いて両方で編集すると、後から編集したタブの分だけが残り、
   // 先のタブの変更は読み直すと消えていた。別のタブが下書きを書いたら、このタブも同じ内容にする（編集のたびにすぐ保存するので、
   // このタブに保存していない変更は開いているダイアログの中だけ）
-  let heldForeign = null;
-  let foreignTimer = 0;
   /** ダイアログを開いている・保存中・この画面で入力中は待つ（閉じてから合わせる。adoptLatest と同じ考え方） */
   function foreignBusy() {
     const focused = document.hasFocus() && parts.panel.contains(document.activeElement) ? document.activeElement : null;
@@ -5230,9 +5233,9 @@ export function mastersEditor({ data, config, asOfMonth, minMonth, model = null,
         foreignTimer = setTimeout(tick, 1000);
         return;
       }
-      const { text: t } = heldForeign;
+      // 待っているあいだにこのタブ・別のタブがさらに書いたかもしれないので、いま保存されている下書きに合わせる（古い内容で上書きしない）
       heldForeign = null;
-      adoptForeignDraft(t);
+      adoptForeignDraft(local.get(DRAFT_STORAGE_KEY));
     };
     tick();
   }

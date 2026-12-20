@@ -48,7 +48,66 @@ test.describe("データの読み込み", () => {
   test("毎回失敗するときは、今までどおり読み込めなかったことを出す", async ({ page, errors }) => {
     await page.route(/\/_file\/data\/model\.[^/]*json/, (route) => route.abort("connectionreset"));
     await page.goto("/contracts");
-    await expect(page.locator("#page-skeleton .yn-error")).toContainText("データを読み込めませんでした", { timeout: 20_000 });
+    const box = page.locator("#page-skeleton .yn-error");
+    await expect(box).toContainText("データを読み込めませんでした", { timeout: 20_000 });
+    // 原因が分からないときは今までどおりの案内。「再読み込み」のボタンがある
+    await expect(box.locator(".yn-load-cause")).toHaveAttribute("data-cause", "unknown");
+    await expect(box).toContainText("最新のビルド");
+    await expect(box.getByRole("button", { name: "再読み込み" })).toBeVisible();
+    forgive(errors);
+  });
+
+  test("「再読み込み」を押すと読み直して開く", async ({ page, errors }) => {
+    let fail = true;
+    await page.route(/\/_file\/data\/model\.[^/]*json/, (route) => (fail ? route.abort("connectionreset") : route.fallback()));
+    await page.goto("/contracts");
+    const reload = page.locator("#page-skeleton .yn-error").getByRole("button", { name: "再読み込み" });
+    await expect(reload).toBeVisible({ timeout: 20_000 });
+    fail = false;
+    await reload.click();
+    await expect(page.locator(".yn-page-header").first()).toBeVisible();
+    await expect(page.locator(".yn-error")).toHaveCount(0);
+    forgive(errors);
+  });
+
+  test("開いたままのあいだにデータが公開し直されていたら、そう知らせる（内部のメッセージは出さない）", async ({ page, errors }) => {
+    await page.route(/\/_file\/data\/model\.[^/]*json/, (route) => route.abort("connectionreset"));
+    // 原因を調べる問い合わせ（このページを読み直す）には、別の日時にビルドしたページを返す
+    await page.route(/\/contracts(\?.*)?$/, async (route) => {
+      if (route.request().resourceType() === "document") return route.fallback();
+      const res = await route.fetch();
+      const body = (await res.text()).replace(/(<meta name="yn-build"[^>]*data-built-at=")[^"]*/, "$12099-01-01T00:00:00.000Z");
+      await route.fulfill({ response: res, body });
+    });
+    await page.goto("/contracts");
+    const box = page.locator("#page-skeleton .yn-error");
+    await expect(box.locator(".yn-load-cause")).toHaveAttribute("data-cause", "stale", { timeout: 20_000 });
+    await expect(box).toContainText("新しいデータが公開されました");
+    await expect(box.locator("code")).toHaveCount(0);
+    forgive(errors);
+  });
+
+  test("ネットワークにつながっていないときは、そう知らせる", async ({ page, errors }) => {
+    await page.route(/\/_file\/data\/model\.[^/]*json/, (route) => route.abort("internetdisconnected"));
+    await page.route(/\/contracts(\?.*)?$/, (route) => (route.request().resourceType() === "document" ? route.fallback() : route.abort("internetdisconnected")));
+    await page.goto("/contracts");
+    const box = page.locator("#page-skeleton .yn-error");
+    await expect(box.locator(".yn-load-cause")).toHaveAttribute("data-cause", "offline", { timeout: 20_000 });
+    await expect(box).toContainText("ネットワークにつながっていないようです");
+    forgive(errors);
+  });
+
+  test("計算根拠の明細が読めないときも、原因と「再読み込み」を出す", async ({ page, errors }) => {
+    await page.route(/\/data\/worklogs\/[^/]+\.json/, (route) => route.fulfill({ status: 404, body: "" }));
+    await gotoPage(page, "/contract?id=C008&unit=yen");
+    const table = tableByCaption(page, "月ごとの予実");
+    const h = await headerIndex(table);
+    await cell(table.locator('tbody tr[data-key="2026-10"]'), col(h, "実績")).locator("button").click();
+    const dlg = page.locator("dialog[open]").first();
+    await dlg.getByRole("button", { name: "作業時間を読み込む" }).click();
+    const note = dlg.locator(".yn-load-failed");
+    await expect(note).toContainText("明細を読み込めませんでした");
+    await expect(note.getByRole("button", { name: "再読み込み" })).toBeVisible();
     forgive(errors);
   });
 
@@ -245,6 +304,26 @@ test.describe("2 つのタブで編集する", () => {
     await expect(bar(other)).toHaveCount(0);
     await expect(bar(page)).toHaveCount(0);
     expect(await page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)).toBeNull();
+    await other.close();
+  });
+
+  test("待たせているあいだにダイアログの内容を確定したら、古い下書きで上書きしない", async ({ page }) => {
+    const other = await twoTabs(page);
+    await other.getByRole("button", { name: "＋ 新しい祝日" }).click();
+    const d = other.locator("dialog.yn-me-dialog[open]");
+    await addCsvLine(page, "単価", "部長,14000,2026-11");
+    await d.locator("#yn-me-f-date").fill("2027-08-13");
+    await d.locator("#yn-me-f-name").fill("夏季休暇");
+    await d.locator('[data-role="submit"]').click();
+    await expect(d).toHaveCount(0);
+    await expect(bar(other)).toContainText("未申請の変更 1 件");
+    // 待たせていた下書き（単価だけ）が後から当たって、確定した祝日が消えない
+    await other.waitForTimeout(1500);
+    await expect(other.locator(".yn-me-diff-table").first()).toContainText("夏季休暇");
+    const files = await other.evaluate((key) => Object.keys(JSON.parse(localStorage.getItem(key) ?? "{}").files ?? {}), DRAFT_KEY);
+    expect(files).toEqual(["holidays"]);
+    // もう片方も、確定した内容に合う
+    await expect(page.locator(".yn-me-diff-table").first()).toContainText("夏季休暇");
     await other.close();
   });
 
