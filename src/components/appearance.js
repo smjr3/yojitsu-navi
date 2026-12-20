@@ -179,6 +179,26 @@ export function runAppearance(fromGitlab, resolve, cfg, w) {
       apply(true);
     },
   };
+  // 保存してある設定を読み直して当てる（ほかのタブで変えたとき・戻るボタンで前の表示が戻ったとき）。
+  // ストレージが読めない環境では、ページ内で選んだ値を消さないよう何もしない
+  function reread() {
+    try {
+      w.localStorage.getItem("yn-theme");
+    } catch (e) {
+      return;
+    }
+    pref = { theme: lget("yn-theme"), accent: lget("yn-accent"), textSize: lget("yn-text-size") };
+    if (token) mem.gitlab = cached();
+    apply(true);
+  }
+  var KEYS = ["yn-theme", "yn-accent", "yn-text-size", "yojitsu-navi:gitlab-look:v1"];
+  try {
+    // key が null = ストレージ全体を消したとき
+    w.addEventListener("storage", function (e) { if (e.key === null || KEYS.indexOf(e.key) >= 0) reread(); });
+    w.addEventListener("pageshow", function (e) { if (e.persisted) reread(); });
+  } catch (e) {
+    /* 無視 */
+  }
   w.ynAppearance = api;
   // 互換: 以前の設定画面・テストが使う
   w.ynSetTheme = api.setTheme;
