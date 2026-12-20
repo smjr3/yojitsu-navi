@@ -1,6 +1,6 @@
 /**
  * 操作性の改善（SPEC §201）
- * - ヘッダーの全体検索（「/」・Ctrl+K、期間・チームに関係なく、終わった案件に印、Enter で詳細へ）
+ * - ヘッダーの全体検索（「/」・Ctrl+K、期間・チームに関係なく、終わった案件に印、Enter で詳細へ）。検索欄・履歴（§202）
  * - 詳細画面の節の目次（固定・押すとその節へ）
  * - 全体サマリーの「超過見込みの案件 n件」から一覧へ
  * - 月次推移の棒を押すとその月の内訳
@@ -23,45 +23,177 @@ test.beforeEach(async ({ page }) => {
 const search = (page: Page) => page.locator("dialog.yn-gs[open]");
 
 test.describe("ヘッダーの全体検索", () => {
-  test("「/」で開き、案件名で探して Enter で案件詳細へ。終わった案件には印", { tag: "@smoke" }, async ({ page }) => {
+  // 広い画面はヘッダーの検索欄、狭い画面（639px 以下）は虫めがねのボタンで開くダイアログ（§202）
+  const field = (page: Page) => page.locator(".yn-search-box").getByRole("combobox");
+  const pop = (page: Page) => page.locator(".yn-gs-pop");
+
+  test("「/」で欄へ、案件名で探して Enter で案件詳細へ。終わった案件には印", { tag: "@smoke" }, async ({ page }) => {
     await gotoPage(page, "/contracts");
     await page.keyboard.press("/");
-    const d = search(page);
-    await expect(d).toBeVisible();
-    await expect(d.getByRole("combobox")).toBeFocused();
-    await d.getByRole("combobox").fill("倉庫管理システム保守");
-    const options = d.locator(".yn-gs-item");
+    await expect(field(page)).toBeFocused();
+    await field(page).fill("倉庫管理システム保守");
+    const options = pop(page).locator(".yn-gs-item");
     await expect(options.first()).toBeVisible();
     // 更新前後の同じ名前の案件は期間で見分け、終わった方は印付きで後ろ
-    await expect(d).toContainText("2026年4月〜2027年3月");
-    await expect(d.locator(".yn-gs-item", { hasText: "2025年4月〜2026年3月" })).toContainText("契約終了");
+    await expect(pop(page)).toContainText("2026年4月〜2027年3月");
+    await expect(pop(page).locator(".yn-gs-item", { hasText: "2025年4月〜2026年3月" })).toContainText("契約終了");
     await expect(options.first()).not.toContainText("契約終了");
     await expect(options.first()).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/contract\?id=C002/);
   });
 
-  test("Ctrl+K とボタンでも開く。入力欄で「/」を打っても開かない。人・チームも探せる", async ({ page }) => {
+  test("Ctrl+K でも欄へ。Esc で一覧を閉じる。入力欄で「/」を打っても移らない。人・チームも探せる", async ({ page }) => {
     await gotoPage(page, "/members");
     await page.keyboard.press("Control+k");
-    await expect(search(page)).toBeVisible();
+    await expect(field(page)).toBeFocused();
+    await field(page).fill("中村");
+    await expect(pop(page).locator(".yn-gs-head", { hasText: "メンバー" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(search(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "検索（/）" }).click();
-    const d = search(page);
-    await d.getByRole("combobox").fill("中村");
-    await expect(d.locator(".yn-gs-head", { hasText: "メンバー" })).toBeVisible();
-    await d.getByRole("combobox").fill("インフラ保守");
-    await expect(d.locator(".yn-gs-head", { hasText: "チーム" })).toBeVisible();
-    await d.locator(".yn-gs-item", { hasText: "インフラ保守チーム" }).first().click();
+    await expect(pop(page)).toBeHidden();
+    await field(page).fill("インフラ保守");
+    await expect(pop(page).locator(".yn-gs-head", { hasText: "チーム" })).toBeVisible();
+    await pop(page).locator(".yn-gs-item", { hasText: "インフラ保守チーム" }).first().click();
     await expect(page).toHaveURL(/\/team\?id=/);
     // 入力欄の中の「/」は文字として入る
     const input = page.locator("input.yn-input").first();
     if (await input.count()) {
       await input.focus();
       await page.keyboard.press("/");
-      await expect(search(page)).toHaveCount(0);
+      await expect(field(page)).not.toBeFocused();
     }
+  });
+
+  test("選んだ項目は履歴に残り、欄が空のとき最近の順で出る。「履歴を消す」で消える", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem("__h")) {
+        sessionStorage.setItem("__h", "1");
+        localStorage.removeItem("yojitsu-navi:search-history");
+      }
+    });
+    await gotoPage(page, "/members");
+    await field(page).click();
+    await expect(pop(page)).toBeHidden();
+    await field(page).fill("インフラ保守");
+    await pop(page).locator(".yn-gs-item", { hasText: "インフラ保守チーム" }).first().click();
+    await expect(page).toHaveURL(/\/team\?id=/);
+    await field(page).click();
+    await field(page).fill("倉庫管理システム保守");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/contract\?id=C002/);
+    await field(page).click();
+    const items = pop(page).locator(".yn-gs-item");
+    await expect(pop(page).locator(".yn-gs-head")).toContainText("最近見たもの");
+    await expect(items).toHaveCount(2);
+    await expect(items.first()).toContainText("倉庫管理システム保守");
+    await expect(items.nth(1)).toContainText("インフラ保守チーム");
+    // ↓ と Enter で履歴から開ける（履歴は選んでいない状態から始まる）
+    await expect(items.first()).not.toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(items.first()).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(1)).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/team\?id=/);
+    await field(page).click();
+    await expect(pop(page).locator(".yn-gs-item").first()).toContainText("インフラ保守チーム");
+    await pop(page).getByRole("button", { name: "履歴を消す" }).click();
+    await expect(pop(page)).toBeHidden();
+    await expect(field(page)).toBeFocused();
+  });
+
+  test("ヘッダーに入りきらない幅では欄を縮め、押すと広がる（ヘッダーの段を増やさない）", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await gotoPage(page, "/contract?id=C002");
+    const box = page.locator(".yn-search-box");
+    await expect(box).toHaveClass(/is-compact/);
+    const before = (await field(page).boundingBox())!.width;
+    await field(page).click();
+    await expect.poll(async () => (await field(page).boundingBox())!.width).toBeGreaterThan(before + 100);
+    await field(page).fill("倉庫");
+    await expect(pop(page).locator(".yn-gs-item").first()).toBeVisible();
+    // 広い幅・単位の切り替えが無い画面は縮めない
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await gotoPage(page, "/members");
+    await expect(page.locator(".yn-search-box")).not.toHaveClass(/is-compact/);
+    await expect(page.getByRole("button", { name: "検索（/）" })).toBeHidden();
+  });
+
+  for (const width of [640, 700, 768]) {
+    test(`${width}px: 縮めた欄を広げても、欄と一覧が画面の左にはみ出さない。離れると文字を虫めがねに重ねない`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await gotoPage(page, "/");
+      await expect(page.locator(".yn-search-box")).toHaveClass(/is-compact/);
+      await field(page).click();
+      await field(page).fill("倉庫");
+      await expect(pop(page).locator(".yn-gs-item").first()).toBeVisible();
+      const f = (await field(page).boundingBox())!;
+      const p = (await pop(page).boundingBox())!;
+      expect(f.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x + p.width).toBeLessThanOrEqual(width);
+      // 見出しを押しても一覧は閉じない
+      await pop(page).locator(".yn-gs-head").first().click();
+      await expect(pop(page)).toBeVisible();
+      await expect(field(page)).toBeFocused();
+      await page.mouse.click(width - 20, 760);
+      await expect(pop(page)).toBeHidden();
+      expect(await field(page).evaluate((el) => getComputedStyle(el).color)).toBe("rgba(0, 0, 0, 0)");
+    });
+  }
+
+  test("右上にボタンが後から足されても測り直す。スマホでは右上のボタンは右端に寄る", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoPage(page, "/members");
+    const box = page.locator(".yn-search-box");
+    await expect(box).not.toHaveClass(/is-compact/);
+    await page.evaluate(() => {
+      const b = document.createElement("button");
+      b.textContent = "今月の残り 000.0 時間 あと 00 日";
+      b.style.cssText = "white-space:nowrap;min-width:420px";
+      document.querySelector(".yn-tools")!.prepend(b);
+    });
+    await expect(box).toHaveClass(/is-compact/);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await gotoPage(page, "/settings");
+    const pos = await page.evaluate(() => {
+      const t = document.querySelector(".yn-more-btn")!.getBoundingClientRect();
+      return { right: t.right, vw: document.documentElement.clientWidth };
+    });
+    expect(pos.vw - pos.right).toBeLessThan(24);
+  });
+
+  test("読み込みを待つ間に欄を離れたら、一覧を後から開かない", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    await page.route("**/data/search.json", async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await gotoPage(page, "/members");
+    await field(page).click();
+    await field(page).fill("倉庫");
+    await page.locator("#observablehq-main h1").click();
+    release();
+    await page.waitForResponse("**/data/search.json").catch(() => {});
+    await page.waitForTimeout(300);
+    await expect(pop(page)).toBeHidden();
+  });
+
+  test("狭い画面は虫めがねのボタンでダイアログ。履歴もそこに出る", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.addInitScript(() => localStorage.setItem("yojitsu-navi:search-history", JSON.stringify([{ kind: "contract", href: "./contract?id=C002", main: "倉庫管理システム保守", sub: "青葉物流" }])));
+    await gotoPage(page, "/");
+    await expect(page.locator(".yn-search-box")).toBeHidden();
+    await page.getByRole("button", { name: "検索（/）" }).click();
+    const d = search(page);
+    await expect(d.getByRole("combobox")).toBeFocused();
+    await expect(d.locator(".yn-gs-item").first()).toContainText("倉庫管理システム保守");
+    await page.keyboard.press("Escape");
+    await expect(search(page)).toHaveCount(0);
+    await page.keyboard.press("/");
+    await expect(search(page)).toBeVisible();
   });
 
   test("390px・ダークで横にはみ出さない", async ({ page }) => {

@@ -53,7 +53,7 @@ test("ベル: 件数、本人の「終了した案件」とチームのメンバ
   await gotoPage(page, "/");
   const btn = page.locator(".yn-notice-btn");
   await expect(btn).toBeVisible();
-  // 設定（歯車）の左
+  // 右端のアイコンの先頭（「⋯」の左）
   await expect(page.locator(".yn-icon-tools > :first-child")).toHaveClass(/yn-notice/);
   const pop = page.locator(".yn-notice-pop");
   await expect(pop).toBeHidden();

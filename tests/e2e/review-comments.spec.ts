@@ -39,10 +39,10 @@ test.describe("着地見込みの方式", () => {
   });
 });
 
-test("ヘッダーにテーマの切替ボタンは無く、右端は検索・設定と「⋯」だけ", async ({ page }) => {
+test("ヘッダーにテーマの切替ボタンは無く、右端は検索（狭い画面）と「⋯」だけ（設定は「⋯」の中。§202）", async ({ page }) => {
   await gotoPage(page, "/");
   await expect(page.locator(".yn-theme-toggle")).toHaveCount(0);
-  await expect(page.locator(".yn-icon-tools > .yn-icon-btn, .yn-icon-tools .yn-more-btn")).toHaveCount(3);
+  await expect(page.locator(".yn-icon-tools > .yn-icon-btn, .yn-icon-tools .yn-more-btn")).toHaveCount(2);
 });
 
 test("上部タブは「作業時間」（URL は /workload のまま）", async ({ page }) => {
