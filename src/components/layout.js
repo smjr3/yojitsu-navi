@@ -212,6 +212,15 @@ export function loadModel(file, options) {
   return loadJson({ json: async () => withToday(await file.json()) }, options);
 }
 
+/**
+ * 何も出さない。ページのセルで、条件によって出すものが無いときに前の表示を消す（SPEC §206）。
+ * セルの表示は、数え直しのときに display を呼んで初めて消える。条件付きの display だけのセルは、
+ * 条件が外れると前の注意書き・表が残るので、条件の前に display(nothing()) を呼ぶ
+ */
+export function nothing() {
+  return document.createDocumentFragment();
+}
+
 /** ノート（注記） */
 export function note(text, kind = "info") {
   return html`<p class=${`yn-note yn-note-${kind}`}>${text}</p>`;

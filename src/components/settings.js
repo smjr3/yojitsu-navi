@@ -27,7 +27,7 @@ export function versionSection(doc = document) {
   </section>`;
 }
 
-/** 利益を含めて見る（§199）。このブラウザだけの切り替え。各画面は開いたときに読む */
+/** 利益を含めて見る（§199）。このブラウザだけの切り替え。各画面は開いたときに読み、別のタブで切り替わったら読み直す（§206） */
 function profitSection() {
   const box = html`<input type="checkbox" id="yn-set-profit" data-role="profit-view" checked=${profitView()}>`;
   box.addEventListener("change", () => setProfitView(box.checked));

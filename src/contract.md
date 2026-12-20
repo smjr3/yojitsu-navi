@@ -19,7 +19,7 @@ import { customerHref } from "./components/customers.js";
 import { createStore } from "./components/state.js";
 import { seriesWithForecast, forecastMonthlyCost, contractTeamName, treeAt, treeMonthFor, grossMarginOf, memberInfoColumns, worklogMemberNamer } from "./components/analysis.js";
 import { keyOrder, peopleOrder, textOrder, thenBy } from "./components/order.js";
-import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
+import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel, nothing } from "./components/layout.js";
 import { docPathView } from "./components/doc-path.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip, contractForecastStatus } from "./components/kpi.js";
@@ -85,6 +85,7 @@ const vm = (() => {
 ```
 
 ```js
+display(nothing());
 if (model && !result) {
   display(
     pageHeader({
@@ -104,6 +105,7 @@ if (model && !result) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const c = vm.contract;
   display(
@@ -130,6 +132,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 // 節の目次（§201）。見出しを拾って固定する。セルの枠ごと貼り付くので単独のセルにする
 if (vm) display(sectionNav());
 ```
@@ -139,12 +142,14 @@ if (store && result) mountFilterBar(store, model, { show: ["period", "method", "
 ```
 
 ```js
+display(nothing());
 if (vm && !vm.inRange) {
   display(note(fmt(T.contract.noOverlap, { from: monthJa(state.from), to: monthJa(state.to) }), "warn"));
 }
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { contract: c, totals, unit, period } = vm;
   const f = result.forecasts[vm.method];
@@ -195,6 +200,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 // 目標（§63）。目標が無ければ何も出さない
 if (vm) {
   const sec = targetSection({ model, kind: "project", id: vm.contract.contractId, name: `${vm.contract.customerName} / ${vm.contract.projectName}`, method: vm.method, unit: vm.unit });
@@ -203,6 +209,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const series = withTargets(vm.series, (m) => targetForMonth(model, "project", vm.contract.contractId, m));
   display(sectionTitle(T.charts.monthlyTitle, fmt(T.contract.monthlyHint, { period: periodJa(vm.period), asOfMonth: monthJa(model.meta.asOfMonth), method: methodLabel(vm.method, model.config), fyStart: model.config.fiscalYearStartMonth })));
@@ -223,12 +230,14 @@ const dailyHistory = lazyJson(FileAttachment("./data/daily-history.json"));
 ```
 
 ```js
+display(nothing());
 if (vm) {
   display(dailySection(dailyFor(model, daily, [vm.contract.contractId], vm.period, targetForMonth(model, "project", vm.contract.contractId, model.meta.asOfMonth)), { unit: vm.unit, dark, subtitle: `${vm.contract.customerName} / ${vm.contract.projectName}`, exportName: `contract_${vm.contract.contractId}_daily_${model.meta.asOfMonth}`, range: { model, period: vm.period, history: dailyHistory, contractIds: [vm.contract.contractId], targetOf: (m) => targetForMonth(model, "project", vm.contract.contractId, m) } }));
 }
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { contract: c, months, unit } = vm;
   display(sectionTitle(T.contract.monthlyTableTitle, fmt(T.contract.monthlyTableHint, { method: methodLabel(vm.method, model.config) })));
@@ -285,6 +294,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { contract: c, months, unit } = vm;
   const teamName = (id) => model.teamTree[id]?.name ?? model.teams.find((t) => t.teamId === id)?.name ?? id;
@@ -315,6 +325,7 @@ const workRows = readJson(FileAttachment("./data/work-hours.json")).then((d) => 
 ```
 
 ```js
+display(nothing());
 if (vm && workRows) {
   const c = vm.contract;
   display(
@@ -332,6 +343,7 @@ if (vm && workRows) {
 ```
 
 ```js
+display(nothing());
 // 工数以外の費用（外注費・部材費など。§198）。登録の無い案件には出さない
 if (vm) {
   const { contract: c, unit, period } = vm;
@@ -367,6 +379,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { contract: c, unit } = vm;
   // 方式の説明はカードに出さず、見出しの「?」にまとめる
@@ -414,5 +427,6 @@ const worklogSectionEl = vm ? worklogSection({ model, contractIds: [vm.contract.
 ```
 
 ```js
+display(nothing());
 if (worklogSectionEl) display(worklogSectionEl);
 ```

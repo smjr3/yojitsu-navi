@@ -11,7 +11,7 @@ title: マスタ編集
 ```js
 import { readJson } from "./components/retry.js";
 import { T } from "./i18n/index.js";
-import { pageHeader, errorState, loadModel } from "./components/layout.js";
+import { pageHeader, errorState, loadModel, nothing } from "./components/layout.js";
 import { mastersEditor, LEDGER_VIEWS } from "./components/masters.js";
 ```
 
@@ -35,6 +35,7 @@ const mastersData = model ? await mastersLoading : null;
 ```
 
 ```js
+display(nothing());
 if (model) {
   display(
     pageHeader({
@@ -48,6 +49,7 @@ if (model) {
 ```
 
 ```js
+display(nothing());
 if (model && mastersData?.error) {
   display(errorState({ title: T.mastersPage.loadFailed, error: mastersData.error }));
 } else if (model && mastersData) {

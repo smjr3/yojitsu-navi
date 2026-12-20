@@ -17,7 +17,7 @@ import { UNASSIGNED_TEAM_ID, UNASSIGNED_TEAM_LABEL, contractsForTeam, originTota
 import { createStore, periodFiscalYear } from "./components/state.js";
 import { summarize, seriesWithForecast, priorYearComparison, contractRow, teamRow, treeAt, treeMonthFor, memberNameAt, memberInfoColumns } from "./components/analysis.js";
 import { contractOrder, keyOrder, peopleOrder, teamOrder } from "./components/order.js";
-import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
+import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel, nothing } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statusChip } from "./components/kpi.js";
 import { chartFigure } from "./components/chart-zoom.js";
@@ -107,6 +107,7 @@ const vm = (() => {
 ```
 
 ```js
+display(nothing());
 if (model && vm) {
   const title = vm.exists ? vm.name : T.team.pageTitle;
   const crumbs = [{ label: T.app.pages.index, href: store.href("./") }, { label: T.app.pages.teams, href: store.href("./teams") }];
@@ -135,11 +136,13 @@ if (model && vm) {
 ```
 
 ```js
+display(nothing());
 // 節の目次（§201）。見出しを拾って固定する。セルの枠ごと貼り付くので単独のセルにする
 if (vm?.exists) display(sectionNav());
 ```
 
 ```js
+display(nothing());
 if (model && !teamId) {
   display(emptyState({ title: T.team.noIdTitle, text: T.team.noIdText, actions: [{ label: T.index.toTeams, href: store.href("./teams") }] }));
 }
@@ -150,6 +153,7 @@ if (store && teamId) mountFilterBar(store, model, { show: ["period", "method", "
 ```
 
 ```js
+display(nothing());
 if (vm && !vm.exists && teamId) {
   display(
     emptyState({
@@ -164,6 +168,7 @@ if (vm && !vm.exists && teamId) {
 ```
 
 ```js
+display(nothing());
 if (vm?.exists) {
   display(sectionTitle(T.team.summaryTitle, fmt(T.team.summaryHint, { period: periodJa(vm.period), team: vm.name, children: vm.isUnassigned ? "" : T.team.includingChildren, month: monthJa(vm.treeMonth) })));
   display(summaryKpis({ model, store, scope: vm.scope, totals: vm.totals, forecast: vm.forecast, compare: vm.compare, fy: vm.fy, unit: vm.unit, origin: vm.origin }));
@@ -171,6 +176,7 @@ if (vm?.exists) {
 ```
 
 ```js
+display(nothing());
 // 目標（§63）。目標が無ければ何も出さない
 if (vm?.exists && !vm.isUnassigned) {
   const sec = targetSection({ model, kind: "team", id: vm.teamId, name: vm.name, method: vm.method, unit: vm.unit, detailHref: (id) => store.href("./contract", {}, { id }) });
@@ -179,6 +185,7 @@ if (vm?.exists && !vm.isUnassigned) {
 ```
 
 ```js
+display(nothing());
 if (vm?.exists) {
   const series = withTargets(vm.series, vm.isUnassigned ? null : (m) => targetForMonth(model, "team", vm.teamId, m));
   display(sectionTitle(T.charts.monthlyTitle, fmt(T.index.monthlyHint, { period: periodJa(vm.period), asOfMonth: monthJa(model.meta.asOfMonth), method: methodLabel(vm.method, model.config), fyStart: model.config.fiscalYearStartMonth })));
@@ -194,12 +201,14 @@ const dailyHistory = lazyJson(FileAttachment("./data/daily-history.json"));
 ```
 
 ```js
+display(nothing());
 if (vm?.exists) {
   display(dailySection(dailyFor(model, daily, vm.contractIds, vm.period, vm.isUnassigned ? null : targetForMonth(model, "team", vm.teamId, model.meta.asOfMonth)), { unit: vm.unit, dark, subtitle: vm.name, exportName: `team_${vm.teamId}_daily_${model.meta.asOfMonth}`, range: { model, period: vm.period, history: dailyHistory, contractIds: vm.contractIds, targetOf: vm.isUnassigned ? null : (m) => targetForMonth(model, "team", vm.teamId, m) }, members: { model, daily, contractIds: vm.contractIds, nameOf: (id) => memberNameAt(model, id, model.meta.asOfMonth), hrefOf: (id) => store.href("./member", {}, { id }), contractHrefOf: (id) => store.href("./contract", {}, { id }) } }));
 }
 ```
 
 ```js
+display(nothing());
 // 配下チーム（直下の子ごと。子が無ければ出さない）
 if (vm?.exists && vm.node && vm.node.children.length > 0) {
   const { period, unit, method, tree } = vm;
@@ -228,6 +237,7 @@ if (vm?.exists && vm.node && vm.node.children.length > 0) {
 ```
 
 ```js
+display(nothing());
 // 契約一覧（このチームの契約のみ。列は他の一覧と同じ standardColumns）
 if (vm?.exists) {
   const { period, unit, method, tree } = vm;
@@ -270,6 +280,7 @@ if (vm?.exists) {
 ```
 
 ```js
+display(nothing());
 // メンバー別原価（作業時間の軸: このチームの契約に工数を付けた人。所属チームが別でも含める）
 if (vm?.exists) {
   const { period, unit, tree } = vm;
@@ -313,6 +324,7 @@ const workRows = readJson(FileAttachment("./data/work-hours.json")).then((d) => 
 ```
 
 ```js
+display(nothing());
 if (vm?.exists && workRows) {
   display(
     workTaskSection({
@@ -329,6 +341,7 @@ if (vm?.exists && workRows) {
 ```
 
 ```js
+display(nothing());
 // 作業時間（元データ）。案件詳細と同じ部品で、案件の列つき（§187）
 if (vm?.exists && workRows) {
   const ids = [...new Set(filterWorkRows(workRows, { period: vm.period, contractIds: vm.contractIds }).filter((r) => r.category === "contract" && r.contractId).map((r) => r.contractId))];
@@ -338,6 +351,7 @@ if (vm?.exists && workRows) {
 ```
 
 ```js
+display(nothing());
 // 組織の変遷（期間内に、このチームの名前・上位、または直下の構成が変わったときだけ）
 if (vm?.exists && !vm.isUnassigned) {
   const changes = teamOrgChanges(model.teams, vm.teamId, vm.period);

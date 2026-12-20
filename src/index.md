@@ -16,7 +16,7 @@ import { UNASSIGNED_TEAM_ID, UNASSIGNED_TEAM_LABEL, contractsForTeam } from "./c
 import { createStore, periodFiscalYear } from "./components/state.js";
 import { scopeFor, summarize, seriesWithForecast, priorYearComparison, contractRow, teamRow, teamName, flattenTree } from "./components/analysis.js";
 import { contractOrder } from "./components/order.js";
-import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
+import { pageHeader, sectionTitle, emptyState, note, loadModel, nothing } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip, forecastStatus } from "./components/kpi.js";
 import { chartFigure } from "./components/chart-zoom.js";
@@ -58,6 +58,7 @@ const vm = (() => {
 ```
 
 ```js
+display(nothing());
 if (model) {
   display(
     pageHeader({
@@ -76,12 +77,14 @@ if (store) mountFilterBar(store, model);
 ```
 
 ```js
+display(nothing());
 if (vm?.scope.teamMissing) {
   display(note(fmt(T.pages.teamMissing, { team: vm.scope.teamLabel, month: monthJa(vm.scope.treeMonth) }), "warn"));
 }
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { scope, totals, forecast, compare, unit } = vm;
   const asOfMonth = model.meta.asOfMonth;
@@ -146,12 +149,14 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   display(sectionTitle(T.charts.monthlyTitle, fmt(T.index.monthlyHint, { period: periodJa(vm.scope.period), asOfMonth: monthJa(model.meta.asOfMonth), method: methodLabel(vm.method, model.config), fyStart: model.config.fiscalYearStartMonth })));
 }
 ```
 
 ```js
+display(nothing());
 if (vm) {
   display(monthlyFigure({ model, series: vm.series, unit: vm.unit, dark, history: dailyHistory, contractIds: vm.scope.contractIds, period: vm.scope.period, exportName: `monthly_${vm.scope.period.from}_${vm.scope.period.to}` }));
 }
@@ -165,6 +170,7 @@ const dailyHistory = lazyJson(FileAttachment("./data/daily-history.json"));
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const ids = vm.scope.contractIds ?? model.contracts.map((c) => c.contract.contractId);
   display(dailySection(dailyFor(model, daily, ids, vm.scope.period), { unit: vm.unit, dark, subtitle: vm.scope.teamLabel, exportName: `daily_${model.meta.asOfMonth}`, range: { model, period: vm.scope.period, history: dailyHistory, contractIds: ids } }));
@@ -172,6 +178,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { scope, unit, method } = vm;
   const { tree } = scope;
@@ -219,6 +226,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { scope, unit, method } = vm;
   const ids = scope.contractIds ? new Set(scope.contractIds) : null;

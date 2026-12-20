@@ -44,7 +44,7 @@ import {
 import { createStore } from "./components/state.js";
 import { scopeFor, teamName, memberIdsInTeam } from "./components/analysis.js";
 import { contractOrder, largestFirst, peopleOrder, sortedBy, textOrder, thenBy } from "./components/order.js";
-import { pageHeader, sectionTitle, loadJson, note, withToday } from "./components/layout.js";
+import { pageHeader, sectionTitle, loadJson, note, withToday, nothing } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow } from "./components/kpi.js";
 import { dataTable, PREVIEW_ROWS } from "./components/table.js";
@@ -209,6 +209,7 @@ const vm = (() => {
 ```
 
 ```js
+display(nothing());
 if (model) {
   display(
     pageHeader({
@@ -227,10 +228,12 @@ if (store) mountFilterBar(store, model, { show: ["period", "team"] });
 ```
 
 ```js
+display(nothing());
 if (vm?.scope.teamMissing) display(note(fmt(T.members.teamMissing, { team: vm.scope.teamLabel, month: monthJa(vm.baseMonth) }), "warn"));
 ```
 
 ```js
+display(nothing());
 if (vm) display(measureControl);
 ```
 
@@ -264,6 +267,7 @@ const planSpec = (name, cmp, cfg, judged, u) => () => ({
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { totals: t, period, planTotal: pt } = vm;
   const cfg = model.config;
@@ -317,6 +321,7 @@ const chartUnit = (() => {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const cfg = model.config;
   const startMonth = cfg.fiscalYearStartMonth;
@@ -444,6 +449,7 @@ const showLeft = Generators.input(leftControl);
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const cfg = model.config;
   const { period, judged } = vm;
@@ -655,6 +661,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   display(
     workTaskSection({

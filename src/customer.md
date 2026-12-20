@@ -19,7 +19,7 @@ import { scopeFor, summarize, seriesWithForecast, priorYearComparison, contractR
 import { contractOrder, peopleOrder, teamOrder } from "./components/order.js";
 import { keepInputInside } from "./components/text-input.js";
 import { customerGroups, idsRow, groupBreakdowns, contractListColumns } from "./components/customers.js";
-import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
+import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel, nothing } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, forecastStatus, statusChip } from "./components/kpi.js";
 import { memberCostSpec, originChips, originOrgText, originOrgCell, withOrigin } from "./components/team-detail.js";
@@ -78,6 +78,7 @@ const vm = (() => {
 ```
 
 ```js
+display(nothing());
 if (model && !group) {
   display(
     pageHeader({
@@ -97,11 +98,13 @@ if (model && !group) {
 ```
 
 ```js
+display(nothing());
 // 節の目次（§201）。見出しを拾って固定する。セルの枠ごと貼り付くので単独のセルにする
 if (vm) display(sectionNav());
 ```
 
 ```js
+display(nothing());
 if (vm) {
   display(
     pageHeader({
@@ -120,6 +123,7 @@ if (store && group) mountFilterBar(store, model, { show: ["period", "team", "met
 ```
 
 ```js
+display(nothing());
 // チームで絞っているときは数字が顧客全体と変わるので明示する（外れたら消えるよう、無いときは空の要素を出す）
 if (vm) {
   display(
@@ -134,6 +138,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { scope, totals, forecast, compare, unit } = vm;
   const asOfMonth = model.meta.asOfMonth;
@@ -200,6 +205,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 // 目標（§63）。目標が無ければ何も出さない
 if (vm) {
   const sec = targetSection({ model, kind: "customer", id: group.label, name: group.label, method: vm.method, unit: vm.unit, detailHref: (id) => store.href("./contract", {}, { id }) });
@@ -208,6 +214,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const series = withTargets(vm.series, (m) => targetForMonth(model, "customer", group.label, m));
   display(sectionTitle(T.charts.monthlyTitle, fmt(T.index.monthlyHint, { period: periodJa(vm.scope.period), asOfMonth: monthJa(model.meta.asOfMonth), method: methodLabel(vm.method, model.config), fyStart: model.config.fiscalYearStartMonth })));
@@ -223,6 +230,7 @@ const dailyHistory = lazyJson(FileAttachment("./data/daily-history.json"));
 ```
 
 ```js
+display(nothing());
 if (vm) {
   display(dailySection(dailyFor(model, daily, vm.scope.contractIds, vm.scope.period, targetForMonth(model, "customer", group.label, model.meta.asOfMonth)), { unit: vm.unit, dark, subtitle: group.label, exportName: `customer_daily_${model.meta.asOfMonth}`, range: { model, period: vm.scope.period, history: dailyHistory, contractIds: vm.scope.contractIds, targetOf: (m) => targetForMonth(model, "customer", group.label, m) } }));
 }
@@ -251,6 +259,7 @@ const outsideState = outsideToggle ? Generators.input(outsideToggle) : null;
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { scope, unit, method, tree } = vm;
   // 契約の teamId ごと（配下をまとめず、契約に登録された主担当チームそのもの）
@@ -291,6 +300,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { scope, unit } = vm;
   const f = outsideState ?? listFilter;
@@ -329,6 +339,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 // メンバー別の実績（§74）。誰がこの顧客の案件にどれだけ作業したか（作業時間の軸。所属チームが別の人・他部署の人も含める）
 if (vm) {
   const { scope, unit, tree } = vm;
@@ -371,6 +382,7 @@ const workRows = readJson(FileAttachment("./data/work-hours.json")).then((d) => 
 ```
 
 ```js
+display(nothing());
 if (vm && workRows) {
   // チームで絞っているときは、契約内はその契約だけ（契約外は顧客の行をそのまま）
   const ids = new Set(vm.scope.contractIds);

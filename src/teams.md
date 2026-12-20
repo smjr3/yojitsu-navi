@@ -15,7 +15,7 @@ import { T, fmt } from "./i18n/index.js";
 import { UNASSIGNED_TEAM_ID, UNASSIGNED_TEAM_LABEL, aggregate } from "./core/index.js";
 import { createStore } from "./components/state.js";
 import { scopeFor, flattenTree, teamRow, memberNameAt } from "./components/analysis.js";
-import { pageHeader, sectionTitle, note, loadModel } from "./components/layout.js";
+import { pageHeader, sectionTitle, note, loadModel, nothing } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { dataTable, standardColumns, rowStatus, teamCountColumns } from "./components/table.js";
 import * as bd from "./components/breakdown.js";
@@ -108,6 +108,7 @@ const vm = (() => {
 ```
 
 ```js
+display(nothing());
 if (model) {
   display(
     pageHeader({
@@ -130,6 +131,7 @@ const viewToggle = (current) => {
   const btn = (id, label) => html`<button type="button" class="yn-seg-btn" data-view=${id} aria-pressed=${String(current === id)} onclick=${() => setView({ view: id })}>${label}</button>`;
   return html`<div class="yn-seg yn-view-toggle" role="group" aria-label=${T.teams.viewLabel}>${btn("chart", T.teams.viewChart)}${btn("table", T.teams.viewTable)}</div>`;
 };
+display(nothing());
 if (vm && viewState.view === "chart" && memberMonths) {
   // 体制図（表示だけ。§76）
   const month = clampOrgMonth(model, viewState.month, vm.scope.treeMonth);

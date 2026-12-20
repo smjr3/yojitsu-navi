@@ -984,20 +984,30 @@ function keepTableScroll(el, name) {
   if (typeof sessionStorage === "undefined" || typeof location === "undefined") return;
   const keyOf = () => `yn-tscroll:${location.pathname}${location.search}:${name}`;
   let timer = null;
+  const save = () => {
+    timer = null;
+    try {
+      sessionStorage.setItem(keyOf(), `${Math.round(el.scrollLeft)},${Math.round(el.scrollTop)}`);
+    } catch {
+      /* 保存できない環境 */
+    }
+  };
   el.addEventListener(
     "scroll",
     () => {
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        try {
-          sessionStorage.setItem(keyOf(), `${Math.round(el.scrollLeft)},${Math.round(el.scrollTop)}`);
-        } catch {
-          /* 保存できない環境 */
-        }
-      }, 150);
+      timer = setTimeout(save, 150);
     },
     { passive: true },
   );
+  // スクロールが止まってすぐ行を押したときも、離れる前の位置を覚える（待っている保存をその場で済ませる。§206）
+  if (typeof addEventListener === "function") {
+    addEventListener("pagehide", () => {
+      if (timer === null || !el.isConnected) return;
+      clearTimeout(timer);
+      save();
+    });
+  }
   const key = keyOf();
   if (restoredTables.has(key)) return;
   restoredTables.add(key);

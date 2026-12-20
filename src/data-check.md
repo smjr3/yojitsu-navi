@@ -13,7 +13,7 @@ title: データ確認
 import { html } from "htl";
 import { periodText } from "./core/index.js";
 import { T, fmt } from "./i18n/index.js";
-import { pageHeader, emptyState, loadJson, note, loadModel } from "./components/layout.js";
+import { pageHeader, emptyState, loadJson, note, loadModel, nothing } from "./components/layout.js";
 import { foldSection, sectionToc } from "./components/fold-section.js";
 import { statTile, kpiRow, statusChip } from "./components/kpi.js";
 import { dataTable, PREVIEW_ROWS } from "./components/table.js";
@@ -60,6 +60,7 @@ const officialLabel = (id) => {
 ```
 
 ```js
+display(nothing());
 if (model) {
   display(
     pageHeader({
@@ -121,6 +122,7 @@ const openSection = (key) => {
 ```
 
 ```js
+display(nothing());
 if (summary) {
   display(
     kpiRow(
@@ -139,10 +141,12 @@ if (summary) {
 ```
 
 ```js
+display(nothing());
 if (sections) display(sectionToc([...sections.values()]));
 ```
 
 ```js
+display(nothing());
 if (model) {
   const sec = openSection("unmapped");
   display(sec.el);
@@ -201,6 +205,7 @@ if (model) {
 ```
 
 ```js
+display(nothing());
 // 契約期間外の実績（§103）: 消したり自動で直したりせず、契約期間・実績の日付・時間を並べて人が判断する
 if (model) {
   const sec = openSection("outOfPeriod");
@@ -258,6 +263,7 @@ if (model) {
 ```
 
 ```js
+display(nothing());
 // 作業名のキーワード（§62.3）。キーワードを使っていない・すべて合致したときは出さない
 if (model && (model.keywordUnmatched ?? []).length > 0) {
   const sec = openSection("keyword");
@@ -287,6 +293,7 @@ if (model && (model.keywordUnmatched ?? []).length > 0) {
 ```
 
 ```js
+display(nothing());
 // 作業コードの点検（§92）。点検の設定が無い・見つからないときは出さない
 if (model && (model.unregisteredTaskCodes ?? []).length > 0) {
   const sec = openSection("taskCode");
@@ -344,6 +351,7 @@ if (model && (model.taskCodeChanges ?? []).length > 0) {
 ```js
 // 正式な案件の一覧（案件管理システム）との照合（§98）。一覧を取り込んでいない・見つからないときは出さない
 const projectCheck = issuesData?.projects;
+display(nothing());
 if (model && projectCheck?.enabled && projectCheck.unlinked.length > 0) {
   const sec = openSection("unlinkedContracts");
   display(sec.el);
@@ -410,6 +418,7 @@ if (model && projectCheck?.enabled && projectCheck.unregistered.length > 0) {
 ```
 
 ```js
+display(nothing());
 // 未設定・仮の値（§103）。マスタ編集の該当箇所を開くだけで、値は人が入れる
 if (model && issuesData) {
   const sec = openSection("unset");
@@ -453,6 +462,7 @@ if (model && issuesData) {
 ```
 
 ```js
+display(nothing());
 if (model) {
   const sec = openSection("rateMissing");
   display(sec.el);
@@ -522,6 +532,7 @@ if (model) {
 ```
 
 ```js
+display(nothing());
 if (model) {
   const sec = openSection("unknown");
   display(sec.el);
@@ -573,6 +584,7 @@ if (model) {
 ```
 
 ```js
+display(nothing());
 if (model) {
   const sec = openSection("excluded");
   display(sec.el);
@@ -582,6 +594,7 @@ if (model) {
 ```
 
 ```js
+display(nothing());
 if (model) {
   const sec = openSection("warnings");
   display(sec.el);
@@ -610,6 +623,7 @@ if (model) {
 ```
 
 ```js
+display(nothing());
 if (model) {
   const sec = openSection("issues");
   display(sec.el);
