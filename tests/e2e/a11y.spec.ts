@@ -206,6 +206,27 @@ test.describe("配色（§53）", () => {
       const m = getComputedStyle(document.documentElement).backgroundColor.match(/\d+/g)!.map(Number);
       return (0.2126 * m[0]! + 0.7152 * m[1]! + 0.0722 * m[2]!) / 255;
     });
+  test("設定画面で変えた配色・文字の大きさは、開いたままの別のタブにもすぐ当たる（§205）", async ({ page, context }) => {
+    await gotoPage(page, "/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    const other = await context.newPage();
+    await gotoPage(other, "/settings");
+    await other.getByRole("radio", { name: "ダーク", exact: true }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(await bgLum(page)).toBeLessThan(0.25);
+    await other.locator('input[name="yn-set-text-size"][value="l"]').check({ force: true });
+    await expect(page.locator("html")).toHaveAttribute("data-text-size", "l");
+    await other.getByRole("radio", { name: "ライト", exact: true }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    expect(await bgLum(page)).toBeGreaterThan(0.75);
+    // 設定画面どうしでは、選択のしるしも合わせる
+    const third = await context.newPage();
+    await gotoPage(third, "/settings");
+    await other.getByRole("radio", { name: "ダーク", exact: true }).check();
+    await expect(third.locator('input[name="yn-set-theme"][value="dark"]')).toBeChecked();
+    await third.close();
+    await other.close();
+  });
   test.describe("PC がダーク", () => {
     test.use({ colorScheme: "dark" });
     test("既定は PC に合わせてダーク、設定画面で選んだライトはページを移っても保たれ、自動に戻すとダーク", async ({ page }) => {
