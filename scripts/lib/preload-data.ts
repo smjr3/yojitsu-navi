@@ -1,5 +1,5 @@
 /**
- * ページが開いてすぐ読むデータ（model.json など）を、HTML の先頭から先に取りに行かせる（SPEC §203）。
+ * ページが開いてすぐ読むデータ（model.json など）を、HTML の先頭から先に取りに行かせる（SPEC §204）。
  * scripts/build.ts が、画面の部品を束ねた（bundle-modules）直後に呼ぶ。
  *
  * Observable Framework のページは、部品（JavaScript）を読み終えてページのコードが動いてからデータを取りに行く。

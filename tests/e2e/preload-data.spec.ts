@@ -1,5 +1,5 @@
 /**
- * 開いてすぐ読むデータの先読み（SPEC §203、scripts/lib/preload-data.ts）
+ * 開いてすぐ読むデータの先読み（SPEC §204、scripts/lib/preload-data.ts）
  *
  * 先読みの指定（head の <link rel="preload" as="fetch">）と、ページが実際に読むデータが全ページで合っていること:
  *   - 指定したデータは必ず使われ、通信は 1 回（使わないものを取らない・二重に取らない）

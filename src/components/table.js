@@ -932,7 +932,7 @@ export function dataTable({
   </div>`;
   // 横スクロールの有無と位置を示す（端に影、ツールバーに案内）
   // 測る（measureScroll）と書く（戻り値）を分ける。1 画面に表がいくつもあるとき、表ごとに「測る→書く」を繰り返すと
-  // 書くたびにレイアウトが無効になり、次の表が測るところで全体を計算し直す（§203）
+  // 書くたびにレイアウトが無効になり、次の表が測るところで全体を計算し直す（§204）
   const measureScroll = () => {
     const scrollable = wrapEl.scrollWidth > wrapEl.clientWidth + 1;
     const atStart = wrapEl.scrollLeft <= 1;
@@ -958,7 +958,7 @@ export function dataTable({
 }
 
 /**
- * 表の横スクロールの判定を、次の描画の直前にまとめて行う（§203）。
+ * 表の横スクロールの判定を、次の描画の直前にまとめて行う（§204）。
  * measure は「測って、書く関数を返す」。同じ表が何度頼んでも 1 回、全部の表を測り終えてから書く
  */
 const scrollChecks = new Set();

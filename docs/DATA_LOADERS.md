@@ -70,7 +70,7 @@ Framework は `src/components`・`src/core`・依存ライブラリを 1 ファ�
 - 置き場所は元のモジュールと同じ深さ（部品が `import.meta.url` からの相対でデータを指すため）。元のファイルは消さない。
 - 束ね損ねた読み込みが残ったらビルドを失敗にする。`npm run dev` では束ねない（元のまま）。
 
-## 3.2 開いてすぐ読むデータを先に取りに行かせる（`scripts/lib/preload-data.ts`。SPEC §203）
+## 3.2 開いてすぐ読むデータを先に取りに行かせる（`scripts/lib/preload-data.ts`。SPEC §204）
 
 Framework のページは、部品を読み終えてページのコードが動いてからデータ（`model.json` など）を取りに行く。`npm run build` は部品を束ねた直後に、各ページの head に `<link rel="preload" as="fetch" crossorigin>` を足し、HTML を読んだ時点で部品と並行してデータを取り始めるようにする（ページのコードの読み込みはそれをそのまま使うので通信は 1 回）。
 

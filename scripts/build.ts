@@ -101,7 +101,7 @@ async function attempt(asOf: string, forceFull: boolean): Promise<Attempt> {
     console.error(`[build] 画面の部品を束ねられませんでした: ${error instanceof Error ? error.message : String(error)}`);
     return { code: 1, problems: [], full: prep.full };
   }
-  // 開いてすぐ読むデータを head から先に取りに行かせる（SPEC §203。部品の読み込みと並行させる）
+  // 開いてすぐ読むデータを head から先に取りに行かせる（SPEC §204。部品の読み込みと並行させる）
   try {
     const n = preloadData(join(ROOT, "dist"));
     console.log(`[build] 開いてすぐ読むデータの先読みを指定しました（${n} ページ）`);

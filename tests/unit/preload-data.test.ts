@@ -1,5 +1,5 @@
 /**
- * 開いてすぐ読むデータの先読みの指定（scripts/lib/preload-data.ts、SPEC §203）
+ * 開いてすぐ読むデータの先読みの指定（scripts/lib/preload-data.ts、SPEC §204）
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
