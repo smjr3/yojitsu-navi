@@ -19,7 +19,7 @@ import { keepInputInside, onTextInput } from "./components/text-input.js";
 import { profitView } from "./components/profit-view.js";
 import { scopeFor, contractRow } from "./components/analysis.js";
 import { contractOrder } from "./components/order.js";
-import { pageHeader, sectionTitle, emptyState, note, loadModel } from "./components/layout.js";
+import { pageHeader, sectionTitle, emptyState, note, loadModel, nothing } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { dataTable, standardColumns, rowStatus, statusSortValue, contractNameCell, contractInfoColumns } from "./components/table.js";
 import * as bd from "./components/breakdown.js";
@@ -111,6 +111,7 @@ const vm = (() => {
 ```
 
 ```js
+display(nothing());
 if (model) {
   display(
     pageHeader({
@@ -129,12 +130,14 @@ if (store) mountFilterBar(store, model);
 ```
 
 ```js
+display(nothing());
 if (vm?.scope.teamMissing) {
   display(note(fmt(T.contracts.teamMissing, { team: vm.scope.teamLabel, month: monthJa(vm.scope.treeMonth) }), "warn"));
 }
 ```
 
 ```js
+display(nothing());
 // 顧客キーで絞っているとき: 何で絞っているかと解除のリンクを出す
 if (vm && customerParam.key) {
   const clear = store.href("./contracts");
@@ -188,6 +191,7 @@ const chips = (() => {
 ```
 
 ```js
+display(nothing());
 if (chips) display(chips);
 ```
 
@@ -196,6 +200,7 @@ const listState = chips ? Generators.input(chips) : null;
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { scope, all, unit } = vm;
   const f = listState ?? listFilter;

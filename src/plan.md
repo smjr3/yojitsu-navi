@@ -11,7 +11,7 @@ title: リソース計画
 ```js
 import { readJson } from "./components/retry.js";
 import { T } from "./i18n/index.js";
-import { pageHeader, errorState, loadModel } from "./components/layout.js";
+import { pageHeader, errorState, loadModel, nothing } from "./components/layout.js";
 import { mastersEditor, PLAN_VIEWS } from "./components/masters.js";
 import { savedState } from "./components/state.js";
 import { UNASSIGNED_TEAM_ID } from "./core/index.js";
@@ -28,6 +28,7 @@ const futureData = model ? await futureLoading : null;
 ```
 
 ```js
+display(nothing());
 if (model) {
   display(
     pageHeader({
@@ -41,6 +42,7 @@ if (model) {
 ```
 
 ```js
+display(nothing());
 if (model && mastersData?.error) {
   display(errorState({ title: T.mastersPage.loadFailed, error: mastersData.error }));
 } else if (model && mastersData) {

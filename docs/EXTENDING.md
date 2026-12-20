@@ -43,6 +43,7 @@ flowchart TD
 
 - 検査: どこからも行けない画面（タブに足し忘れ）は止まる。
 - 画面の状態（表／図の切り替えなど）は URL に持つ（戻る・リンクで同じ表示になる。§133）。
+- 条件によって何も出さないセル（`if (…) display(…)` だけのセル）は、条件の前に `display(nothing())`（`src/components/layout.js`）を呼ぶ。セルの表示は `display` を呼んで初めて消えるので、呼ばないと条件が外れても前の注意書き・表が残る（SPEC §206）。書き忘れは `tests/unit/cell-display.test.ts` で止まる。
 - 表（`dataTable`）には基本の順 `order` を必ず渡す（人 `peopleOrder`・案件 `contractOrder`・組織 `teamOrder`・月や日付 `keyOrder`。`src/components/order.js`）。予実の表は開いたときの並び `sort` を実績の大きい順にする（SPEC §168）。渡し忘れはテストで止まる。
 
 ## 2. マスタ（画面で編集するデータ）を足す

@@ -19,7 +19,7 @@ import { periodDatesOf, aggregateMembers, myHoursRows, isLeftRecord, leaveKindOf
 import { createStore } from "./components/state.js";
 import { teamName, treeAt } from "./components/analysis.js";
 import { contractOrder, keyOrder, textOrder, thenBy } from "./components/order.js";
-import { pageHeader, sectionNav, sectionTitle, emptyState, loadJson, note, withToday } from "./components/layout.js";
+import { pageHeader, sectionNav, sectionTitle, emptyState, loadJson, note, withToday, nothing } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip } from "./components/kpi.js";
 // KPI 4 枚（計画原価・実績原価・差額・稼働率）。1024px でも 4 枚が 1 行（狭いと 2×2）に並ぶようにクラスを足す
@@ -104,6 +104,7 @@ const vm = (() => {
 ```
 
 ```js
+display(nothing());
 if (model && !exists) {
   display(
     pageHeader({
@@ -123,6 +124,7 @@ if (model && !exists) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { rec, totals } = vm;
   const unknown = records.length === 0;
@@ -172,11 +174,13 @@ if (store && exists) mountFilterBar(store, model, { show: ["period", "outside", 
 ```
 
 ```js
+display(nothing());
 // 節の目次（§201）。見出しを拾って固定する。セルの枠ごと貼り付くので単独のセルにする
 if (vm) display(sectionNav());
 ```
 
 ```js
+display(nothing());
 // 今月の残り（§113）。期間の絞り込みに関係なく、今月（開いた人の今日の月）の計画と実績。
 // 運用保守以外は、下の表・グラフと数字が合うよう「運用保守以外を含む」に従う（§136）
 if (vm) {
@@ -189,6 +193,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 // 確認が必要な実績（§157）。ヘッダーのベルと同じ中身を、誰が開いても出す（直近 3 か月。無ければ節ごと出さない）
 if (vm && notices) {
   const n = noticeBell(document, notices, { id: memberId, name: vm.name, month: model.meta.asOfMonth, months: notices.months, today: model.meta.asOf, only: true, entryUrl: model.config.worklogEntryUrl ?? "" }, T.notices);
@@ -201,6 +206,7 @@ if (vm && notices) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { totals, unit, period, months, member } = vm;
   const t = totals ?? { plannedCost: 0, actualCost: 0, plannedHours: 0, actualHours: 0, variance: 0, utilization: null, unplannedHours: 0, unplannedCost: 0 };
@@ -221,6 +227,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { unit, member, series } = vm;
   const period = vm.fullPeriod;
@@ -259,6 +266,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { unit, period, member, totals } = vm;
   display(sectionTitle(T.member.byContract, fmt(T.member.byContractHint, { period: periodJa(period), elapsed: period.to !== vm.fullPeriod.to ? T.members.elapsedSuffix : "" })));
@@ -325,6 +333,7 @@ const workRows = loaded?.work ? Promise.resolve(decodeWorkRows(loaded.work)) : r
 ```
 
 ```js
+display(nothing());
 if (vm && workRows) {
   display(
     workTaskSection({
@@ -341,6 +350,7 @@ if (vm && workRows) {
 ```
 
 ```js
+display(nothing());
 // 作業時間（元データ）。案件詳細と同じ部品で、案件の列つき（§187）
 if (vm && workRows) {
   const ids = [...new Set(filterWorkRows(workRows, { period: vm.fullPeriod, memberIds: [memberId] }).filter((r) => r.category === "contract" && r.contractId).map((r) => r.contractId))];
@@ -350,6 +360,7 @@ if (vm && workRows) {
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const segs = rateHistory[memberId] ?? [];
   display(sectionTitle(T.member.rateHistory, fmt(T.member.rateHistoryHint, { from: monthJa(model.meta.minMonth), to: monthJa(model.meta.maxMonth) })));

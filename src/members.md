@@ -19,7 +19,7 @@ import { createStore } from "./components/state.js";
 import { keepInputInside, onTextInput } from "./components/text-input.js";
 import { scopeFor, teamName, memberIdsInTeam } from "./components/analysis.js";
 import { contractOrder, peopleOrder, textOrder, thenBy } from "./components/order.js";
-import { pageHeader, sectionTitle, loadJson, note, withToday } from "./components/layout.js";
+import { pageHeader, sectionTitle, loadJson, note, withToday, nothing } from "./components/layout.js";
 import { mountFilterBar } from "./components/filters.js";
 import { statTile, kpiRow, statusChip } from "./components/kpi.js";
 import { withOrigin } from "./components/team-detail.js";
@@ -178,6 +178,7 @@ const vm = (() => {
 ```
 
 ```js
+display(nothing());
 if (model) {
   display(
     pageHeader({
@@ -196,12 +197,14 @@ if (store) mountFilterBar(store, model, { show: ["period", "team", "outside", "u
 ```
 
 ```js
+display(nothing());
 if (vm?.scope.teamMissing) {
   display(note(fmt(T.members.teamMissing, { team: vm.scope.teamLabel, month: monthJa(vm.baseMonth) }), "warn"));
 }
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { agg, unit, period, fullPeriod, fullAgg } = vm;
   const t = agg.total;
@@ -275,6 +278,7 @@ const searchForm = (() => {
 ```
 
 ```js
+display(nothing());
 if (searchForm) display(searchForm);
 ```
 
@@ -283,6 +287,7 @@ const listFilter = searchForm ? Generators.input(searchForm) : { text: "", showL
 ```
 
 ```js
+display(nothing());
 if (vm) {
   const { unit, period } = vm;
   const q = normalizeName(listFilter?.text ?? "");
@@ -398,6 +403,7 @@ if (vm) {
 ```
 
 ```js
+display(nothing());
 // 計画とのずれ（§64）: メンバーごとの計画と実績の表の下に置く（§68）。確定した月だけで、メンバー × 案件の計画時間と実績時間を比べる。検索欄には連動しない
 if (vm) {
   const gapAt = planGapThresholds(model.config);
