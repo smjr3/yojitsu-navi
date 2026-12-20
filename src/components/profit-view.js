@@ -46,6 +46,12 @@ if (typeof addEventListener === "function" && typeof location !== "undefined") {
     const before = cached;
     cached = null;
     if (profitView() === before) return;
+    // 設定画面はスイッチを合わせるだけ（読み直すと、登録する前のトークンなど入力の途中の値が消える）
+    const box = typeof document !== "undefined" ? document.querySelector("[data-role=profit-view]") : null;
+    if (box) {
+      box.checked = cached;
+      return;
+    }
     // 読み直すまでは、描いてある画面と同じ値のままにする
     cached = before;
     reloadWhenIdle();

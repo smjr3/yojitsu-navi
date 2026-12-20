@@ -980,34 +980,44 @@ function scheduleScrollCheck(measure) {
  * 位置はこのタブの sessionStorage に、URL と表の名前ごとに覚える。戻る・進むで開いたページの、最初に描いた表にだけ当てる
  */
 const restoredTables = new Set();
+/**
+ * スクロールが止まってすぐ行を押したときも、離れる前の位置を覚える（§206）。保存を待っている表だけを持ち、済んだら外す
+ * （表は描き直しのたびに作り直すので、表ごとに window へ登録すると外れた表が残り続ける）
+ */
+const pendingScrollSaves = new Set();
+if (typeof addEventListener === "function") {
+  addEventListener("pagehide", () => {
+    for (const flush of [...pendingScrollSaves]) flush();
+  });
+}
 function keepTableScroll(el, name) {
   if (typeof sessionStorage === "undefined" || typeof location === "undefined") return;
   const keyOf = () => `yn-tscroll:${location.pathname}${location.search}:${name}`;
   let timer = null;
   const save = () => {
     timer = null;
+    pendingScrollSaves.delete(flush);
+    if (!el.isConnected) return;
     try {
       sessionStorage.setItem(keyOf(), `${Math.round(el.scrollLeft)},${Math.round(el.scrollTop)}`);
     } catch {
       /* 保存できない環境 */
     }
   };
+  // ページを離れるときに、待っている保存をその場で済ませる（外れた表は覚えない）
+  const flush = () => {
+    clearTimeout(timer);
+    save();
+  };
   el.addEventListener(
     "scroll",
     () => {
       clearTimeout(timer);
       timer = setTimeout(save, 150);
+      pendingScrollSaves.add(flush);
     },
     { passive: true },
   );
-  // スクロールが止まってすぐ行を押したときも、離れる前の位置を覚える（待っている保存をその場で済ませる。§206）
-  if (typeof addEventListener === "function") {
-    addEventListener("pagehide", () => {
-      if (timer === null || !el.isConnected) return;
-      clearTimeout(timer);
-      save();
-    });
-  }
   const key = keyOf();
   if (restoredTables.has(key)) return;
   restoredTables.add(key);

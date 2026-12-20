@@ -105,6 +105,24 @@ test("別のタブの設定画面で「利益を含めて見る」を入れる�
   await other.close();
 });
 
+test("別のタブで「利益を含めて見る」を切り替えても、設定画面は読み直さずスイッチだけ合わせる（登録前のトークンを消さない）", async ({ page, context }) => {
+  await gotoPage(page, "/settings");
+  // 読み直すと消える印（登録する前のトークンなど、入力の途中の値の代わり）
+  await page.evaluate(() => ((window as unknown as { ynMark?: number }).ynMark = 1));
+  const other = await context.newPage();
+  await gotoPage(other, "/settings");
+  await other.locator("[data-role=profit-view]").check();
+  await expect(page.locator("[data-role=profit-view]")).toBeChecked();
+  expect(await page.evaluate(() => (window as unknown as { ynMark?: number }).ynMark)).toBe(1);
+  await other.locator("[data-role=profit-view]").uncheck();
+  await expect(page.locator("[data-role=profit-view]")).not.toBeChecked();
+  expect(await page.evaluate(() => (window as unknown as { ynMark?: number }).ynMark)).toBe(1);
+  // このタブで切り替えた値は、次に開いた画面に効く（読んだ値が古いまま残っていない）
+  await page.locator("[data-role=profit-view]").check();
+  expect(await page.evaluate(() => localStorage.getItem("yn-profit-view"))).toBe("1");
+  await other.close();
+});
+
 test("メンバー別: 表の中をスクロールしてすぐ行を押しても、戻ると同じ位置", async ({ page }) => {
   await gotoPage(page, "/members");
   const wrap = page.locator(".yn-data-table-wrap").first();
@@ -122,4 +140,17 @@ test("メンバー別: 表の中をスクロールしてすぐ行を押しても
   await page.goBack();
   await waitForPage(page);
   await expect.poll(() => page.locator(".yn-data-table-wrap").first().evaluate((w) => Math.round(w.scrollTop))).toBe(Math.round(top));
+});
+
+test("メンバー別: 表を描き直しても、位置を覚える登録が増え続けない（離れるときに外れた表を覚えない）", async ({ page }) => {
+  await gotoPage(page, "/members");
+  const wrap = () => page.locator(".yn-data-table-wrap").first();
+  await wrap().evaluate((w) => (w.scrollTop = 400));
+  // 待ちの間に表を描き直す（期間を変える）。外れた表の位置で、新しい表の位置を上書きしない
+  await page.locator('.yn-seg-btn[data-preset="prevFy"]').first().click();
+  await expect(page).toHaveURL(/from=2025-04/);
+  await wrap().evaluate((w) => (w.scrollTop = 250));
+  await page.waitForTimeout(400);
+  const saved = await page.evaluate(() => Object.entries(sessionStorage).filter(([k]) => k.startsWith("yn-tscroll:") && k.includes("from=2025-04")).map(([, v]) => v));
+  expect(saved).toEqual(["0,250"]);
 });
