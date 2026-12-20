@@ -7257,14 +7257,27 @@ body:has(.yn-section-nav:not([hidden])) .yn-section-head[id] {
   color: var(--yn-text-2);
 }
 
-/* ヘッダーの検索欄（§202）: 広い画面は常に見える欄、狭い画面（639px 以下）は虫めがねのボタンでダイアログ */
+/* ヘッダーの検索欄（§202）: 広い画面はヘッダーの中央に常に見える欄、狭い画面（639px 以下）は虫めがねのボタンでダイアログ */
 .yn-search-box {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 0 1 220px;
-  min-width: 120px;
-  margin-right: 4px;
+  align-self: center;
+  /* 幅が足りないときは、タブ・右上のリンクより先に検索欄が縮む */
+  flex: 0 100 360px;
+  min-width: 160px;
+  margin: 0 auto;
+}
+@media (min-width: 640px) {
+  .yn-search-box ~ .yn-unit-slot,
+  .yn-search-box ~ .yn-tools {
+    flex-shrink: 0;
+  }
+}
+/* 検索欄の左右の余白を等しく取って真ん中に置く（単位の切り替え・右上のリンクは右に詰める） */
+.yn-search-box + .yn-unit-slot,
+.yn-search-box + .yn-unit-slot:empty + .yn-tools {
+  margin-left: 0;
 }
 .yn-search-box-icon {
   position: absolute;
@@ -7324,7 +7337,8 @@ body:has(.yn-section-nav:not([hidden])) .yn-section-head[id] {
 .yn-gs-pop {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 60;
   display: flex;
   flex-direction: column;

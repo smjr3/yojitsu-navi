@@ -462,14 +462,17 @@ export function runGlobalSearch(cfg, w) {
   function fit(box) {
     var bar = box.closest(".yn-topbar");
     var ref = doc.querySelector(".yn-settings-link");
+    var tabs = doc.querySelector(".yn-tabs");
     function measure() {
       if (!bar || !ref || box.offsetParent === null) return;
-      // 縮めたほうがヘッダーが低くなる（段が減る）か、欄が右上のボタンと別の段に落ちるなら縮める
+      // 縮めたほうがヘッダーが低くなる（段が減る）か、右上のボタンが別の段に落ちる・タブが入りきらない（横にスクロールする）なら縮める
       box.classList.add("is-compact");
       var low = bar.offsetHeight;
+      var tabsFit = tabs ? tabs.scrollWidth - tabs.clientWidth : 0;
       box.classList.remove("is-compact");
       var wrapped = Math.abs(box.getBoundingClientRect().top - ref.getBoundingClientRect().top) > 8;
-      box.classList.toggle("is-compact", wrapped || bar.offsetHeight > low);
+      var squeezed = tabs ? tabs.scrollWidth - tabs.clientWidth > tabsFit + 2 : false;
+      box.classList.toggle("is-compact", wrapped || squeezed || bar.offsetHeight > low);
     }
     var queued = false;
     function later() {
