@@ -89,11 +89,21 @@ test.describe("データの読み込み", () => {
 
   test("ネットワークにつながっていないときは、そう知らせる", async ({ page, errors }) => {
     await page.route(/\/_file\/data\/model\.[^/]*json/, (route) => route.abort("internetdisconnected"));
-    await page.route(/\/contracts(\?.*)?$/, (route) => (route.request().resourceType() === "document" ? route.fallback() : route.abort("internetdisconnected")));
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "onLine", { get: () => false }));
     await page.goto("/contracts");
     const box = page.locator("#page-skeleton .yn-error");
     await expect(box.locator(".yn-load-cause")).toHaveAttribute("data-cause", "offline", { timeout: 20_000 });
     await expect(box).toContainText("ネットワークにつながっていないようです");
+    forgive(errors);
+  });
+
+  test("読み直しが通らないだけでは、回線の切断と決めつけない（配信側のログイン切れでも同じ失敗になる）", async ({ page, errors }) => {
+    await page.route(/\/_file\/data\/model\.[^/]*json/, (route) => route.abort("connectionreset"));
+    await page.route(/\/contracts(\?.*)?$/, (route) => (route.request().resourceType() === "document" ? route.fallback() : route.abort("connectionreset")));
+    await page.goto("/contracts");
+    const box = page.locator("#page-skeleton .yn-error");
+    await expect(box.locator(".yn-load-cause")).toHaveAttribute("data-cause", "unknown", { timeout: 20_000 });
+    await expect(box.getByRole("button", { name: "再読み込み" })).toBeVisible();
     forgive(errors);
   });
 

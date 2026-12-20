@@ -1,6 +1,6 @@
 // 読み込めなかったときの案内（SPEC §203）: 原因をふだんの言葉で添え、「再読み込み」のボタンを出す。
 //  - stale   … 開いたままのあいだにデータが公開し直された（古い画面が指すファイルはもう無い）
-//  - offline … ネットワークにつながっていない
+//  - offline … ネットワークにつながっていない（ブラウザがそう知らせているときだけ）
 //  - unknown … どちらでもない（今までどおりの案内）
 import { h } from "./dom.js";
 import { T } from "../i18n/index.js";
@@ -27,7 +27,8 @@ export function loadFailureCause() {
       const now = builtAtOf(await res.text());
       return mine !== "" && now !== "" && now !== mine ? "stale" : "unknown";
     } catch {
-      return "offline";
+      // 読み直しも通らない。回線が切れているとは限らない（配信側のログインが切れて別のサイトへ送られた、など）ので決めつけない
+      return typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "unknown";
     }
   })());
 }
