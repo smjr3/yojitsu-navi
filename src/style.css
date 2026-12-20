@@ -7397,6 +7397,45 @@ body:has(.yn-section-nav:not([hidden])) .yn-section-head[id] {
   font-size: calc(12px * var(--yn-fs));
   font-weight: 400;
 }
+/* 履歴の行: 右に 1 件ずつ消す ×（行に載せた・選んだときにはっきり出す。タッチの画面は常に出す） */
+.yn-gs-hrow {
+  position: relative;
+}
+.yn-gs-hrow .yn-gs-item {
+  padding-right: 36px;
+}
+.yn-gs-del {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--yn-text-2);
+  font: inherit;
+  font-size: calc(16px * var(--yn-fs));
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.yn-gs-hrow:hover .yn-gs-del,
+.yn-gs-item[aria-selected="true"] + .yn-gs-del,
+.yn-gs-del:focus-visible {
+  opacity: 1;
+}
+.yn-gs-del:hover {
+  background: var(--yn-hairline-strong);
+  color: var(--yn-text-1);
+}
+@media (hover: none) {
+  .yn-gs-del {
+    opacity: 1;
+  }
+}
 .yn-gs-kind {
   flex: none;
   font-size: calc(11px * var(--yn-fs));
