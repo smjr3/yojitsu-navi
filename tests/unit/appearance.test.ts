@@ -18,6 +18,7 @@ function fakeWindow(opts: { local?: Record<string, string>; session?: Record<str
   const root = { dataset: {} as Record<string, string> };
   const events: string[] = [];
   let mqListener: (() => void) | null = null;
+  const listeners: Record<string, ((e: unknown) => void)[]> = {};
   const mq = { matches: !!opts.osDark, addEventListener: (_: string, f: () => void) => void (mqListener = f) };
   const w: Record<string, unknown> = {
     document: { documentElement: root, addEventListener: () => {} },
@@ -31,9 +32,11 @@ function fakeWindow(opts: { local?: Record<string, string>; session?: Record<str
       constructor(public type: string) {}
     },
     dispatchEvent: (e: { type: string }) => void events.push(e.type),
+    addEventListener: (type: string, f: (e: unknown) => void) => void (listeners[type] ??= []).push(f),
     fetch: opts.fetch,
   };
-  return { w, root, local, events, mq, osChange: () => mqListener?.() };
+  const fire = (type: string, e: unknown) => (listeners[type] ?? []).forEach((f) => f(e));
+  return { w, root, local, events, mq, opts, fire, osChange: () => mqListener?.() };
 }
 const run = (f: ReturnType<typeof fakeWindow>, api = "") => {
   runAppearance(lookFromGitlab, resolveLook, { api }, f.w);
@@ -94,6 +97,43 @@ describe("runAppearance（描画前スクリプト）", () => {
     expect(run(g).get()).toMatchObject({ theme: "dark", accent: "green", themePref: "dark", accentPref: "green" });
     api.setTheme("auto");
     expect(f.root.dataset.theme).toBe("light");
+  });
+  it("ほかのタブで変えた設定に、開いたままのページも合わせる（§205）", () => {
+    const f = fakeWindow({});
+    run(f);
+    expect(f.root.dataset.theme).toBe("light");
+    f.local.map.set(THEME_KEY, "dark");
+    f.local.map.set(ACCENT_KEY, "red");
+    f.local.map.set(TEXT_SIZE_KEY, "l");
+    // 関係のないキーでは読み直さない
+    f.fire("storage", { key: "yojitsu-navi:state:v3" });
+    expect(f.root.dataset.theme).toBe("light");
+    f.fire("storage", { key: THEME_KEY });
+    expect(f.root.dataset).toEqual({ theme: "dark", accent: "red", textSize: "l" });
+    expect(f.events).toContain("yn-theme");
+    expect((f.w.ynAppearance as AppearanceApi).get()).toMatchObject({ themePref: "dark", accentPref: "red", textSize: "l" });
+    // ストレージを全部消したとき（key は null）は自動に戻る
+    f.local.map.clear();
+    f.fire("storage", { key: null });
+    expect(f.root.dataset).toEqual({ theme: "light", accent: "blue" });
+  });
+  it("戻るボタンでブラウザが前の表示をそのまま出したときも、保存してある設定に合わせる（§205）", () => {
+    const f = fakeWindow({});
+    run(f);
+    f.local.map.set(THEME_KEY, "dark");
+    f.fire("pageshow", { persisted: false });
+    expect(f.root.dataset.theme).toBe("light");
+    f.fire("pageshow", { persisted: true });
+    expect(f.root.dataset.theme).toBe("dark");
+  });
+  it("ストレージが読めなくなっても、ページ内で選んだ値は消さない（§205）", () => {
+    const f = fakeWindow({});
+    const api = run(f);
+    api.setTheme("dark");
+    f.opts.blocked = true;
+    f.fire("pageshow", { persisted: true });
+    f.fire("storage", { key: THEME_KEY });
+    expect(f.root.dataset.theme).toBe("dark");
   });
   it("文字の大きさ（§111）: 5 段階、標準は属性なし、保存して次のページでも使う、不正な値は標準", () => {
     expect(TEXT_SIZES).toHaveLength(5);
