@@ -169,6 +169,17 @@ export function runGlobalSearch(cfg, w) {
       ),
     );
   }
+  /** 履歴から 1 件消して出し直す。keep は消したあとに選んでおく行（キーボードで続けて消せるように。-1 は選ばない） */
+  function forget(u, href, keep) {
+    writeHistory(
+      readHistory().filter(function (h) {
+        return h.href !== href;
+      }),
+    );
+    renderHistory(u);
+    u.input.focus();
+    if (keep >= 0 && u.items.length) move(u, Math.min(keep, u.items.length - 1));
+  }
   function historyRow(h) {
     var a = el("a", "yn-gs-item");
     a.href = h.href;
@@ -231,8 +242,25 @@ export function runGlobalSearch(cfg, w) {
       var a = historyRow(hs[i]);
       a.id = u.id + "-o-" + u.items.length;
       u.items.push(a);
-      sec.appendChild(a);
+      // 1 件ずつ消す ×（行の右。リンクの外に置く）
+      var row = el("div", "yn-gs-hrow");
+      var x = el("button", "yn-gs-del", "×");
+      x.type = "button";
+      x.tabIndex = -1;
+      x.dataset.href = hs[i].href;
+      x.setAttribute("aria-label", L.removeHistory.replace("{name}", hs[i].main));
+      x.title = L.removeHistoryTitle;
+      row.appendChild(a);
+      row.appendChild(x);
+      sec.appendChild(row);
     }
+    sec.addEventListener("mousedown", function (e) {
+      if (e.target instanceof Element && e.target.closest(".yn-gs-del")) e.preventDefault();
+    });
+    sec.addEventListener("click", function (e) {
+      var b = e.target instanceof Element ? e.target.closest(".yn-gs-del") : null;
+      if (b) forget(u, b.dataset.href, -1);
+    });
     u.list.appendChild(sec);
     showList(u, true);
   }
@@ -343,6 +371,10 @@ export function runGlobalSearch(cfg, w) {
       } else if (e.key === "Enter" && u.active >= 0 && u.items[u.active] && !u.list.hidden) {
         e.preventDefault();
         go(u.items[u.active], e.ctrlKey || e.metaKey);
+      } else if (e.key === "Delete" && !u.input.value && u.active >= 0 && u.items[u.active] && !u.list.hidden) {
+        // 欄が空（履歴を出している）ときだけ: 選んでいる履歴を消す
+        e.preventDefault();
+        forget(u, u.items[u.active].getAttribute("href"), u.active);
       } else if (e.key === "Escape" && onEscape) {
         e.preventDefault();
         onEscape();

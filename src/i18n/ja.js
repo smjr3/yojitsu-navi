@@ -1533,6 +1533,8 @@ export default {
     boxPlaceholder: "検索（/）",
     history: "最近見たもの",
     clearHistory: "履歴を消す",
+    removeHistory: "{name} を履歴から消す",
+    removeHistoryTitle: "履歴から消す",
     resultsLabel: "検索の結果",
     close: "閉じる",
     group_contract: "案件",

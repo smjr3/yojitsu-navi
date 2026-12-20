@@ -181,6 +181,37 @@ test.describe("ヘッダーの全体検索", () => {
     await expect(pop(page)).toBeHidden();
   });
 
+  test("履歴は行の「×」と Delete で 1 件ずつ消せる（一覧は開いたまま）", async ({ page }) => {
+    const seed = ["倉庫管理システム保守", "基幹システム保守", "人事システム保守"].map((main, i) => ({ kind: "contract", href: `./contract?id=C00${i + 2}`, main, sub: "" }));
+    await page.addInitScript((list) => {
+      if (!sessionStorage.getItem("__h")) {
+        sessionStorage.setItem("__h", "1");
+        localStorage.setItem("yojitsu-navi:search-history", JSON.stringify(list));
+      }
+    }, seed);
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await gotoPage(page, "/members");
+    await field(page).click();
+    const items = pop(page).locator(".yn-gs-item");
+    await expect(items).toHaveCount(3);
+    await pop(page).getByRole("button", { name: "基幹システム保守 を履歴から消す" }).click();
+    await expect(items).toHaveCount(2);
+    await expect(pop(page)).toBeVisible();
+    await expect(field(page)).toBeFocused();
+    await expect(page).toHaveURL(/\/members/);
+    // ↑↓ で選んで Delete。消したあとは同じ位置の行を選ぶ
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Delete");
+    await expect(items).toHaveCount(1);
+    await expect(items.first()).toContainText("人事システム保守");
+    await expect(items.first()).toHaveAttribute("aria-selected", "true");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("yojitsu-navi:search-history")!).map((h: { main: string }) => h.main))).toEqual(["人事システム保守"]);
+    // 文字を入れているときの Delete は文字の削除（履歴は消さない）
+    await page.keyboard.press("Delete");
+    await expect(pop(page)).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem("yojitsu-navi:search-history"))).toBeNull();
+  });
+
   test("狭い画面は虫めがねのボタンでダイアログ。履歴もそこに出る", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.addInitScript(() => localStorage.setItem("yojitsu-navi:search-history", JSON.stringify([{ kind: "contract", href: "./contract?id=C002", main: "倉庫管理システム保守", sub: "青葉物流" }])));
@@ -190,6 +221,12 @@ test.describe("ヘッダーの全体検索", () => {
     const d = search(page);
     await expect(d.getByRole("combobox")).toBeFocused();
     await expect(d.locator(".yn-gs-item").first()).toContainText("倉庫管理システム保守");
+    // × はタップしやすい大きさで、押すと消える（ダイアログは開いたまま）
+    const x = d.locator(".yn-gs-del").first();
+    expect((await x.boundingBox())!.width).toBeGreaterThanOrEqual(28);
+    await x.click();
+    await expect(d.locator(".yn-gs-item")).toHaveCount(0);
+    await expect(d.getByRole("combobox")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(search(page)).toHaveCount(0);
     await page.keyboard.press("/");
