@@ -84,6 +84,7 @@ export {
 } from "./cost.js";
 export { dataThroughOf, lastFinalMonth, monthStatus, monthStatusFromMeta, type StatusContext } from "./status.js";
 export { FORECAST_METHODS, RECENT12_MONTHS, assignmentPlanOf, forecastAllMethods, forecastAllMethodsForMonths, forecastContract, forecastForMonths, type ForecastBasis, type ForecastContext } from "./forecast.js";
+export { withoutAbsentPlans } from "./absentPlans.js";
 export { buildModel, withoutFutureWorklogs, type BuildModelOptions } from "./model.js";
 export { isWorklogStale, rebaseModel, viewerAsOf } from "./rebase.js";
 export {

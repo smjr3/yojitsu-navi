@@ -6,7 +6,7 @@
  * Model の計算は 1 回だけ）、結果を Framework のキャッシュに置く。ローダを個別に動かしても、まとめて作っても同じ中身になる
  * （docs/DATA_LOADERS.md「6. 増分ビルド」、SPEC §102）。
  */
-import { customerKey, effectiveStartDateOf, buildMyHoursPayload, buildNotices, addMonths, noticeClosingDates, noticeFirstMonth, noticeItemsByMember, NOTICE_MONTHS, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
+import { createMasterIndex, withoutAbsentPlans, customerKey, effectiveStartDateOf, buildMyHoursPayload, buildNotices, addMonths, noticeClosingDates, noticeFirstMonth, noticeItemsByMember, NOTICE_MONTHS, checkProjects, encodeDaily, encodeDailyHistory, encodeMemberDays, findUnsetItems, encodeWorkRows, memberRateHistory, workPlanRows, type Model, type ValidationIssue } from "../core/index.js";
 import type { ParsedDataset } from "../core/csv.js";
 import { buildMastersPayload } from "./_masters.js";
 import { loadDataset } from "../../scripts/lib/load.js";
@@ -190,7 +190,9 @@ function dailyHistoryOutput(ctx: OutputContext) {
 /** メンバー詳細のグラフの日・週（SPEC §130）: メンバー・月・日ごとの実績の時間と計画の重み */
 function memberDaysOutput(ctx: OutputContext) {
   const d = ctx.parsed().dataset;
-  return { ...encodeMemberDays(ctx.model(), { assignments: d.assignments, outsidePlans: d.outsidePlans ?? [] }), _build: buildStamp() };
+  // 不在の期間に掛かる計画は数えない（§207。月の計算と同じ）
+  const masters = createMasterIndex(d);
+  return { ...encodeMemberDays(ctx.model(), { assignments: withoutAbsentPlans(d.assignments, masters), outsidePlans: withoutAbsentPlans(d.outsidePlans ?? [], masters) }), _build: buildStamp() };
 }
 
 /** 工数の明細（SPEC §30.2）と、作業時間で比べる運用保守の計画（§150。member-months.json を読まずに済むように小さく詰める） */
