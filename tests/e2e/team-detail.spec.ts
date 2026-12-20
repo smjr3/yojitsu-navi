@@ -60,7 +60,7 @@ test("千円・期間・方式の変更が URL とKPIに反映され、再読込
   await page.reload();
   await expect(kpiValue(page, 1)).toHaveText(yen(totals.cost, "k"));
   expect(query(page).get("id")).toBe("S11");
-  await page.locator(".yn-seg-btn[data-unit=yen]").click();
+  await page.locator("#yn-filter-unit").selectOption("yen");
   await expect(kpiValue(page, 1)).toHaveText(yen(totals.cost));
   expect(query(page).get("id")).toBe("S11");
 });

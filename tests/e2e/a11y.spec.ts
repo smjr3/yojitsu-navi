@@ -13,7 +13,7 @@ test("Tab でフィルタ・並べ替え見出し・行リンク・Excel 出力�
     開始月: "#yn-filter-from",
     チーム: "#yn-filter-team",
     着地方式: "#yn-filter-method",
-    単位: ".yn-seg-btn[data-unit]",
+    単位: "#yn-filter-unit",
     検索: "#yn-f-text",
     並べ替え見出し: "th button.yn-sort",
     行リンク: ".yn-row-link",

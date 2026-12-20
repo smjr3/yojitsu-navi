@@ -5,7 +5,7 @@
  */
 import { test, expect, gotoPage } from "./helpers/app.js";
 
-test("右上はリソース計画だけ。マスタ編集・使い方・データ確認・計算ルールは ⋯ のメニューから開ける", { tag: "@smoke" }, async ({ page }) => {
+test("右上はリソース計画だけ。マスタ編集・使い方・データ確認・計算ルール・設定は ⋯ のメニューから開ける", { tag: "@smoke" }, async ({ page }) => {
   await gotoPage(page, "/");
   await expect(page.locator(".yn-tools a.yn-tool")).toHaveText(["リソース計画"]);
   // よく使うので大きめ（文字 14px・高さ 32px 以上）
@@ -18,7 +18,7 @@ test("右上はリソース計画だけ。マスタ編集・使い方・デー�
   await expect(btn).not.toHaveClass(/is-current/);
   await btn.click();
   await expect(btn).toHaveAttribute("aria-expanded", "true");
-  await expect(menu.locator("a:not(.yn-more-ext)")).toHaveText([/^マスタ編集/, "使い方", "データ確認", "計算ルール"]);
+  await expect(menu.locator("a:not(.yn-more-ext)")).toHaveText([/^マスタ編集/, "使い方", "データ確認", "計算ルール", "設定"]);
   // 環境の設定（§175）の「ほかのシステムへのリンク」は最後に並べ、別のタブで開く
   await expect(menu.locator("a.yn-more-ext")).toHaveText(["勤怠", "案件管理"]);
   await expect(menu.locator("a.yn-more-ext").first()).toHaveAttribute("href", "https://example.com/attendance");

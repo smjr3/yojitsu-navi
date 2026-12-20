@@ -461,7 +461,7 @@ export function runGlobalSearch(cfg, w) {
    */
   function fit(box) {
     var bar = box.closest(".yn-topbar");
-    var ref = doc.querySelector(".yn-settings-link");
+    var ref = doc.querySelector(".yn-more-btn");
     var tabs = doc.querySelector(".yn-tabs");
     function measure() {
       if (!bar || !ref || box.offsetParent === null) return;
