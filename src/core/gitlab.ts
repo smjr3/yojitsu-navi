@@ -243,7 +243,23 @@ export function networkError(cause: unknown): GitLabError {
 // 呼び出し
 // ---------------------------------------------------------------------------
 
-async function requestText(fetchImpl: FetchLike, step: Step, url: string, token: string, method: string, body?: unknown): Promise<{ status: number; text: string }> {
+/**
+ * 一時的な失敗のやり直し（SPEC §203）。読むだけの問い合わせ（GET）に限る。書き込み（POST・PUT）は二重に実行されるのでやり直さない。
+ * 対象: 通信そのものの失敗（回線の瞬断・時間切れ）と、少し待てば通る応答（429・502・503・504）。
+ * waits = やり直す前に待つ時間（ミリ秒）。テストは waits・sleep を差し替える
+ */
+export const GITLAB_RETRY: { waits: number[]; sleep: (ms: number) => Promise<void> } = {
+  waits: [400, 1200],
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+};
+const RETRY_STATUS = new Set([429, 502, 503, 504]);
+
+/** やり直せば通るかもしれない失敗か */
+export function isTransient(e: unknown): boolean {
+  return e instanceof GitLabError && (e.kind === "network" || (e.status !== null && RETRY_STATUS.has(e.status)));
+}
+
+async function requestOnce(fetchImpl: FetchLike, step: Step, url: string, token: string, method: string, body?: unknown): Promise<{ status: number; text: string }> {
   const headers: Record<string, string> = { "PRIVATE-TOKEN": token, Accept: "application/json" };
   const init: { method: string; headers: Record<string, string>; body?: string } = { method, headers };
   if (body !== undefined) {
@@ -264,6 +280,19 @@ async function requestText(fetchImpl: FetchLike, step: Step, url: string, token:
   }
   if (!res.ok) throw classifyHttpError(step, res.status, text);
   return { status: res.status, text };
+}
+
+async function requestText(fetchImpl: FetchLike, step: Step, url: string, token: string, method: string, body?: unknown): Promise<{ status: number; text: string }> {
+  const waits = method === "GET" ? GITLAB_RETRY.waits : [];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await requestOnce(fetchImpl, step, url, token, method, body);
+    } catch (e) {
+      const wait = waits[attempt];
+      if (wait === undefined || !isTransient(e)) throw e;
+      await GITLAB_RETRY.sleep(wait);
+    }
+  }
 }
 
 async function request<T>(fetchImpl: FetchLike, step: Step, url: string, token: string, method: string, body?: unknown): Promise<T> {
@@ -314,13 +343,20 @@ export async function saveToGitLab(fetchImpl: FetchLike, req: SaveRequest): Prom
   const mr = cfg.gitlab.commitMode === "mr";
   const branch = mr ? masterBranchName(req.now ?? new Date(), user) : cfg.gitlab.targetBranch;
   const payload = buildCommitPayload(mr ? { files: req.files, message: req.message, branch, startBranch: cfg.gitlab.targetBranch } : { files: req.files, message: req.message, branch });
-  const commit = await request<{ id?: string; web_url?: string }>(fetchImpl, "commit", `${projectPath(cfg)}/repository/commits`, token, "POST", payload);
+  let commit: { id?: string; web_url?: string };
+  try {
+    commit = await request<{ id?: string; web_url?: string }>(fetchImpl, "commit", `${projectPath(cfg)}/repository/commits`, token, "POST", payload);
+  } catch (e) {
+    // 応答だけ届かなかった（保存は済んでいる）かもしれない。済んでいれば続きから（もう一度申請して同じ変更が二重にならないように。§203）
+    const landed = isTransient(e) ? await optional(() => commitLanded(fetchImpl, cfg, token, branch, mr, req.files)) : null;
+    if (!landed) throw e;
+    commit = { id: landed };
+  }
   const commitId = typeof commit.id === "string" ? commit.id : null;
   const commitUrl = typeof commit.web_url === "string" ? commit.web_url : null;
   if (!mr) return { commitMode: "direct", branch, commitId, commitUrl, mergeRequestUrl: null, mergeRequestIid: null, user };
-  let created: { web_url?: string; iid?: number };
-  try {
-    created = await request<{ web_url?: string; iid?: number }>(fetchImpl, "mr", `${projectPath(cfg)}/merge_requests`, token, "POST", {
+  const createMr = () =>
+    request<{ web_url?: string; iid?: number }>(fetchImpl, "mr", `${projectPath(cfg)}/merge_requests`, token, "POST", {
       source_branch: branch,
       target_branch: cfg.gitlab.targetBranch,
       // GitLab の MR のタイトルは 255 文字まで（超えると作れず、ブランチだけ残る）。コミットのメッセージは全文のまま
@@ -328,6 +364,19 @@ export async function saveToGitLab(fetchImpl: FetchLike, req: SaveRequest): Prom
       description: req.description ?? "",
       remove_source_branch: true,
     });
+  let created: { web_url?: string; iid?: number };
+  try {
+    try {
+      created = await createMr();
+    } catch (e) {
+      // 一時的な失敗・「もうある」（409）: 応答だけ届かずに作れていればそれを使い、無ければもう一度だけ作る（§203）
+      const status = e instanceof GitLabError ? e.status : null;
+      if (!isTransient(e) && status !== 409) throw e;
+      const existing = await optional(() => findOpenMergeRequest(fetchImpl, cfg, token, branch));
+      if (existing) created = existing;
+      else if (status === 409) throw e;
+      else created = await createMr();
+    }
   } catch (e) {
     const err = e as GitLabError;
     // コミットは済んでいるので「ダウンロードに切り替え」は出さない（network → other）
@@ -346,6 +395,29 @@ export async function saveToGitLab(fetchImpl: FetchLike, req: SaveRequest): Prom
     mergeRequestIid: typeof created.iid === "number" ? created.iid : null,
     user,
   };
+}
+
+/**
+ * コミットの応答が届かなかったとき、保存が済んでいるかを確かめる（§203）。済んでいればそのコミット ID、まだなら null。
+ *  - 申請（mr）: この申請のために作るブランチ（名前は秒まで入り、この保存でしか作らない）があれば済んでいる
+ *  - 直接: 反映先の全ファイルが送った内容と同じなら済んでいる
+ */
+async function commitLanded(fetchImpl: FetchLike, cfg: MasterEditConfig, token: string, branch: string, mr: boolean, files: readonly CommitFile[]): Promise<string | null> {
+  if (mr) return fetchBranchHead(fetchImpl, cfg, token, branch);
+  for (const f of files) {
+    const now = await fetchFileForUpdate(fetchImpl, cfg, token, f.path, branch);
+    if (!now || now.text !== f.content.replace(/^\uFEFF/, "")) return null;
+  }
+  return fetchBranchHead(fetchImpl, cfg, token, branch);
+}
+
+/** そのブランチから出ている開いた MR（無ければ null） */
+async function findOpenMergeRequest(fetchImpl: FetchLike, cfg: MasterEditConfig, token: string, branch: string): Promise<{ web_url?: string; iid?: number } | null> {
+  const q = `state=opened&source_branch=${encodeURIComponent(branch)}&target_branch=${encodeURIComponent(cfg.gitlab.targetBranch)}&per_page=1`;
+  const list = await request<unknown>(fetchImpl, "list", `${projectPath(cfg)}/merge_requests?${q}`, token, "GET");
+  const first = Array.isArray(list) ? (list[0] as { web_url?: unknown; iid?: unknown; source_branch?: unknown } | undefined) : undefined;
+  if (!first || first.source_branch !== branch || typeof first.iid !== "number") return null;
+  return { iid: first.iid, ...(typeof first.web_url === "string" ? { web_url: first.web_url } : {}) };
 }
 
 // ---------------------------------------------------------------------------

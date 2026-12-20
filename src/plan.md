@@ -9,6 +9,7 @@ title: リソース計画
 </div>
 
 ```js
+import { readJson } from "./components/retry.js";
 import { T } from "./i18n/index.js";
 import { pageHeader, errorState, loadModel } from "./components/layout.js";
 import { mastersEditor, PLAN_VIEWS } from "./components/masters.js";
@@ -18,9 +19,9 @@ import { UNASSIGNED_TEAM_ID } from "./core/index.js";
 
 ```js
 // masters.json は model.json と並行して読む（読み終わるのを待ってから取りに行くと、その分だけ表示が遅れる。§190）
-const mastersLoading = FileAttachment("./data/masters.json").json().catch((error) => ({ error }));
+const mastersLoading = readJson(FileAttachment("./data/masters.json")).catch((error) => ({ error }));
 // 先の日付まで登録された作業時間（§192）。読めなくても計画の編集はできるので、取り込みのボタンを出さないだけにする
-const futureLoading = FileAttachment("./data/future-work.json").json().catch(() => null);
+const futureLoading = readJson(FileAttachment("./data/future-work.json")).catch(() => null);
 const model = await loadModel(FileAttachment("./data/model.json"), { skeleton: "page-skeleton" });
 const mastersData = model ? await mastersLoading : null;
 const futureData = model ? await futureLoading : null;

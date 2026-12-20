@@ -10,6 +10,7 @@ title: 案件詳細
 </div>
 
 ```js
+import { readJson } from "./components/retry.js";
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import { aggregate, contractEndForecasts, FORECAST_METHODS, setForecastPeriod } from "./core/index.js";
@@ -310,7 +311,7 @@ if (vm) {
 // 工数の明細（SPEC §30）。この表だけが使うので、他の表示を待たせずに後から読む
 import { decodeWorkRows, filterWorkRows, monthRange } from "./core/index.js";
 import { workTaskSection } from "./components/work.js";
-const workRows = FileAttachment("./data/work-hours.json").json().then((d) => decodeWorkRows(d)).catch(() => null);
+const workRows = readJson(FileAttachment("./data/work-hours.json")).then((d) => decodeWorkRows(d)).catch(() => null);
 ```
 
 ```js

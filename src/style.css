@@ -1306,6 +1306,11 @@ h3 {
   text-align: center;
   color: var(--yn-text-muted);
 }
+/* 読み込めなかったときの 1 行（何が・原因・再読み込み。§203） */
+.yn-load-failed .yn-reload {
+  margin-left: 4px;
+  vertical-align: baseline;
+}
 .yn-legend {
   list-style: none;
   display: flex;

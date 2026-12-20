@@ -9,6 +9,7 @@ title: チーム一覧
 </div>
 
 ```js
+import { readJson } from "./components/retry.js";
 import { html } from "htl";
 import { T, fmt } from "./i18n/index.js";
 import { UNASSIGNED_TEAM_ID, UNASSIGNED_TEAM_LABEL, aggregate } from "./core/index.js";
@@ -75,7 +76,7 @@ const viewState = Generators.observe((notify) => {
 ```js
 // 体制図だけが使うメンバー×月（member-months.json。表のときは読まない。1 回だけ読む）
 let memberMonthsPromise = null;
-const loadMemberMonths = () => (memberMonthsPromise ??= FileAttachment("./data/member-months.json").json().then((d) => d.memberMonths));
+const loadMemberMonths = () => (memberMonthsPromise ??= readJson(FileAttachment("./data/member-months.json")).then((d) => d.memberMonths));
 ```
 
 ```js
