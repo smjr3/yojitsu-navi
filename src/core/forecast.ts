@@ -5,6 +5,7 @@
  * 見積りの材料（平均の基礎・リソース計画の明細）は対象の月に依らないので、Model に持たせて画面で対象を変えて計算し直す。
  */
 import { fiscalYearMonths, fiscalYearOf, monthRange, type HolidayLookup } from "./calendar.js";
+import { countedPlans } from "./absentPlans.js";
 import { contractCoversDate, periodShareAt } from "./periodDates.js";
 import { roundYen } from "./cost.js";
 import { monthRateFor, type MasterIndex } from "./masters.js";
@@ -44,8 +45,10 @@ export function assignmentPlanOf(ctx: ForecastContext, contract: Contract): Assi
   const lines: AssignmentForecastLine[] = [];
   const from = ctx.asOfMonth > contract.startMonth ? ctx.asOfMonth : contract.startMonth;
   if (assignments.length > 0 && from <= contract.endMonth) {
+    // 不在の期間（§207）と契約期間の外の日（§208）は数えない。入力した行があるか（hasAssignments）は元の行で見る
+    const counted = countedPlans(assignments, ctx.masters, contract);
     for (const month of monthRange(from, contract.endMonth)) {
-      for (const a of assignments) {
+      for (const a of counted) {
         if (!(a.startMonth <= month && month <= a.endMonth)) continue;
         if (!Number.isFinite(a.allocation)) continue;
         // 月の途中で単価が変わる月は、アサインの期間に入る営業日の単価で重み付け（§186）

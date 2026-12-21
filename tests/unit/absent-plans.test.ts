@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withoutAbsentPlans } from "../../src/core/absentPlans.js";
+import { withinContractPlans, withoutAbsentPlans } from "../../src/core/absentPlans.js";
 import { createMasterIndex } from "../../src/core/masters.js";
 import { buildModel } from "../../src/core/model.js";
 import { periodShareAt } from "../../src/core/periodDates.js";
@@ -86,5 +86,55 @@ describe("集計に入る計画", () => {
     expect(planned(base).at(-1)).toBe("2027-03");
     // 入力した行は変えない
     expect(left.contracts[0]!.assignmentPlan.hasAssignments).toBe(true);
+  });
+});
+
+/**
+ * 契約期間の外の日に掛かる計画は数えない（SPEC §208）
+ *
+ * 月の途中で始まる・終わる案件の端の月は、計画も予算（§118）と同じく契約期間に入る営業日だけ数える。
+ */
+describe("withinContractPlans", () => {
+  const c = { startMonth: "2026-07", endMonth: "2026-12", startDate: "2026-07-15", endDate: "2026-12-10" };
+
+  it("契約期間に収まる行は元の行のまま返す", () => {
+    const inside = { ...a, startMonth: "2026-08", endMonth: "2026-11" };
+    expect(withinContractPlans([inside], c)[0]).toBe(inside);
+  });
+
+  it("端の月は契約の開始日から・終了日までに切る", () => {
+    expect(withinContractPlans([a], c)).toEqual([{ ...a, startMonth: "2026-07", startDate: "2026-07-15", endMonth: "2026-12", endDate: "2026-12-10" }]);
+  });
+
+  it("計画の開始日・終了日が契約期間の中にあれば、その日付を保つ", () => {
+    const dated = { ...a, startMonth: "2026-07", startDate: "2026-07-21", endMonth: "2026-12", endDate: "2026-12-04" };
+    expect(withinContractPlans([dated], c)[0]).toBe(dated);
+  });
+
+  it("契約期間と重ならない行は無くなる（同じ月でも契約の前の日だけの行）", () => {
+    expect(withinContractPlans([{ ...a, startMonth: "2026-07", endMonth: "2026-07", endDate: "2026-07-10" }], c)).toEqual([]);
+    expect(withinContractPlans([{ ...a, startMonth: "2027-01", endMonth: "2027-03" }], c)).toEqual([]);
+  });
+});
+
+describe("月の途中で始まる案件の計画", () => {
+  it("端の月の計画時間・計画額は契約期間の営業日の割合。着地見込みの明細も同じ", () => {
+    const d = dataset({
+      // 6 月の平日 22 日のうち 15 日からの 12 日
+      contracts: [contract({ contractId: "C1", teamId: "T1", startMonth: "2026-06", startDate: "2026-06-15", endMonth: "2027-03" })],
+      teams: [team("T1", null)],
+      members: [active],
+      rates: [rate("SE", 5000)],
+      assignments: [assignment({ memberId: "M1", contractId: "C1", startMonth: "2026-06", endMonth: "2027-03", allocation: 1 })],
+    });
+    const m = buildModel(d, { asOf: "2026-06-10" });
+    const hours = weekdayHours("2026-06") * (12 / 22);
+    const oct = m.memberMonths.find((x) => x.memberId === "M1" && x.month === "2026-06")!;
+    expect(oct.plannedHours).toBeCloseTo(hours, 6);
+    expect(oct.plannedCost).toBe(Math.round(hours * 5000));
+    const line = m.contracts[0]!.assignmentPlan.lines.find((l) => l.month === "2026-06")!;
+    expect(line.hours).toBeCloseTo(hours, 6);
+    // 月の全部が契約期間の月は今までどおり
+    expect(m.memberMonths.find((x) => x.memberId === "M1" && x.month === "2026-08")!.plannedHours).toBe(weekdayHours("2026-08"));
   });
 });

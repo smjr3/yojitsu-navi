@@ -7,7 +7,8 @@
  * 単価は §6 の rateFor をそのまま使う（原価・着地見込みと同じ関数）。
  */
 import { isValidYearMonth, monthRange, type HolidayLookup } from "./calendar.js";
-import { contractCoversDate, periodShareAt } from "./periodDates.js";
+import { countedPlans, withoutAbsentPlans } from "./absentPlans.js";
+import { contractCoversDate, periodShareAt, type DatedPeriod } from "./periodDates.js";
 import { normalizeName } from "./normalize.js";
 import { roundYen } from "./cost.js";
 import { createEffectiveIndex, effectiveDateOf, effectiveStartDateOf, createMasterIndex, isLeftRecord, leaveKindOf, leftDateOf, leftMonthOf, memberAt, monthRateFor, rateFor, type EffectiveIndex, type MasterIndex } from "./masters.js";
@@ -91,23 +92,23 @@ export function buildMemberMonths(
   }
 
   // 計画（アサイン）。契約期間外の月・計算対象外の契約は数えない
-  const contractPeriod = new Map<string, { startMonth: YearMonth; endMonth: YearMonth }>();
+  const contractPeriod = new Map<string, DatedPeriod>();
   for (const r of results) contractPeriod.set(r.contract.contractId, r.contract);
-  for (const a of assignments) {
-    if (!Number.isFinite(a.allocation)) continue;
-    const c = contractPeriod.get(a.contractId);
+  for (const entered of assignments) {
+    if (!Number.isFinite(entered.allocation)) continue;
+    const c = contractPeriod.get(entered.contractId);
     if (!c) continue;
-    const from = a.startMonth > c.startMonth ? a.startMonth : c.startMonth;
-    const to = a.endMonth < c.endMonth ? a.endMonth : c.endMonth;
-    if (from > to) continue;
-    for (const month of monthRange(from, to)) {
-      const acc = cellOf(a.memberId, month, a.contractId);
-      // 開始日・終了日のある端の月は営業日で日割り（§123）
-      const share = a.allocation * periodShareAt(a, month, holidays);
-      acc.allocation += share;
-      // 月の途中で単価が変わる月は、アサインの期間に入る営業日の単価で重み付け（§186）
-      acc.allocRate += share * monthRateFor(masters, a.memberId, month, holidays, (d) => contractCoversDate(a, d)).hourlyRate;
-      acc.assignmentCount += 1;
+    // 不在の期間（§207）と契約期間の外の日（§208）は数えない
+    for (const a of countedPlans([entered], masters, c)) {
+      for (const month of monthRange(a.startMonth, a.endMonth)) {
+        const acc = cellOf(a.memberId, month, a.contractId);
+        // 開始日・終了日のある端の月は営業日で日割り（§123）
+        const share = a.allocation * periodShareAt(a, month, holidays);
+        acc.allocation += share;
+        // 月の途中で単価が変わる月は、アサインの期間に入る営業日の単価で重み付け（§186）
+        acc.allocRate += share * monthRateFor(masters, a.memberId, month, holidays, (d) => contractCoversDate(a, d)).hourlyRate;
+        acc.assignmentCount += 1;
+      }
     }
   }
 
@@ -118,7 +119,8 @@ export function buildMemberMonths(
     acc.outsideType ??= type;
     return acc;
   };
-  for (const o of outside.plans ?? []) {
+  // 不在の期間に掛かる予定は数えない（§207）
+  for (const o of withoutAbsentPlans(outside.plans ?? [], masters)) {
     if (!Number.isFinite(o.personMonths) || !isValidYearMonth(o.startMonth) || !isValidYearMonth(o.endMonth) || o.startMonth > o.endMonth) continue;
     for (const month of monthRange(o.startMonth, o.endMonth)) {
       const acc = outsideCell(o.memberId, month, o.type);
