@@ -17,7 +17,7 @@ const ROOT = join(__dirname, "..", "..");
 const DOCS = ["README.md", "CONTRIBUTING.md", "tests/e2e/README.md", ...readdirSync(join(ROOT, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)];
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf-8")) as { scripts: Record<string, string> };
 
-/** 切り離した後だけに出す説明（own の目印のコメントの中。SPEC §208）を除く。参照先は切り離したプロジェクトにだけある */
+/** 切り離した後だけに出す説明（own の目印のコメントの中。SPEC §209）を除く。参照先は切り離したプロジェクトにだけある */
 const visible = (text: string) => text.replace(/<!-- own:start\n[\s\S]*?own:end -->/g, "");
 /** コードブロックを除いた本文 */
 const prose = (text: string) => visible(text).replace(/```[\s\S]*?```/g, "");

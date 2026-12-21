@@ -197,7 +197,7 @@ CI/CD 変数・作業時間 API への切り替え・人事データの取り込
 画面もビルドも外部 CDN・外部サイトに接続しません。
 
 <!-- pkg:start -->
-導入したあと、パッケージの新しい版を待たずにプロジェクトの側だけで直していく形にするときは `yojitsu-navi eject`（テスト一式と保守の手引きを足し、パッケージで導入・更新する前提の説明を外す。[docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md#パッケージから切り離して自分たちで保守する)、SPEC §208）。
+導入したあと、パッケージの新しい版を待たずにプロジェクトの側だけで直していく形にするときは `yojitsu-navi eject`（テスト一式と保守の手引きを足し、パッケージで導入・更新する前提の説明を外す。[docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md#パッケージから切り離して自分たちで保守する)、SPEC §209）。
 
 npm パッケージは `yojitsu-navi` 1 つです。アプリ一式を作るコマンド（`yojitsu-navi init` など）と、ほかのプロジェクトから `import { … } from "yojitsu-navi"` で使える計算コア（`src/core/`）の両方が入っています（SPEC §84）。npmjs.com に公開します（MIT ライセンス、[LICENSE](LICENSE)。手順は [docs/RELEASE.md](docs/RELEASE.md)）。
 

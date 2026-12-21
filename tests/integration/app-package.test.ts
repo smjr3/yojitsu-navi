@@ -101,7 +101,7 @@ describe("パッケージの中身", () => {
 
   it("入るのは bin・lib・dist・template・sample・dev・own・README・LICENSE だけで、利用環境に配るファイルが揃っている", () => {
     const files = packed;
-    // dev・own は切り離すとき（eject）に足すもの（SPEC §208）
+    // dev・own は切り離すとき（eject）に足すもの（SPEC §209）
     expect(files.filter((f) => !/^(bin|lib|dist|template|sample|dev|own)\//.test(f) && !["README.md", "LICENSE", "package.json"].includes(f))).toEqual([]);
     for (const f of ["LICENSE", "bin/yojitsu-navi.mjs", "lib/project.mjs", "dist/gitlab-setup.mjs", "template/package.json", "template/package-lock.json", "template/.gitlab-ci.yml", "template/_gitignore", "template/config.json", "template/src/index.md", "template/data/contracts.csv", "template/docs/DEPLOY_GITLAB.md"]) {
       expect(files).toContain(f);
@@ -1348,7 +1348,7 @@ describe("yojitsu-navi の計算コア", () => {
   }, scaled(60_000));
 });
 
-describe("eject: パッケージから切り離す（SPEC §208）", () => {
+describe("eject: パッケージから切り離す（SPEC §209）", () => {
   let ej: any;
   const read = (dir: string, f: string) => readFileSync(join(dir, f), "utf-8");
   /** 本物のパッケージで作ったプロジェクト（本番のデータと設定に見立てた変更つき） */
