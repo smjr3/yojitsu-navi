@@ -232,6 +232,7 @@ async function main(argv) {
       title: rest.includes("--title") ? opt(rest, "title") : undefined,
       dryRun: rest.includes("--dry-run"),
       force: rest.includes("--force"),
+      exclude: out.file ? [out.file] : [],
       log: out.log,
     });
     return r.traces.length ? 3 : 0;

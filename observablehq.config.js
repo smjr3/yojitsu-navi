@@ -223,7 +223,7 @@ const PRERENDER_SCRIPT = `(() => {
       try {
         for (let i = 0; i < st.length; i++) {
           const k = st.key(i);
-          if (k && (k.startsWith("yojitsu-navi") || k.startsWith("yn-")) && k !== "yojitsu-navi:search-history" && !own.has(k)) out[name + k] = st.getItem(k);
+          if (k && (k.startsWith("yojitsu-navi:") || k.startsWith("yn-")) && k !== "yojitsu-navi:search-history" && !own.has(k)) out[name + k] = st.getItem(k);
         }
       } catch {}
     }

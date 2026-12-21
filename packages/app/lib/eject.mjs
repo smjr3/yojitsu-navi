@@ -1,4 +1,4 @@
-// プロジェクトをパッケージから切り離す（yojitsu-navi eject。SPEC §209）。Node の標準モジュールだけを使う
+// プロジェクトをパッケージから切り離す（yojitsu-navi eject。SPEC §210）。Node の標準モジュールだけを使う
 //
 // init・update で作ったプロジェクトを、このパッケージに頼らず自分たちで保守するリポジトリにする:
 //   - 配っていなかったテスト一式・変更の決まり（dev/）と、保守の手引き・見本のデータでテストを動かす仕組み（own/・sample/）を足す
@@ -217,10 +217,11 @@ function bundle(dir) {
 }
 
 const NAME_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const TITLE_NG = /["'`\\<>&${}\u0000-\u001f]/;
 
 /**
  * 切り離す
- * @param {{ pkgDir: string, version: string, dir: string, name?: string, title?: string, dryRun?: boolean, force?: boolean, log: (s: string) => void, detail?: (s: string) => void }} o
+ * @param {{ pkgDir: string, version: string, dir: string, name?: string, title?: string, dryRun?: boolean, force?: boolean, exclude?: string[], log: (s: string) => void, detail?: (s: string) => void }} o
  */
 export function eject(o) {
   const { pkgDir, version, dir, log } = o;
@@ -231,16 +232,20 @@ export function eject(o) {
   if (manifest.version !== version && !o.force) throw new CliError(`プロジェクトは ${manifest.version}、このコマンドは ${version} です。先に yojitsu-navi upgrade でこの版にしてから実行してください`);
   if (o.name !== undefined && !NAME_RE.test(o.name)) throw new CliError("--name は英小文字で始まる、英小文字・数字・ハイフンの名前にしてください（例 budget-board）");
   if (o.title !== undefined && !o.title.trim()) throw new CliError("--title のあとに画面に出す名前を書いてください");
+  // ソースの文字列・HTML・Markdown にそのまま入るので、区切りになる文字は受け付けない
+  if (o.title !== undefined && TITLE_NG.test(o.title)) throw new CliError("--title に使えない文字があります（引用符 \" ' `、\\、< > & $ { }、改行は使えません）");
   const repo = git(dir, ["rev-parse", "--is-inside-work-tree"]).out.trim() === "true";
+  // --log の書き出し先はこのコマンドが作ったもの。変更にも、書き換える対象にも数えない
+  const skip = (o.exclude ?? []).map((p) => posix(relative(dir, p))).filter((p) => p && !p.startsWith("..") && !/^[A-Za-z]:/.test(p));
   if (repo && !o.force && !o.dryRun) {
-    const dirty = git(dir, ["status", "--porcelain", "--untracked-files=all"]).out.trim();
+    const dirty = git(dir, ["status", "--porcelain", "--untracked-files=all", "--", ".", ...skip.map((p) => `:(exclude,literal)${p}`)]).out.trim();
     if (dirty) throw new CliError("コミットしていない変更があります。コミットするか取り消してから実行してください（--dry-run なら変えずに確かめられます）");
   }
   const names = { name: o.name, title: o.title?.trim() };
 
   // 1. 今のプロジェクトのファイル ＋ 足すファイル → 切り離した後の中身（メモリの中で作り、確かめてから書く）
   const listed = repo ? git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).out.split("\0").filter(Boolean) : walk(dir).map((abs) => posix(relative(dir, abs)));
-  const current = listed.filter((f) => f !== MANIFEST && !f.startsWith(".git/") && !f.startsWith("node_modules/") && existsSync(join(dir, f)));
+  const current = listed.filter((f) => f !== MANIFEST && !skip.includes(f) && !f.startsWith(".git/") && !f.startsWith("node_modules/") && existsSync(join(dir, f)));
   /** @type {Map<string, Buffer | null>} null は消す */
   const plan = new Map();
   const added = [];

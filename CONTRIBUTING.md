@@ -80,6 +80,6 @@ own:end -->
 - 文書・コメント・設定に個人のアカウント名・トークン・パスワードを書かない（接続先は `config.json` と CI/CD 変数で渡す）
 own:end -->
 <!-- pkg:start -->
-- パッケージで導入・更新するときだけの説明（`yojitsu-navi …` のコマンド・版上げ・公開）は、文書では HTML のコメントの目印 `pkg:start`〜`pkg:end` で囲む。切り離したプロジェクト（`yojitsu-navi eject`）だけに出す説明は `own:start`〜`own:end` のコメントの中に書く（中の図の矢印は `--\>`）。目印を書けないファイル・文の途中は `packages/app/lib/eject-edits.mjs` の置き換えの表に足す。表の元の文を変えたら表も直す（SPEC §209。`tests/unit/eject.test.ts` が、置き換えの漏れと言い回しの残りを止める）
+- パッケージで導入・更新するときだけの説明（`yojitsu-navi …` のコマンド・版上げ・公開）は、文書では HTML のコメントの目印 `pkg:start`〜`pkg:end` で囲む。切り離したプロジェクト（`yojitsu-navi eject`）だけに出す説明は `own:start`〜`own:end` のコメントの中に書く（中の図の矢印は `--\>`）。目印を書けないファイル・文の途中は `packages/app/lib/eject-edits.mjs` の置き換えの表に足す。表の元の文を変えたら表も直す（SPEC §210。`tests/unit/eject.test.ts` が、置き換えの漏れと言い回しの残りを止める）
 - 文書・コマンドの表示・画面の文言に「社内」「持ち込む」を書かない（導入先に依存しない言い方にする。パッケージと対になる側は「プロジェクト」、導入する環境は「導入先」。SPEC §159。`tests/unit/neutral-wording.test.ts` が検査）
 <!-- pkg:end -->

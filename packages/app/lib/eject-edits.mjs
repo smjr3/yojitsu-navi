@@ -1,7 +1,7 @@
-// 切り離し（eject。SPEC §209）で外す節・消すファイル・個別の置き換え。lib/eject.mjs が使う
+// 切り離し（eject。SPEC §210）で外す節・消すファイル・個別の置き換え。lib/eject.mjs が使う
 
 /** 仕様書（docs/SPEC.md）のうち、パッケージの組み立て・公開・導入・更新だけを書いた節 */
-export const SPEC_DROP_SECTIONS = [38, 43, 44, 82, 83, 84, 85, 91, 93, 94, 104, 121, 151, 159, 209];
+export const SPEC_DROP_SECTIONS = [38, 43, 44, 82, 83, 84, 85, 91, 93, 94, 104, 121, 151, 159, 210];
 
 /** 切り離したプロジェクトから消すファイル（パッケージで導入・更新するためだけのもの） */
 export const REMOVE_FILES = ["LICENSE", "docs/RELEASE.md", "docs/PROJECT_HANDOVER.md", "scripts/lib/config-migrate.mjs"];

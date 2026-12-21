@@ -32,7 +32,7 @@ const TEMPLATE = join(PKG, "template");
 const DIST = join(PKG, "dist");
 const DEPS = join(PKG, "deps");
 const SAMPLE = join(PKG, "sample");
-/** 切り離したプロジェクトに足すファイル（テスト一式・変更の決まり。eject が使う。SPEC §209） */
+/** 切り離したプロジェクトに足すファイル（テスト一式・変更の決まり。eject が使う。SPEC §210） */
 const DEV = join(PKG, "dev");
 /** scripts/lib から packages/app/lib に写すもの（yojitsu-navi コマンドが使う） */
 const SHARED_LIB = ["ci-files.mjs", "ci-local.mjs", "config-schema.mjs", "config-migrate.mjs", "install-stamp.mjs"];
@@ -96,7 +96,7 @@ for (const f of templateFiles(ROOT)) {
   else put(to, buf);
 }
 
-// dev/: 利用環境に配っていないテスト一式・変更の決まり（eject で切り離すときにプロジェクトへ足す。SPEC §209）
+// dev/: 利用環境に配っていないテスト一式・変更の決まり（eject で切り離すときにプロジェクトへ足す。SPEC §210）
 for (const f of devFiles(ROOT)) put(join(DEV, f), readFileSync(join(ROOT, f)));
 
 // lib/: CI の確かめ・移し替え（scripts/lib/ のもの）を写す。プロジェクトの npm run ci:check と yojitsu-navi コマンドで同じものを使う（git には入れない。.gitignore）
