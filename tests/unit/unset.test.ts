@@ -159,7 +159,7 @@ describe("契約期間外の実績（OUT_OF_PERIOD）", () => {
   });
 });
 
-describe("下書きと見出しに足した列（Codex の指摘）", () => {
+describe("下書きと見出しに足した列（レビューの指摘）", () => {
   const text = "key,hourly_rate,effective_from\nSE,1000,2025-04\nPM,2000,2025-04\n";
   it("仮にした行の provisional 列は下書きの保存・復元・当て直しで消えない", () => {
     const doc = updateRow(withColumn(parseMasterDoc("rates", text), "provisional"), "o0", { provisional: "1" });
@@ -182,7 +182,7 @@ describe("下書きと見出しに足した列（Codex の指摘）", () => {
   });
 });
 
-describe("リソース計画の担当チームも顧客の既定を使う（Codex の指摘）", () => {
+describe("リソース計画の担当チームも顧客の既定を使う（レビューの指摘）", () => {
   it("planSourcesFromDocs: team_id が空なら顧客の既定、書いた案件はそのまま", () => {
     const docs = {
       teams: parseMasterDoc("teams", "team_id,name,parent_team_id,effective_from\nT1,一課,,2025-04\n"),

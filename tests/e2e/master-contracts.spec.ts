@@ -132,7 +132,7 @@ test("メモの修正（§152）: 登録済みの案件のメモを後から直�
   await expect(row).not.toContainText("変更");
 });
 
-test("改行入りのメモ（§152・Codex 指摘）: メモは複数行の欄で、金額だけ直しても改行は消えない。ダウンロードした CSV は金額だけ変わる", async ({ page }) => {
+test("改行入りのメモ（§152・レビューの指摘）: メモは複数行の欄で、金額だけ直しても改行は消えない。ダウンロードした CSV は金額だけ変わる", async ({ page }) => {
   const note = "1行目\n2行目";
   const text = CONTRACTS_TEXT.replace(/^(C001,.*?,48000000,[^,]*,)FY2025/m, `$1"${note}"`);
   expect(text).not.toBe(CONTRACTS_TEXT);
@@ -172,7 +172,7 @@ test("金額の修正は過去の月の予算が変わることを知らせる�
   await d.locator('[data-role="submit"]').click();
   await expect(first).toContainText("1円");
   await expect(first).toContainText("変更");
-  // CSV の読み込みと同じく、カンマ区切り・全角・「円」付きの金額も円で表示し、数値として並べる（Codex 指摘）
+  // CSV の読み込みと同じく、カンマ区切り・全角・「円」付きの金額も円で表示し、数値として並べる（レビューの指摘）
   await first.getByRole("button", { name: "修正" }).click();
   await d.locator("#yn-me-f-total_amount").fill("９,９９９,９９９,９９９円");
   await d.locator('[data-role="submit"]').click();

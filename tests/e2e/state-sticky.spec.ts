@@ -26,7 +26,7 @@ test("前の版で覚えた値は、単位だけ捨てて期間などは引き�
       sessionStorage.setItem("seeded", "1");
     }
   });
-  // 前の版が URL にも書いていた単位（unit=m）で開いても、単位は新しい既定（Codex 指摘）
+  // 前の版が URL にも書いていた単位（unit=m）で開いても、単位は新しい既定（レビューの指摘）
   await gotoPage(page, "/contracts?view=table&unit=m");
   await expect(page.locator("#yn-filter-unit")).toHaveValue("yen");
   await expect(pressed(page, "data-preset")).toHaveAttribute("data-preset", "thisMonth");

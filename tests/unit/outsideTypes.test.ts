@@ -242,7 +242,7 @@ describe("契約外予定の検証（§50.1）", () => {
   });
 });
 
-describe("Codex 指摘（#33）: 種別の表記ゆれ・契約の外の月", () => {
+describe("レビューの指摘: 種別の表記ゆれ・契約の外の月", () => {
   const base = () =>
     dataset({
       contracts: [contract({ contractId: "C1", customerName: "ABC", projectName: "保守", teamId: "T1", startMonth: m(0), endMonth: m(8), totalAmount: 900_000 })],

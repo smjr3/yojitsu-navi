@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { isAllowedImage, isImage } from "./lib/image-detect.mjs";
 import { checkCiFiles, describeCiProblems } from "./lib/ci-files.mjs";
-import { isShipped, starterData, testClosure, userPackageJson, userPackageLock } from "../packages/app/lib/template-files.mjs";
+import { isDevExtra, isShipped, starterData, testClosure, userPackageJson, userPackageLock } from "../packages/app/lib/template-files.mjs";
 import { packageGuardProblems } from "./lib/package-guard.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -32,6 +32,8 @@ const TEMPLATE = join(PKG, "template");
 const DIST = join(PKG, "dist");
 const DEPS = join(PKG, "deps");
 const SAMPLE = join(PKG, "sample");
+/** 切り離したプロジェクトに足すファイル（テスト一式・変更の決まり。eject が使う。SPEC §208） */
+const DEV = join(PKG, "dev");
 /** scripts/lib から packages/app/lib に写すもの（yojitsu-navi コマンドが使う） */
 const SHARED_LIB = ["ci-files.mjs", "ci-local.mjs", "config-schema.mjs", "config-migrate.mjs", "install-stamp.mjs"];
 
@@ -44,6 +46,16 @@ function templateFiles(root) {
   const tests = testClosure(root);
   return [...new Set(out.split("\0").filter(Boolean))]
     .filter((f) => isShipped(f, tests))
+    .filter((f) => existsSync(join(root, f)))
+    .sort();
+}
+
+/** 利用環境に配っていないもののうち、切り離したプロジェクトに足すもの */
+function devFiles(root) {
+  const out = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { cwd: root, encoding: "utf-8" });
+  const tests = testClosure(root);
+  return [...new Set(out.split("\0").filter(Boolean))]
+    .filter((f) => isDevExtra(f, tests))
     .filter((f) => existsSync(join(root, f)))
     .sort();
 }
@@ -67,6 +79,7 @@ if (guardProblems.length) {
 //    package.json・package-lock.json の名前は yojitsu-navi-site にする（コマンドと同じ名前だとプロジェクトの中で npx yojitsu-navi が動かない）
 rmSync(TEMPLATE, { recursive: true, force: true });
 rmSync(SAMPLE, { recursive: true, force: true });
+rmSync(DEV, { recursive: true, force: true });
 const put = (to, body) => {
   mkdirSync(dirname(to), { recursive: true });
   writeFileSync(to, body);
@@ -82,6 +95,9 @@ for (const f of templateFiles(ROOT)) {
   else if (f === "package-lock.json") put(to, userPackageLock(buf.toString("utf-8")));
   else put(to, buf);
 }
+
+// dev/: 利用環境に配っていないテスト一式・変更の決まり（eject で切り離すときにプロジェクトへ足す。SPEC §208）
+for (const f of devFiles(ROOT)) put(join(DEV, f), readFileSync(join(ROOT, f)));
 
 // lib/: CI の確かめ・移し替え（scripts/lib/ のもの）を写す。プロジェクトの npm run ci:check と yojitsu-navi コマンドで同じものを使う（git には入れない。.gitignore）
 for (const f of SHARED_LIB) cpSync(join(ROOT, "scripts/lib", f), join(PKG, "lib", f));

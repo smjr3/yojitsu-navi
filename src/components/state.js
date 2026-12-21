@@ -129,7 +129,7 @@ function readOldStorage() {
     const obj = JSON.parse(localStorage.getItem(OLD_STORAGE_KEY) ?? "null");
     if (!obj || typeof obj !== "object") return null;
     const { unit: _unit, ...rest } = obj;
-    // 前の版は開いた画面の URL にも単位を書いていたので、その URL（unit=m など）で単位が戻らないよう印を付ける（Codex 指摘）
+    // 前の版は開いた画面の URL にも単位を書いていたので、その URL（unit=m など）で単位が戻らないよう印を付ける（レビューの指摘）
     return { ...rest, [UNIT_RESET]: true };
   } catch {
     return null;
@@ -266,7 +266,7 @@ export function createStore(model, options = {}) {
     addEventListener("storage", (e) => {
       if (e.key !== STORAGE_KEY || !e.newValue || (typeof document !== "undefined" && document.prerendering)) return;
       const s = readStorage();
-      // 保存し直さない（このタブのチームで、操作したタブの保存を上書きしない。Codex 指摘）
+      // 保存し直さない（このタブのチームで、操作したタブの保存を上書きしない。レビューの指摘）
       if (s) store.set(latestOf(s), { save: false });
     });
   }

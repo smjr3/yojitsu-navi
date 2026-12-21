@@ -85,6 +85,7 @@ flowchart TB
 
 Node 20 以上（CI は Node 22）。
 
+<!-- pkg:start -->
 ```bash
 npm install
 npx tsx scripts/generate-dummy.ts --asOf 2026-10-27   # ダミーデータを data/ に作り直す（リポジトリと同じ。--asOf を省くと今日の年度で作る。約 10 万行）
@@ -92,6 +93,22 @@ npm run validate                                      # データ検証（CI と
 npm run dev                                           # http://localhost:3000（data/ や config.json を変えると自動で作り直す）
 ```
 
+<!-- pkg:end -->
+<!-- own:start
+```bash
+npm ci
+npm run validate                      # データ検証（CI と同じ。data/ の本番のデータを確かめる）
+npm run dev                           # http://localhost:3000（data/ や config.json を変えると自動で作り直す）
+```
+
+見本のデータ（架空の会社）の画面で確かめたいときは、作業用の写しの中で動かします（本番の `data/` は変わりません。[docs/MAINTENANCE.md](docs/MAINTENANCE.md)）。
+
+```bash
+npm run test:sample -- sync           # .test-work/ に、data/ と config.json を見本に入れ替えた写しを作る
+cd .test-work && npm run dev
+```
+
+own:end -->
 | コマンド | 内容 |
 |---|---|
 | `npm run check` | 型チェック + データ検証 + テスト（unit / property / integration） |
@@ -143,6 +160,7 @@ flowchart LR
 
 ## 公開（GitLab Pages）
 
+<!-- pkg:start -->
 npm パッケージ（`.tgz` 1 つ）で導入します。`npm run app:pack` で作り、導入先で `yojitsu-navi init` するとプロジェクトのフォルダができ、push すれば Pages まで流れます。新しい版は `yojitsu-navi upgrade`（`update` からビルドまでを 1 回で確かめる。依存・テストは要るときだけ動かし、`--dry-run` で先に止まらずに進めるかを確かめられる。SPEC §94・§104）か `yojitsu-navi update` で `data/` と `config.json` を残したまま入れ替えます（プロジェクトで変えたファイルがあれば上書きの前に止まり、`--dry-run` で差分を確かめられます。前のファイルは `.yojitsu-navi-backup/` に残ります）。`init` は `data/` を空（見出しの行だけ）で作ります（試すだけなら `--sample` でサンプル入り）。開発元だけのテスト・スクリプトはパッケージに入れず、導入先のプロジェクトのテストは運用に要るもの（取り込み・データ検証・CI）だけです（SPEC §93）。GitLab の URL はパッケージに入れず、`init` するときに入れます（[docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md)）。
 
 ```mermaid
@@ -159,13 +177,37 @@ flowchart LR
 GitLab 側の推奨構成（グループ・プロジェクト・保護ブランチ・権限・トークン）、展開の手順、導入時に確認することのチェックリストは [docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md) にあります。
 プロジェクトの設定は `GITLAB_TOKEN=… npm run gitlab:setup -- --api <URL> --project <グループ/プロジェクト>` で確認でき、`--apply` で推奨値に直せます。
 
+<!-- pkg:end -->
+<!-- own:start
+既定ブランチ（`main`）に入った変更は、GitLab CI がデータ検証・ビルドして GitLab Pages に公開します。
+
+```mermaid
+flowchart LR
+  mr["MR を承認"] --\> build["データ検証 → ビルド"]
+  build --\>|"エラーなら止める"| stop["公開しない<br>前の画面のまま"]
+  build --\>|"検証に通る"| pages["pages ジョブ<br>既定ブランチだけ公開"]
+```
+
+`.gitlab-ci.yml` のパイプラインは `build`（データ検証とビルド）→ `pages` です。既定ブランチでは `pages` ジョブが `dist/` を公開します。テスト（`test` ジョブ）は既定で動かしません（CI/CD 変数 `YOJITSU_RUN_TESTS=1` で動く。プログラムを変えたら PC で `npm run check` と `npm run test:e2e` を通す）。
+GitLab 側の構成（グループ・プロジェクト・保護ブランチ・権限・トークン）と確認することのチェックリストは [docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md) にあります。
+プロジェクトの設定は `GITLAB_TOKEN=… npm run gitlab:setup -- --api <URL> --project <グループ/プロジェクト>` で確認でき、`--apply` で推奨値に直せます。
+
+own:end -->
 CI/CD 変数・作業時間 API への切り替え・人事データの取り込み・マスタ編集の設定は [docs/OPERATIONS.md](docs/OPERATIONS.md) にあります。
 画面もビルドも外部 CDN・外部サイトに接続しません。
+
+<!-- pkg:start -->
+導入したあと、パッケージの新しい版を待たずにプロジェクトの側だけで直していく形にするときは `yojitsu-navi eject`（テスト一式と保守の手引きを足し、パッケージで導入・更新する前提の説明を外す。[docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md#パッケージから切り離して自分たちで保守する)、SPEC §208）。
 
 npm パッケージは `yojitsu-navi` 1 つです。アプリ一式を作るコマンド（`yojitsu-navi init` など）と、ほかのプロジェクトから `import { … } from "yojitsu-navi"` で使える計算コア（`src/core/`）の両方が入っています（SPEC §84）。npmjs.com に公開します（MIT ライセンス、[LICENSE](LICENSE)。手順は [docs/RELEASE.md](docs/RELEASE.md)）。
 
 開発元の GitHub Actions（`.github/workflows/ci.yml`。配るパッケージには入らない）は Pull Request と `main` への push（マージ）で動き、作業ブランチへの push だけでは動きません。E2E は Pull Request では縮小版（`npm run test:e2e:smoke`）、`main` では全件です。また `*.md`（`src/` の画面は除く）・`docs/`・`.gitlab-ci.yml` などテストに関係ないファイルだけの変更では起動しません。文書の変更では代わりに軽い検査（`docs.yml`: リンク切れ・画像を置いていないか）だけが動きます。画像はリポジトリ全体で置きません（拡張子と中身で検査。どうしても必要なものだけ `tests/unit/docs-links.test.ts` の許可リストに理由つきで足す）。
 
+<!-- pkg:end -->
+<!-- own:start
+画像はリポジトリ全体で置きません（拡張子と中身で検査。どうしても必要なものだけ `tests/unit/docs-links.test.ts` の許可リストに理由つきで足す）。
+
+own:end -->
 ## ドキュメント
 
 | 文書 | 内容 |

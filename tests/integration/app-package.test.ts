@@ -1,6 +1,6 @@
 /**
  * npm パッケージ yojitsu-navi（SPEC §44・§84。パッケージはこれ 1 つ）
- * - npm run app:build が通り、パッケージに入るのは bin・lib・dist・template・README だけ（依存なし）
+ * - npm run app:build が通り、パッケージに入るのは bin・lib・dist・template・sample・dev・own・README だけ（依存なし）
  * - template はリポジトリのファイル一式（.github/ を除く）。個人・会社の情報と接続先を含まない
  * - init: フォルダ・.gitignore・記録（.yojitsu-navi.json）・接続先（config.json と git remote）・最初のコミット
  * - update: data/ と config.json を変えない・消えたファイルを消す・プロジェクトで変えたファイルがあれば止まる（--dry-run・--overwrite・--keep-local）・
@@ -99,9 +99,10 @@ describe("パッケージの中身", () => {
     expect(pkgJson.repository).toEqual({ type: "git", url: expect.stringMatching(/^git\+https:\/\/github\.com\/[^/]+\/yojitsu-navi\.git$/) });
   });
 
-  it("入るのは bin・lib・dist・template・sample・README・LICENSE だけで、利用環境に配るファイルが揃っている", () => {
+  it("入るのは bin・lib・dist・template・sample・dev・own・README・LICENSE だけで、利用環境に配るファイルが揃っている", () => {
     const files = packed;
-    expect(files.filter((f) => !/^(bin|lib|dist|template|sample)\//.test(f) && !["README.md", "LICENSE", "package.json"].includes(f))).toEqual([]);
+    // dev・own は切り離すとき（eject）に足すもの（SPEC §208）
+    expect(files.filter((f) => !/^(bin|lib|dist|template|sample|dev|own)\//.test(f) && !["README.md", "LICENSE", "package.json"].includes(f))).toEqual([]);
     for (const f of ["LICENSE", "bin/yojitsu-navi.mjs", "lib/project.mjs", "dist/gitlab-setup.mjs", "template/package.json", "template/package-lock.json", "template/.gitlab-ci.yml", "template/_gitignore", "template/config.json", "template/src/index.md", "template/data/contracts.csv", "template/docs/DEPLOY_GITLAB.md"]) {
       expect(files).toContain(f);
     }
@@ -1344,5 +1345,131 @@ describe("yojitsu-navi の計算コア", () => {
     expect(good.status).toBe(0);
     expect(bad.status).not.toBe(0);
     expect(bad.stdout).toMatch(/TS2322/);
+  }, scaled(60_000));
+});
+
+describe("eject: パッケージから切り離す（SPEC §208）", () => {
+  let ej: any;
+  const read = (dir: string, f: string) => readFileSync(join(dir, f), "utf-8");
+  /** 本物のパッケージで作ったプロジェクト（本番のデータと設定に見立てた変更つき） */
+  function project(name: string): string {
+    const dir = join(work, name);
+    app.init({ pkgDir: PKG, version: pkgJson.version, dir, log });
+    writeFileSync(join(dir, "config.json"), read(dir, "config.json").replace(/\n$/, "\n\n"));
+    writeFileSync(join(dir, "data", "contracts.csv"), `${read(dir, "data/contracts.csv")}C900,本番の顧客 yojitsu-navi 予実ナビ,,,,,,\n`);
+    writeFileSync(join(dir, "local-note.md"), "プロジェクトで足したファイル。yojitsu-navi update で更新する\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "本番のデータ");
+    return dir;
+  }
+  beforeAll(async () => {
+    ej = await import(pathToFileURL(join(PKG, "lib", "eject.mjs")).href);
+  });
+
+  it("パッケージに、切り離すときに足すもの（テスト一式・変更の決まり・保守の手引き・テストを動かす仕組み）が入っている", () => {
+    for (const f of ["dev/CONTRIBUTING.md", "dev/tests/e2e/playwright.config.ts", "dev/tests/unit/budget.test.ts", "own/docs/MAINTENANCE.md", "own/scripts/test-sample.mjs", "own/CHANGELOG.md", "lib/eject.mjs", "lib/eject-edits.mjs"]) expect(packed, f).toContain(f);
+    // 組み立て・公開のためのもの、開発の経緯の記録は入れない
+    expect(packed.filter((f) => /^dev\/(?:packages|\.github)\/|CLAUDE\.md|PROJECT_HANDOVER|RELEASE\.md|check-publish|bump-version|app-package\.test/.test(f))).toEqual([]);
+    expect(packed.filter((f) => /PROJECT_HANDOVER|RELEASE\.md/.test(f))).toEqual([]);
+  });
+
+  it("--dry-run は何も変えずに、足す・書き換える・消すファイルを出す。残る言い回しはプロジェクトで足したファイルの分だけ", () => {
+    const dir = project("eject-dry");
+    const out: string[] = [];
+    const r = ej.eject({ pkgDir: PKG, version: pkgJson.version, dir, dryRun: true, log: (s: string) => out.push(s) });
+    expect(r.applied).toBe(false);
+    expect(git(dir, "status", "--porcelain")).toBe("");
+    expect(r.missed).toEqual([]);
+    expect(r.added).toEqual(expect.arrayContaining(["CONTRIBUTING.md", "docs/MAINTENANCE.md", "scripts/test-sample.mjs", "tests/sample/config.json", "tests/sample/data/contracts.csv", "tests/e2e/smoke.spec.ts"]));
+    expect(r.removed).toEqual(expect.arrayContaining(["LICENSE", "scripts/lib/config-migrate.mjs"]));
+    // プロジェクトで足したファイルは書き換えず、残っている場所を知らせる。本番のデータ・設定は見ない
+    expect(r.traces.map((t: { path: string }) => t.path)).toEqual(["local-note.md"]);
+    expect(out.join("\n")).toMatch(/何も変えていません/);
+  }, scaled(60_000));
+
+  it("切り離す: 記録・LICENSE を消し、テスト一式と手引きを足し、言い回しを直す。data/・config.json は変えない", () => {
+    const dir = project("eject-run");
+    rmSync(join(dir, "local-note.md"));
+    git(dir, "commit", "-q", "-am", "足したファイルを消す");
+    mkdirSync(join(dir, ".yojitsu-navi-backup", "x"), { recursive: true });
+    mkdirSync(join(dir, ".yojitsu-navi-log"), { recursive: true });
+    const before = { config: read(dir, "config.json"), contracts: read(dir, "data/contracts.csv"), local: read(dir, ".gitlab-ci.local.yml") };
+    const out: string[] = [];
+    const r = ej.eject({ pkgDir: PKG, version: pkgJson.version, dir, log: (s: string) => out.push(s) });
+    expect(r.traces).toEqual([]);
+    expect(r.missed).toEqual([]);
+    expect(read(dir, "config.json")).toBe(before.config);
+    expect(read(dir, "data/contracts.csv")).toBe(before.contracts);
+    for (const f of [".yojitsu-navi.json", "LICENSE", ".yojitsu-navi-log", ".yojitsu-navi-backup", "docs/RELEASE.md", "docs/PROJECT_HANDOVER.md", "CLAUDE.md", "packages"]) expect(existsSync(join(dir, f)), f).toBe(false);
+    expect(existsSync(join(dir, ".backup-old", "x"))).toBe(true);
+    const pkg = JSON.parse(read(dir, "package.json"));
+    expect(pkg).toMatchObject({ name: "yojitsu-navi", private: true, license: "UNLICENSED", version: pkgJson.version });
+    expect(pkg.scripts).toMatchObject({ test: "node scripts/test-sample.mjs unit", "test:e2e": "node scripts/test-sample.mjs e2e", "test:ci": "node scripts/test-sample.mjs ci", check: "npm run typecheck && npm run validate && npm run test" });
+    // 依存は変えない（package-lock.json は名前とライセンスの表記だけ）
+    expect(pkg.dependencies).toEqual(rootJson.dependencies);
+    expect(pkg.devDependencies).toEqual(rootJson.devDependencies);
+    const lock = JSON.parse(read(dir, "package-lock.json"));
+    const rootLock = JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf-8"));
+    expect(lock.packages[""].license).toBe("UNLICENSED");
+    expect(Object.keys(lock.packages)).toEqual(Object.keys(rootLock.packages));
+    expect(lock.packages["node_modules/xlsx"]).toEqual(rootLock.packages["node_modules/xlsx"]);
+    // 外部のライセンスの表記は残す
+    expect(read(dir, "src/fonts/OFL.txt")).toBe(readFileSync(join(ROOT, "src/fonts/OFL.txt"), "utf-8"));
+    // CI の test ジョブは見本のデータの写しで動かす。CI が使うファイルは揃っている
+    expect(read(dir, ".gitlab-ci.yml")).toContain("    - npm run test:ci\n");
+    expect(read(dir, ".gitlab-ci.yml")).not.toMatch(/npx vitest/);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "切り離す");
+    expect(() => app.check({ dir, log })).not.toThrow();
+    // 文書: 目印が残らず、手引きへのリンクがある。変更履歴は切り離した版から
+    expect(read(dir, "README.md")).toContain("docs/MAINTENANCE.md");
+    expect(read(dir, "CHANGELOG.md")).toContain(`## ${pkgJson.version}`);
+    expect(read(dir, "CHANGELOG.md")).not.toMatch(/## 0\.1\.0/);
+    expect(read(dir, "docs/SPEC.md")).toMatch(/^## 44\. （欠番）$/m);
+    expect(read(dir, ".gitignore")).toMatch(/^\.test-work\/$/m);
+    expect(read(dir, ".gitignore")).not.toMatch(/packages\/|yojitsu-navi/);
+    // .gitlab-ci.local.yml は先頭の説明だけ変わる（項目はそのまま）
+    const strip = (t: string) => t.split("\n").filter((l) => !l.startsWith("#")).join("\n");
+    expect(strip(read(dir, ".gitlab-ci.local.yml"))).toBe(strip(before.local));
+    // もう一度は実行できない（記録が無い）
+    expect(() => ej.eject({ pkgDir: PKG, version: pkgJson.version, dir, log })).toThrow(/\.yojitsu-navi\.json がありません/);
+    expect(out.join("\n")).toMatch(/次に行うこと/);
+  }, scaled(120_000));
+
+  it("--name・--title で名前を付け替える（保存のキーは変えない）。見本のデータの写しを作れる", async () => {
+    const dir = project("eject-name");
+    rmSync(join(dir, "local-note.md"));
+    git(dir, "commit", "-q", "-am", "足したファイルを消す");
+    const r = ej.eject({ pkgDir: PKG, version: pkgJson.version, dir, name: "budget-board", title: "予算ボード", log });
+    expect(r.traces).toEqual([]);
+    expect(JSON.parse(read(dir, "package.json")).name).toBe("budget-board");
+    expect(JSON.parse(read(dir, "package-lock.json")).name).toBe("budget-board");
+    expect(read(dir, "README.md")).toMatch(/^# 予算ボード$/m);
+    expect(read(dir, "src/components/state.js")).toContain('"yojitsu-navi:state:v3"');
+    expect(read(dir, "src/i18n/ja.js")).not.toContain("予実ナビ");
+    // 本番のデータは名前が入っていても変えない
+    expect(read(dir, "data/contracts.csv")).toContain("本番の顧客 yojitsu-navi 予実ナビ");
+    // 見本のデータの写し: プログラムは今のもの、data/ と config.json は見本。本番の data/ は写さない
+    // 依存は開発元のものをつなぐ（テストの実行中に空の node_modules/ ができていることがあるので、あれば消す）
+    rmSync(join(dir, "node_modules"), { recursive: true, force: true });
+    symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+    const s = await runAsync(process.execPath, ["scripts/test-sample.mjs", "sync"], { cwd: dir });
+    expect(s.stderr).toBe("");
+    expect(s.status).toBe(0);
+    const w = join(dir, ".test-work");
+    expect(read(w, "data/contracts.csv")).toBe(readFileSync(join(ROOT, "data/contracts.csv"), "utf-8"));
+    expect(read(w, "data/contracts.csv")).not.toContain("本番の顧客");
+    expect(read(w, "package.json")).toBe(read(dir, "package.json"));
+    expect(existsSync(join(w, "tests", "sample"))).toBe(false);
+    expect(git(dir, "status", "--porcelain", "--", ".test-work")).toBe("");
+  }, scaled(180_000));
+
+  it("版が違う・コミットしていない変更がある・名前の形が違うときは止まる", () => {
+    const dir = project("eject-guard");
+    expect(() => ej.eject({ pkgDir: PKG, version: "99.0.0", dir, log })).toThrow(/先に yojitsu-navi upgrade/);
+    expect(() => ej.eject({ pkgDir: PKG, version: pkgJson.version, dir, name: "Budget Board", log })).toThrow(/--name/);
+    writeFileSync(join(dir, "README.md"), "x\n");
+    expect(() => ej.eject({ pkgDir: PKG, version: pkgJson.version, dir, log })).toThrow(/コミットしていない変更/);
+    expect(existsSync(join(dir, ".yojitsu-navi.json"))).toBe(true);
   }, scaled(60_000));
 });

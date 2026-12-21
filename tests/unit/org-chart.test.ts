@@ -111,7 +111,7 @@ describe("loadLevelOf", () => {
   });
 });
 
-describe("orgChartAt: 組織の付け替えとリーダー名（Codex レビュー）", () => {
+describe("orgChartAt: 組織の付け替えとリーダー名（レビューの指摘）", () => {
   const ds2 = dataset({
     contracts: [contract({ contractId: "A", customerName: "A社", teamId: "T1", startMonth: "2026-04", endMonth: "2027-03", totalAmount: 1_200_000 })],
     mappings: [rule("A社", "", "A")],

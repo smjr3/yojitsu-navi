@@ -114,6 +114,7 @@ flowchart TD
 | Merge checks | Pipelines must succeed（検証が通るまでマージできない） |
 | マージ後 | ソースブランチを削除 |
 
+<!-- pkg:start -->
 ## 展開の手順
 
 ```mermaid
@@ -164,6 +165,20 @@ git push -u origin main
 - git の履歴は新しく始まるので、開発元のアカウント名などは入りません。
 - 最後に、CI（`.gitlab-ci.yml`）が使うファイルがそろってコミットされているかを確かめます。足りないと一覧が出て止まります（SPEC §85）。
 
+<!-- pkg:end -->
+<!-- own:start
+## 設定を確かめ直す手順
+
+動いているプロジェクトの設定を確かめ直すとき・別のグループやサーバへ移すときの手順です。
+
+```mermaid
+flowchart LR
+  s2["2. gitlab:setup で<br>設定を確認・適用"] --\> s3["3. メンバーを追加"]
+  s3 --\> s4["4. Runner と<br>CI/CD 変数"]
+  s4 --\> s5["5. 公開と接続を確認"]
+```
+
+own:end -->
 ### 2. プロジェクトの設定を確認・適用する
 
 手順 1 のフォルダで実行します。トークンは Owner か Maintainer の人の Personal Access Token（scope `api`）で、実行するとその場で聞かれます（画面には出ません。環境変数 `GITLAB_TOKEN` でも渡せます）。
@@ -232,6 +247,7 @@ Runner は **Windows・Linux のどちらでも**動きます（SPEC §79。`.gi
 2. Deploy > **Pages** に公開 URL が出る（例: `https://yojitsu-navi.pages.<ドメイン>/yojitsu-navi/`。「Use unique domain」が有効なら `https://yojitsu-navi-xxxx.pages.<ドメイン>/`。どちらでも動きます）。
 3. 下の「導入時に確認すること」を順に確かめる。
 
+<!-- pkg:start -->
 ## 新しい版にする
 
 開発元から新しい版の `.tgz` を受け取ったら、手順 1 のフォルダ（`main` を最新にしたもの）で実行します。
@@ -454,6 +470,40 @@ yojitsu-navi reset-data             # 上のとおりに直す（作業時間の
 
 `reset-data` が変えるのは、パッケージのサンプルと中身が同じファイルだけです（本番のデータに置き換えたもの・プロジェクトで直したもの・`config.json` は触りません）。変える前のファイルは `.yojitsu-navi-backup/<日時>/` に写します。コミットはしないので、本番のデータを入れて `npm run validate` で確かめてから MR にします。
 
+## パッケージから切り離して自分たちで保守する
+
+プロジェクトを、パッケージの新しい版を待たずに自分たちで直していくリポジトリに変えられます（SPEC §208）。行うのは 1 回だけで、以後は `update`・`upgrade` を使いません（元には戻せないので、ブランチの上で行い MR で確かめてから入れます）。
+
+```mermaid
+flowchart LR
+  up["yojitsu-navi upgrade<br>この版にしておく"] --> dry["yojitsu-navi eject --dry-run<br>変わるものを確かめる"]
+  dry --> ej["yojitsu-navi eject<br>--name・--title は任意"]
+  ej --> chk["npm ci → npm run check<br>npm run test:e2e"]
+  chk --> mr["コミット → MR → 承認"]
+```
+
+```sh
+git switch -c own                                  # ブランチの上で行う
+yojitsu-navi eject --dry-run                       # 何も変えずに、足す・書き換える・消すファイルと残る言い回しを出す
+yojitsu-navi eject --name <名前> --title <画面に出す名前>   # 名前は省ける（省くと今のまま）
+npm ci && npm run check && npm run test:e2e        # 見本のデータの写しで全部のテストが動く
+git add -A && git commit -m "自分たちで保守する形にする"
+```
+
+| 変わるもの | 内容 |
+|---|---|
+| 足す | 配っていなかったテスト一式（unit・property・integration・fuzz・E2E）、変更の決まり（`CONTRIBUTING.md`）、保守の手引き（`docs/MAINTENANCE.md`）、見本のデータ（`tests/sample/`）、見本のデータでテストを動かす `scripts/test-sample.mjs` |
+| 書き換える | README・docs・コメントのうち、パッケージで導入・更新する前提の説明（この文書の「展開の手順 0・1」「新しい版にする」など）。`package.json` の名前とテストのコマンド。`.gitlab-ci.yml` の `test` ジョブ（見本のデータの写しで動かす）。`CHANGELOG.md` は切り離した版から書き始める |
+| 消す | `.yojitsu-navi.json`（版の記録）、`LICENSE`、`.yojitsu-navi-log/`。`.yojitsu-navi-backup/` は `.backup-old/` に移す |
+| 変えない | `data/`・`config.json`・`.npmrc`・`vendor/`。`.gitlab-ci.local.yml` は先頭の説明の 2 行だけ。画面の保存のキー（ブラウザに覚えた設定・トークン）と環境変数の名前（`YOJITSU_…`）もそのまま |
+
+- 先に済ませておくこと: この版への `upgrade`、`migrate-ci`・`migrate-config`・`migrate-contracts`（切り離した後は使えません）。
+- `--name` は `package.json` の名前と文書の中の名前、`--title` は画面・文書に出るアプリの名前を付け替えます。
+- 最後に、パッケージで導入した前提の言い回しが残っていないかを全ファイルで確かめ、残っていれば場所を出します（終了コード 3。プロジェクトで足したファイルも見ます）。
+- 依存（外部のパッケージ）とそのライセンスの表記（`package-lock.json`・`node_modules/`・`src/fonts/OFL.txt`）は変えません。
+- git の過去のコミットは変わりません。
+
+<!-- pkg:end -->
 ## 導入時に確認すること（チェックリスト）
 
 開発環境では確認できない項目です。上から順に、手順と期待結果を確かめてください。
@@ -494,10 +544,12 @@ yojitsu-navi reset-data             # 上のとおりに直す（作業時間の
 | Pages を誰でも見られる設定です | Pages の閲覧制限がかかっていない |
 | main が保護ブランチではありません／main に直接プッシュできる人がいます／Developer も main にマージできます | 保護ブランチが推奨値と違う（この 3 つは Maintainer の人にだけ出る） |
 
+<!-- pkg:start -->
 ## 計算コアをほかのプロジェクトで使う
 
 計算コア（`src/core/`）は npm パッケージ `yojitsu-navi` に入っていて、ほかのプロジェクトから同じ計算・型で `import { buildModel, formatYen } from "yojitsu-navi"` のように使えます（SPEC §84。パッケージは 1 つだけ）。npmjs.com から入れるか、npmjs.com に接続できなければ手順 0 の `.tgz` を `npm install ./yojitsu-navi-<版>.tgz` で入れます。組織の Package Registry への公開ジョブはありません。
 
+<!-- pkg:end -->
 ## 困ったとき
 
 | 症状 | 原因と対処 |
