@@ -127,8 +127,9 @@ test.describe("スマホ幅", () => {
 });
 
 test("README・docs の図の記法が正しい", async ({ page }) => {
+  // コメントの中に書いた図（CONTRIBUTING「目印の決まり」）は、矢印を --\> と書いてあるので戻してから確かめる
   const docs = ["README.md", "CONTRIBUTING.md", "tests/e2e/README.md", ...readdirSync(join(ROOT, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)];
-  const blocks = docs.flatMap((f) => [...readFileSync(join(ROOT, f), "utf-8").matchAll(/^```mermaid\r?\n([\s\S]*?)^```$/gm)].map((m, i) => ({ id: `${f} の ${i + 1} 番目`, src: m[1]! })));
+  const blocks = docs.flatMap((f) => [...readFileSync(join(ROOT, f), "utf-8").replaceAll("--\\>", "-->").matchAll(/^```mermaid\r?\n([\s\S]*?)^```$/gm)].map((m, i) => ({ id: `${f} の ${i + 1} 番目`, src: m[1]! })));
   expect(blocks.length).toBeGreaterThan(50);
   let tiny = "";
   page.on("request", (r) => {
