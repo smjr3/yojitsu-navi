@@ -226,6 +226,9 @@ export function note(text, kind = "info") {
   return html`<p class=${`yn-note yn-note-${kind}`}>${text}</p>`;
 }
 
+/** 今の目次の後片付け（sectionNav）。目次は 1 画面に 1 つ */
+let releaseSectionNav = null;
+
 /**
  * 詳細画面の節の目次（SPEC §201）。ページの見出し（h2.yn-section-title）を拾って 1 行のリンクにし、
  * スクロールしても固定ヘッダーの下に残す。セルは後から描かれるので main の変化を見て作り直す。
@@ -307,6 +310,16 @@ export function sectionNav() {
     current = null;
     onScroll();
   };
+  // 目次は 1 画面に 1 つ。描き直しで新しい目次を作ったら、前の目次はスクロール・本文を見るのをやめる
+  // （スクロールするまで前の目次が残り、前の画面の部品ごと抱えたままになるのを防ぐ。§209）
+  releaseSectionNav?.();
+  let stopped = false;
+  releaseSectionNav = () => {
+    stopped = true;
+    removeEventListener("scroll", onScroll);
+    mo?.disconnect();
+    heads = [];
+  };
   addEventListener("scroll", onScroll, { passive: true });
   const schedule = () => {
     if (queued) return;
@@ -314,6 +327,7 @@ export function sectionNav() {
     requestAnimationFrame(build);
   };
   requestAnimationFrame(() => {
+    if (stopped) return;
     const main = nav.closest("main") ?? document.getElementById("observablehq-main");
     if (!main) return;
     mo = new MutationObserver(schedule);
