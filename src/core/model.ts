@@ -4,6 +4,7 @@
  * 純粋関数。同じ Dataset と asOf からは常に同じ Model が得られる
  * （meta.generatedAt のみ options.generatedAt で固定できる）。
  */
+import { withoutAbsentPlans } from "./absentPlans.js";
 import { budgetSchedule, partitionContracts } from "./budget.js";
 import { addMonths, businessDaysInMonth, isValidISODate, isValidYearMonth, monthOfDate, monthRange, fiscalYearMonths, fiscalYearOf } from "./calendar.js";
 import { HolidaySet } from "./holidays.js";
@@ -48,6 +49,9 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
   const holidays = new HolidaySet(dataset.holidays);
   const statusCtx: StatusContext = { asOf, config, holidays, dataThrough: dataThroughOf(dataset.worklogFetchedAt) };
   const masters = createMasterIndex(dataset);
+  // 不在（一時不在・終了）の期間に掛かる計画は数えない（§207）。入力した行は変えず、集計に渡す行だけ在籍の日に切り分ける
+  const countedAssignments = withoutAbsentPlans(dataset.assignments, masters);
+  const countedOutsidePlans = withoutAbsentPlans(dataset.outsidePlans ?? [], masters);
   const warnings: Warning[] = [];
 
   // 契約の選別（§2）
@@ -110,7 +114,7 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
 
   // 月の稼働時間（1.0 人月の時間 = 営業日数 × 1 日の時間。§114）。リソース計画の時間・計画額・計画方式の着地に使う
   const monthHours = createMonthHours(holidays, config.hoursPerBusinessDay);
-  const forecastCtx: ForecastContext = { asOfMonth, config, masters, assignments: dataset.assignments, monthHours, holidays };
+  const forecastCtx: ForecastContext = { asOfMonth, config, masters, assignments: countedAssignments, monthHours, holidays };
   const forecastFiscalYear = fiscalYearOf(asOfMonth, config.fiscalYearStartMonth);
   const forecastBasis = { asOfMonth, fiscalYear: forecastFiscalYear, forecastRecentMonths: config.forecastRecentMonths };
   const fyMonthsForForecast = fiscalYearMonths(forecastFiscalYear, config.fiscalYearStartMonth);
@@ -222,8 +226,8 @@ export function buildModel(input: Dataset, options: BuildModelOptions): Model {
     unknownMembers: unknownMemberWork(mapping.mappings, outsideMapping, masters, contracts),
     excludedHours: mapping.excludedHours,
     // メンバー別の計画と実績（§18.1）
-    memberMonths: buildMemberMonths(results, dataset.assignments, masters, monthHours, {
-      plans: dataset.outsidePlans ?? [],
+    memberMonths: buildMemberMonths(results, countedAssignments, masters, monthHours, {
+      plans: countedOutsidePlans,
       actuals: outsideIn.map((o) => ({ memberId: o.worklog.memberId, memberName: o.worklog.memberName, month: o.month, type: classifier.classifyWorklog(o.worklog).group, hours: o.worklog.hours, date: o.worklog.date })),
     }, holidays),
     // 運用保守以外の日ごとの時間（§130。data/member-days.json 用）
