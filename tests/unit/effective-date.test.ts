@@ -159,7 +159,7 @@ describe("月の途中の異動（日割りで両方の組織に。§186）", ()
   });
 });
 
-describe("Codex レビュー（§186）", () => {
+describe("レビューの指摘（§186）", () => {
   it("作業種別の行（workRows）は分けた原価の行をすべて使い、額と所属が案件の実績と合う", () => {
     const d = dataset({
       contracts: [contract({ contractId: "C1", customerName: "A社", teamId: "T1", startMonth: "2026-04", endMonth: "2027-03", totalAmount: 1_200_000 })],
@@ -182,7 +182,7 @@ describe("Codex レビュー（§186）", () => {
   });
 });
 
-describe("Codex レビュー 2（§186）", () => {
+describe("レビューの指摘 2（§186）", () => {
   it("重複: 日付の無い行と同じ月の 1 日の行は同じ日なので重複", () => {
     const r = validateDataset(dataset({ members: [member({ memberId: "M1", effectiveFrom: "2026-07" }), member({ memberId: "M1", title: "主任", effectiveFrom: "2026-07", effectiveDate: "2026-07-01" })], rates: [rate("SE", 1), rate("主任", 1)] }));
     expect(r.some((i) => i.code === "DUPLICATE_MEMBER_ROW")).toBe(true);
@@ -203,7 +203,7 @@ describe("Codex レビュー 2（§186）", () => {
   });
 });
 
-describe("Codex レビュー 3（§186）", () => {
+describe("レビューの指摘 3（§186）", () => {
   it("月の初めの営業日から不在の月は、在籍 0 日（全部の月とみなさない）", () => {
     // 2026-08: 1・2 日は土日
     const idx = createMasterIndex(dataset({ members: [member({ memberId: "M1", effectiveFrom: "2025-04" }), member({ memberId: "M1", effectiveFrom: "2026-08", status: "left", effectiveDate: "2026-08-03" })] }));
@@ -245,7 +245,7 @@ describe("Codex レビュー 3（§186）", () => {
   });
 });
 
-describe("Codex レビュー 4（§186）", () => {
+describe("レビューの指摘 4（§186）", () => {
   it("不在になった日: 月の中で戻ってまた不在になった人は後の不在の日", () => {
     const rows = [member({ memberId: "M1", effectiveFrom: "2025-04" }), member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-10" }), member({ memberId: "M1", effectiveFrom: "2026-07", effectiveDate: "2026-07-15" }), member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-20" })];
     expect(leftDateOf(rows)).toBe("2026-07-20");
@@ -254,7 +254,7 @@ describe("Codex レビュー 4（§186）", () => {
   });
 });
 
-describe("Codex レビュー 5（§186）", () => {
+describe("レビューの指摘 5（§186）", () => {
   it("運用保守以外の実績の額も作業時間の日付の単価", () => {
     const m = createMasterIndex(dataset({ members: [member({ memberId: "M1", title: "一般" })], rates: [rate("一般", 5000, "2025-04"), { key: "一般", hourlyRate: 6000, effectiveFrom: "2026-07", effectiveDate: DAY }] }));
     const out = buildMemberMonths([], [], m, () => 160, { actuals: [{ memberId: "M1", memberName: "M1", month: "2026-07", type: "会議", hours: 8, date: "2026-07-10" }] });
@@ -270,7 +270,7 @@ describe("Codex レビュー 5（§186）", () => {
   });
 });
 
-describe("Codex レビュー 6（§186）", () => {
+describe("レビューの指摘 6（§186）", () => {
   const m = createMasterIndex(dataset({ members: [member({ memberId: "M1", title: "一般" })], rates: [rate("一般", 5000, "2025-04"), { key: "一般", hourlyRate: 10000, effectiveFrom: "2026-07", effectiveDate: DAY }] }));
   const a = { memberId: "M1", contractId: "C1", startMonth: "2026-07", endMonth: "2026-07", startDate: DAY, allocation: 1 };
 
@@ -296,7 +296,7 @@ describe("Codex レビュー 6（§186）", () => {
   });
 });
 
-describe("Codex レビュー 7（§186）", () => {
+describe("レビューの指摘 7（§186）", () => {
   it("リソース計画: 不在のまま月の途中に別の組織へ戻った人は、前の組織に出さない", () => {
     const TEAMS = "team_id,name,parent_team_id,effective_from\nT1,一課,,2026-04\nT2,二課,,2026-04\n";
     const MEMBERS = ["member_id,name,kind,title,department,section,team_id,effective_from,status,effective_date", "M1,復帰,employee,一般,,,T1,2026-04,,", "M1,復帰,employee,一般,,,T1,2026-06,left,", `M1,復帰,employee,一般,,,T2,2026-07,,${DAY}`].join("\n");
@@ -306,7 +306,7 @@ describe("Codex レビュー 7（§186）", () => {
   });
 });
 
-describe("Codex レビュー 8（§186）", () => {
+describe("レビューの指摘 8（§186）", () => {
   it("ヘッダーのユーザー名の引き当ても効く日の順", async () => {
     const { gitlabUsernameIndex } = await import("../../src/core/myHours.js");
     const rows = [member({ memberId: "M1", effectiveFrom: "2025-04" }), { ...member({ memberId: "M1", effectiveFrom: "2026-07", effectiveDate: "2026-07-20" }), gitlabUsername: "new_user" }, { ...member({ memberId: "M1", effectiveFrom: "2026-07", effectiveDate: "2026-07-10" }), gitlabUsername: "old_user" }];
@@ -314,7 +314,7 @@ describe("Codex レビュー 8（§186）", () => {
   });
 });
 
-describe("Codex レビュー 9（§186）", () => {
+describe("レビューの指摘 9（§186）", () => {
   it("運用保守以外の作業種別の行も、所属は作業時間の日付の時点", () => {
     const d = dataset({
       teams: [team("T1", null, "2025-04"), team("T2", null, "2025-04")],
@@ -328,7 +328,7 @@ describe("Codex レビュー 9（§186）", () => {
   });
 });
 
-describe("Codex レビュー 10（§186）", () => {
+describe("レビューの指摘 10（§186）", () => {
   it("リソース計画の不在の日は、表示の期間に依らず最後に続く不在の最初の日", () => {
     const TEAMS = "team_id,name,parent_team_id,effective_from\nT1,一課,,2026-04\n";
     const MEMBERS = ["member_id,name,kind,title,department,section,team_id,effective_from,status,effective_date", "M1,戻る,employee,一般,,,T1,2026-04,,", "M1,戻る,employee,一般,,,T1,2026-06,left,2026-06-10", "M1,戻る,employee,一般,,,T1,2026-07,,2026-07-15", "M1,戻る,employee,一般,,,T1,2026-07,left,2026-07-20"].join("\n");
@@ -338,7 +338,7 @@ describe("Codex レビュー 10（§186）", () => {
   });
 });
 
-describe("Codex レビュー 11（§186）", () => {
+describe("レビューの指摘 11（§186）", () => {
   it("メンバー詳細の履歴も効く日の順", async () => {
     const { memberRecordsOf } = await import("../../src/core/members.js");
     const rows = [member({ memberId: "M1", effectiveFrom: "2025-04" }), member({ memberId: "M1", teamId: "T2", effectiveFrom: "2026-07", effectiveDate: "2026-07-20" }), member({ memberId: "M1", teamId: "T1", effectiveFrom: "2026-07", effectiveDate: "2026-07-10" })];
@@ -361,7 +361,7 @@ describe("Codex レビュー 11（§186）", () => {
   });
 });
 
-describe("Codex レビュー 12（§186）", () => {
+describe("レビューの指摘 12（§186）", () => {
   it("不在の途中に役職・所属だけ変えた不在の行があっても、不在の期間の作業時間は警告（不在の日は最初の日）", () => {
     const d = dataset({
       members: [member({ memberId: "M1", effectiveFrom: "2025-04" }), member({ memberId: "M1", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-10" }), member({ memberId: "M1", title: "主任", effectiveFrom: "2026-07", status: "left", effectiveDate: "2026-07-15" })],

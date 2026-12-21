@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { CliError, LOG_DIR, backupStamp, check, gitlabFromRemote, init, migrateCiCommand, migrateConfigCommand, migrateContractsCommand, normalizeGitlab, readGitlabTarget, resetData, update } from "../lib/project.mjs";
 import { createOutput } from "../lib/output.mjs";
 import { upgrade } from "../lib/upgrade.mjs";
+import { eject } from "../lib/eject.mjs";
 
 const PKG_DIR = fileURLToPath(new URL("..", import.meta.url));
 const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf-8")).version;
@@ -60,6 +61,14 @@ const HELP = `予実ナビ ${VERSION}
       data/contracts.csv の契約期間を開始月・終了月（start_month・end_month）の列から開始日・終了日（start_date・end_date）の列に変える
       （開始月 → その月の 1 日、終了月 → その月の末日。ほかの列・行はそのまま）。前のものは .yojitsu-navi-backup/<日時>/ に写す。コミットはしない
         --dry-run     何も変えずに、変えられるか（年月でない値が無いか）を出す
+  yojitsu-navi eject [フォルダ] [--name <名前>] [--title <画面に出す名前>] [--dry-run] [--force] [--log <ファイル>]
+      プロジェクトをこのパッケージから切り離し、自分たちで保守するリポジトリにする（1 回だけ。以後 update・upgrade は使わない）
+      配っていなかったテスト一式・変更の決まり・保守の手引き（docs/MAINTENANCE.md）を足し、パッケージで導入・更新する前提の
+      説明・仕組み・記録を外す。data/・config.json・.gitlab-ci.local.yml・.npmrc は変えない。コミットはしない
+        --name        プロジェクトの名前（package.json の name・文書の中の名前。英小文字・数字・ハイフン。省くと yojitsu-navi）
+        --title       画面・文書に出すアプリの名前（省くと今のまま）
+        --dry-run     何も変えずに、足す・書き換える・消すファイルと、残る言い回しを出す
+        --force       版の違い・コミットしていない変更の確認を飛ばす
   yojitsu-navi gitlab-setup [--apply] [--api <URL> --project <グループ/プロジェクト>]
       GitLab プロジェクトの設定を確認（--apply で直す）。トークンは環境変数 GITLAB_TOKEN（無ければ聞く）。接続先は config.json から読む
   yojitsu-navi --version
@@ -211,6 +220,22 @@ async function main(argv) {
     out = createOutput({ file: opt(rest, "log") && resolve(opt(rest, "log")) });
     migrateCiCommand({ pkgDir: PKG_DIR, dir: resolve(positional(rest, ["--log"])[0] ?? "."), dryRun: rest.includes("--dry-run"), force: rest.includes("--force"), log: out.log });
     return 0;
+  }
+  if (cmd === "eject") {
+    assertKnown(rest, ["--dry-run", "--force"], ["--log", "--name", "--title"]);
+    out = createOutput({ file: opt(rest, "log") && resolve(opt(rest, "log")) });
+    const r = eject({
+      pkgDir: PKG_DIR,
+      version: VERSION,
+      dir: resolve(positional(rest, ["--log", "--name", "--title"])[0] ?? "."),
+      name: rest.includes("--name") ? opt(rest, "name") : undefined,
+      title: rest.includes("--title") ? opt(rest, "title") : undefined,
+      dryRun: rest.includes("--dry-run"),
+      force: rest.includes("--force"),
+      exclude: out.file ? [out.file] : [],
+      log: out.log,
+    });
+    return r.traces.length ? 3 : 0;
   }
   if (cmd === "gitlab-setup") {
     const args = [...rest];

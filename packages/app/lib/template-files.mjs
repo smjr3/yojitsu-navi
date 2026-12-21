@@ -30,6 +30,8 @@ export const FIXTURES_DIR = "tests/fixtures/";
 const DEV_FILES = new Set([
   "CLAUDE.md",
   "CONTRIBUTING.md",
+  "docs/PROJECT_HANDOVER.md",
+  "docs/RELEASE.md",
   "scripts/build-app.mjs",
   "scripts/bump-version.mjs",
   "scripts/check-commit-authors.mjs",
@@ -44,6 +46,47 @@ const DEV_FILES = new Set([
 ]);
 /** 開発元だけで使うフォルダ（packages/ はこのパッケージ自体と計算コアの元） */
 const DEV_DIRS = [".github/", "packages/"];
+
+/**
+ * 開発元だけで使うもののうち、パッケージの組み立て・公開と開発の経緯の記録（切り離したプロジェクトにも要らないもの。SPEC §210）。
+ * これ以外の開発元だけのファイル（テスト一式・変更の決まりなど）は dev/ に入れ、eject でプロジェクトに足す
+ */
+const PUBLISH_ONLY_FILES = new Set([
+  "CLAUDE.md",
+  "docs/PROJECT_HANDOVER.md",
+  "docs/RELEASE.md",
+  "scripts/build-app.mjs",
+  "scripts/bump-version.mjs",
+  "scripts/check-commit-authors.mjs",
+  "scripts/check-publish.mjs",
+  "scripts/lib/package-guard.mjs",
+  "scripts/lib/package-guard.d.mts",
+  "scripts/lib/release.mjs",
+  "scripts/lib/release.d.mts",
+  "scripts/ci/publish-npm.mjs",
+  "tests/unit/config-migrate.test.ts",
+  "tests/unit/contracts-migrate.test.ts",
+  // パッケージ・公開・開発元の決まりそのものを確かめるテスト
+  "tests/integration/app-package.test.ts",
+  "tests/unit/changelog.test.ts",
+  "tests/unit/ci-migrate.test.ts",
+  "tests/unit/commit-authors.test.ts",
+  "tests/unit/eject.test.ts",
+  "tests/unit/neutral-wording.test.ts",
+  "tests/unit/package-guard.test.ts",
+  "tests/unit/release.test.ts",
+]);
+
+/**
+ * 切り離したプロジェクトに足すか（dev/ に入れるか）。利用環境に配っていないもののうち、組み立て・公開のためのものを除いた残り
+ * @param {string} path
+ * @param {Set<string>} tests testClosure の結果
+ */
+export function isDevExtra(path, tests) {
+  if (isShipped(path, tests)) return false;
+  if (PUBLISH_ONLY_FILES.has(path) || DEV_DIRS.some((d) => path.startsWith(d))) return false;
+  return true;
+}
 
 /** 開発元だけで使う package.json の scripts（利用環境の package.json から外す。中のファイルを配らないので） */
 export const DEV_SCRIPTS = ["app:build", "app:pack", "version:bump", "test:e2e", "test:e2e:smoke", "check:authors"];

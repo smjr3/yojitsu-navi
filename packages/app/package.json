@@ -37,6 +37,8 @@
     "dist",
     "template",
     "sample",
+    "dev",
+    "own",
     "deps",
     "README.md",
     "LICENSE"

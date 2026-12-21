@@ -123,7 +123,7 @@ export function settingsPanel({ masterEdit, fetchImpl = null }) {
     const n = tokenDaysLeft(at);
     if (n === null) return null;
     const date = fmt(T.settings.tokenExpiresDate, { y: Number(at.slice(0, 4)), m: Number(at.slice(5, 7)), d: Number(at.slice(8, 10)) });
-    // 期限を過ぎたもの（記憶したトークンが次に開くまでに切れた）は「切れています」と赤で分ける（Codex 指摘）
+    // 期限を過ぎたもの（記憶したトークンが次に開くまでに切れた）は「切れています」と赤で分ける（レビューの指摘）
     const state = n < 0 ? "is-expired" : n <= TOKEN_WARN_DAYS ? "is-soon" : "";
     const text = n < 0 ? fmt(T.settings.tokenExpired, { date }) : !state ? fmt(T.settings.tokenExpires, { date }) : n > 0 ? fmt(T.settings.tokenExpiresSoon, { date, n }) : fmt(T.settings.tokenExpiresToday, { date });
     return html`<span class=${`yn-settings-token-expiry${state ? ` ${state}` : ""}`} data-role="token-expiry">${text}</span>`;

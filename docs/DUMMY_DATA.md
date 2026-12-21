@@ -1,6 +1,10 @@
 # ダミーデータのシナリオ
 
 `npx tsx scripts/generate-dummy.ts [--seed 42] [--asOf YYYY-MM-DD] [--out data] [--base-only]` で生成する架空の会社のデータ（`--asOf` の既定は `YOJITSU_AS_OF`、無ければ今日）。
+<!-- own:start
+
+見本のデータは `tests/sample/data/` にあります（本番の `data/` とは別です。既定の出力先も `tests/sample/data/`）。この文書の `data/` は見本のデータのフォルダを指します。テストはこれを写しの中の `data/` として使います（[MAINTENANCE.md](MAINTENANCE.md#テスト)）。
+own:end -->
 同じ seed・asOf なら毎回バイト単位で同じ出力になる（乱数は mulberry32、`_meta.json` の日時も asOf から導出）。
 
 **年月はすべて基準日の年度からの相対**で決まる（`scripts/lib/dummy-util.ts` の `FyCalendar`。SPEC §49）。基準日を翌年度にすると、組織・メンバー・契約・アサインはそのまま 1 年後ろへずれ、作業時間は「前年度の 4 月〜基準日」の平日に作り直される。

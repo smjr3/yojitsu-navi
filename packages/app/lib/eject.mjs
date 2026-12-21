@@ -1,0 +1,356 @@
+// プロジェクトをパッケージから切り離す（yojitsu-navi eject。SPEC §210）。Node の標準モジュールだけを使う
+//
+// init・update で作ったプロジェクトを、このパッケージに頼らず自分たちで保守するリポジトリにする:
+//   - 配っていなかったテスト一式・変更の決まり（dev/）と、保守の手引き・見本のデータでテストを動かす仕組み（own/・sample/）を足す
+//   - パッケージで導入・更新する前提の説明・仕組み・記録（.yojitsu-navi.json・LICENSE・公開の手順など）を外す
+//   - 名前（--name）・画面に出す名前（--title）を付け替える
+//   - 最後に、パッケージで導入した前提の言い回しが残っていないかを全ファイルで確かめる（findTraces）
+// data/・config.json・.npmrc・vendor/ は読まず、変えない。
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { dirname, join, relative, sep } from "node:path";
+import { BACKUP_DIR, CliError, LOCAL_CI_FILE, LOG_DIR, MANIFEST, readSample, readTemplate } from "./project.mjs";
+import { userPackageJson } from "./template-files.mjs";
+import { EDITS, GLOBAL_EDITS, REMOVE_FILES, SPEC_DROP_SECTIONS } from "./eject-edits.mjs";
+
+const posix = (p) => p.split(sep).join("/");
+
+/** 切り離した後の、前のバックアップの置き場（git には入れない） */
+export const OLD_BACKUP_DIR = ".backup-old";
+/** 見本のデータでテストを動かす作業用の写し（scripts/test-sample.mjs。git には入れない） */
+export const TEST_WORK_DIR = ".test-work";
+/** 見本のデータの置き場（切り離したプロジェクトの中） */
+export const SAMPLE_IN_PROJECT = "tests/sample";
+
+/** 中身を読まない・変えないファイル（本番のデータと設定、依存のキャッシュ、外部のライセンス文） */
+export function isUntouched(path) {
+  return path === "config.json" || path.startsWith("data/") || path === ".npmrc" || path.startsWith("vendor/") || path.startsWith(`${SAMPLE_IN_PROJECT}/`) || path === "src/fonts/OFL.txt";
+}
+
+const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
+
+/**
+ * 文書の中の目印を処理する。
+ *   <!-- pkg:start --> 〜 <!-- pkg:end -->   パッケージで導入・更新するときだけの説明。切り離すと消す
+ *   <!-- own:start 〜 own:end -->            切り離した後だけの説明（コメントの中に書いておく）。切り離すと本文にする。
+ *                                            コメントが途中で閉じないよう、中の「-->」（図の矢印）は「--\>」と書いておく
+ */
+export function applyMarkers(text) {
+  return text
+    .replace(/[ \t]*<!-- pkg:start -->[\s\S]*?<!-- pkg:end -->[ \t]*\n?/g, "")
+    .replace(/[ \t]*<!-- own:start[ \t]*\n([\s\S]*?)[ \t]*own:end -->[ \t]*\n?/g, (_, body) => body.replaceAll("--\\>", "-->"));
+}
+
+/** 仕様書の節（## N. 見出し 〜 次の ## の前）を、番号だけ残して中身を外す（ほかの節・コメントからの §N の参照が切れないように） */
+export function dropSpecSections(text, numbers) {
+  const drop = new Set(numbers);
+  const out = [];
+  let skipping = false;
+  for (const line of text.split("\n")) {
+    const m = /^## (\d+)\./.exec(line);
+    if (m) {
+      skipping = drop.has(Number(m[1]));
+      if (skipping) {
+        out.push(`## ${m[1]}. （欠番）`, "", "今は使っていない仕組みの節です。番号だけ残しています。", "");
+        continue;
+      }
+    } else if (/^# /.test(line)) skipping = false;
+    if (!skipping) out.push(line);
+  }
+  return out.join("\n");
+}
+
+/** どのファイルにも当てる言い換え（パッケージと対になる側の呼び方・レビューの呼び方） */
+export function scrubWording(text) {
+  return text
+    .replaceAll("導入先", "運用環境")
+    .replaceAll("利用環境", "運用環境")
+    .replace(/Pull Request/g, "MR")
+    .replace(/(?<![A-Za-z0-9_])PR(?![A-Za-z0-9_])/g, "MR");
+}
+
+/** 名前の付け替え。保存のキー（yojitsu-navi:…）は、ブラウザに覚えた設定・トークンが使えなくなるので変えない */
+export function rename(text, o) {
+  let out = text.replaceAll("yojitsu-navi-site", o.name ?? "yojitsu-navi");
+  if (o.name && o.name !== "yojitsu-navi") out = out.replace(/yojitsu-navi(?!:)/g, o.name);
+  if (o.title && o.title !== "予実ナビ") out = out.replaceAll("予実ナビ", o.title);
+  return out;
+}
+
+/**
+ * 1 つのファイルの中身を、切り離した後の形にする
+ * @param {string} path プロジェクトからの相対パス（/ 区切り）
+ * @param {string} text
+ * @param {{ name?: string, title?: string }} o
+ * @returns {{ text: string, missed: string[] }} missed は当たらなかった置き換え（プロジェクトで変えていたなど）
+ */
+export function transformFile(path, text, o = {}) {
+  const missed = [];
+  let out = text;
+  if (path.endsWith(".md")) out = applyMarkers(out);
+  if (path === "docs/SPEC.md") out = dropSpecSections(out, SPEC_DROP_SECTIONS);
+  for (const [from, to] of EDITS[path] ?? []) {
+    if (typeof from === "string") {
+      if (!out.includes(from)) missed.push(from);
+      else out = out.replaceAll(from, to);
+    } else {
+      from.lastIndex = 0;
+      if (!from.test(out)) missed.push(String(from));
+      from.lastIndex = 0;
+      out = out.replace(from, to);
+    }
+  }
+  for (const [from, to] of GLOBAL_EDITS) out = out.replaceAll(from, to);
+  out = scrubWording(out);
+  if (path === ".gitignore") out = ownGitignore(out);
+  if (path === "package.json") out = ownPackageJson(out, o);
+  else if (path === "package-lock.json") out = ownPackageLock(out, o);
+  else out = rename(out, o);
+  return { text: out, missed };
+}
+
+/** .gitignore: パッケージの組み立て用の行・コマンドの置き場の行を外し、切り離した後の置き場を足す */
+export function ownGitignore(text) {
+  const lines = text.split("\n").filter((l) => !l.startsWith("packages/") && l !== `${BACKUP_DIR}/` && l !== `${LOG_DIR}/` && l !== `${OLD_BACKUP_DIR}/` && l !== `${TEST_WORK_DIR}/`);
+  const mark = lines.findIndex((l) => /^# .*で足したもの（yojitsu-navi update はこの下の行を残します）$/.test(l));
+  const own = mark >= 0 ? lines.splice(mark).slice(1) : [];
+  while (lines.length && lines[lines.length - 1] === "") lines.pop();
+  lines.push(...own.filter((l) => l !== ""), `${TEST_WORK_DIR}/`, `${OLD_BACKUP_DIR}/`);
+  return `${lines.join("\n")}\n`;
+}
+
+/** package.json: 名前・ライセンス・テストのコマンド（アプリ本体のテストは見本のデータの写しで動かす） */
+export function ownPackageJson(text, o = {}) {
+  // 組み立て・公開のためのコマンドを外す（init・update で入れた package.json ではもう外れている）
+  const pkg = JSON.parse(userPackageJson(text));
+  pkg.name = o.name ?? "yojitsu-navi";
+  pkg.private = true;
+  pkg.license = "UNLICENSED";
+  if (o.title && typeof pkg.description === "string") pkg.description = pkg.description.replaceAll("予実ナビ", o.title);
+  const scripts = {};
+  for (const [k, v] of Object.entries(pkg.scripts ?? {})) {
+    if (k === "test") {
+      scripts.test = "node scripts/test-sample.mjs unit";
+      scripts["test:e2e"] = "node scripts/test-sample.mjs e2e";
+      scripts["test:e2e:smoke"] = "node scripts/test-sample.mjs e2e --grep @smoke";
+      scripts["test:ci"] = "node scripts/test-sample.mjs ci";
+      scripts["test:sample"] = "node scripts/test-sample.mjs";
+    } else if (!["test:watch", "test:e2e", "test:e2e:smoke", "test:ci", "test:sample"].includes(k)) scripts[k] = v;
+  }
+  pkg.scripts = scripts;
+  return `${JSON.stringify(pkg, null, 2)}\n`;
+}
+
+/** package-lock.json: 名前とライセンスを package.json に合わせる（依存の項目は変えない） */
+export function ownPackageLock(text, o = {}) {
+  const lock = JSON.parse(text);
+  lock.name = o.name ?? "yojitsu-navi";
+  if (lock.packages?.[""]) {
+    lock.packages[""].name = lock.name;
+    lock.packages[""].license = "UNLICENSED";
+  }
+  return `${JSON.stringify(lock, null, 2)}\n`;
+}
+
+/** パッケージで導入した前提の言い回し（切り離した後のファイルに残っていたら知らせる） */
+export const TRACES = [
+  /yojitsu-navi (?:init|update|upgrade|migrate-[a-z]+|reset-data|check|gitlab-setup|eject)\b/,
+  /npx yojitsu-navi/,
+  /(?<!registry\.)npmjs/,
+  /[Gg]it[Hh]ub/,
+  /npm パッケージ/,
+  /(?<![A-Za-z0-9_])MIT(?![A-Za-z0-9_])/,
+  /Codex|Claude|Anthropic/,
+  /導入先|開発元|利用環境/,
+  /trusted publishing/,
+  /\.yojitsu-navi\.json/,
+  /yojitsu-navi-site/,
+  /packages\/app/,
+  /app:(?:build|pack)|version:bump|publish-npm/,
+  /Pull Request|(?<![A-Za-z0-9_])PR(?![A-Za-z0-9_])/,
+  /パッケージの(?:公開|版)|公開前に済ませ/,
+  /<!-- (?:pkg|own):/,
+];
+
+/** 確かめの対象にしないファイル（依存の一覧は外部のパッケージの情報そのもの） */
+const isTraceExempt = (path) => isUntouched(path) || path === "package-lock.json";
+
+/**
+ * 残っている言い回しを探す
+ * @returns {{ path: string, line: number, text: string }[]}
+ */
+export function findTraces(path, text, o = {}) {
+  if (isTraceExempt(path)) return [];
+  const patterns = [...TRACES];
+  if (o.name && o.name !== "yojitsu-navi") patterns.push(/yojitsu-navi(?!:)/);
+  if (o.title && o.title !== "予実ナビ") patterns.push(/予実ナビ/);
+  const out = [];
+  text.split("\n").forEach((l, i) => {
+    if (patterns.some((p) => p.test(l))) out.push({ path, line: i + 1, text: l.trim().slice(0, 160) });
+  });
+  return out;
+}
+
+function git(cwd, args) {
+  const r = spawnSync("git", args, { cwd, encoding: "utf-8", maxBuffer: 64 * 1024 * 1024 });
+  return { ok: r.status === 0, out: r.stdout ?? "" };
+}
+
+function walk(root) {
+  const out = [];
+  const go = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const abs = join(dir, e.name);
+      if (e.isDirectory()) go(abs);
+      else out.push(abs);
+    }
+  };
+  if (existsSync(root)) go(root);
+  return out;
+}
+
+/** パッケージの dev/・own/ のファイル（プロジェクトでのパス → パッケージ内の実パス）。_gitignore は .gitignore に戻す */
+function bundle(dir) {
+  const files = new Map();
+  for (const abs of walk(dir)) files.set(posix(relative(dir, abs)).replace(/(^|\/)_gitignore$/, "$1.gitignore"), abs);
+  return files;
+}
+
+const NAME_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const TITLE_NG = /["'`\\<>&${}\u0000-\u001f]/;
+
+/**
+ * 切り離す
+ * @param {{ pkgDir: string, version: string, dir: string, name?: string, title?: string, dryRun?: boolean, force?: boolean, exclude?: string[], log: (s: string) => void, detail?: (s: string) => void }} o
+ */
+export function eject(o) {
+  const { pkgDir, version, dir, log } = o;
+  const detail = o.detail ?? log;
+  const manifestPath = join(dir, MANIFEST);
+  if (!existsSync(manifestPath)) throw new CliError(`${dir} に ${MANIFEST} がありません。yojitsu-navi init で作ったプロジェクトのフォルダで実行してください（切り離した後のプロジェクトでは、もう実行する必要はありません）`);
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf-8").replace(/^\uFEFF/, ""));
+  if (manifest.version !== version && !o.force) throw new CliError(`プロジェクトは ${manifest.version}、このコマンドは ${version} です。先に yojitsu-navi upgrade でこの版にしてから実行してください`);
+  if (o.name !== undefined && !NAME_RE.test(o.name)) throw new CliError("--name は英小文字で始まる、英小文字・数字・ハイフンの名前にしてください（例 budget-board）");
+  if (o.title !== undefined && !o.title.trim()) throw new CliError("--title のあとに画面に出す名前を書いてください");
+  // ソースの文字列・HTML・Markdown にそのまま入るので、区切りになる文字は受け付けない
+  if (o.title !== undefined && TITLE_NG.test(o.title)) throw new CliError("--title に使えない文字があります（引用符 \" ' `、\\、< > & $ { }、改行は使えません）");
+  const repo = git(dir, ["rev-parse", "--is-inside-work-tree"]).out.trim() === "true";
+  // --log の書き出し先はこのコマンドが作ったもの。変更にも、書き換える対象にも数えない
+  const skip = (o.exclude ?? []).map((p) => posix(relative(dir, p))).filter((p) => p && !p.startsWith("..") && !/^[A-Za-z]:/.test(p));
+  if (repo && !o.force && !o.dryRun) {
+    const dirty = git(dir, ["status", "--porcelain", "--untracked-files=all", "--", ".", ...skip.map((p) => `:(exclude,literal)${p}`)]).out.trim();
+    if (dirty) throw new CliError("コミットしていない変更があります。コミットするか取り消してから実行してください（--dry-run なら変えずに確かめられます）");
+  }
+  const names = { name: o.name, title: o.title?.trim() };
+
+  // 1. 今のプロジェクトのファイル ＋ 足すファイル → 切り離した後の中身（メモリの中で作り、確かめてから書く）
+  const listed = repo ? git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).out.split("\0").filter(Boolean) : walk(dir).map((abs) => posix(relative(dir, abs)));
+  const current = listed.filter((f) => f !== MANIFEST && !skip.includes(f) && !f.startsWith(".git/") && !f.startsWith("node_modules/") && existsSync(join(dir, f)));
+  /** @type {Map<string, Buffer | null>} null は消す */
+  const plan = new Map();
+  const added = [];
+  const sources = new Map(current.map((f) => [f, join(dir, f)]));
+  for (const [f, abs] of [...bundle(join(pkgDir, "dev")), ...bundle(join(pkgDir, "own"))]) {
+    if (!sources.has(f)) added.push(f);
+    sources.set(f, abs);
+  }
+  // 見本のデータと設定（アプリ本体のテストはこれで動かす）
+  const sample = readSample(pkgDir);
+  if (!sample.size) throw new CliError("このパッケージには見本のデータが入っていません（依存込みでないパッケージで実行してください）");
+  for (const [f, abs] of sample) {
+    const to = `${SAMPLE_IN_PROJECT}/${f}`;
+    if (!sources.has(to)) added.push(to);
+    sources.set(to, abs);
+  }
+  const sampleConfig = readTemplate(join(pkgDir, "template")).get("config.json");
+  if (sampleConfig) {
+    if (!sources.has(`${SAMPLE_IN_PROJECT}/config.json`)) added.push(`${SAMPLE_IN_PROJECT}/config.json`);
+    sources.set(`${SAMPLE_IN_PROJECT}/config.json`, sampleConfig);
+  }
+
+  const missed = [];
+  const changed = [];
+  const removed = [];
+  for (const [f, abs] of sources) {
+    if (REMOVE_FILES.includes(f)) {
+      if (current.includes(f)) {
+        plan.set(f, null);
+        removed.push(f);
+      }
+      continue;
+    }
+    const buf = readFileSync(abs);
+    const isNew = !current.includes(f) || abs !== join(dir, f);
+    if (f === `${SAMPLE_IN_PROJECT}/config.json`) {
+      // 見本の設定は名前だけ付け替える（テストの期待値と合わせる）
+      plan.set(f, Buffer.from(rename(buf.toString("utf-8"), names), "utf-8"));
+      continue;
+    }
+    if (isUntouched(f) || isBinary(buf)) {
+      if (isNew) plan.set(f, buf);
+      continue;
+    }
+    const before = buf.toString("utf-8");
+    const r = transformFile(f, before.replace(/\r\n/g, "\n"), { ...names, version });
+    const after = r.text.replaceAll("{{version}}", version);
+    for (const m of r.missed) missed.push({ path: f, from: m });
+    if (isNew || after !== before.replace(/\r\n/g, "\n")) {
+      plan.set(f, Buffer.from(after, "utf-8"));
+      if (!isNew) changed.push(f);
+    }
+  }
+
+  // 2. 残っている言い回しを確かめる（変えなかったファイルも見る）
+  const traces = [];
+  for (const [f, abs] of sources) {
+    if (plan.get(f) === null || REMOVE_FILES.includes(f)) continue;
+    const buf = plan.get(f) ?? readFileSync(abs);
+    if (isBinary(buf)) continue;
+    traces.push(...findTraces(f, buf.toString("utf-8"), names));
+  }
+
+  log(`切り離し${o.dryRun ? "の確かめ（何も変えていません）" : ""}: 足す ${added.length} ファイル・書き換える ${changed.length} ファイル・消す ${removed.length} ファイル`);
+  for (const f of removed) detail(`  消す: ${f}`);
+  for (const f of changed) detail(`  書き換える: ${f}`);
+  if (missed.length) {
+    log(`置き換える元の文が見つからなかった箇所が ${missed.length} 件あります（プロジェクトで変えたファイルなど。下の「残っている言い回し」に出ていなければ問題ありません）`);
+    for (const m of missed) detail(`  ${m.path}: ${m.from.slice(0, 80)}`);
+  }
+  if (traces.length) {
+    log(`パッケージで導入した前提の言い回しが ${traces.length} 行に残っています（手で直してください）:`);
+    for (const t of traces) log(`  ${t.path}:${t.line}: ${t.text}`);
+  } else log("パッケージで導入した前提の言い回しは残っていません（data/・config.json・依存の一覧は見ていません）");
+
+  if (o.dryRun) return { added, changed, removed, missed, traces, applied: false };
+
+  // 3. 書く
+  for (const [f, buf] of plan) {
+    const to = join(dir, f);
+    if (buf === null) rmSync(to, { force: true });
+    else {
+      mkdirSync(dirname(to), { recursive: true });
+      writeFileSync(to, buf);
+    }
+  }
+  rmSync(manifestPath, { force: true });
+  rmSync(join(dir, LOG_DIR), { recursive: true, force: true });
+  if (existsSync(join(dir, BACKUP_DIR)) && !existsSync(join(dir, OLD_BACKUP_DIR))) renameSync(join(dir, BACKUP_DIR), join(dir, OLD_BACKUP_DIR));
+  // 空になったフォルダを消す
+  for (const f of removed) {
+    let d = dirname(join(dir, f));
+    while (d.startsWith(dir) && d !== dir && existsSync(d) && statSync(d).isDirectory() && readdirSync(d).length === 0) {
+      rmSync(d, { recursive: true, force: true });
+      d = dirname(d);
+    }
+  }
+
+  log("");
+  log("次に行うこと（詳しくは docs/MAINTENANCE.md）:");
+  log("  1. npm ci");
+  log("  2. npm run check        （型・本番のデータの検証・見本のデータでのテスト）");
+  log("  3. git add -A してコミットし、いつもの手順（マージリクエスト）で既定ブランチに入れる");
+  log("  4. このコマンドはもう要りません（npm uninstall -g yojitsu-navi）。以後の変更はこのリポジトリの中で行います");
+  if (existsSync(join(dir, OLD_BACKUP_DIR))) log(`  前のバックアップは ${OLD_BACKUP_DIR}/ に移しました（git には入りません。要らなければ消してください）`);
+  log(`  ${LOCAL_CI_FILE}・.npmrc・config.json・data/ は変えていません`);
+  return { added, changed, removed, missed, traces, applied: true };
+}

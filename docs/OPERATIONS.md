@@ -342,11 +342,20 @@ GitLab の API は Personal Access Token 付きの CORS リクエストを許可
 
 ## テストを Windows で動かす（Runner・PC）
 
+<!-- pkg:start -->
 プロジェクトのパイプラインでは、テスト（`test` ジョブ）は既定で動きません（SPEC §79.2）。テストはアプリ本体が壊れていないかの確認で、パッケージの公開前に済ませています。導入先で変わるのはデータと `config.json` だけで、それは `build`（データ検証とビルド）と取り込みのジョブで確かめます。
 プロジェクトの Runner や PC でも確かめたいとき（版を上げた直後など）は、CI/CD 変数 `YOJITSU_RUN_TESTS=1` を登録するか、Run pipeline で入れて実行します。PC では `npm run test` です。
 
 導入先のプロジェクトに入っているテストは、運用に要るもの（作業時間・人事の取り込み、データ検証、CI のスクリプト）だけです（SPEC §93。Linux で数秒）。どれも本番の `config.json`・`data/` を使わず、設定はテストの中、データは `tests/fixtures/` のテスト専用のものを使うので、本番の設定・データに入れ替えても結果は変わりません。計算・画面・パッケージの組み立て・ダミーデータ・ファズ・プロパティ・性能・E2E のテストは開発元のリポジトリだけにあり、公開前に済ませています。
 
+<!-- pkg:end -->
+<!-- own:start
+パイプラインでは、テスト（`test` ジョブ）は既定で動きません（SPEC §79.2）。データと `config.json` の変更は `build`（データ検証とビルド）と取り込みのジョブで確かめます。
+プログラムを変えた MR で Runner でも確かめたいときは、CI/CD 変数 `YOJITSU_RUN_TESTS=1` を登録するか、Run pipeline で入れて実行します。PC では `npm run test` です。
+
+テストは本番の `config.json`・`data/` を使いません。見本のデータ（`tests/sample/`）に入れ替えた作業用の写し（`.test-work/`）の中で動くので、本番のデータを入れ替えても結果は変わりません（[MAINTENANCE.md](MAINTENANCE.md#テスト)）。
+
+own:end -->
 Windows は Linux よりプロセスの起動とファイルの読み書きが遅く（ウイルス対策の検査も入る）、同じテストでも時間がかかります。次の設定は既定で Windows に合わせてあり、ふつうは何も登録しなくて構いません（SPEC §79.1）。
 
 | 設定 | 既定 | 内容 |
@@ -354,10 +363,17 @@ Windows は Linux よりプロセスの起動とファイルの読み書きが�
 | `VITEST_MAX_FORKS` | Windows `2`・Linux は CPU の数 - 1。「`[vitest-worker]: Timeout calling …`」が出る・結果が回ごとに変わるなら `1` を登録（導入先の Windows の Runner に、`2` では安定せず `1` で安定した環境があった） | 同時に動かすテストファイルの数（`vitest.config.ts` が読み、Windows の既定を 2 にしている）。Vitest 4 の `VITEST_MAX_WORKERS` と同じ（どちらで登録しても効く。両方あれば `VITEST_MAX_WORKERS`） |
 | `YOJITSU_TEST_TIMEOUT_SCALE` | Windows `3`・Linux `1`。それでもタイムアウトするなら `5` | テストのタイムアウトの倍率（`vitest.config.ts` と結合テストの個別の値に掛かる） |
 
+<!-- pkg:start -->
 - Windows の Runner では、まず `VITEST_MAX_FORKS=1` で動かすのが確実です。運用のテストは 10 ファイルだけなので、1 つずつ動かしても長くはかかりません。
+<!-- pkg:end -->
+<!-- own:start
+- Windows の Runner では、まず `VITEST_MAX_FORKS=1` で動かすのが確実です。
+own:end -->
 - GitLab では Settings > CI/CD > Variables に登録します。PC の Git Bash では `VITEST_MAX_FORKS=1 npm run test` のように前に付けます（`npm run test -- --maxWorkers=1` でも同じ）。
 - ワーカーの方式は `forks` に固定しています（`vitest.config.ts`）。`threads` に変えないでください。
+<!-- pkg:start -->
 - テストを CI から外すために `vitest.config.ts` などをプロジェクトで変えていたら、新しい版の `update` で止まります。除外は要らなくなったので `--overwrite` で新しい版にしてください（[DEPLOY_GITLAB.md](DEPLOY_GITLAB.md#プロジェクトで変えたファイルがあるとき)）。
+<!-- pkg:end -->
 
 Git Bash の注意:
 

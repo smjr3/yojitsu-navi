@@ -3,7 +3,7 @@
  *   - CSV: 開始日・終了日の列を読む。前の形式（開始月・終了月）も月の初めから終わりまでとして読み、移行を促す警告
  *   - 予算: 月の途中から・途中までの端の月は、その月の営業日のうち契約期間に入る日で按分（§118 の延長）。日付が月の初日・末日なら今までと同じ数字
  *   - 作業時間: 端の月は日付で契約に振り分け、開始日より前・終了日より後は契約期間外（OUT_OF_PERIOD。依頼者の決定）
- *   - 検証・計画の区切り・通知・マスタ編集・移行コマンド
+ *   - 検証・計画の区切り・通知・マスタ編集（移行コマンドは contracts-migrate.test.ts）
  */
 import { describe, expect, it } from "vitest";
 import { parseDataset, type DatasetFiles } from "../../src/core/csv.js";
@@ -17,7 +17,6 @@ import { replaceRange } from "../../src/core/ledger.js";
 import { noticeItemsByMember } from "../../src/core/notices.js";
 import { contractCoversDate, contractDateCells, contractPeriodOfCells, periodText } from "../../src/core/periodDates.js";
 import { contractPeriodsOf, impactBetween, parseMasterDoc, serializeMasterDoc, updateRow } from "../../src/core/masterEdit.js";
-import { migrateContractsText } from "../../packages/app/lib/contracts-migrate.mjs";
 import { assignment, baseConfig, contract, dataset, member, rate, rule, worklog } from "./fixtures.js";
 
 // 祝日なし。2026-11 は 1 日が日曜で平日 21 日、16 日（月）からの平日 11 日、13 日（金）までの平日 10 日
@@ -255,29 +254,5 @@ describe("マスタ編集（案件）", () => {
     const impact = impactBetween(before, after, { fromMonth: "2025-04", toMonth: "2025-06" });
     expect(impact.months).toEqual(["2025-04", "2025-05", "2025-06"]);
     expect(impact.columns).toEqual(["start_date"]);
-  });
-});
-
-describe("移行コマンド（yojitsu-navi migrate-contracts）", () => {
-  it("見出しと 2 つの列だけ変える。引用符・改行コード・BOM・ほかの列はそのまま", () => {
-    const text = "﻿contract_id,customer_name,start_month,end_month,total_amount,note\r\nC1,\"A, 社\",2025-04,2026-02,100,\"改行\r\nあり\"\r\nC2,B社,2024-02,2024-02,5,\r\n";
-    const r = migrateContractsText(text);
-    expect(r.status).toBe("migrated");
-    expect(r.rows).toBe(2);
-    expect(r.invalid).toEqual([]);
-    expect(r.text).toBe("﻿contract_id,customer_name,start_date,end_date,total_amount,note\r\nC1,\"A, 社\",2025-04-01,2026-02-28,100,\"改行\r\nあり\"\r\nC2,B社,2024-02-01,2024-02-29,5,\r\n");
-    // 変えた結果は新しい形式として警告なしで読める
-    expect(contractPeriodOfCells((c) => ({ start_date: "2024-02-01", end_date: "2024-02-29" })[c] ?? "")).toEqual({ startMonth: "2024-02", endMonth: "2024-02" });
-  });
-
-  it("年月でない値は変えずに知らせる。移行済み・列の無いファイルは変えない", () => {
-    const r = migrateContractsText("contract_id,start_month,end_month\nC1,2025/04,\n");
-    expect(r.invalid).toEqual([
-      { row: 2, column: "start_month", value: "2025/04" },
-      { row: 2, column: "end_month", value: "" },
-    ]);
-    expect(r.text).toBe("contract_id,start_date,end_date\nC1,2025/04,\n");
-    expect(migrateContractsText("contract_id,start_date,end_date\nC1,2025-04-01,2026-03-31\n").status).toBe("already");
-    expect(migrateContractsText("contract_id,total_amount\n").status).toBe("no-columns");
   });
 });

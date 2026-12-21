@@ -17,8 +17,10 @@ const ROOT = join(__dirname, "..", "..");
 const DOCS = ["README.md", "CONTRIBUTING.md", "tests/e2e/README.md", ...readdirSync(join(ROOT, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)];
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf-8")) as { scripts: Record<string, string> };
 
+/** 切り離した後だけに出す説明（own の目印のコメントの中。SPEC §210）を除く。参照先は切り離したプロジェクトにだけある */
+const visible = (text: string) => text.replace(/<!-- own:start\n[\s\S]*?own:end -->/g, "");
 /** コードブロックを除いた本文 */
-const prose = (text: string) => text.replace(/```[\s\S]*?```/g, "");
+const prose = (text: string) => visible(text).replace(/```[\s\S]*?```/g, "");
 
 describe.each(DOCS)("%s", (file) => {
   const text = prose(readFileSync(join(ROOT, file), "utf-8"));
@@ -39,7 +41,7 @@ describe.each(DOCS)("%s", (file) => {
   });
 
   it("npm run の名前が package.json にある", () => {
-    const names = [...readFileSync(join(ROOT, file), "utf-8").matchAll(/npm run ([a-z][a-z0-9:-]*)/g)].map((m) => m[1]!);
+    const names = [...visible(readFileSync(join(ROOT, file), "utf-8")).matchAll(/npm run ([a-z][a-z0-9:-]*)/g)].map((m) => m[1]!);
     expect(names.filter((n) => !pkg.scripts[n])).toEqual([]);
   });
 });
