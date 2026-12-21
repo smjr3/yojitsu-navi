@@ -72,3 +72,41 @@ export function withoutAbsentPlans<T extends DatedPeriod & { memberId: string }>
   }
   return out;
 }
+
+/**
+ * 契約期間の外の日を除いた計画の行（SPEC §208）。月の途中で始まる・終わる案件（§181）の端の月は、契約期間に入る日だけ残す
+ * （予算の按分 §118 と同じ日を数える）。契約期間と重ならない行は無くなる。契約期間の中に収まる行は元の行のまま返す
+ */
+export function withinContractPlans<T extends DatedPeriod>(rows: readonly T[], contract: DatedPeriod): T[] {
+  if (!isValidYearMonth(contract.startMonth) || !isValidYearMonth(contract.endMonth) || periodDateErrors(contract).length > 0) return rows.slice();
+  const c = periodBounds(contract);
+  const out: T[] = [];
+  for (const r of rows) {
+    if (!isValidYearMonth(r.startMonth) || !isValidYearMonth(r.endMonth) || r.startMonth > r.endMonth || periodDateErrors(r).length > 0) {
+      out.push(r);
+      continue;
+    }
+    const b = periodBounds(r);
+    if (b.from >= c.from && b.to <= c.to) {
+      out.push(r);
+      continue;
+    }
+    const from = b.from > c.from ? b.from : c.from;
+    const to = b.to < c.to ? b.to : c.to;
+    if (from > to) continue;
+    const startMonth: YearMonth = from.slice(0, 7);
+    const endMonth: YearMonth = to.slice(0, 7);
+    const piece: T = { ...r, startMonth, endMonth };
+    if (from === firstDayOf(startMonth)) delete piece.startDate;
+    else piece.startDate = from;
+    if (to === lastDayOf(endMonth)) delete piece.endDate;
+    else piece.endDate = to;
+    out.push(piece);
+  }
+  return out;
+}
+
+/** 集計に数える計画の行: 不在の期間（§207）と契約期間の外の日（§208）を除く */
+export function countedPlans<T extends DatedPeriod & { memberId: string }>(rows: readonly T[], masters: MasterIndex, contract: DatedPeriod): T[] {
+  return withinContractPlans(withoutAbsentPlans(rows, masters), contract);
+}
