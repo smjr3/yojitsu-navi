@@ -394,3 +394,32 @@ test.describe("データ確認の対応", () => {
     await expect(page.locator(".yn-filter-note")).toHaveCount(0);
   });
 });
+
+test("詳細画面の節の目次: 単位を切り替えて描き直しても、前の目次のスクロールの監視が残らない（§209）", async ({ page }) => {
+  // window の scroll の登録と解除を数える
+  await page.addInitScript(() => {
+    const w = window as unknown as { __scrollNet: number };
+    w.__scrollNet = 0;
+    const add = window.addEventListener.bind(window);
+    const rem = window.removeEventListener.bind(window);
+    window.addEventListener = ((type: string, fn: EventListener, o?: AddEventListenerOptions) => {
+      if (type === "scroll") w.__scrollNet++;
+      return add(type, fn, o);
+    }) as typeof window.addEventListener;
+    window.removeEventListener = ((type: string, fn: EventListener, o?: EventListenerOptions) => {
+      if (type === "scroll") w.__scrollNet--;
+      return rem(type, fn, o);
+    }) as typeof window.removeEventListener;
+  });
+  await gotoPage(page, "/contract?id=C002");
+  await expect(page.locator(".yn-section-nav a").first()).toBeVisible();
+  const net = () => page.evaluate(() => (window as unknown as { __scrollNet: number }).__scrollNet);
+  const before = await net();
+  const units = await page.locator("#yn-filter-unit option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  for (let i = 0; i < 8; i++) {
+    await page.selectOption("#yn-filter-unit", units[(i + 1) % units.length]!);
+    await expect(page.locator(".yn-section-nav a").first()).toBeVisible();
+  }
+  // スクロールせずに描き直しを重ねても、登録は増えない
+  expect(await net()).toBe(before);
+});

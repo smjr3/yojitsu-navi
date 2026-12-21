@@ -64,13 +64,39 @@ describe("メンバー別: ダミーデータ全体", () => {
       }
       return n * 8;
     };
+    // 数える日（§207・§208）: その月の営業日のうち、契約期間・アサインの期間に入り、その人が不在でない日
+    const naiveDays = (m: YearMonth) => {
+      const [y, mo] = m.split("-").map(Number) as [number, number];
+      const out: string[] = [];
+      for (let d = new Date(Date.UTC(y, mo - 1, 1)); d.getUTCMonth() === mo - 1; d = new Date(d.getTime() + 86_400_000)) {
+        const dow = d.getUTCDay();
+        const iso = d.toISOString().slice(0, 10);
+        if (dow !== 0 && dow !== 6 && !holidays.has(iso)) out.push(iso);
+      }
+      return out;
+    };
+    const span = (p: { startMonth: YearMonth; endMonth: YearMonth; startDate?: string; endDate?: string }) => ({ from: p.startDate || `${p.startMonth}-01`, to: p.endDate || `${p.endMonth}-31` });
+    const absentOn = (memberId: string, date: string) => {
+      const rec = ds.members
+        .filter((x) => x.memberId === memberId)
+        .map((x) => ({ x, day: x.effectiveDate || `${x.effectiveFrom}-01` }))
+        .filter((r) => r.day <= date)
+        .sort((p, q) => (p.day < q.day ? -1 : p.day > q.day ? 1 : 0))
+        .at(-1);
+      return rec?.x.status === "left";
+    };
     const expected = new Map<string, number>();
     for (const a of ds.assignments) {
       const c = contracts.get(a.contractId)!;
+      const sa = span(a);
+      const sc = span(c);
       for (const m of monthRange(a.startMonth, a.endMonth)) {
         if (m < c.startMonth || m > c.endMonth) continue;
+        const days = naiveDays(m);
+        const counted = days.filter((d) => d >= sa.from && d <= sa.to && d >= sc.from && d <= sc.to && !absentOn(a.memberId, d)).length;
+        if (counted === 0) continue;
         const key = `${a.memberId}|${m}`;
-        expected.set(key, (expected.get(key) ?? 0) + Math.round(a.allocation * naiveHours(m) * naiveRate(a.memberId, m)));
+        expected.set(key, (expected.get(key) ?? 0) + Math.round(a.allocation * (counted / days.length) * naiveHours(m) * naiveRate(a.memberId, m)));
       }
     }
     let checked = 0;
@@ -135,9 +161,11 @@ describe("メンバー別: ダミーデータ全体", () => {
     expect(aggregateMembers(model, { period: FY2026, memberIds: ["M025"] }).members[0]?.rateMissing).toBe(true);
   });
 
-  it("C012（実績ゼロ）の M024 0.1 = 17.6h（2026-07 は営業日 22 日 = 176h）、C010（将来開始）の M013 は 2027-01〜03 の計画だけ", () => {
+  it("C012（実績ゼロ・16 日から）の M024 0.1 は契約期間の 11 営業日ぶん = 8.8h（2026-07 は営業日 22 日 = 176h。§208）、C010（将来開始）の M013 は 2027-01〜03 の計画だけ", () => {
     const row = mm("M024", "2026-07")?.byContract.find((r) => r.contractId === "C012");
-    expect(row).toMatchObject({ allocation: 0.1, plannedHours: 0.1 * 176, plannedCost: Math.round(0.1 * 176 * 6000), actualHours: 0 });
+    expect(row).toMatchObject({ plannedCost: Math.round(0.05 * 176 * 6000), actualHours: 0 });
+    expect(row!.allocation).toBeCloseTo(0.05, 10);
+    expect(row!.plannedHours).toBeCloseTo(0.05 * 176, 10);
     const s = memberMonthlySeries(model, "M013", FY2026, ["C010"]);
     expect(s.filter((p) => p.plannedHours > 0).map((p) => p.month)).toEqual(["2027-01", "2027-02", "2027-03"]);
     expect(s.every((p) => p.actualHours === 0)).toBe(true);
