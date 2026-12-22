@@ -161,7 +161,7 @@ if (vm) {
   const columns = [
     { key: "name", label: T.customers.colCustomer, type: "text", sortValue: (r) => r.name },
     ...teamCountColumns((r) => bd.budgetAggregateSpec({ model, contractIds: r.contractIds, period: scope.period, unit, label: T.columns.contractCount })),
-    ...standardColumns({ costTypes: model.config.costTypes, breakdowns: groupBreakdowns({ model, store, period: scope.period, unit }) }),
+    ...standardColumns({ split: state?.split === "1", costTypes: model.config.costTypes, breakdowns: groupBreakdowns({ model, store, period: scope.period, unit }) }),
     hasTargets(model, "customer") ? targetColumn(model, "customer", (r) => r.name, vm.method) : null,
     { key: "status", label: T.columns.status, type: "status", get: (r) => rowStatus(r), sortValue: (r) => statusSortValue(r), hideNarrow: true },
   ].filter(Boolean);

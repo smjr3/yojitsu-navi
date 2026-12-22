@@ -176,13 +176,13 @@ export function contractDailyActuals(
   history: DailyHistoryFile | null,
   contractIds: readonly string[] | undefined,
   months: { from: YearMonth; to: YearMonth },
-): Map<ISODate, { cost: number; hours: number }> {
+): Map<ISODate, { cost: number; hours: number; expense: number }> {
   const ids = contractIds ? new Set(contractIds) : null;
   const asOf = model.meta.asOf;
-  const out = new Map<ISODate, { cost: number; hours: number }>();
+  const out = new Map<ISODate, { cost: number; hours: number; expense: number }>();
   const at = (d: ISODate) => {
     let v = out.get(d);
-    if (!v) out.set(d, (v = { cost: 0, hours: 0 }));
+    if (!v) out.set(d, (v = { cost: 0, hours: 0, expense: 0 }));
     return v;
   };
   for (const r of model.contracts) {
@@ -199,7 +199,12 @@ export function contractDailyActuals(
       // 工数以外の費用（§198）は作業時間とは関係なく、その日（期間の行は期間内の今日までの営業日）に置く。今月の進捗と同じ置き方
       const expense = cm.expenseLines?.length ? (cm.otherCost ?? 0) : 0;
       spreadMonth(cm.cost - expense, cm.month, rows ? rows.map(([d, a]) => [d, a] as const) : null, fallback, (d, v) => (at(d).cost += v));
-      if (expense !== 0) for (const [d, v] of expenseDailyActuals(cm.expenseLines!, cm.month, asOf, model.holidays)) at(d).cost += v;
+      if (expense !== 0)
+        for (const [d, v] of expenseDailyActuals(cm.expenseLines!, cm.month, asOf, model.holidays)) {
+          const a = at(d);
+          a.cost += v;
+          a.expense += v;
+        }
       spreadMonth(cm.hours, cm.month, rows ? rows.map(([d, , h]) => [d, h] as const) : null, fallback, (d, v) => (at(d).hours += v));
     }
   }
@@ -224,6 +229,10 @@ export interface SeriesMonth {
   /** 利益と、予算 ＋ 利益（§199。利益のある月だけ） */
   profit?: number;
   profitCap?: number;
+  /** 実績のうち工数以外の費用（§198・§211）。無ければ 0 */
+  expenseCost?: number;
+  /** 見込みの月の着地のうち工数以外の費用（今日までの実績を含む。§211）。実績の月は null */
+  forecastExpense?: number | null;
 }
 
 /** まとめた 1 本の棒 */
@@ -256,6 +265,10 @@ export interface SeriesBucket {
   /** 利益と、予算 ＋ 利益（§199。四半期・年度で利益のある月を含むときだけ） */
   profit?: number;
   profitCap?: number;
+  /** 実績（cost）のうち工数以外の費用（§211） */
+  expenseCost: number;
+  /** 着地（forecastCost）のうち工数以外の費用。すべて実績なら null（§211） */
+  forecastExpense: number | null;
   /** 日の単位: 営業日か */
   businessDay?: boolean;
 }
@@ -277,6 +290,9 @@ interface Acc {
   rates: Set<number>;
   /** 利益（§199。四半期・年度だけ足す。日・週は予算を出さないので 0 のまま） */
   profit: number;
+  /** 実績のうち工数以外の費用・見込みの分のうち工数以外の費用（§211） */
+  expense: number;
+  forecastExpensePart: number;
   businessDay?: boolean;
 }
 
@@ -297,6 +313,8 @@ function finish(a: Acc, unit: ChartUnit): SeriesBucket {
     forecastCost,
     grossProfit: a.budget - a.cost,
     forecastGrossProfit: forecastCost === null ? null : a.budget - forecastCost,
+    expenseCost: a.expense,
+    forecastExpense: a.allActual ? null : a.expense + a.forecastExpensePart,
   };
   if (a.targetAll && a.months.size > 0) {
     out.targetCap = a.targetCap;
@@ -311,7 +329,7 @@ function finish(a: Acc, unit: ChartUnit): SeriesBucket {
 }
 
 function newAcc(key: string, from: ISODate, to: ISODate): Acc {
-  return { key, from, to, months: new Set(), statuses: new Set(), budget: 0, cost: 0, hours: 0, allActual: true, anyForecast: false, forecastPart: 0, targetCap: 0, targetAll: true, rates: new Set(), profit: 0 };
+  return { key, from, to, months: new Set(), statuses: new Set(), budget: 0, cost: 0, hours: 0, allActual: true, anyForecast: false, forecastPart: 0, targetCap: 0, targetAll: true, rates: new Set(), profit: 0, expense: 0, forecastExpensePart: 0 };
 }
 
 /**
@@ -331,11 +349,13 @@ export function bucketMonths(series: readonly SeriesMonth[], unit: "quarter" | "
     a.budget += d.budget;
     a.cost += d.cost;
     a.hours += d.hours;
+    a.expense += d.expenseCost ?? 0;
     if (!d.isActual) {
       a.allActual = false;
       a.anyForecast = true;
       // 見込みの月の着地のうち、今日までの実績（cost）を除いた分
       a.forecastPart += (d.forecastCost ?? 0) - d.cost;
+      a.forecastExpensePart += (d.forecastExpense ?? 0) - (d.expenseCost ?? 0);
     }
     if (d.targetCap == null) a.targetAll = false;
     else {
@@ -354,7 +374,7 @@ export function bucketMonths(series: readonly SeriesMonth[], unit: "quarter" | "
  */
 export function bucketDays(
   series: readonly SeriesMonth[],
-  actuals: ReadonlyMap<ISODate, { cost: number; hours: number }>,
+  actuals: ReadonlyMap<ISODate, { cost: number; hours: number; expense?: number }>,
   { unit, range, asOf, holidays }: { unit: "day" | "week"; range: { from: YearMonth; to: YearMonth }; asOf: ISODate; holidays: HolidayLookup },
 ): SeriesBucket[] {
   const byMonth = new Map(series.map((d) => [d.month, d]));
@@ -371,19 +391,24 @@ export function bucketDays(
     // 見込みを配る日と額
     let fcDays: ISODate[] = [];
     let fcTotal = 0;
+    // 見込みのうち工数以外の費用（§211）。見込みと同じ日に同じ割合で配る
+    let fcExpense = 0;
     if (!d.isActual) {
       if (month === asOfMonth) {
         // 着地 − 今日までの実績。実績が着地を超えていれば負のまま今日に置く（月・四半期の着地と同じ値になるように）
         fcTotal = (d.forecastCost ?? 0) - d.cost;
+        fcExpense = (d.forecastExpense ?? 0) - (d.expenseCost ?? 0);
         fcDays = fcTotal < 0 ? [asOf] : pool.filter((x) => x > asOf);
         if (fcDays.length === 0) fcDays = [lastDayOf(month)];
       } else {
         fcTotal = d.forecastCost ?? 0;
+        fcExpense = d.forecastExpense ?? 0;
         fcDays = pool;
       }
     }
     const fcSet = new Set(fcDays);
     const fcEach = fcDays.length > 0 ? fcTotal / fcDays.length : 0;
+    const fcExpenseEach = fcDays.length > 0 ? fcExpense / fcDays.length : 0;
     const rate = d.targetCap != null && d.budget !== 0 ? 1 - d.targetCap / d.budget : null;
     for (const date of datesBetween(firstDayOf(month), lastDayOf(month))) {
       const key = unit === "day" ? date : weekStartOf(date);
@@ -403,11 +428,15 @@ export function bucketDays(
       if (act) {
         a.cost += act.cost;
         a.hours += act.hours;
+        a.expense += act.expense ?? 0;
       }
       // 今日より後の日・見込みの月の日は見込み（今日までの実績は cost に入っている）
       if (!d.isActual) {
         a.allActual = false;
-        if (fcSet.has(date)) a.forecastPart += fcEach;
+        if (fcSet.has(date)) {
+          a.forecastPart += fcEach;
+          a.forecastExpensePart += fcExpenseEach;
+        }
       }
       if (d.targetCap == null) a.targetAll = false;
       else {

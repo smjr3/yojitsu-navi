@@ -9,7 +9,7 @@ import { html } from "htl";
 import { h } from "./dom.js";
 import { T } from "../i18n/index.js";
 import { chartFigure } from "./chart-zoom.js";
-import { memberHoursChart, memberHoursLegend, monthlyChart, monthlyLegend, seriesTable } from "./charts.js";
+import { hasExpense, memberHoursChart, memberHoursLegend, monthlyChart, monthlyLegend, seriesTable } from "./charts.js";
 import { bucketLabel, bucketTick, bucketTipValue, chartLoadFailed, chartMessage, loadUnit, saveUnit, unitSwitch } from "./chart-units.js";
 import { monthJa, periodJa } from "./format.js";
 import { memberHoursBucketSpec, openBreakdown, budgetAggregateSpec, costAggregateSpec } from "./breakdown.js";
@@ -60,7 +60,39 @@ function monthBreakdown(model, contractIds, unit) {
   };
 }
 
-export function monthlyFigure({ model, series, unit, dark, history, contractIds = null, period, exportName, title = T.charts.monthlyTitle, table = true, monthSpec = null }) {
+/**
+ * 「工数と費用を分ける」（§211）: 単位の切り替えの横の小さなチェック。工数以外の費用（§198）のある対象だけ出す。
+ * 入れると実績・見込みの棒が工数と費用の 2 段になり、表に工数・費用の列が出る（合計・予算との比べ方は変えない）
+ */
+function splitCheck(on, onChange) {
+  const input = h("input", { type: "checkbox", "data-role": "cost-split" });
+  input.checked = on;
+  input.addEventListener("change", () => onChange(input.checked, input));
+  return h("label", { class: "yn-chart-split" }, [input, T.charts.splitToggle]);
+}
+
+/**
+ * 画面から monthlyFigure に渡す「工数と費用を分ける」の値と切り替え（§211）。値は表示条件（state.split）に覚え、
+ * 切り替えると画面のグラフと表が描き直る。描き直した後、チェックにフォーカスを戻す（キーボードで続けて操作できるように）
+ */
+export function splitProps(store, state) {
+  return {
+    split: state?.split === "1",
+    onSplit: (on, from = null) => {
+      store.set({ split: on ? "1" : "0" });
+      // 画面が描き直されて、押したチェックが新しいものに置き換わるのを待つ
+      let tries = 0;
+      const refocus = () => {
+        const box = document.querySelector("[data-role=cost-split]");
+        if (box && box !== from) box.focus({ preventScroll: true });
+        else if (++tries < 60 && !(from?.isConnected && document.activeElement !== from)) requestAnimationFrame(refocus);
+      };
+      requestAnimationFrame(refocus);
+    },
+  };
+}
+
+export function monthlyFigure({ model, series, unit, dark, history, contractIds = null, period, exportName, title = T.charts.monthlyTitle, table = true, monthSpec = null, split = false, onSplit = null }) {
   const startMonth = model.config.fiscalYearStartMonth;
   const asOfMonth = model.meta.asOfMonth;
   const byMonth = monthBreakdown(model, contractIds, unit);
@@ -76,7 +108,11 @@ export function monthlyFigure({ model, series, unit, dark, history, contractIds 
     const p = r.period;
     return d.cost > 0 ? costAggregateSpec({ model, contractIds, period: p, unit }) : u === "month" ? byMonth.budget(r) : budgetAggregateSpec({ model, contractIds, period: p, unit });
   };
-  const figure = (u, controls, data, sub) => {
+  // 費用の無い対象では分けない（チェックも出さない）
+  const canSplit = hasExpense(series);
+  split = split && canSplit;
+  const figure = (u, unitControls, data, sub) => {
+    const controls = canSplit && onSplit ? h("div", { class: "yn-chart-controls" }, [unitControls, splitCheck(split, onSplit)]) : unitControls;
     const isMonth = u === "month";
     const onPick = u === "month" || u === "quarter" || u === "year" ? (d, opener) => openBreakdown(() => pickSpec(d, u), opener) : null;
     const opts = isMonth
@@ -85,11 +121,11 @@ export function monthlyFigure({ model, series, unit, dark, history, contractIds 
     return chartFigure({
       title,
       subtitle: sub,
-      legend: monthlyLegend(dark, data),
+      legend: monthlyLegend(dark, data, { split }),
       controls,
-      draw: (width, height) => monthlyChart({ series: data, monthSeries: series, unit, dark, width, height, asOfMonth, title, onPick, ...opts }),
+      draw: (width, height) => monthlyChart({ series: data, monthSeries: series, unit, dark, width, height, asOfMonth, title, onPick, split, ...opts }),
       // 月の表の数字は押すと案件ごとの内訳（§187）
-      after: table ? tableDetails(seriesTable(data, { unit, exportName: isMonth ? exportName : `${exportName}_${u}`, ...(isMonth ? { breakdownOf: monthBreakdown(model, contractIds, unit) } : { label: (d) => bucketLabel(d, startMonth) }) })) : null,
+      after: table ? tableDetails(seriesTable(data, { unit, split, exportName: isMonth ? exportName : `${exportName}_${u}`, ...(isMonth ? { breakdownOf: monthBreakdown(model, contractIds, unit) } : { label: (d) => bucketLabel(d, startMonth) }) })) : null,
     });
   };
   return switchable("monthly", (u, controls) => {

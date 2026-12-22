@@ -148,7 +148,7 @@ export function summarize(model, scope, method) {
  *   recent3/all   remainingCost を残り月で均等割り（端数は最終月）
  *   assignment    明細（assignmentLines）を月で合算（合計 = remainingCost）
  */
-export function forecastMonthlyCost(model, contractIds, method) {
+export function forecastMonthlyCost(model, contractIds, method, expenseByMonth = null) {
   const set = contractIds ? new Set(contractIds) : null;
   const byMonth = new Map();
   const add = (m, v) => byMonth.set(m, (byMonth.get(m) ?? 0) + v);
@@ -171,7 +171,11 @@ export function forecastMonthlyCost(model, contractIds, method) {
       const base = Math.floor(labor / n);
       b.remainingMonths.forEach((m, i) => add(m, i === n - 1 ? labor - base * (n - 1) : base));
     }
-    for (const x of b.otherRemaining ?? []) add(x.month, x.amount);
+    for (const x of b.otherRemaining ?? []) {
+      add(x.month, x.amount);
+      // 見込みのうち工数以外の費用（§211。分けて見るときの費用の段）
+      expenseByMonth?.set(x.month, (expenseByMonth.get(x.month) ?? 0) + x.amount);
+    }
   }
   return byMonth;
 }
@@ -183,7 +187,8 @@ export function forecastMonthlyCost(model, contractIds, method) {
  */
 export function seriesWithForecast(model, scope, method, { withProfit = profitView() } = {}) {
   const series = monthlySeries(model, { period: scope.period, contractIds: scope.contractIds });
-  const fc = forecastMonthlyCost(model, scope.contractIds, method);
+  const fcExpense = new Map();
+  const fc = forecastMonthlyCost(model, scope.contractIds, method, fcExpense);
   // 利益（§199。設定で入れた人だけ）: 利益のある月は「予算 ＋ 利益」の線（profitCap）
   const profit = withProfit ? monthlyProfit(model, scope.contractIds) : null;
   return series.map((p) => {
@@ -195,9 +200,19 @@ export function seriesWithForecast(model, scope, method, { withProfit = profitVi
       isActual,
       forecastCost,
       forecastGrossProfit: forecastCost === null ? null : p.budget - forecastCost,
+      // 工数以外の費用（§198）の分。「工数と費用を分ける」（§211）で棒の段・表の列に使う
+      expenseCost: expenseOfCosts(p.costs),
+      forecastExpense: forecastCost === null ? null : (fcExpense.get(p.month) ?? 0),
       ...(pr > 0 ? { profit: pr, profitCap: p.budget + pr } : {}),
     };
   });
+}
+
+/** 実績の種類ごとの額（costs）のうち、工数以外の費用（expense:<種類>。§198）の合計 */
+export function expenseOfCosts(costs) {
+  let v = 0;
+  if (costs) for (const k in costs) if (k.startsWith("expense:")) v += costs[k];
+  return v;
 }
 
 /** 対象の案件の月ごとの利益（§199） */

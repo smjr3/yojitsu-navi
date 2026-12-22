@@ -1338,6 +1338,12 @@ h3 {
   border: 1px dashed var(--c);
   box-sizing: border-box;
 }
+/* 工数と費用を分けるとき（§211）の予算を超えた分: グラフと同じ枠だけ */
+.yn-legend-rect-outline {
+  background: transparent;
+  border: 2px solid var(--c);
+  box-sizing: border-box;
+}
 /* 利益の層（§199）: グラフと同じ薄い塗り */
 .yn-legend-rect-light {
   background: color-mix(in srgb, var(--c) 18%, transparent);
@@ -7464,4 +7470,24 @@ body:has(.yn-section-nav:not([hidden])) .yn-section-head[id] {
   gap: 8px;
   margin: 0 0 8px;
   font-size: calc(13px * var(--yn-fs));
+}
+
+/* 工数と費用を分ける（§211）: 月次推移の単位の切り替えの横の小さなチェック。目立たせない */
+.yn-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.yn-chart-split {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  color: var(--yn-text-2);
+  font-size: calc(12px * var(--yn-fs));
+  cursor: pointer;
+}
+.yn-chart-split input {
+  margin: 0;
 }
