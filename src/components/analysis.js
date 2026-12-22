@@ -187,6 +187,7 @@ export function forecastMonthlyCost(model, contractIds, method, expenseByMonth =
  */
 export function seriesWithForecast(model, scope, method, { withProfit = profitView() } = {}) {
   const series = monthlySeries(model, { period: scope.period, contractIds: scope.contractIds });
+  const expenseBudget = monthlyExpenseBudget(model, scope.contractIds);
   const fcExpense = new Map();
   const fc = forecastMonthlyCost(model, scope.contractIds, method, fcExpense);
   // 利益（§199。設定で入れた人だけ）: 利益のある月は「予算 ＋ 利益」の線（profitCap）
@@ -200,9 +201,11 @@ export function seriesWithForecast(model, scope, method, { withProfit = profitVi
       isActual,
       forecastCost,
       forecastGrossProfit: forecastCost === null ? null : p.budget - forecastCost,
-      // 工数以外の費用（§198）の分。「工数と費用を分ける」（§211）で棒の段・表の列に使う
+      // 工数以外の費用（§198）の分。月次推移（§211）の棒の段・表の列に使う
       expenseCost: expenseOfCosts(p.costs),
       forecastExpense: forecastCost === null ? null : (fcExpense.get(p.month) ?? 0),
+      // 費用の予算枠（§198）の月の合計。「工数」「費用」だけを見るとき（§211）の予算に使う
+      expenseBudget: expenseBudget.get(p.month) ?? 0,
       ...(pr > 0 ? { profit: pr, profitCap: p.budget + pr } : {}),
     };
   });
@@ -213,6 +216,41 @@ export function expenseOfCosts(costs) {
   let v = 0;
   if (costs) for (const k in costs) if (k.startsWith("expense:")) v += costs[k];
   return v;
+}
+
+/** 対象の案件の月ごとの費用の予算枠（§198）の合計 */
+export function monthlyExpenseBudget(model, contractIds) {
+  const set = contractIds ? new Set(contractIds) : null;
+  const out = new Map();
+  for (const r of model.contracts) {
+    if (set && !set.has(r.contract.contractId)) continue;
+    for (const cm of r.months) {
+      if (!cm.expenseBudgets) continue;
+      let v = 0;
+      for (const k in cm.expenseBudgets) v += cm.expenseBudgets[k];
+      if (v !== 0) out.set(cm.month, (out.get(cm.month) ?? 0) + v);
+    }
+  }
+  return out;
+}
+
+/**
+ * 月次推移を「工数」だけ・「費用」だけにする（§211）。part = "labor" | "expense"。
+ * 費用: 実績・見込み = 工数以外の費用、予算 = 費用の予算枠。工数: 実績・見込み = 合計 − 費用、予算 = 予算 − 費用の予算枠。
+ * 目標の上限（§63）・利益（§199）は合計に対するものなので外す。時間は工数にだけ付く
+ */
+export function seriesPart(series, part) {
+  return series.map((d) => {
+    const { targetCap: _t, targetRate: _r, profit: _p, profitCap: _c, ...rest } = d;
+    const exp = d.expenseCost ?? 0;
+    const fexp = d.forecastCost === null ? null : (d.forecastExpense ?? 0);
+    const eb = d.expenseBudget ?? 0;
+    const labor = part === "labor";
+    const budget = labor ? d.budget - eb : eb;
+    const cost = labor ? d.cost - exp : exp;
+    const forecastCost = d.forecastCost === null ? null : labor ? d.forecastCost - fexp : fexp;
+    return { ...rest, budget, cost, forecastCost, grossProfit: budget - cost, forecastGrossProfit: forecastCost === null ? null : budget - forecastCost, hours: labor ? d.hours : 0, expenseCost: 0, forecastExpense: forecastCost === null ? null : 0, expenseBudget: 0 };
+  });
 }
 
 /** 対象の案件の月ごとの利益（§199） */

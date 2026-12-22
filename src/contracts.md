@@ -240,7 +240,7 @@ if (vm) {
     { key: "name", label: T.columns.contract, type: "text", render: (r) => contractNameCell(r), sortValue: (r) => `${r.customerName} ${r.projectName}`, exportValue: (r) => `${r.customerName} / ${r.projectName}`, exportLabel: T.breakdown.colCustomerProject },
     { key: "contractId", label: T.columns.contractId, type: "text", exportOnly: true },
     ...contractInfoColumns(),
-    ...standardColumns({ split: state?.split === "1", costTypes: model.config.costTypes,
+    ...standardColumns({ costTypes: model.config.costTypes,
       breakdowns: {
         budget: (r) => bd.budgetAggregateSpec({ model, contractIds: [r.contractId], period: scope.period, unit }),
         cost: (r) => bd.costAggregateSpec({ model, contractIds: [r.contractId], period: scope.period, unit, detailHref: (id) => store.href("./contract", {}, { id }) }),

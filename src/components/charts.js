@@ -40,10 +40,10 @@ export function withTargets(series, targetOf) {
   });
 }
 
-/** 実績・見込みのうち工数以外の費用（§198）。「工数と費用を分ける」（§211）で棒の上の段にする */
+/** 実績・見込みのうち工数以外の費用（§198）。月次推移の合計（§211）で棒の上の段にする */
 const expenseOf = (d) => Math.max(0, d.expenseCost ?? 0);
 const forecastExpenseOf = (d) => Math.max(0, Math.min(d.forecastCost ?? 0, d.forecastExpense ?? 0));
-/** 対象に工数以外の費用があるか（無ければ「工数と費用を分ける」を出さない） */
+/** 対象に工数以外の費用があるか（無ければ「合計｜工数｜費用」を出さない） */
 export const hasExpense = (series) => series.some((d) => (d.expenseCost ?? 0) !== 0 || (d.forecastExpense ?? 0) !== 0);
 
 const hasTarget = (series) => series.some((d) => d.targetCap != null);
@@ -206,8 +206,10 @@ function budgetStripMark(segs, { c, unit }) {
   };
 }
 
-export function monthlyChart({ series, unit = "yen", dark = false, width = 640, height = 300, asOfMonth, title = T.charts.monthlyTitle, tick = null, tipLabel = null, tipName = T.charts.tipMonth, minBar = 6, fitDots = false, monthSeries = null, onPick = null, split = false }) {
-  const c = chartColors(dark);
+export function monthlyChart({ series, unit = "yen", dark = false, width = 640, height = 300, asOfMonth, title = T.charts.monthlyTitle, tick = null, tipLabel = null, tipName = T.charts.tipMonth, minBar = 6, fitDots = false, monthSeries = null, onPick = null, split = false, part = "total" }) {
+  const c0 = chartColors(dark);
+  // 費用だけを見るとき（§211）は、実績・見込みの棒を費用の色（グレー）にする
+  const c = part === "expense" ? { ...c0, cost: c0.expense } : c0;
   const data = series.map((d, i) => ({ ...d, i }));
   const n = data.length;
   if (n === 0) return html`<div class="yn-chart-empty">${T.charts.noMonths}</div>`;
@@ -255,7 +257,7 @@ export function monthlyChart({ series, unit = "yen", dark = false, width = 640, 
   // 今月の速報の実績（§125）: 見込みの破線枠の中に、入っている分を斜線で描く
   const prelim = data.filter(isPrelimNow);
   const hatch = prelim.length ? hatchFill(c.cost) : null;
-  // 工数と費用を分ける（§211）: 実績・見込みの棒の上の段を費用の色にする。合計の高さ・予算との比べ方は変えない。
+  // 工数と費用の 2 段（§211）: 実績・見込みの棒の上の段を費用の色にする。合計の高さ・予算との比べ方は変えない。
   // 予算を超えた分は塗らずに枠で囲む（塗ると費用の段が隠れて、実際より小さく見える）
   const expActual = split ? actual.filter((d) => expenseOf(d) > 0) : [];
   const expRemaining = split ? remaining.filter((d) => forecastExpenseOf(d) > 0) : [];
@@ -292,7 +294,7 @@ export function monthlyChart({ series, unit = "yen", dark = false, width = 640, 
       profitCaps.length ? Plot.rectY(profitCaps, { x1: (d) => d.i - 0.5, x2: (d) => d.i + 0.5, y1: "budget", y2: "profitCap", fill: c.profit, fillOpacity: 0.14 }) : null,
       // 実績（§130: 予算は棒にせず段の線。棒は実績だけにして本数を半分にする）
       Plot.rectY(actual, { x1: (d) => d.i - half, x2: (d) => d.i + half, y: "cost", fill: c.cost, ry2: 4 }),
-      // 工数と費用を分ける（§211）: 上の段が費用。境目に細い線
+      // 工数と費用の 2 段（§211）: 上の段が費用。境目に細い線
       expActual.length ? Plot.rectY(expActual, { x1: (d) => d.i - half, x2: (d) => d.i + half, y1: (d) => d.cost - Math.min(d.cost, expenseOf(d)), y2: "cost", fill: c.expense, ry2: 4 }) : null,
       expActual.length ? Plot.ruleY(expActual, { x1: (d) => d.i - half, x2: (d) => d.i + half, y: (d) => d.cost - Math.min(d.cost, expenseOf(d)), stroke: c.surface, strokeWidth: 1.5 }) : null,
       // 実績のうち予算を超えた分は赤。利益の層がある月は、層の中（利益を削った分）は黄、層を超えた分だけ赤
@@ -343,8 +345,8 @@ export function monthlyChart({ series, unit = "yen", dark = false, width = 640, 
           channels: {
             [tipName]: (d) => (tipLabel ? tipLabel(d) : fmt(T.charts.tipMonthValue, { month: monthJa(d.month), status: STATUS_LABELS[d.status], suffix: d.isActual ? "" : T.charts.suffixForecast })),
             [T.charts.tipBudget]: (d) => (noBudget ? null : money(d.budget, unit)),
-            [T.charts.tipCost]: (d) => (d.isActual ? money(d.cost, unit) : fmt(T.charts.forecastValue, { value: money(d.forecastCost, unit) })),
-            // 工数と費用を分ける（§211）: 実績（見込みの月は見込み）の内訳
+            [part === "labor" ? T.charts.costLabor : part === "expense" ? T.charts.costExpense : T.charts.tipCost]: (d) => (d.isActual ? money(d.cost, unit) : fmt(T.charts.forecastValue, { value: money(d.forecastCost, unit) })),
+            // 工数と費用の 2 段（§211）: 実績（見込みの月は見込み）の内訳
             ...(split
               ? {
                   [T.charts.costLabor]: (d) => (d.isActual ? money(d.cost - (d.expenseCost ?? 0), unit) : fmt(T.charts.forecastValue, { value: money((d.forecastCost ?? 0) - (d.forecastExpense ?? 0), unit) })),
@@ -387,11 +389,12 @@ function pickable(plot, series, onPick) {
   });
 }
 
-export function monthlyLegend(dark, series = null, { split = false } = {}) {
-  const c = chartColors(dark);
+export function monthlyLegend(dark, series = null, { split = false, part = "total" } = {}) {
+  const c0 = chartColors(dark);
+  const c = part === "expense" ? { ...c0, cost: c0.expense } : c0;
   return chartLegend([
     ...(series && isDaySeries(series) ? [] : [{ label: T.columns.budget, color: c.budget, shape: "line" }]),
-    ...(split ? [{ label: T.charts.costLabor, color: c.cost }, { label: T.charts.costExpense, color: c.expense }] : [{ label: T.charts.costActual, color: c.cost }]),
+    ...(split ? [{ label: T.charts.costLabor, color: c.cost }, { label: T.charts.costExpense, color: c.expense }] : [{ label: part === "labor" ? T.charts.costLabor : part === "expense" ? T.charts.costExpense : T.charts.costActual, color: c.cost }]),
     // 利益を含めて見るとき（§199）は、予算を超えた分のうち 予算 ＋ 利益 まで黄（予実超過）、超えた分だけ赤（赤字）
     ...(series && !isDaySeries(series) && profitView()
       ? [
@@ -416,7 +419,7 @@ export function monthlyLegend(dark, series = null, { split = false } = {}) {
 }
 
 /** グラフの双子の表。実績月は実績、基準月以降は見込み。日・週・四半期・年度（§130）は label（期間の表記）を渡す */
-export function seriesTable(series, { unit = "yen", exportName = "monthly", label = null, breakdownOf = null, split = false } = {}) {
+export function seriesTable(series, { unit = "yen", exportName = "monthly", label = null, breakdownOf = null, split = false, part = "total" } = {}) {
   const rows = series.map((d) => ({
     key: d.key ?? d.month,
     month: d.month ?? null,
@@ -432,7 +435,7 @@ export function seriesTable(series, { unit = "yen", exportName = "monthly", labe
     actualCostPrelim: hasPrelimValue(d) ? d.cost : null,
     targetCap: d.targetCap ?? null,
     profitCap: d.profitCap ?? null,
-    // 工数と費用を分ける（§211）: 実績の月は実績、見込みの月は見込み（今月は今日までの実績を速報として）
+    // 工数と費用の 2 段（§211）: 実績の月は実績、見込みの月は見込み（今月は今日までの実績を速報として）
     expenseCost: d.isActual ? (d.expenseCost ?? 0) : null,
     laborCost: d.isActual ? d.cost - (d.expenseCost ?? 0) : null,
     expensePrelim: hasPrelimValue(d) ? (d.expenseCost ?? 0) : null,
@@ -449,9 +452,9 @@ export function seriesTable(series, { unit = "yen", exportName = "monthly", labe
       : { key: "month", label: T.charts.colMonth, type: "text", render: (r) => monthJa(r.month), sortValue: (r) => r.month, exportValue: (r) => r.month },
     { key: "status", label: T.columns.status, type: "text", render: (r) => (r.status ? STATUS_LABELS[r.status] : "—"), exportValue: (r) => (r.status ? STATUS_LABELS[r.status] : "") },
     ...(noBudget ? [] : [{ key: "budget", label: T.columns.budget, type: "money" }]),
-    { key: "cost", label: T.charts.costActual, type: "money", render: (r, u) => (r.cost === null ? (r.actualCostPrelim !== null && r.actualCostPrelim > 0 ? fmt(T.charts.prelimValue, { value: money(r.actualCostPrelim, u) }) : "—") : money(r.cost, u)), exportValue: (r) => r.cost ?? r.actualCostPrelim },
+    { key: "cost", label: part === "labor" ? T.charts.costLabor : part === "expense" ? T.charts.costExpense : T.charts.costActual, type: "money", render: (r, u) => (r.cost === null ? (r.actualCostPrelim !== null && r.actualCostPrelim > 0 ? fmt(T.charts.prelimValue, { value: money(r.actualCostPrelim, u) }) : "—") : money(r.cost, u)), exportValue: (r) => r.cost ?? r.actualCostPrelim },
     ...(split ? [partCol("laborCost", T.charts.costLabor, "laborPrelim"), partCol("expenseCost", T.charts.costExpense, "expensePrelim")] : []),
-    { key: "forecastCost", label: T.charts.costForecast, type: "money", render: (r, u) => (r.forecastCost === null ? "—" : money(r.forecastCost, u)) },
+    { key: "forecastCost", label: part === "labor" ? T.charts.forecastLabor : part === "expense" ? T.charts.forecastExpense : T.charts.costForecast, type: "money", render: (r, u) => (r.forecastCost === null ? "—" : money(r.forecastCost, u)) },
     ...(split ? [forecastPartCol("forecastLabor", T.charts.forecastLabor), forecastPartCol("forecastExpense", T.charts.forecastExpense)] : []),
     ...(noBudget ? [] : [{ key: "grossProfit", label: T.columns.grossProfit, type: "money", render: (r, u) => (r.grossProfit === null ? (r.forecastGrossProfit === null ? "—" : fmt(T.charts.forecastValue, { value: money(r.forecastGrossProfit, u) })) : money(r.grossProfit, u)), exportValue: (r) => r.grossProfit ?? r.forecastGrossProfit }]),
     ...(!noBudget && hasProfitCap(series) ? [{ key: "profitCap", label: T.charts.legendProfitCap, type: "money", render: (r, u) => (r.profitCap === null ? "—" : money(r.profitCap, u)) }] : []),

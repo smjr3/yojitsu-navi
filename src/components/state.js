@@ -14,13 +14,12 @@
  *   unit     m（百万円）| k（千円）| yen
  *   method   assignment | recent3 | recent12 | all
  *   outside  1 = 契約外を含む（メンバー別の計画・実績。§50.4）。0（既定）は URL に書かない
- *   split    1 = 実績を工数と費用に分けて見る（§211）。0（既定）は URL に書かない
  */
 import { UNITS, fromCoreUnit } from "./format.js";
 import { T, fmt } from "../i18n/index.js";
 import { UNASSIGNED_TEAM_ID, addMonths, isValidYearMonth, fiscalYearMonths, fiscalYearOf } from "../core/index.js";
 
-export const STATE_KEYS = ["from", "to", "team", "unit", "method", "outside", "split"];
+export const STATE_KEYS = ["from", "to", "team", "unit", "method", "outside"];
 // v3: 既定の単位を円に戻したとき（§169）、以前の既定（百万円）が保存値として残らないように切り替えた。
 // v2 の期間・チーム・着地方式・運用保守以外は引き継ぎ、単位だけ捨てる（v2 は開いただけでも既定の単位を覚えていたので、自分で選んだかを区別できない）
 export const STORAGE_KEY = "yojitsu-navi:state:v3";
@@ -52,7 +51,6 @@ export function defaultState(model) {
     unit: fromCoreUnit(model.config.currency?.defaultUnit),
     method: METHODS.includes(model.config.forecastMethodDefault) ? model.config.forecastMethodDefault : "assignment",
     outside: "0",
-    split: "0",
   };
 }
 
@@ -96,7 +94,6 @@ export function sanitize(model, raw) {
   if (UNIT_IDS.includes(raw.unit)) out.unit = raw.unit;
   if (METHODS.includes(raw.method)) out.method = raw.method;
   if (raw.outside === "1" || raw.outside === 1 || raw.outside === true) out.outside = "1";
-  if (raw.split === "1" || raw.split === 1 || raw.split === true) out.split = "1";
   return out;
 }
 
@@ -160,8 +157,8 @@ function writeStorage(state) {
   }
 }
 
-/** 既定のときは URL に書かない値（契約外を含まない・工数と費用を分けない） */
-const isDefaultHidden = (k, v) => (k === "outside" || k === "split") && v !== "1";
+/** 既定のときは URL に書かない値（契約外を含まない） */
+const isDefaultHidden = (k, v) => k === "outside" && v !== "1";
 
 function writeQuery(state) {
   const url = new URL(location.href);
@@ -192,9 +189,9 @@ function isOwnUrl() {
  *   store.href(path, patch) 状態を引き継いだリンク（別ページへの遷移用）
  */
 /** 最後に選んだ値を、戻る・再読み込み・別のタブでも使う項目（チームはリンクが行き先ごとに変えるので含めない。§133） */
-const LATEST_KEYS = ["from", "to", "unit", "method", "outside", "split"];
-/** 見せ方の設定（単位・着地方式・運用保守以外・工数と費用を分ける）。ブックマーク・共有リンクで開いても、このブラウザで最後に選んだ値を使う（§169） */
-const PREF_KEYS = ["unit", "method", "outside", "split"];
+const LATEST_KEYS = ["from", "to", "unit", "method", "outside"];
+/** 見せ方の設定（単位・着地方式・運用保守以外）。ブックマーク・共有リンクで開いても、このブラウザで最後に選んだ値を使う（§169） */
+const PREF_KEYS = ["unit", "method", "outside"];
 function latestOf(saved, keys = LATEST_KEYS) {
   const out = {};
   if (saved) for (const k of keys) if (saved[k] !== undefined) out[k] = saved[k];
