@@ -232,7 +232,8 @@ export function monthlyChart({ series, unit = "yen", dark = false, width = 640, 
   const targets = noBudget ? [] : data.filter((d) => d.targetCap != null);
   const profitCaps = noBudget ? [] : data.filter((d) => d.profitCap != null);
   // 利益を含めて見る（§199。設定で入れた人だけ）
-  const view = !noBudget && profitView();
+  // 利益の層（§199）は合計に対するもの。工数だけ・費用だけ（§211）はそれぞれの予算を超えた分を赤にする
+  const view = !noBudget && part === "total" && profitView();
   const peak = Math.max(0, ...data.map((d) => Math.max(noBudget ? 0 : d.budget, d.cost, d.forecastCost ?? 0, noBudget ? 0 : d.targetCap ?? 0, noBudget ? 0 : d.profitCap ?? 0)));
   const axisUnit = peak >= 5e10 ? { label: T.charts.axisHundredMillionYen, div: 1e8 } : peak >= 5e6 ? { label: T.format.units.m, div: 1e6 } : peak >= 5e4 ? { label: T.charts.axisTenThousandYen, div: 1e4 } : { label: T.format.units.yen, div: 1 };
   const axisFormat = (v) => maxFractionFormat(1).format(v / axisUnit.div);
@@ -396,7 +397,7 @@ export function monthlyLegend(dark, series = null, { split = false, part = "tota
     ...(series && isDaySeries(series) ? [] : [{ label: T.columns.budget, color: c.budget, shape: "line" }]),
     ...(split ? [{ label: T.charts.costLabor, color: c.cost }, { label: T.charts.costExpense, color: c.expense }] : [{ label: part === "labor" ? T.charts.costLabor : part === "expense" ? T.charts.costExpense : T.charts.costActual, color: c.cost }]),
     // 利益を含めて見るとき（§199）は、予算を超えた分のうち 予算 ＋ 利益 まで黄（予実超過）、超えた分だけ赤（赤字）
-    ...(series && !isDaySeries(series) && profitView()
+    ...(series && !isDaySeries(series) && part === "total" && profitView()
       ? [
           ...(hasProfitCap(series) ? [{ label: T.charts.legendProfitLayer, color: c.profit, shape: "rect-light" }] : []),
           ...(hasOverBudgetInView(series) ? [{ label: T.charts.legendProfitEaten, color: c.profit, ...(split ? { shape: "rect-outline" } : {}) }] : []),

@@ -21,25 +21,29 @@ function switchable(kind, render) {
   const host = h("div", { class: "yn-unit-figure" });
   let unit = loadUnit(kind, CHART_UNITS);
   let token = 0;
-  const show = () => {
+  // 切り替えたボタンにフォーカスを戻す。日・週は読み込みのあとで図が入れ替わるので、入れ替えのたびに戻す
+  const show = (focusSel = null) => {
     const my = ++token;
+    const put = (node) => {
+      host.replaceChildren(node);
+      if (focusSel) host.querySelector(focusSel)?.focus();
+    };
     const controls = unitSwitch({
       units: CHART_UNITS,
       value: unit,
       onChange: (u) => {
         unit = u;
         saveUnit(kind, u);
-        show();
-        host.querySelector(`.yn-chart-unit [data-unit="${u}"]`)?.focus();
+        show(`.yn-chart-unit [data-unit="${u}"]`);
       },
     });
-    const out = render(unit, controls, () => (show(), host));
+    const out = render(unit, controls, show);
     if (out instanceof Promise) {
-      host.replaceChildren(out.placeholder ?? chartFigure({ title: "", controls, draw: () => chartMessage(T.charts.loading) }));
+      put(out.placeholder ?? chartFigure({ title: "", controls, draw: () => chartMessage(T.charts.loading) }));
       out.then((fig) => {
-        if (my === token) host.replaceChildren(fig);
+        if (my === token) put(fig);
       });
-    } else host.replaceChildren(out);
+    } else put(out);
   };
   show();
   return host;
@@ -103,8 +107,7 @@ export function monthlyFigure({ model, series, unit, dark, history, contractIds 
           partSwitch(part, (p) => {
             part = p;
             saveUnit("monthly-part", p);
-            const host = redraw();
-            host?.querySelector(`.yn-chart-part [data-part="${p}"]`)?.focus();
+            redraw(`.yn-chart-part [data-part="${p}"]`);
           }),
         ])
       : unitControls;

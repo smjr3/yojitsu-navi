@@ -107,4 +107,20 @@ test("全体サマリー: 四半期・週でも切り替えられ、工数 ＋ �
   await expect(partBtn(page, "expense")).toHaveAttribute("aria-pressed", "true");
   await expect(legend(page)).toContainText("実績（費用）");
   await expect(legend(page)).not.toContainText("実績（工数）");
+  // 日・週は読み込みのあとで図が入れ替わる。入れ替わったあとも押したボタンにフォーカスが戻る
+  await partBtn(page, "labor").click();
+  await expect(legend(page)).toContainText("実績（工数）");
+  await expect(partBtn(page, "labor")).toBeFocused();
+});
+
+test("利益を含めて見る設定でも、工数・費用はそれぞれの予算を超えた分を「予算超過」（赤）で出す。合計は利益の層", async ({ page }) => {
+  await gotoPage(page, "/settings");
+  await page.locator("[data-role=profit-view]").check();
+  await gotoPage(page, `/?from=${FY.from}&to=${FY.to}&${U}`);
+  await expect(legend(page)).toContainText("利益");
+  await partBtn(page, "expense").click();
+  await expect(legend(page)).toContainText("実績（費用）");
+  await expect(legend(page)).not.toContainText("利益");
+  await expect(legend(page)).not.toContainText("予実超過");
+  await expect(legend(page)).toContainText("予算超過");
 });
