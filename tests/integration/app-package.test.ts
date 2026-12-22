@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
 import { npmCommand } from "../../scripts/lib/npm.mjs";
 import { runAsync, runOk, scaled } from "../test-env.js";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import * as src from "../../src/core/index.js";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
@@ -1482,4 +1482,114 @@ describe("eject: パッケージから切り離す（SPEC §210）", () => {
     expect(existsSync(join(dir, ".yojitsu-navi.json"))).toBe(false);
     expect(read(dir, "eject.log")).toBe("");
   }, scaled(60_000));
+
+  describe("eject-update: 切り離したあとで新しい版の変更を取り込む（SPEC §212）", () => {
+    /** 版を上げたパッケージの写し（1 つ変える・1 つ足す・1 つ消す・README を変える） */
+    function nextPackage(name: string): string {
+      const pkg = join(work, name);
+      cpSync(PKG, pkg, { recursive: true });
+      writeFileSync(join(pkg, "template", "src", "components", "dom.js"), `${read(pkg, "template/src/components/dom.js")}// 新しい版の変更\n`);
+      writeFileSync(join(pkg, "template", "README.md"), `${read(pkg, "template/README.md")}\n新しい版で足した文\n`);
+      writeFileSync(join(pkg, "template", "src", "components", "new-part.js"), "export const added = 1;\n");
+      rmSync(join(pkg, "template", "docs", "UI_NOTES.md"));
+      rmSync(join(pkg, "template", "docs", "CORE_NOTES.md"));
+      return pkg;
+    }
+
+    it("切り離した直後は、記録の指紋がプログラムの全ファイルと合う（パッケージの名前は入らない）", () => {
+      const dir = project("eu-record");
+      rmSync(join(dir, "local-note.md"));
+      git(dir, "commit", "-q", "-am", "足したファイルを消す");
+      ej.eject({ pkgDir: PKG, version: pkgJson.version, dir, name: "budget-board", title: "予算ボード", log });
+      const text = read(dir, ".base-files.json");
+      expect(text).not.toMatch(/yojitsu-navi|予実ナビ/);
+      const rec = JSON.parse(text);
+      expect(rec).toMatchObject({ version: pkgJson.version, name: "budget-board", title: "予算ボード" });
+      const files = Object.entries(rec.files) as [string, string][];
+      expect(files.length).toBeGreaterThan(400);
+      expect(files.filter(([f, h]) => !existsSync(join(dir, f)) || ej.fingerprint(readFileSync(join(dir, f))) !== h).map(([f]) => f)).toEqual([]);
+      for (const f of ["config.json", "data/contracts.csv", "CHANGELOG.md", ".base-files.json", ".gitlab-ci.local.yml"]) expect(rec.files[f], f).toBeUndefined();
+      expect(read(dir, ".gitignore")).toContain(".incoming/\n");
+    }, scaled(120_000));
+
+    it("変えていないファイルだけを新しい中身にし、プロジェクトで変えたファイルはそのままにして .incoming/ に置く", () => {
+      const dir = project("eu-run");
+      rmSync(join(dir, "local-note.md"));
+      git(dir, "commit", "-q", "-am", "足したファイルを消す");
+      ej.eject({ pkgDir: PKG, version: pkgJson.version, dir, name: "budget-board", title: "予算ボード", log });
+      // 切り離したあとのプロジェクトの変更: README と state.js を直し、UI_NOTES を直す（新しい版では無くなる）
+      writeFileSync(join(dir, "README.md"), `${read(dir, "README.md")}プロジェクトで直した\n`);
+      writeFileSync(join(dir, "src", "components", "state.js"), `${read(dir, "src/components/state.js")}// プロジェクトで直した\n`);
+      writeFileSync(join(dir, "docs", "UI_NOTES.md"), `${read(dir, "docs/UI_NOTES.md")}プロジェクトで直した\n`);
+      writeFileSync(join(dir, "CHANGELOG.md"), `${read(dir, "CHANGELOG.md")}プロジェクトの変更履歴\n`);
+      // 新しい版で足されるファイルと同じ場所を、プロジェクトでフォルダにしてある
+      mkdirSync(join(dir, "src", "components", "new-part.js"));
+      writeFileSync(join(dir, "src", "components", "new-part.js", "index.js"), "export const mine = 1;\n");
+      git(dir, "add", "-A");
+      git(dir, "commit", "-q", "-m", "切り離して、直す");
+      const pkg = nextPackage("eu-pkg");
+      const before = { readme: read(dir, "README.md"), state: read(dir, "src/components/state.js"), data: read(dir, "data/contracts.csv"), config: read(dir, "config.json"), changelog: read(dir, "CHANGELOG.md") };
+
+      // 同じ版なら何もしない
+      expect(ej.ejectUpdate({ pkgDir: pkg, version: pkgJson.version, dir, log }).applied).toBe(false);
+      // --dry-run は何も変えない
+      const dry = ej.ejectUpdate({ pkgDir: pkg, version: "99.0.0", dir, dryRun: true, log });
+      expect(dry.applied).toBe(false);
+      expect(git(dir, "status", "--porcelain")).toBe("");
+
+      const r = ej.ejectUpdate({ pkgDir: pkg, version: "99.0.0", dir, log });
+      expect(r.applied).toBe(true);
+      expect(r.traces).toEqual([]);
+      expect(r.updated).toEqual(["src/components/dom.js"]);
+      expect(r.added).toEqual([]);
+      expect(r.removed).toEqual(["docs/CORE_NOTES.md"]);
+      expect(r.kept.map((k: { path: string }) => k.path).sort()).toEqual(["README.md", "docs/UI_NOTES.md", "src/components/new-part.js"]);
+      expect(read(dir, "src/components/new-part.js/index.js")).toBe("export const mine = 1;\n");
+      expect(read(dir, ".incoming/src/components/new-part.js")).toBe("export const added = 1;\n");
+      expect(dry).toMatchObject({ updated: r.updated, added: r.added, removed: r.removed });
+      expect(read(dir, "src/components/dom.js")).toContain("// 新しい版の変更");
+      expect(existsSync(join(dir, "docs", "CORE_NOTES.md"))).toBe(false);
+      expect(read(dir, "docs/UI_NOTES.md")).toContain("プロジェクトで直した");
+      expect(read(dir, "README.md")).toBe(before.readme);
+      // 新しい版の中身は、切り離したときの名前で .incoming/ に置く（git には入らない）
+      expect(read(dir, ".incoming/README.md")).toContain("新しい版で足した文");
+      expect(read(dir, ".incoming/README.md")).toMatch(/^# 予算ボード$/m);
+      expect(read(dir, ".incoming/README.md")).not.toMatch(/yojitsu-navi|予実ナビ/);
+      expect(git(dir, "status", "--porcelain", "--", ".incoming")).toBe("");
+      // プロジェクトだけで変えたファイル・本番のデータと設定・変更履歴は変えない
+      expect(read(dir, "src/components/state.js")).toBe(before.state);
+      expect(read(dir, "data/contracts.csv")).toBe(before.data);
+      expect(read(dir, "config.json")).toBe(before.config);
+      expect(read(dir, "CHANGELOG.md")).toBe(before.changelog);
+      expect(existsSync(join(dir, ".yojitsu-navi.json"))).toBe(false);
+      // 記録は新しい版の指紋になり、そのままにしたファイルは次も「変えたファイル」のまま
+      const rec = JSON.parse(read(dir, ".base-files.json"));
+      expect(rec).toMatchObject({ version: "99.0.0", name: "budget-board", title: "予算ボード" });
+      expect(rec.files["docs/CORE_NOTES.md"]).toBeUndefined();
+      expect(rec.files["src/components/new-part.js"]).toBe(ej.fingerprint(Buffer.from("export const added = 1;\n")));
+      expect(rec.files["README.md"]).not.toBe(ej.fingerprint(readFileSync(join(dir, "README.md"))));
+      // 見比べ終えていない .incoming/ が残っているあいだは、取り込み直さない（消すと作り直せない）
+      git(dir, "add", "-A");
+      git(dir, "commit", "-q", "-m", "取り込む");
+      expect(() => ej.ejectUpdate({ pkgDir: pkg, version: "99.0.0", dir, force: true, log })).toThrow(/\.incoming\/ が残っています/);
+      expect(read(dir, ".incoming/README.md")).toContain("新しい版で足した文");
+      rmSync(join(dir, ".incoming"), { recursive: true });
+      // もう一度取り込んでも、変わるものは無い
+      const again = ej.ejectUpdate({ pkgDir: pkg, version: "99.0.0", dir, force: true, log });
+      expect([again.updated, again.added, again.removed]).toEqual([[], [], []]);
+    }, scaled(180_000));
+
+    it("記録が無い・まだ切り離していない・コミットしていない変更があるときは止まる", () => {
+      const dir = project("eu-guard");
+      expect(() => ej.ejectUpdate({ pkgDir: PKG, version: "99.0.0", dir, log })).toThrow(/まだ切り離していない/);
+      ej.eject({ pkgDir: PKG, version: pkgJson.version, dir, force: true, log });
+      git(dir, "add", "-A");
+      git(dir, "commit", "-q", "-m", "切り離す");
+      writeFileSync(join(dir, "README.md"), "x\n");
+      expect(() => ej.ejectUpdate({ pkgDir: PKG, version: "99.0.0", dir, log })).toThrow(/コミットしていない変更/);
+      git(dir, "checkout", "--", "README.md");
+      rmSync(join(dir, ".base-files.json"));
+      expect(() => ej.ejectUpdate({ pkgDir: PKG, version: "99.0.0", dir, force: true, log })).toThrow(/\.base-files\.json がありません/);
+    }, scaled(120_000));
+  });
 });
