@@ -13,6 +13,7 @@ import { hasExpense, memberHoursChart, memberHoursLegend, monthlyChart, monthlyL
 import { bucketLabel, bucketTick, bucketTipValue, chartLoadFailed, chartMessage, loadUnit, saveUnit, unitSwitch } from "./chart-units.js";
 import { monthJa, periodJa } from "./format.js";
 import { memberHoursBucketSpec, openBreakdown, budgetAggregateSpec, costAggregateSpec } from "./breakdown.js";
+import { seriesPart } from "./analysis.js";
 import { CHART_UNITS, isOutsideRow, bucketDays, bucketMemberHours, bucketMonths, contractDailyActuals, dayUnitRange } from "../core/index.js";
 
 /** 単位ごとに描き直す入れ物。build(unit) は { figure } を返すか、Promise で返す（読み込み中は loading を出す） */
@@ -20,25 +21,29 @@ function switchable(kind, render) {
   const host = h("div", { class: "yn-unit-figure" });
   let unit = loadUnit(kind, CHART_UNITS);
   let token = 0;
-  const show = () => {
+  // 切り替えたボタンにフォーカスを戻す。日・週は読み込みのあとで図が入れ替わるので、入れ替えのたびに戻す
+  const show = (focusSel = null) => {
     const my = ++token;
+    const put = (node) => {
+      host.replaceChildren(node);
+      if (focusSel) host.querySelector(focusSel)?.focus();
+    };
     const controls = unitSwitch({
       units: CHART_UNITS,
       value: unit,
       onChange: (u) => {
         unit = u;
         saveUnit(kind, u);
-        show();
-        host.querySelector(`.yn-chart-unit [data-unit="${u}"]`)?.focus();
+        show(`.yn-chart-unit [data-unit="${u}"]`);
       },
     });
-    const out = render(unit, controls);
+    const out = render(unit, controls, show);
     if (out instanceof Promise) {
-      host.replaceChildren(out.placeholder ?? chartFigure({ title: "", controls, draw: () => chartMessage(T.charts.loading) }));
+      put(out.placeholder ?? chartFigure({ title: "", controls, draw: () => chartMessage(T.charts.loading) }));
       out.then((fig) => {
-        if (my === token) host.replaceChildren(fig);
+        if (my === token) put(fig);
       });
-    } else host.replaceChildren(out);
+    } else put(out);
   };
   show();
   return host;
@@ -60,39 +65,20 @@ function monthBreakdown(model, contractIds, unit) {
   };
 }
 
-/**
- * 「工数と費用を分ける」（§211）: 単位の切り替えの横の小さなチェック。工数以外の費用（§198）のある対象だけ出す。
- * 入れると実績・見込みの棒が工数と費用の 2 段になり、表に工数・費用の列が出る（合計・予算との比べ方は変えない）
- */
-function splitCheck(on, onChange) {
-  const input = h("input", { type: "checkbox", "data-role": "cost-split" });
-  input.checked = on;
-  input.addEventListener("change", () => onChange(input.checked, input));
-  return h("label", { class: "yn-chart-split" }, [input, T.charts.splitToggle]);
-}
+/** 月次推移で見る実績の範囲（§211）: 合計（工数 ＋ 費用）・工数だけ・費用だけ */
+const PARTS = ["total", "labor", "expense"];
 
 /**
- * 画面から monthlyFigure に渡す「工数と費用を分ける」の値と切り替え（§211）。値は表示条件（state.split）に覚え、
- * 切り替えると画面のグラフと表が描き直る。描き直した後、チェックにフォーカスを戻す（キーボードで続けて操作できるように）
+ * 「合計｜工数｜費用」の切り替え（§211）: 単位の切り替えの横に小さく置く。工数以外の費用（§198）のある対象だけ出す。
+ * 効くのはこのグラフと「表で見る」だけ（画面の上の数字・一覧の表・判定は合計のまま）
  */
-export function splitProps(store, state) {
-  return {
-    split: state?.split === "1",
-    onSplit: (on, from = null) => {
-      store.set({ split: on ? "1" : "0" });
-      // 画面が描き直されて、押したチェックが新しいものに置き換わるのを待つ
-      let tries = 0;
-      const refocus = () => {
-        const box = document.querySelector("[data-role=cost-split]");
-        if (box && box !== from) box.focus({ preventScroll: true });
-        else if (++tries < 60 && !(from?.isConnected && document.activeElement !== from)) requestAnimationFrame(refocus);
-      };
-      requestAnimationFrame(refocus);
-    },
-  };
+function partSwitch(value, onChange) {
+  const btns = PARTS.map((p) => h("button", { type: "button", class: "yn-seg-btn", "data-part": p, "aria-pressed": String(p === value) }, T.charts.partLabels[p]));
+  for (const b of btns) b.addEventListener("click", () => b.dataset.part !== value && onChange(b.dataset.part));
+  return h("div", { class: "yn-seg yn-chart-part", role: "group", "aria-label": T.charts.partGroupLabel }, btns);
 }
 
-export function monthlyFigure({ model, series, unit, dark, history, contractIds = null, period, exportName, title = T.charts.monthlyTitle, table = true, monthSpec = null, split = false, onSplit = null }) {
+export function monthlyFigure({ model, series, unit, dark, history, contractIds = null, period, exportName, title = T.charts.monthlyTitle, table = true, monthSpec = null }) {
   const startMonth = model.config.fiscalYearStartMonth;
   const asOfMonth = model.meta.asOfMonth;
   const byMonth = monthBreakdown(model, contractIds, unit);
@@ -108,36 +94,56 @@ export function monthlyFigure({ model, series, unit, dark, history, contractIds 
     const p = r.period;
     return d.cost > 0 ? costAggregateSpec({ model, contractIds, period: p, unit }) : u === "month" ? byMonth.budget(r) : budgetAggregateSpec({ model, contractIds, period: p, unit });
   };
-  // 費用の無い対象では分けない（チェックも出さない）
-  const canSplit = hasExpense(series);
-  split = split && canSplit;
-  const figure = (u, unitControls, data, sub) => {
-    const controls = canSplit && onSplit ? h("div", { class: "yn-chart-controls" }, [unitControls, splitCheck(split, onSplit)]) : unitControls;
+  // 費用の無い対象では切り替えを出さず、合計だけ（今までどおり）
+  const canSplit = hasExpense(series) || series.some((d) => (d.expenseBudget ?? 0) !== 0);
+  let part = canSplit ? loadUnit("monthly-part", PARTS, "total") : "total";
+  const figure = (u, unitControls, data, sub, redraw, monthSeries) => {
+    const total = part === "total";
+    // 合計のときは、費用があれば実績・見込みの棒を工数と費用の 2 段にする
+    const split = total && canSplit;
+    const controls = canSplit
+      ? h("div", { class: "yn-chart-controls" }, [
+          unitControls,
+          partSwitch(part, (p) => {
+            part = p;
+            saveUnit("monthly-part", p);
+            redraw(`.yn-chart-part [data-part="${p}"]`);
+          }),
+        ])
+      : unitControls;
     const isMonth = u === "month";
-    const onPick = u === "month" || u === "quarter" || u === "year" ? (d, opener) => openBreakdown(() => pickSpec(d, u), opener) : null;
+    // 棒・表の数字を押して開く内訳は合計のもの。工数だけ・費用だけのときは開かない
+    const onPick = total && (u === "month" || u === "quarter" || u === "year") ? (d, opener) => openBreakdown(() => pickSpec(d, u), opener) : null;
     const opts = isMonth
       ? {}
       : { tick: (d, i) => bucketTick(d, i, startMonth), tipLabel: (d) => bucketTipValue(d, startMonth, d.isActual ? "" : T.charts.suffixForecast), tipName: T.charts.tipPeriod, minBar: 1, fitDots: true };
     return chartFigure({
       title,
       subtitle: sub,
-      legend: monthlyLegend(dark, data, { split }),
+      legend: monthlyLegend(dark, data, { split, part }),
       controls,
-      draw: (width, height) => monthlyChart({ series: data, monthSeries: series, unit, dark, width, height, asOfMonth, title, onPick, split, ...opts }),
+      draw: (width, height) => monthlyChart({ series: data, monthSeries, unit, dark, width, height, asOfMonth, title, onPick, split, part, ...opts }),
       // 月の表の数字は押すと案件ごとの内訳（§187）
-      after: table ? tableDetails(seriesTable(data, { unit, split, exportName: isMonth ? exportName : `${exportName}_${u}`, ...(isMonth ? { breakdownOf: monthBreakdown(model, contractIds, unit) } : { label: (d) => bucketLabel(d, startMonth) }) })) : null,
+      after: table ? tableDetails(seriesTable(data, { unit, split, part, exportName: (isMonth ? exportName : `${exportName}_${u}`) + (total ? "" : `_${part}`), ...(isMonth ? (total ? { breakdownOf: monthBreakdown(model, contractIds, unit) } : {}) : { label: (d) => bucketLabel(d, startMonth) }) })) : null,
     });
   };
-  return switchable("monthly", (u, controls) => {
-    if (u === "month") return figure(u, controls, series, periodJa(period));
-    if (u === "quarter" || u === "year") return figure(u, controls, bucketMonths(series, u, startMonth), periodJa(period));
+  return switchable("monthly", (u, controls, redraw) => {
+    // 工数だけ・費用だけは、月の値を切り出してからまとめ直す（足すと月の値。§211）
+    const src = part === "total" ? series : seriesPart(series, part);
+    if (u === "month") return figure(u, controls, src, periodJa(period), redraw, src);
+    if (u === "quarter" || u === "year") return figure(u, controls, bucketMonths(src, u, startMonth), periodJa(period), redraw, src);
     const range = u === "day" ? dayUnitRange(period, asOfMonth) : period;
     const loading = chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartMessage(T.charts.loading) });
     const p = history().then((hist) => {
       if (!hist) return chartFigure({ title, subtitle: periodJa(range), controls, draw: () => chartLoadFailed(T.charts.loadFailed) });
-      const actuals = contractDailyActuals(model, hist, contractIds ?? undefined, range);
-      const data = bucketDays(series, actuals, { unit: u, range, asOf: model.meta.asOf, holidays: model.holidays });
-      return figure(u, controls, data, periodJa(range));
+      let actuals = contractDailyActuals(model, hist, contractIds ?? undefined, range);
+      if (part !== "total") {
+        const only = new Map();
+        for (const [d, v] of actuals) only.set(d, part === "labor" ? { cost: v.cost - v.expense, hours: v.hours, expense: 0 } : { cost: v.expense, hours: 0, expense: 0 });
+        actuals = only;
+      }
+      const data = bucketDays(src, actuals, { unit: u, range, asOf: model.meta.asOf, holidays: model.holidays });
+      return figure(u, controls, data, periodJa(range), redraw, src);
     });
     p.placeholder = loading;
     return p;

@@ -86,7 +86,7 @@ export function contractListColumns({ model, store, period, unit }) {
     { key: "name", label: T.columns.contract, type: "text", render: (r) => contractNameCell(r), sortValue: (r) => `${r.customerName} ${r.projectName}`, exportValue: (r) => `${r.customerName} / ${r.projectName}` },
     { key: "contractId", label: T.columns.contractId, type: "text", exportOnly: true },
     ...contractInfoColumns(),
-    ...standardColumns({ split: store.get().split === "1", costTypes: model.config.costTypes, breakdowns: contractBreakdowns({ model, store, period, unit }) }),
+    ...standardColumns({ costTypes: model.config.costTypes, breakdowns: contractBreakdowns({ model, store, period, unit }) }),
     { key: "status", label: T.columns.status, type: "status", get: (r) => rowStatus(r), sortValue: (r) => statusSortValue(r), hideNarrow: true },
   ];
 }

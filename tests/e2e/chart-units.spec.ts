@@ -131,8 +131,8 @@ for (const [w, dark] of [
 }
 
 test("月次推移: 予算は段の線、棒は実績だけ。予算を超えた分は赤で、凡例に「予算超過」", async ({ page }) => {
-  // 予算を超えた月のある案件
-  const id = model.contracts.find((c) => c.months.some((m) => m.cost > m.budget && m.budget > 0))!.contract.contractId;
+  // 予算を超えた月のある案件（工数以外の費用のある案件は 2 段になり、超えた分は赤い枠。§211）
+  const id = model.contracts.find((c) => c.months.some((m) => m.cost > m.budget && m.budget > 0) && c.months.every((m) => !m.otherCost && !m.otherScheduled))!.contract.contractId;
   await gotoPage(page, `/contract?id=${id}`);
   await expect(plot(page)).toBeVisible();
   // 消化率の帯（.yn-budget-strip。青・赤の極細のバー）は除いて、グラフ本体の棒・線を見る
@@ -149,8 +149,8 @@ test("月次推移: 予算は段の線、棒は実績だけ。予算を超えた
 });
 
 test("日・週: 予算は棒に配らない（線・超過の赤・残予算・凡例・表）。月は予算を出す", async ({ page }) => {
-  // 予算を超えた月のある案件（週・月なら赤が出る）
-  const id = model.contracts.find((c) => c.months.some((m) => m.cost > m.budget && m.budget > 0 && m.month <= model.meta.asOfMonth))!.contract.contractId;
+  // 予算を超えた月のある案件（週・月なら赤が出る。工数以外の費用のある案件は赤い枠になるので除く。§211）
+  const id = model.contracts.find((c) => c.months.some((m) => m.cost > m.budget && m.budget > 0 && m.month <= model.meta.asOfMonth) && c.months.every((m) => !m.otherCost && !m.otherScheduled))!.contract.contractId;
   await gotoPage(page, `/contract?id=${id}`);
   const marks = () =>
     plot(page).evaluate((svg) => {

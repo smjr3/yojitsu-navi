@@ -27,7 +27,7 @@ import { profitView } from "./components/profit-view.js";
 import { chartFigure } from "./components/chart-zoom.js";
 import { dailyFor, dailySection, loadDaily } from "./components/daily.js";
 import { withTargets, burnMeter } from "./components/charts.js";
-import { monthlyFigure, splitProps } from "./components/series-figure.js";
+import { monthlyFigure } from "./components/series-figure.js";
 import { lazyJson } from "./components/chart-units.js";
 import { dataTable, PREVIEW_ROWS } from "./components/table.js";
 import { worklogSection } from "./components/worklog-explorer.js";
@@ -218,7 +218,7 @@ if (vm) {
     const cm = vm.months.find((m) => m.month === month);
     return cm && d.cost > 0 ? bd.costMonthSpec({ contract: vm.contract, cm, unit: vm.unit, model }) : null;
   };
-  display(monthlyFigure({ model, series, unit: vm.unit, dark, history: dailyHistory, contractIds: [vm.contract.contractId], period: vm.period, exportName: `contract_${vm.contract.contractId}_monthly`, table: false, monthSpec, ...splitProps(store, state) }));
+  display(monthlyFigure({ model, series, unit: vm.unit, dark, history: dailyHistory, contractIds: [vm.contract.contractId], period: vm.period, exportName: `contract_${vm.contract.contractId}_monthly`, table: false, monthSpec }));
 }
 ```
 
@@ -271,8 +271,8 @@ if (vm) {
     { key: "status", label: T.columns.status, type: "status", get: (r) => ({ kind: r.status === "final" ? "ok" : r.status === "preliminary" ? "prelim" : "neutral", text: STATUS_LABELS[r.status], title: null }), sortValue: (r) => r.status },
     { key: "budget", label: T.columns.budget, type: "money", breakdown: (r) => bd.budgetMonthSpec({ contract: c, cm: r.cm, unit }) },
     { key: "cost", label: T.columns.cost, type: "money", render: (r, u) => fcCell(r, money(r.cost, u), true), breakdown: (r) => (r.isForecast ? bd.forecastSpec({ forecast, contract: c, unit, config: model.config, model, subtitle: fmt(T.contract.forecastMonthSubtitle, { month: monthJa(r.month), remaining: money(forecast.breakdown.remainingCost, unit), n: forecast.breakdown.remainingMonths.length }) }) : bd.costMonthSpec({ contract: c, cm: r.cm, unit, model })) },
-    // 工数と費用を分ける（§211）: 実績（先の月は見込み）の内訳。工数以外の費用のある案件だけ
-    ...(state?.split === "1" && rows.some((r) => r.expense !== 0)
+    // 実績（先の月は見込み）の工数と費用の内訳（§211）。工数以外の費用のある案件だけ
+    ...(rows.some((r) => r.expense !== 0)
       ? [
           { key: "costLabor", label: T.charts.costLabor, type: "money", hideOnPhone: true, get: (r) => r.cost - r.expense, render: (r, u) => fcCell(r, money(r.cost - r.expense, u)) },
           { key: "costExpense", label: T.charts.costExpense, type: "money", hideOnPhone: true, get: (r) => r.expense, render: (r, u) => fcCell(r, money(r.expense, u)) },
