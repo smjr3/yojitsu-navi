@@ -22,7 +22,7 @@ import { statTile, kpiRow, statusChip, forecastStatus } from "./components/kpi.j
 import { chartFigure } from "./components/chart-zoom.js";
 import { dailyFor, dailySection, loadDaily } from "./components/daily.js";
 import { burnMeter } from "./components/charts.js";
-import { monthlyFigure, splitProps } from "./components/series-figure.js";
+import { monthlyFigure } from "./components/series-figure.js";
 import { lazyJson } from "./components/chart-units.js";
 import { dataTable, standardColumns, rowStatus, statusSortValue, contractNameCell, contractInfoColumns, teamCountColumns } from "./components/table.js";
 import * as bd from "./components/breakdown.js";
@@ -158,7 +158,7 @@ if (vm) {
 ```js
 display(nothing());
 if (vm) {
-  display(monthlyFigure({ model, series: vm.series, unit: vm.unit, dark, history: dailyHistory, contractIds: vm.scope.contractIds, period: vm.scope.period, exportName: `monthly_${vm.scope.period.from}_${vm.scope.period.to}`, ...splitProps(store, state) }));
+  display(monthlyFigure({ model, series: vm.series, unit: vm.unit, dark, history: dailyHistory, contractIds: vm.scope.contractIds, period: vm.scope.period, exportName: `monthly_${vm.scope.period.from}_${vm.scope.period.to}` }));
 }
 ```
 
@@ -207,7 +207,7 @@ if (vm) {
     const columns = [
       { key: "name", label: T.columns.team, type: "text" },
       ...teamCountColumns((r) => bd.budgetAggregateSpec({ model, contractIds: r.contractIds, period: scope.period, unit, label: T.columns.contractCount })),
-      ...standardColumns({ split: state?.split === "1", costTypes: model.config.costTypes,
+      ...standardColumns({ costTypes: model.config.costTypes,
         forecastLabel: T.columns.forecastGrossProfit,
         breakdowns: {
           budget: (r) => bd.budgetAggregateSpec({ model, contractIds: r.contractIds, period: scope.period, unit }),
@@ -246,7 +246,7 @@ if (vm) {
       { key: "name", label: T.columns.contract, type: "text", render: (r) => contractNameCell(r), sortValue: (r) => `${r.customerName} ${r.projectName}`, exportValue: (r) => `${r.customerName} / ${r.projectName}` },
       { key: "contractId", label: T.columns.contractId, type: "text", exportOnly: true },
       ...contractInfoColumns(),
-      ...standardColumns({ split: state?.split === "1", costTypes: model.config.costTypes,
+      ...standardColumns({ costTypes: model.config.costTypes,
         breakdowns: {
           budget: (r) => bd.budgetAggregateSpec({ model, contractIds: [r.contractId], period: scope.period, unit }),
           cost: (r) => bd.costAggregateSpec({ model, contractIds: [r.contractId], period: scope.period, unit, detailHref: (id) => store.href("./contract", {}, { id }) }),

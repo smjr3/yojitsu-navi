@@ -1338,7 +1338,7 @@ h3 {
   border: 1px dashed var(--c);
   box-sizing: border-box;
 }
-/* 工数と費用を分けるとき（§211）の予算を超えた分: グラフと同じ枠だけ */
+/* 工数と費用の 2 段のとき（§211）の予算を超えた分: グラフと同じ枠だけ */
 .yn-legend-rect-outline {
   background: transparent;
   border: 2px solid var(--c);
@@ -7472,22 +7472,16 @@ body:has(.yn-section-nav:not([hidden])) .yn-section-head[id] {
   font-size: calc(13px * var(--yn-fs));
 }
 
-/* 工数と費用を分ける（§211）: 月次推移の単位の切り替えの横の小さなチェック。目立たせない */
+/* 合計｜工数｜費用（§211）: 月次推移の単位の切り替えの横に小さく置く。目立たせない */
 .yn-chart-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
 }
-.yn-chart-split {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.yn-chart-part .yn-seg-btn {
   min-height: 24px;
-  color: var(--yn-text-2);
+  padding: 1px 8px;
   font-size: calc(12px * var(--yn-fs));
-  cursor: pointer;
-}
-.yn-chart-split input {
-  margin: 0;
+  color: var(--yn-text-2);
 }

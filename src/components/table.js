@@ -1064,7 +1064,7 @@ export function contractNameCell(r) {
  * 全一覧で共通の数値列（予算・原価・粗利・粗利率・消化率・着地）。
  * breakdowns: {budget(row), cost(row), grossProfit(row), margin(row), burnRate(row), forecast(row)} を渡すと各セルが根拠ボタンになる
  */
-export function standardColumns({ breakdowns = {}, forecastLabel = T.columns.forecastGrossProfit, includeHours = false, costTypes = [], split = false } = {}) {
+export function standardColumns({ breakdowns = {}, forecastLabel = T.columns.forecastGrossProfit, includeHours = false, costTypes = [] } = {}) {
   const cols = [
     { key: "budget", label: T.columns.budget, type: "money", breakdown: breakdowns.budget },
     { key: "cost", label: T.columns.cost, type: "money", breakdown: breakdowns.cost },
@@ -1096,17 +1096,17 @@ export function standardColumns({ breakdowns = {}, forecastLabel = T.columns.for
     },
   ];
   if (includeHours) cols.splice(2, 0, { key: "hours", label: T.columns.hours, type: "hours", hideOnPhone: true });
-  // 工数と費用を分ける（§211）: 実績のすぐ後に工数・費用の列。入れていなければ「列」で選べる列
-  const parts = costPartColumns({ costTypes, split });
+  // 実績を工数と費用に分けた列（§211）: 実績のすぐ後に「列」で選べる列として足す
+  const parts = costPartColumns({ costTypes });
   cols.splice(2, 0, ...parts);
   return [...cols, ...totalsExtraColumns({ includeHours, costTypes })];
 }
 
 /**
  * 実績を工数と費用に分けた列（§211）。工数以外の費用（§198）の種類があるときだけ。
- * 費用 = 実績の種類のうち expense:<種類> の合計、工数 = 実績 − 費用。「工数と費用を分ける」を入れていれば既定で出し、入れていなければ選べる列
+ * 費用 = 実績の種類のうち expense:<種類> の合計、工数 = 実績 − 費用。「列」で選べる列（既定では出さない）
  */
-export function costPartColumns({ costTypes = [], split = false } = {}) {
+export function costPartColumns({ costTypes = [] } = {}) {
   const ids = costTypes.map((t) => t.id).filter((id) => id.startsWith("expense:"));
   if (ids.length === 0) return [];
   const expense = (r) => {
@@ -1121,7 +1121,7 @@ export function costPartColumns({ costTypes = [], split = false } = {}) {
     const cost = r.totals?.cost;
     return e === null || typeof cost !== "number" ? null : cost - e;
   };
-  const opt = split ? {} : { optional: true };
+  const opt = { optional: true };
   return [
     { key: "costLabor", label: T.charts.costLabor, type: "money", hideOnPhone: true, ...opt, get: labor },
     { key: "costExpense", label: T.charts.costExpense, type: "money", hideOnPhone: true, ...opt, get: expense },
