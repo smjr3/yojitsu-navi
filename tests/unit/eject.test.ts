@@ -11,7 +11,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 // @ts-expect-error 型定義の無い .mjs（Node の標準モジュールだけで動くコマンドの部品）
-import { applyMarkers, dropSpecSections, findTraces, isUntouched, ownGitignore, ownPackageJson, ownPackageLock, rename, scrubWording, transformFile } from "../../packages/app/lib/eject.mjs";
+import { fingerprint, isProjectOwned, applyMarkers, dropSpecSections, findTraces, isUntouched, ownGitignore, ownPackageJson, ownPackageLock, rename, scrubWording, transformFile } from "../../packages/app/lib/eject.mjs";
 // @ts-expect-error 同上
 import { EDITS, REMOVE_FILES, SPEC_DROP_SECTIONS } from "../../packages/app/lib/eject-edits.mjs";
 // @ts-expect-error 同上
@@ -82,6 +82,14 @@ describe("仕様書の節", () => {
 });
 
 describe("名前・設定ファイル", () => {
+  it("指紋: 改行の違いは無視する。取り込みで扱わないのは本番のデータと設定・変更履歴・記録", () => {
+    expect(fingerprint(Buffer.from("a\r\nb\r\n"))).toBe(fingerprint(Buffer.from("a\nb\n")));
+    expect(fingerprint(Buffer.from("a\nb\n"))).not.toBe(fingerprint(Buffer.from("a\nc\n")));
+    expect(fingerprint(Buffer.from("a"))).toMatch(/^[0-9a-f]{20}$/);
+    expect(["config.json", "data/members.csv", ".npmrc", ".gitlab-ci.local.yml", "CHANGELOG.md", ".base-files.json", "vendor/npm-cache/x"].filter((f) => !isProjectOwned(f))).toEqual([]);
+    expect(["README.md", "src/index.md", "tests/sample/data/members.csv", "package.json"].filter((f) => isProjectOwned(f))).toEqual([]);
+  });
+
   it("名前の付け替え: 保存のキー（yojitsu-navi:…）は変えない", () => {
     const text = 'const KEY = "yojitsu-navi:state:v3";\n// yojitsu-navi の設定（予実ナビ）。group/yojitsu-navi・yojitsu-navi-site\n';
     expect(rename(text, {})).toBe('const KEY = "yojitsu-navi:state:v3";\n// yojitsu-navi の設定（予実ナビ）。group/yojitsu-navi・yojitsu-navi\n');
@@ -94,7 +102,7 @@ describe("名前・設定ファイル", () => {
 
   it(".gitignore: 組み立て用の行・コマンドの置き場を外し、プロジェクトで足した行を残す", () => {
     const text = "node_modules/\npackages/app/template/\n.yojitsu-navi-backup/\n.yojitsu-navi-log/\n\n# プロジェクトで足したもの（yojitsu-navi update はこの下の行を残します）\ncerts/\n";
-    expect(ownGitignore(text)).toBe("node_modules/\ncerts/\n.test-work/\n.backup-old/\n");
+    expect(ownGitignore(text)).toBe("node_modules/\ncerts/\n.test-work/\n.backup-old/\n.incoming/\n");
     // 2 回当てても同じ
     expect(ownGitignore(ownGitignore(text))).toBe(ownGitignore(text));
   });

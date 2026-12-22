@@ -28,6 +28,8 @@
 | テスト | `tests/`（見本のデータは `tests/sample/`） | プログラムと同じ MR で直す |
 | 文書 | `README.md`・`docs/`・`CONTRIBUTING.md`・`CHANGELOG.md`、画面の使い方（`src/i18n/guide/`） | プログラムと同じ MR で直す |
 
+`.base-files.json` は、プログラムの各ファイルを基準の版から変えたかどうかを確かめるための記録です。手で直しません。
+
 プログラムの中身は 4 つの層に分かれています。下の層は上の層を知りません。
 
 ```mermaid

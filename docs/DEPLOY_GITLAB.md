@@ -492,7 +492,7 @@ git add -A && git commit -m "自分たちで保守する形にする"
 
 | 変わるもの | 内容 |
 |---|---|
-| 足す | 配っていなかったテスト一式（unit・property・integration・fuzz・E2E）、変更の決まり（`CONTRIBUTING.md`）、保守の手引き（`docs/MAINTENANCE.md`）、見本のデータ（`tests/sample/`）、見本のデータでテストを動かす `scripts/test-sample.mjs` |
+| 足す | あとで新しい版を取り込むときのための記録（`.base-files.json`。版と、ファイルごとの中身の指紋だけ）、配っていなかったテスト一式（unit・property・integration・fuzz・E2E）、変更の決まり（`CONTRIBUTING.md`）、保守の手引き（`docs/MAINTENANCE.md`）、見本のデータ（`tests/sample/`）、見本のデータでテストを動かす `scripts/test-sample.mjs` |
 | 書き換える | README・docs・コメントのうち、パッケージで導入・更新する前提の説明（この文書の「展開の手順 0・1」「新しい版にする」など）。`package.json` の名前とテストのコマンド。`.gitlab-ci.yml` の `test` ジョブ（見本のデータの写しで動かす）。`CHANGELOG.md` は切り離した版から書き始める |
 | 消す | `.yojitsu-navi.json`（版の記録）、`LICENSE`、`.yojitsu-navi-log/`。`.yojitsu-navi-backup/` は `.backup-old/` に移す |
 | 変えない | `data/`・`config.json`・`.npmrc`・`vendor/`。`.gitlab-ci.local.yml` は先頭の説明の 2 行だけ。画面の保存のキー（ブラウザに覚えた設定・トークン）と環境変数の名前（`YOJITSU_…`）もそのまま |
@@ -502,6 +502,30 @@ git add -A && git commit -m "自分たちで保守する形にする"
 - 最後に、パッケージで導入した前提の言い回しが残っていないかを全ファイルで確かめ、残っていれば場所を出します（終了コード 3。プロジェクトで足したファイルも見ます）。
 - 依存（外部のパッケージ）とそのライセンスの表記（`package-lock.json`・`node_modules/`・`src/fonts/OFL.txt`）は変えません。
 - git の過去のコミットは変わりません。
+
+### 切り離したあとで、パッケージの新しい版の変更を取り込む
+
+切り離したあとも、パッケージの新しい版の変更だけを取り込めます（SPEC §212）。取り込むかどうかは任意です。プロジェクトの名前・文書は切り離した形のままで、パッケージの記録は足しません。
+
+```sh
+npm install -g yojitsu-navi@<新しい版>     # コマンドを新しい版にする（プロジェクトの外に入る）
+git switch -c take-in                      # ブランチの上で行う
+yojitsu-navi eject-update --dry-run        # 何も変えずに、書き換える・足す・消す・そのままにするファイルを出す
+yojitsu-navi eject-update
+npm ci && npm run check && npm run test:e2e
+```
+
+| ファイルの状態 | 取り込みでどうなるか |
+|---|---|
+| 切り離したあと変えていない | 新しい版の中身にする（新しい版で無くなったものは消す、増えたものは足す） |
+| プロジェクトで変えた（新しい版では変わっていない） | そのまま |
+| プロジェクトで変えた（新しい版でも変わった） | そのままにして、新しい版の中身を `.incoming/` の同じ場所に置く。見比べて、要る変更を手で写す |
+| `data/`・`config.json`・`.gitlab-ci.local.yml`・`.npmrc`・`CHANGELOG.md` | 変えない。この取り込みで入る変更の一覧は `.incoming/CHANGELOG.md` に置く |
+
+- 変えたかどうかは、切り離したとき（前に取り込んだとき）の記録 `.base-files.json` の指紋と比べて決めます。このファイルを消すと取り込めなくなります。
+- 名前（`--name`・`--title`）は記録から読むので、渡し直しません。
+- `.incoming/` は git に入りません。写し終えたら消します。コミットはしません（MR で確かめてから入れます）。
+- 設定の移し替え（`migrate-config` など）は使えません。新しい設定は `.incoming/CHANGELOG.md` を見て手で足します。
 
 <!-- pkg:end -->
 ## 導入時に確認すること（チェックリスト）

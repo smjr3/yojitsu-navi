@@ -25,7 +25,7 @@ npx --yes ./yojitsu-navi-<版>.tgz init yojitsu-navi --gitlab https://<GitLab> -
 
 ## パッケージから切り離す
 
-導入したあと、新しい版を待たずにプロジェクトの側だけで直していく形にするときは、プロジェクトのフォルダで `yojitsu-navi eject`（先に `--dry-run` で確かめられます）。配っていなかったテスト一式と保守の手引きを足し、パッケージで導入・更新する前提の説明と記録を外します。`data/` と `config.json` は変えません。行うのは 1 回だけで、以後 `update`・`upgrade` は使いません。手順は `docs/DEPLOY_GITLAB.md` にあります。
+導入したあと、新しい版を待たずにプロジェクトの側だけで直していく形にするときは、プロジェクトのフォルダで `yojitsu-navi eject`（先に `--dry-run` で確かめられます）。配っていなかったテスト一式と保守の手引きを足し、パッケージで導入・更新する前提の説明と記録を外します。`data/` と `config.json` は変えません。行うのは 1 回だけで、以後 `update`・`upgrade` は使いません。切り離したあとで新しい版の変更を取り込むときは、その版の `yojitsu-navi eject-update`（プロジェクトで変えていないファイルだけを新しい中身にします）。手順は `docs/DEPLOY_GITLAB.md` にあります。
 
 ## 計算コアを使う
 
