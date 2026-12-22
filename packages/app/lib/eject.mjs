@@ -477,6 +477,9 @@ export function ejectUpdate(o) {
     log(`このプロジェクトはもう ${version} の中身です。取り込むものはありません`);
     return { updated: [], added: [], removed: [], kept: [], traces: [], applied: false };
   }
+  // 前の取り込みで見比べ終えていない中身を消さない（記録は進んでいるので、消すと作り直せない）
+  const left = walk(join(dir, INCOMING_DIR));
+  if (left.length && !o.dryRun) throw new CliError(`前の取り込みの ${INCOMING_DIR}/ が残っています（${left.length} ファイル）。要る変更を写し終えてから ${INCOMING_DIR}/ を消し、もう一度実行してください`);
   const { skip } = assertClean(dir, o);
   const next = baseline({ pkgDir, version, ...names }).files;
 
@@ -489,13 +492,16 @@ export function ejectUpdate(o) {
   const removed = [];
   /** @type {{ path: string, why: string }[]} */
   const kept = [];
-  const read = (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f)) : null);
+  // 同じ場所がフォルダになっていたら、プロジェクトで変えたものとして扱う（読まない・上書きしない）
+  const isDir = (f) => existsSync(join(dir, f)) && !statSync(join(dir, f)).isFile();
+  const read = (f) => (existsSync(join(dir, f)) && !isDir(f) ? readFileSync(join(dir, f)) : null);
   for (const f of new Set([...Object.keys(record.files), ...next.keys()])) {
     if (isProjectOwned(f) || skip.includes(f)) continue;
     const was = record.files[f];
     const buf = next.get(f);
+    const dirHere = isDir(f);
     const cur = read(f);
-    const curPrint = cur && fingerprint(cur);
+    const curPrint = dirHere ? "(フォルダ)" : cur && fingerprint(cur);
     if (!buf) {
       // 新しい版で無くなったファイル
       if (!cur) continue;
@@ -507,7 +513,10 @@ export function ejectUpdate(o) {
     }
     const now = fingerprint(buf);
     if (curPrint === now || now === was) continue; // もう同じ中身・新しい版で変わっていない（プロジェクトの今の中身のまま）
-    if (!cur && !was) {
+    if (dirHere) {
+      incoming.set(f, buf);
+      kept.push({ path: f, why: "プロジェクトで同じ場所をフォルダにしてあります（新しい版ではファイルです）" });
+    } else if (!cur && !was) {
       plan.set(f, buf);
       added.push(f);
     } else if (cur && curPrint === was) {
@@ -540,7 +549,6 @@ export function ejectUpdate(o) {
   const result = { updated, added, removed, kept, traces };
   if (o.dryRun) return { ...result, applied: false };
 
-  rmSync(join(dir, INCOMING_DIR), { recursive: true, force: true });
   writeFiles(dir, plan);
   writeFiles(join(dir, INCOMING_DIR), incoming);
   if (notes) writeFiles(join(dir, INCOMING_DIR), new Map([[CHANGELOG, Buffer.from(notes, "utf-8")]]));

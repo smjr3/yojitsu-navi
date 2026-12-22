@@ -1522,6 +1522,9 @@ describe("eject: パッケージから切り離す（SPEC §210）", () => {
       writeFileSync(join(dir, "src", "components", "state.js"), `${read(dir, "src/components/state.js")}// プロジェクトで直した\n`);
       writeFileSync(join(dir, "docs", "UI_NOTES.md"), `${read(dir, "docs/UI_NOTES.md")}プロジェクトで直した\n`);
       writeFileSync(join(dir, "CHANGELOG.md"), `${read(dir, "CHANGELOG.md")}プロジェクトの変更履歴\n`);
+      // 新しい版で足されるファイルと同じ場所を、プロジェクトでフォルダにしてある
+      mkdirSync(join(dir, "src", "components", "new-part.js"));
+      writeFileSync(join(dir, "src", "components", "new-part.js", "index.js"), "export const mine = 1;\n");
       git(dir, "add", "-A");
       git(dir, "commit", "-q", "-m", "切り離して、直す");
       const pkg = nextPackage("eu-pkg");
@@ -1538,9 +1541,11 @@ describe("eject: パッケージから切り離す（SPEC §210）", () => {
       expect(r.applied).toBe(true);
       expect(r.traces).toEqual([]);
       expect(r.updated).toEqual(["src/components/dom.js"]);
-      expect(r.added).toEqual(["src/components/new-part.js"]);
+      expect(r.added).toEqual([]);
       expect(r.removed).toEqual(["docs/CORE_NOTES.md"]);
-      expect(r.kept.map((k: { path: string }) => k.path).sort()).toEqual(["README.md", "docs/UI_NOTES.md"]);
+      expect(r.kept.map((k: { path: string }) => k.path).sort()).toEqual(["README.md", "docs/UI_NOTES.md", "src/components/new-part.js"]);
+      expect(read(dir, "src/components/new-part.js/index.js")).toBe("export const mine = 1;\n");
+      expect(read(dir, ".incoming/src/components/new-part.js")).toBe("export const added = 1;\n");
       expect(dry).toMatchObject({ updated: r.updated, added: r.added, removed: r.removed });
       expect(read(dir, "src/components/dom.js")).toContain("// 新しい版の変更");
       expect(existsSync(join(dir, "docs", "CORE_NOTES.md"))).toBe(false);
@@ -1563,9 +1568,13 @@ describe("eject: パッケージから切り離す（SPEC §210）", () => {
       expect(rec.files["docs/CORE_NOTES.md"]).toBeUndefined();
       expect(rec.files["src/components/new-part.js"]).toBe(ej.fingerprint(Buffer.from("export const added = 1;\n")));
       expect(rec.files["README.md"]).not.toBe(ej.fingerprint(readFileSync(join(dir, "README.md"))));
-      // もう一度取り込んでも、変わるものは無い
+      // 見比べ終えていない .incoming/ が残っているあいだは、取り込み直さない（消すと作り直せない）
       git(dir, "add", "-A");
       git(dir, "commit", "-q", "-m", "取り込む");
+      expect(() => ej.ejectUpdate({ pkgDir: pkg, version: "99.0.0", dir, force: true, log })).toThrow(/\.incoming\/ が残っています/);
+      expect(read(dir, ".incoming/README.md")).toContain("新しい版で足した文");
+      rmSync(join(dir, ".incoming"), { recursive: true });
+      // もう一度取り込んでも、変わるものは無い
       const again = ej.ejectUpdate({ pkgDir: pkg, version: "99.0.0", dir, force: true, log });
       expect([again.updated, again.added, again.removed]).toEqual([[], [], []]);
     }, scaled(180_000));
