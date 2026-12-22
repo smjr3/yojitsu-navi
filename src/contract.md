@@ -17,7 +17,7 @@ import { aggregate, contractEndForecasts, FORECAST_METHODS, setForecastPeriod } 
 import { customerKey, targetForMonth, originTotals, ownTeamScope, summarizeExpenses, teamMemberCosts } from "./core/index.js";
 import { customerHref } from "./components/customers.js";
 import { createStore } from "./components/state.js";
-import { seriesWithForecast, forecastMonthlyCost, contractTeamName, treeAt, treeMonthFor, grossMarginOf, memberInfoColumns, worklogMemberNamer } from "./components/analysis.js";
+import { seriesWithForecast, forecastMonthlyCost, expenseOfCosts, contractTeamName, treeAt, treeMonthFor, grossMarginOf, memberInfoColumns, worklogMemberNamer } from "./components/analysis.js";
 import { keyOrder, peopleOrder, textOrder, thenBy } from "./components/order.js";
 import { pageHeader, sectionNav, sectionTitle, emptyState, note, loadModel, nothing } from "./components/layout.js";
 import { docPathView } from "./components/doc-path.js";
@@ -27,7 +27,7 @@ import { profitView } from "./components/profit-view.js";
 import { chartFigure } from "./components/chart-zoom.js";
 import { dailyFor, dailySection, loadDaily } from "./components/daily.js";
 import { withTargets, burnMeter } from "./components/charts.js";
-import { monthlyFigure } from "./components/series-figure.js";
+import { monthlyFigure, splitProps } from "./components/series-figure.js";
 import { lazyJson } from "./components/chart-units.js";
 import { dataTable, PREVIEW_ROWS } from "./components/table.js";
 import { worklogSection } from "./components/worklog-explorer.js";
@@ -218,7 +218,7 @@ if (vm) {
     const cm = vm.months.find((m) => m.month === month);
     return cm && d.cost > 0 ? bd.costMonthSpec({ contract: vm.contract, cm, unit: vm.unit, model }) : null;
   };
-  display(monthlyFigure({ model, series, unit: vm.unit, dark, history: dailyHistory, contractIds: [vm.contract.contractId], period: vm.period, exportName: `contract_${vm.contract.contractId}_monthly`, table: false, monthSpec }));
+  display(monthlyFigure({ model, series, unit: vm.unit, dark, history: dailyHistory, contractIds: [vm.contract.contractId], period: vm.period, exportName: `contract_${vm.contract.contractId}_monthly`, table: false, monthSpec, ...splitProps(store, state) }));
 }
 ```
 
@@ -241,7 +241,8 @@ display(nothing());
 if (vm) {
   const { contract: c, months, unit } = vm;
   display(sectionTitle(T.contract.monthlyTableTitle, fmt(T.contract.monthlyTableHint, { method: methodLabel(vm.method, model.config) })));
-  const fc = forecastMonthlyCost(model, [c.contractId], vm.method);
+  const fcExpense = new Map();
+  const fc = forecastMonthlyCost(model, [c.contractId], vm.method, fcExpense);
   const forecast = result.forecasts[vm.method];
   const rows = months.map((m) => {
     const isForecast = m.status === "future";
@@ -255,6 +256,7 @@ if (vm) {
       budget: m.budget,
       cost,
       grossProfit,
+      expense: isForecast ? (fcExpense.get(m.month) ?? 0) : (m.otherCost ?? 0),
       grossMargin: cost === null ? null : grossMarginOf(m.budget, cost),
       hours: m.hours,
       businessDays: m.businessDays,
@@ -269,6 +271,13 @@ if (vm) {
     { key: "status", label: T.columns.status, type: "status", get: (r) => ({ kind: r.status === "final" ? "ok" : r.status === "preliminary" ? "prelim" : "neutral", text: STATUS_LABELS[r.status], title: null }), sortValue: (r) => r.status },
     { key: "budget", label: T.columns.budget, type: "money", breakdown: (r) => bd.budgetMonthSpec({ contract: c, cm: r.cm, unit }) },
     { key: "cost", label: T.columns.cost, type: "money", render: (r, u) => fcCell(r, money(r.cost, u), true), breakdown: (r) => (r.isForecast ? bd.forecastSpec({ forecast, contract: c, unit, config: model.config, model, subtitle: fmt(T.contract.forecastMonthSubtitle, { month: monthJa(r.month), remaining: money(forecast.breakdown.remainingCost, unit), n: forecast.breakdown.remainingMonths.length }) }) : bd.costMonthSpec({ contract: c, cm: r.cm, unit, model })) },
+    // 工数と費用を分ける（§211）: 実績（先の月は見込み）の内訳。工数以外の費用のある案件だけ
+    ...(state?.split === "1" && rows.some((r) => r.expense !== 0)
+      ? [
+          { key: "costLabor", label: T.charts.costLabor, type: "money", hideOnPhone: true, get: (r) => r.cost - r.expense, render: (r, u) => fcCell(r, money(r.cost - r.expense, u)) },
+          { key: "costExpense", label: T.charts.costExpense, type: "money", hideOnPhone: true, get: (r) => r.expense, render: (r, u) => fcCell(r, money(r.expense, u)) },
+        ]
+      : []),
     { key: "grossProfit", label: T.columns.grossProfit, type: "money", render: (r, u) => fcCell(r, money(r.grossProfit, u)), breakdown: (r) => bd.grossProfitSpec({ budget: r.budget, cost: r.cost, unit, subtitle: `${c.customerName} / ${c.projectName} ${monthJa(r.month)}${r.isForecast ? T.contract.forecastSuffix : ""}` }) },
     { key: "grossMargin", label: T.columns.grossMargin, type: "percent", render: (r) => fcCell(r, formatPercent(r.grossMargin)), breakdown: (r) => bd.marginSpec({ budget: r.budget, cost: r.cost, grossMargin: r.grossMargin, unit, subtitle: `${c.customerName} / ${c.projectName} ${monthJa(r.month)}${r.isForecast ? T.contract.forecastSuffix : ""}` }) },
     // 時間・作業者数も押すと、その月の人ごとの実績（§187）
@@ -287,7 +296,7 @@ if (vm) {
       exportName: `contract_${c.contractId}_monthly_${vm.period.from}_${vm.period.to}`,
       order: keyOrder((r) => r.month),
       sort: { key: "month", dir: "asc" },
-      summary: { name: T.contract.totalActualOnly, budget: t.budget, cost: t.cost, grossProfit: t.grossProfit, grossMargin: t.grossMargin, hours: t.hours, members: null, businessDays: null, status: null },
+      summary: { name: T.contract.totalActualOnly, budget: t.budget, cost: t.cost, expense: expenseOfCosts(t.costs), grossProfit: t.grossProfit, grossMargin: t.grossMargin, hours: t.hours, members: null, businessDays: null, status: null },
     }),
   );
 }

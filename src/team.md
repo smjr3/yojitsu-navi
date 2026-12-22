@@ -23,7 +23,7 @@ import { statusChip } from "./components/kpi.js";
 import { chartFigure } from "./components/chart-zoom.js";
 import { dailyFor, dailySection, loadDaily } from "./components/daily.js";
 import { withTargets } from "./components/charts.js";
-import { monthlyFigure } from "./components/series-figure.js";
+import { monthlyFigure, splitProps } from "./components/series-figure.js";
 import { lazyJson } from "./components/chart-units.js";
 import { dataTable, standardColumns, rowStatus, statusSortValue, contractNameCell, contractInfoColumns, teamCountColumns } from "./components/table.js";
 import * as bd from "./components/breakdown.js";
@@ -189,7 +189,7 @@ display(nothing());
 if (vm?.exists) {
   const series = withTargets(vm.series, vm.isUnassigned ? null : (m) => targetForMonth(model, "team", vm.teamId, m));
   display(sectionTitle(T.charts.monthlyTitle, fmt(T.index.monthlyHint, { period: periodJa(vm.period), asOfMonth: monthJa(model.meta.asOfMonth), method: methodLabel(vm.method, model.config), fyStart: model.config.fiscalYearStartMonth })));
-  display(monthlyFigure({ model, series, unit: vm.unit, dark, history: dailyHistory, contractIds: vm.contractIds, period: vm.period, exportName: `team_${vm.teamId}_monthly_${vm.period.from}_${vm.period.to}` }));
+  display(monthlyFigure({ model, series, unit: vm.unit, dark, history: dailyHistory, contractIds: vm.contractIds, period: vm.period, exportName: `team_${vm.teamId}_monthly_${vm.period.from}_${vm.period.to}`, ...splitProps(store, state) }));
 }
 ```
 
@@ -218,7 +218,7 @@ if (vm?.exists && vm.node && vm.node.children.length > 0) {
   const columns = [
     { key: "name", label: T.columns.team, type: "text" },
     ...teamCountColumns(),
-    ...standardColumns({ costTypes: model.config.costTypes,
+    ...standardColumns({ split: state?.split === "1", costTypes: model.config.costTypes,
       forecastLabel: T.columns.forecastGrossProfit,
       breakdowns: {
         budget: (r) => bd.budgetAggregateSpec({ model, contractIds: r.contractIds, period, unit }),
@@ -261,7 +261,7 @@ if (vm?.exists) {
       { key: "name", label: T.columns.contract, type: "text", render: (r) => contractNameCell(r), sortValue: (r) => `${r.customerName} ${r.projectName}`, exportValue: (r) => `${r.customerName} / ${r.projectName}`, exportLabel: T.breakdown.colCustomerProject },
       { key: "contractId", label: T.columns.contractId, type: "text", exportOnly: true },
       ...contractInfoColumns(),
-      ...standardColumns({ costTypes: model.config.costTypes,
+      ...standardColumns({ split: state?.split === "1", costTypes: model.config.costTypes,
         breakdowns: {
           budget: (r) => bd.budgetAggregateSpec({ model, contractIds: [r.contractId], period, unit }),
           cost: (r) => bd.costAggregateSpec({ model, contractIds: [r.contractId], period, unit, detailHref }),

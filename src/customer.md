@@ -26,7 +26,7 @@ import { memberCostSpec, originChips, originOrgText, originOrgCell, withOrigin }
 import { chartFigure } from "./components/chart-zoom.js";
 import { dailyFor, dailySection, loadDaily } from "./components/daily.js";
 import { withTargets, burnMeter } from "./components/charts.js";
-import { monthlyFigure } from "./components/series-figure.js";
+import { monthlyFigure, splitProps } from "./components/series-figure.js";
 import { lazyJson } from "./components/chart-units.js";
 import { dataTable, standardColumns, rowStatus, statusSortValue, teamCountColumns } from "./components/table.js";
 import * as bd from "./components/breakdown.js";
@@ -218,7 +218,7 @@ display(nothing());
 if (vm) {
   const series = withTargets(vm.series, (m) => targetForMonth(model, "customer", group.label, m));
   display(sectionTitle(T.charts.monthlyTitle, fmt(T.index.monthlyHint, { period: periodJa(vm.scope.period), asOfMonth: monthJa(model.meta.asOfMonth), method: methodLabel(vm.method, model.config), fyStart: model.config.fiscalYearStartMonth })));
-  display(monthlyFigure({ model, series, unit: vm.unit, dark, history: dailyHistory, contractIds: vm.scope.contractIds, period: vm.scope.period, exportName: `customer_monthly_${vm.scope.period.from}_${vm.scope.period.to}` }));
+  display(monthlyFigure({ model, series, unit: vm.unit, dark, history: dailyHistory, contractIds: vm.scope.contractIds, period: vm.scope.period, exportName: `customer_monthly_${vm.scope.period.from}_${vm.scope.period.to}`, ...splitProps(store, state) }));
 }
 ```
 
@@ -280,7 +280,7 @@ if (vm) {
     const columns = [
       { key: "name", label: T.columns.team, type: "text" },
       ...teamCountColumns((r) => bd.budgetAggregateSpec({ model, contractIds: r.contractIds, period: scope.period, unit, label: T.columns.contractCount })),
-      ...standardColumns({ costTypes: model.config.costTypes, breakdowns: groupBreakdowns({ model, store, period: scope.period, unit }) }),
+      ...standardColumns({ split: state?.split === "1", costTypes: model.config.costTypes, breakdowns: groupBreakdowns({ model, store, period: scope.period, unit }) }),
       { key: "status", label: T.columns.status, type: "status", get: (r) => rowStatus(r), sortValue: (r) => statusSortValue(r), hideNarrow: true },
     ];
     display(

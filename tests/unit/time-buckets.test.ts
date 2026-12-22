@@ -105,6 +105,33 @@ describe("bucketMonths（四半期・年度）", () => {
     expect(q2!.status).toBe("future");
   });
 
+  it("工数以外の費用（§211）: 実績の分・着地の分も足す。足すと月の値、費用が無ければ 0", () => {
+    const withExpense: SeriesMonth[] = [
+      { ...series[0]!, expenseCost: 50, forecastExpense: null },
+      { ...series[1]!, expenseCost: 0, forecastExpense: null },
+      { ...series[2]!, expenseCost: 20, forecastExpense: 60 },
+      { ...series[3]!, expenseCost: 0, forecastExpense: 40 },
+    ];
+    const [q1, q2] = bucketMonths(withExpense, "quarter", 4);
+    expect(q1!.expenseCost).toBe(70);
+    // 4・5 月の実績の費用 50 ＋ 6 月の着地の費用 60
+    expect(q1!.forecastExpense).toBe(110);
+    expect(q2!.expenseCost).toBe(0);
+    expect(q2!.forecastExpense).toBe(40);
+    const [y] = bucketMonths(withExpense.slice(0, 2), "year", 4);
+    expect(y!.expenseCost).toBe(50);
+    expect(y!.forecastExpense).toBeNull();
+    // 費用の値の無い系列（今まで）は 0
+    expect(bucketMonths(series, "quarter", 4).map((b) => b.expenseCost)).toEqual([0, 0]);
+    // 日・週: 見込みの費用は見込みと同じ日に配り、足すと月の着地の費用
+    for (const unit of ["day", "week"] as const) {
+      const b = bucketDays(withExpense, new Map([[`${months[0]!}-10`, { cost: 200, hours: 20, expense: 50 }], [`${months[2]!}-05`, { cost: 120, hours: 12, expense: 20 }]]), { unit, range: { from: months[0]!, to: months[3]! }, asOf, holidays: [] });
+      expect(sum(b.map((x) => x.expenseCost))).toBe(70);
+      expect(sum(b.filter((x) => x.forecastExpense !== null).map((x) => x.forecastExpense! - x.expenseCost))).toBeCloseTo(60 - 20 + 40, 6);
+      for (const x of b) expect(x.expenseCost).toBeLessThanOrEqual(x.cost + 1e-9);
+    }
+  });
+
   it("年度: 1 本。実績だけなら isActual", () => {
     const y = bucketMonths(series.slice(0, 2), "year", 4);
     expect(y).toHaveLength(1);
