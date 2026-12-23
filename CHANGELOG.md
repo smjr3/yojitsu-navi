@@ -4,11 +4,15 @@ npm パッケージ `yojitsu-navi` の版ごとの変更と、導入先（`yojit
 `yojitsu-navi update` は、今の版から新しい版までの「更新後に行うこと」「テスト・CI の前提」「新しい設定と推奨値」を表示します（「新しい設定と推奨値」には導入先の `config.json` の今の値を添えます）。
 書き方と、版を上げるときの手順は [docs/RELEASE.md](docs/RELEASE.md)。
 
-## 次の版
+## 0.10.0
 
 ### 更新後に行うこと
 
 - 何もしなくても今までどおり使える。プロジェクトをこのパッケージから切り離し、以後は自分たちで保守する場合だけ、この版に上げたあとで `yojitsu-navi eject` を 1 回実行する（[docs/DEPLOY_GITLAB.md](docs/DEPLOY_GITLAB.md#パッケージから切り離して自分たちで保守する)）。切り離すと `update`・`upgrade`・`migrate-…` は使えなくなるので、要るものは先に済ませる。ブランチの上で実行し、`npm ci`・`npm run check`・`npm run test:e2e` を通してから MR で入れる。
+
+### テスト・CI の前提
+
+- 作業時間の取り込み（`npm run fetch`）は、1 行も返らず今ある月ファイルの行が消えるときは失敗にする（月ファイルは書き換えず、データ確認に出る）。本当に 0 行にするときは `npm run fetch -- --accept-empty`、Run pipeline なら変数 `FETCH_ACCEPT_EMPTY=1`（SPEC §203）
 
 ### 変更
 
